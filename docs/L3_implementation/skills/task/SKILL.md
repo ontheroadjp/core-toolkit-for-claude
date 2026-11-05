@@ -24,3 +24,5 @@ standalone user entry として workflow authority を拡張しない。
 - f52dd59 feat(#400): unify work entry point
 - 5863791 docs(skills): update command paths to use ~/.codex prefix
 - 287dcc9 feat(#25): add skills/ directory and update repo.profile.json
+
+このスキルと委譲先の `commands/<name>.md` は、実行 agent に応じて `.claude/commands/<name>.md` または `.codex/commands/<name>.md` から読む。対象リポジトリ自身の `commands/` とは区別する。根拠: `skills/task/SKILL.md:8`。

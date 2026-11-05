@@ -102,6 +102,8 @@ For Claude Code or Codex CLI, commands, hooks, scripts, skills, and templates ar
 
 Claude Code and Codex CLI installs also write `global/CLAUDE.md` into the repository's `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex CLI) inside `<!-- BEGIN/END core-toolkit-for-claude (install.sh) -->` markers. A missing file is created, an existing file keeps its content and gets the block appended, and a reinstall replaces only the marked block. Symlinked files stay symlinks. These files are meant to be committed, so they are not added to `.gitignore`.
 
+Toolkit workflow references to `commands/*.md` resolve through the selected agent’s project-local `.claude/commands/` or `.codex/commands/` directory, including delegated workflows. Restart the agent after installation so it discovers the installed commands and skills.
+
 For Agy, the installer creates the global `~/.local/bin/agy-rate-status` symlink and configures the command in `~/.gemini/antigravity-cli/settings.json`. It creates nothing in the repository and does not update `.gitignore`.
 
 Before installing, the script removes global symlinks and hook/status-line registrations that point to this toolkit. It preserves credentials, history, and unrelated user configuration.

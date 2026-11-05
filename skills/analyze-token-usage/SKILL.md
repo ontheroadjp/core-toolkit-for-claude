@@ -5,6 +5,9 @@ description: Aggregate logs/token-usage/*.log via scripts/analyze_token_usage.py
 
 # Analyze-Token-Usage Skill
 
+
+When reading a toolkit `commands/<name>.md` referenced by this skill or its delegated workflows, use `.claude/commands/<name>.md` in Claude Code and `.codex/commands/<name>.md` in Codex CLI, relative to the target repository root. These are installed paths; do not read the target repository’s own `commands/` directory as the toolkit command root.
+
 ## Source Of Truth
 
 `.codex/commands/analyze-token-usage.md` is the single authoritative definition of the analyze-token-usage workflow.

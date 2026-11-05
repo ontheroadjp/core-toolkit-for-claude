@@ -25,3 +25,5 @@ Codex CLI 向けの薄い wrapper。`commands/coding-sh.md` を Source of Truth 
 ## 変更履歴（git log より自動生成）
 
 - d4bd418 feat(#267): add /coding-sh command and enforce shellcheck across all shell scripts
+
+このスキルと委譲先の `commands/<name>.md` は、実行 agent に応じて `.claude/commands/<name>.md` または `.codex/commands/<name>.md` から読む。対象リポジトリ自身の `commands/` とは区別する。根拠: `skills/coding-sh/SKILL.md:8`。

@@ -5,6 +5,9 @@ description: Analyze auto-approve and access logs for evidence-based hazard cand
 
 # Auto-Approve-Hazard-Scan Skill
 
+
+When reading a toolkit `commands/<name>.md` referenced by this skill or its delegated workflows, use `.claude/commands/<name>.md` in Claude Code and `.codex/commands/<name>.md` in Codex CLI, relative to the target repository root. These are installed paths; do not read the target repository’s own `commands/` directory as the toolkit command root.
+
 ## Source Of Truth
 
 `.codex/commands/analyze-hazard-scan.md` is the single authoritative definition of the analyze-hazard-scan workflow.

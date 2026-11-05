@@ -36,3 +36,5 @@ standalone entry ではなく、task-workerも公開しない。
 - b3d7d3b feat(#398): stream task-manager issue pipelines (#399)
 - a23fda3 #389 Add reusable reviewed PR delivery workflow (#391)
 - 5f1d984 #377 Add independent task-manager batch workflow (#378)
+
+このスキルと委譲先の `commands/<name>.md` は、実行 agent に応じて `.claude/commands/<name>.md` または `.codex/commands/<name>.md` から読む。対象リポジトリ自身の `commands/` とは区別する。根拠: `skills/task-manager/SKILL.md:8`。

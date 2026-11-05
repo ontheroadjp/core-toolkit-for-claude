@@ -33,3 +33,5 @@ command sourceがmissing/unreadableならworkflowを実行しない。
 ## 変更履歴（git log より自動生成）
 
 - 57dce6c feat(#389): add reviewed PR delivery workflow
+
+このスキルと委譲先の `commands/<name>.md` は、実行 agent に応じて `.claude/commands/<name>.md` または `.codex/commands/<name>.md` から読む。対象リポジトリ自身の `commands/` とは区別する。根拠: `skills/git-pr-merge/SKILL.md:8`。

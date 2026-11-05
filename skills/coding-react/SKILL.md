@@ -5,6 +5,9 @@ description: React固有の汎用規約とアンチパターンをgeneral、Java
 
 # React Coding Skill
 
+
+When reading a toolkit `commands/<name>.md` referenced by this skill or its delegated workflows, use `.claude/commands/<name>.md` in Claude Code and `.codex/commands/<name>.md` in Codex CLI, relative to the target repository root. These are installed paths; do not read the target repository’s own `commands/` directory as the toolkit command root.
+
 ## Source Of Truth
 
 `commands/coding-react.md` がReactコーディング規約の唯一の定義元。

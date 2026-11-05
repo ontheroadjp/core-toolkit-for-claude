@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-このファイルは AI 運用の起点となる情報をまとめる。Claude Code がこのリポジトリで作業する際はここを先に読む。
+このファイルは AI 運用の起点となる情報をまとめる。AI エージェントがこのリポジトリで作業する際はここを先に読む。
 指示がない限り日本語で対応すること。
 
 ## このリポジトリについて
@@ -10,6 +10,10 @@
 - **Features**: アクティブな機能・コマンド一覧
 - **Design Principles**: 守るべき設計制約
 - **Usage**: run/test/build コマンド・開発手順
+
+## インストール済みコマンドの参照
+
+workflow や skill 内の `commands/<name>.md` は toolkit のコマンド仕様を指す。対象リポジトリの root にある `commands/` ではなく、実行 agent のインストール先から読む: Claude Code は `.claude/commands/<name>.md`、Codex CLI は `.codex/commands/<name>.md`。委譲先へも同じコマンド root を渡す。対象リポジトリ自身の `commands/` は toolkit の仕様として扱わない。
 
 ## Custom / Command の使い分け（AI向けルール）
 
@@ -47,7 +51,7 @@
 ## テンプレートの場所
 
 - template の実体は本リポジトリの `templates/` に保持する
-- Claude Code は `~/.claude/templates/*.md`、Codex CLI は `~/.codex/templates/*.md` の symlink 経由で参照する
+- Claude Code は `.claude/templates/*.md`、Codex CLI は `.codex/templates/*.md` の symlink 経由で参照する
 - `templates/issue.md` → issue draft
 - `templates/pr.md` → PR body
 - `templates/readme.md` → 新規リポジトリの README.md 雛形

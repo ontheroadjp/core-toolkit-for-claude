@@ -30,3 +30,5 @@ Codex で `/work-multi` を利用可能にする薄い wrapper。実際の workf
 ## 変更履歴（git log より自動生成）
 
 - bc4ae7b feat(#296): add /work-multi worktree-isolated entry point
+
+このスキルと委譲先の `commands/<name>.md` は、実行 agent に応じて `.claude/commands/<name>.md` または `.codex/commands/<name>.md` から読む。対象リポジトリ自身の `commands/` とは区別する。根拠: `skills/work-multi/SKILL.md:8`。

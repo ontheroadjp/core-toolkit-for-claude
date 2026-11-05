@@ -114,3 +114,24 @@ git init -q "$NEW_PROJECT"
 printf '2\n' | (cd "$NEW_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
 assert_line_count "$NEW_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
 test ! -e "$NEW_PROJECT/CLAUDE.md"
+
+# Installed instructions and every skill resolve toolkit commands through agent-local links.
+for agent in codex claude; do
+  if [ "$agent" = codex ]; then
+    project=$PROJECT_ROOT
+    instructions=$project/AGENTS.md
+  else
+    project=$CLAUDE_PROJECT
+    instructions=$project/CLAUDE.md
+  fi
+  grep -Fq ".$agent/commands/<name>.md" "$instructions"
+  grep -Fq 'AI エージェントがこのリポジトリで作業する際はここを先に読む。' "$instructions"
+  test ! -e "$project/commands/work.md"
+  for skill in "$project/.$agent/skills/"*/SKILL.md; do
+    grep -Fq ".$agent/commands/<name>.md" "$skill"
+  done
+  for command in work task patch; do
+    test -f "$project/.$agent/commands/$command.md"
+    cmp -s "$project/.$agent/commands/$command.md" "$TOOLKIT_ROOT/commands/$command.md"
+  done
+done
