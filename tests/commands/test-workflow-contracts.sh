@@ -3,14 +3,14 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-DOCS_SYNC="$REPO_DIR/commands/docs-sync.md"
-INIT_DOCS="$REPO_DIR/commands/init-docs.md"
-TASK="$REPO_DIR/commands/task.md"
-TASK_MANAGER="$REPO_DIR/commands/task-manager.md"
-PATCH="$REPO_DIR/commands/patch.md"
-GIT_PR="$REPO_DIR/commands/git-pr.md"
-GIT_PR_MERGE="$REPO_DIR/commands/git-pr-merge.md"
-WORK="$REPO_DIR/commands/work.md"
+DOCS_SYNC="$REPO_DIR/components/commands/docs-sync.md"
+INIT_DOCS="$REPO_DIR/components/commands/init-docs.md"
+TASK="$REPO_DIR/components/commands/task.md"
+TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
+PATCH="$REPO_DIR/components/commands/patch.md"
+GIT_PR="$REPO_DIR/components/commands/git-pr.md"
+GIT_PR_MERGE="$REPO_DIR/components/commands/git-pr-merge.md"
+WORK="$REPO_DIR/components/commands/work.md"
 
 failures=0
 
@@ -59,6 +59,8 @@ assert_contains "$INIT_DOCS" 'このフェーズは standalone mode でのみ実
 assert_contains "$INIT_DOCS" '`/git-commit` を実行する' 'init-docs delegates final commit creation to /git-commit'
 assert_contains "$INIT_DOCS" 'fixed_message="<上記で組み立てたメッセージ>"' 'init-docs passes the fixed init-docs commit message to /git-commit'
 
+assert_contains "$TASK" '`/docs-sync` が停止または失敗として返った場合' 'task stops only when docs-sync reports failure or stop'
+assert_contains "$TASK" 'HARD STOP の復旧は `/docs-sync` が所有する' 'docs-sync owns recovery from hard stop'
 assert_contains "$TASK" '`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する' 'task remains unaware of docs-sync internal escalation'
 assert_contains "$TASK" '`/rename <作業ブランチ名>` と同じ結果になるよう更新する' 'task renames the thread after switching to a work branch'
 assert_contains "$TASK" 'bash .claude/scripts/rename-thread.sh "$branch_name" || true' 'task invokes the project-local thread-renaming helper'

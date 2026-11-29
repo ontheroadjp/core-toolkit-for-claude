@@ -38,7 +38,7 @@
 - hooks / 補助スクリプト: Bash（`hooks/*.sh`, `scripts/*.sh`）と Python（`scripts/analyze_*.py`, `scripts/lib/`、ログ解析用）。根拠: `hooks/*.sh`, `scripts/*.sh`, `scripts/analyze_access.py:1-6`, `install.sh:1-3`
 - 公開サイト: VitePress + npm。根拠: `site/package.json:1-14`, `site/package-lock.json`
 - CI: GitHub Actions + Node.js 24 + npm。根拠: `.github/workflows/deploy.yml:24-37`
-- 外部 CLI / runtime: `git`, `gh`, `jq`, `node`, `npm`, `python3`, `bc`, `codex`, `curl`。根拠: `commands/codex-review.md:65-87`, `commands/analyze-access.md:27-35`, `hooks/notify-slack.sh:35-45`, `scripts/statusline.sh:10-31`, `.github/workflows/deploy.yml:24-37`
+- 外部 CLI / runtime: `git`, `gh`, `jq`, `node`, `npm`, `python3`, `bc`, `codex`, `curl`。根拠: `commands/codex-review.md:65-87`, `commands/analyze-access.md:27-35`, `hooks/notify-slack.sh:35-45`, `components_global/scripts/statusline.sh:10-31`, `.github/workflows/deploy.yml:24-37`
 
 ## エントリポイント
 

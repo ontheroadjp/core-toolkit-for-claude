@@ -8,9 +8,9 @@ HOOK_START_TIME="${EPOCHREALTIME:-}"
 
 _SCRIPT="${BASH_SOURCE[0]}"
 [ -L "$_SCRIPT" ] && _SCRIPT="$(readlink "$_SCRIPT")"
-REPO_DIR="$(cd "$(dirname "$_SCRIPT")/.." && pwd)"
-# shellcheck source=hooks/lib/hook-timing.sh
-. "${REPO_DIR}/hooks/lib/hook-timing.sh"
+REPO_DIR="$(cd "$(dirname "$_SCRIPT")/../.." && pwd)"
+# shellcheck source=components/hooks/lib/hook-timing.sh
+. "${REPO_DIR}/components/hooks/lib/hook-timing.sh"
 
 payload=$(cat)
 transcript_path=$(echo "$payload" | jq -r '.transcript_path // empty')

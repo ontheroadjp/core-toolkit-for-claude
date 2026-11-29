@@ -7,10 +7,10 @@ payload=$(cat)
 HOOK_INVOKED_PATH="${BASH_SOURCE[0]}"
 _SCRIPT="$HOOK_INVOKED_PATH"
 [ -L "$_SCRIPT" ] && _SCRIPT="$(readlink "$_SCRIPT")"
-REPO_DIR="$(cd "$(dirname "$_SCRIPT")/.." && pwd)"
+REPO_DIR="$(cd "$(dirname "$_SCRIPT")/../.." && pwd)"
 
-# shellcheck source=hooks/lib/session-id.sh
-. "${REPO_DIR}/hooks/lib/session-id.sh"
+# shellcheck source=components/hooks/lib/session-id.sh
+. "${REPO_DIR}/components/hooks/lib/session-id.sh"
 
 STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state}/claude-code-kit}"
 SESSION_ID="$(session_id_resolve "$payload")"

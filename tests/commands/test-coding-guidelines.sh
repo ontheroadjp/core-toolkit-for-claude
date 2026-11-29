@@ -26,10 +26,10 @@ assert_absent_all() {
   fi
 }
 
-REACT="$REPO_DIR/commands/coding-react.md"
-NEXTJS="$REPO_DIR/commands/coding-nextjs.md"
-TASK="$REPO_DIR/commands/task.md"
-PATCH="$REPO_DIR/commands/patch.md"
+REACT="$REPO_DIR/components/commands/coding-react.md"
+NEXTJS="$REPO_DIR/components/commands/coding-nextjs.md"
+TASK="$REPO_DIR/components/commands/task.md"
+PATCH="$REPO_DIR/components/commands/patch.md"
 ROOT_SLASH='/'
 
 assert_contains "$REACT" '`coding-general`、`coding-js`、TypeScriptの場合は `coding-ts`' 'React composes language guidelines'
@@ -42,8 +42,8 @@ assert_contains "$NEXTJS" '導入済みversionの公式ドキュメント' 'Next
 assert_contains "$TASK" 'React + TypeScript (.tsx)' 'task routes TSX through React'
 assert_contains "$PATCH" 'Next.js（`next` dependencyまたはNext.js configで判定）' 'patch detects Next.js projects'
 
-assert_absent_all "${ROOT_SLASH}home/" 'guidelines contain no local absolute path' "$REPO_DIR"/commands/coding-*.md
-assert_absent_all 'core-toolkit-for-claude' 'guidelines contain no repository-specific name' "$REPO_DIR"/commands/coding-*.md
+assert_absent_all "${ROOT_SLASH}home/" 'guidelines contain no local absolute path' "$REPO_DIR"/components/commands/coding-*.md
+assert_absent_all 'core-toolkit-for-claude' 'guidelines contain no repository-specific name' "$REPO_DIR"/components/commands/coding-*.md
 
 if ((failures > 0)); then
   printf '\n%d coding guideline contract test(s) failed.\n' "$failures"

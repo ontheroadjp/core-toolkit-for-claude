@@ -3,8 +3,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-COMMAND="$REPO_DIR/commands/git-pr-merge.md"
-SKILL="$REPO_DIR/skills/git-pr-merge/SKILL.md"
+COMMAND="$REPO_DIR/components/commands/git-pr-merge.md"
+SKILL="$REPO_DIR/components/skills/git-pr-merge/SKILL.md"
 failures=0
 
 assert_exists() {
@@ -81,7 +81,7 @@ assert_absent "$COMMAND" 'git push --force' 'force push is absent'
 assert_absent "$COMMAND" 'git reset' 'reset is absent'
 
 # shellcheck disable=SC2088  # Literal installed path is part of the documentation contract.
-assert_contains "$SKILL" '~/.codex/commands/git-pr-merge.md' 'skill points to installed source of truth'
+assert_contains "$SKILL" '.codex/commands/git-pr-merge.md' 'skill points to installed source of truth'
 assert_contains "$SKILL" 'explicitly approved head SHA' 'skill preserves approval guard'
 assert_contains "$SKILL" 'Never fall back to a local main workspace' 'skill preserves workspace invariant'
 

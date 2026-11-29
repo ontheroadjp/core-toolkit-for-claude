@@ -9,10 +9,10 @@ tool_name=$(echo "$payload" | jq -r '.tool_name // ""')
 
 _SCRIPT="${BASH_SOURCE[0]}"
 [ -L "$_SCRIPT" ] && _SCRIPT="$(readlink "$_SCRIPT")"
-REPO_DIR="$(cd "$(dirname "$_SCRIPT")/.." && pwd)"
+REPO_DIR="$(cd "$(dirname "$_SCRIPT")/../.." && pwd)"
 
-# shellcheck source=hooks/lib/approval-safety.sh
-. "${REPO_DIR}/hooks/lib/approval-safety.sh"
+# shellcheck source=components/hooks/lib/approval-safety.sh
+. "${REPO_DIR}/components/hooks/lib/approval-safety.sh"
 
 command=$(echo "$payload" | jq -r '.tool_input.command // ""')
 

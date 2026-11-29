@@ -3,12 +3,12 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-WORK="$REPO_DIR/commands/work.md"
-TASK="$REPO_DIR/commands/task.md"
-TASK_MANAGER="$REPO_DIR/commands/task-manager.md"
-WORK_SKILL="$REPO_DIR/skills/work/SKILL.md"
-TASK_SKILL="$REPO_DIR/skills/task/SKILL.md"
-TASK_MANAGER_SKILL="$REPO_DIR/skills/task-manager/SKILL.md"
+WORK="$REPO_DIR/components/commands/work.md"
+TASK="$REPO_DIR/components/commands/task.md"
+TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
+WORK_SKILL="$REPO_DIR/components/skills/work/SKILL.md"
+TASK_SKILL="$REPO_DIR/components/skills/task/SKILL.md"
+TASK_MANAGER_SKILL="$REPO_DIR/components/skills/task-manager/SKILL.md"
 
 failures=0
 
@@ -71,8 +71,8 @@ for state in investigating awaiting_plan_approval implementing awaiting_pr_appro
 done
 assert_contains "$TASK_MANAGER" 'worker message を到着順に処理' 'approval results are streamed'
 assert_contains "$TASK_MANAGER" 'Ready PR をレビュー' 'Ready PR approval is issue-specific'
-assert_contains "$TASK_MANAGER" 'Command root: <absolute installed commands dir for the executing agent' 'worker payload carries the resolved command root'
-assert_contains "$TASK_MANAGER" 'Work-run events helper: <absolute installed work-run-events.sh path' 'worker payload carries the resolved work-run helper path'
+assert_contains "$TASK_MANAGER" 'Command root: <absolute project-local commands dir for the executing agent' 'worker payload carries the resolved command root'
+assert_contains "$TASK_MANAGER" 'Work-run events helper: <absolute project-local work-run-events.sh path' 'worker payload carries the resolved work-run helper path'
 assert_contains "$TASK_MANAGER" 'filesystem-searching for task.md, coding-*.md, or work-run-events.sh instead of using the payload paths' 'worker must not search the filesystem for command/helper files'
 assert_contains "$TASK_MANAGER" 'Read <Command root>/task.md completely' 'worker reads task.md from the payload command root'
 assert_contains "$TASK_MANAGER" '複数 issue の plan・実装レビュー・PR gate を1つのプロンプトに束ねて提示すること' 'task-manager forbids batching gates across issues'

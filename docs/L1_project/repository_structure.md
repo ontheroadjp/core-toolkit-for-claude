@@ -6,20 +6,21 @@
 core-toolkit-for-claude/
 ├── AGENTS.md                    # CLAUDE.md（project-local）への symlink（Codex CLI 向け入口）
 ├── CLAUDE.md                    # このリポジトリ自身の project-local な AI 運用指示（配布物ではない）
-├── global/CLAUDE.md             # 旧 global framework file（installer は配布しない）
+├── components/CLAUDE.md         # 対象 repository の agent 指示へ追記する配布用ファイル
 ├── README.md                    # 人間向け概要、インストール、利用手順
 ├── install.sh                   # agent 選択、repository-local symlink、global status line 登録
 ├── .github/workflows/deploy.yml     # VitePress site を GitHub Pages へ deploy
 ├── .github/workflows/shellcheck.yml # 全 *.sh に ShellCheck を実行
-├── commands/                    # Claude/Codex が読む Markdown command 仕様（README.md あり）
+├── components/commands/         # Claude/Codex が読む Markdown command 仕様
 ├── docs/                        # /init-docs が管理する L0-L3 設計 docs
-├── hooks/                       # Claude Code / Codex hook scripts（README.md あり）
+├── components/hooks/            # Claude Code / Codex hook scripts
 ├── logs/                        # access / auto-approval / token usage の月次ログ
-├── scripts/                     # status line setup / token usage 表示、ログ解析 scripts（README.md あり）
+├── components/scripts/          # 配布する shell scripts
+├── scripts/                     # 開発・分析用 scripts
 ├── site/                        # VitePress documentation site
-├── skills/                      # Codex skill wrappers（README.md あり）
+├── components/skills/           # Codex skill wrappers
 ├── tests/                       # hook などの検証 scripts（README.md あり）
-└── templates/                   # issue / PR / README templates（README.md あり）
+└── components/templates/        # issue / PR / README templates
 ```
 
 根拠: `rg --files -uu`, `.github/workflows/deploy.yml:1-53`, `.github/workflows/shellcheck.yml:1-19`, `site/package.json:1-14`, `README.md`（Repository Structure）, issue #365
@@ -54,7 +55,7 @@ shell 検証 scripts と Python の pytest suite を置く。command testsには
 
 issue、PR、README scaffold の template 実体を置く。`install.sh` は選択した agent の対象 repository 内 `.claude/templates/` または `.codex/templates/` へ symlink し、commands は実行 agent に応じた local path を参照する。
 
-根拠: `templates/issue.md:1-25`, `templates/pr.md:1-32`, `commands/task.md:11-18`, `commands/new-issue.md:11-18`, `install.sh:10-19`, `install.sh:56-63`, `templates/README.md`
+根拠: `templates/issue.md:1-25`, `templates/pr.md:1-32`, `commands/task.md:11-18`, `commands/new-issue.md:11-18`, `install.sh:196-217`, `templates/README.md`
 
 ### `docs/`
 
@@ -70,9 +71,9 @@ VitePress の公開サイトを置く。`site/package.json` に npm scripts と�
 
 ### `scripts/` と status line setup
 
-`scripts/setup_statusline_for_claude.sh` は `scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、`~/.claude/settings.json` に `statusLine` を追加する。`scripts/setup_statusline_for_codex.sh` は `~/.codex/config.toml` の `[tui].status_line` を4項目へ冪等更新する。`scripts/setup_statusline_for_agy.sh` は Agy が利用する rate-limit renderer で、installer は `~/.local/bin/agy-rate-status` へ symlink する。これら status line 以外の assets は対象 repository に local install される。
+`components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、`~/.claude/settings.json` に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は `~/.codex/config.toml` の `[tui].status_line` を4項目へ冪等更新する。`components_global/scripts/setup_statusline_for_agy.sh` は Agy が利用する rate-limit renderer で、installer は `~/.local/bin/agy-rate-status` へ symlink する。これら status line 以外の assets は対象 repository に local install される。
 
-根拠: `scripts/setup_statusline_for_claude.sh:6-57`, `scripts/setup_statusline_for_codex.sh:6-93`, `install.sh:108-109`, `scripts/statusline.sh:10-83`
+根拠: `components_global/scripts/setup_statusline_for_claude.sh:6-57`, `components_global/scripts/setup_statusline_for_codex.sh:6-93`, `install.sh:108-109`, `components_global/scripts/statusline.sh:10-83`
 
 ### `logs/`
 
@@ -86,9 +87,9 @@ access、auto-approval、token usage の月次ログと、`logs/work-runs/<YYYY-
 |---|---|---|---|---|
 | Claude assets | commands/hooks/scripts/skills/templates | `<project>/.claude/` | `install.sh` が symlink と local settings 登録 | `install.sh` |
 | Codex assets | commands/hooks/scripts/skills/templates | `<project>/.codex/` | `install.sh` が symlink と local hooks 登録 | `install.sh` |
-| Claude statusline | `scripts/statusline.sh` | `~/.claude/statusline.sh` | `scripts/setup_statusline_for_claude.sh` が symlink | `scripts/setup_statusline_for_claude.sh:6-28` |
-| Codex statusline | `scripts/setup_statusline_for_codex.sh` | `~/.codex/config.toml` | Codex installer が専用 script を実行 | `scripts/setup_statusline_for_codex.sh:1-93` |
-| Agy statusline | `scripts/setup_statusline_for_agy.sh` | `~/.local/bin/agy-rate-status` | Agy installer が symlink | `install.sh` |
+| Claude statusline | `components_global/scripts/statusline.sh` | `~/.claude/statusline.sh` | `components_global/scripts/setup_statusline_for_claude.sh` が symlink | `components_global/scripts/setup_statusline_for_claude.sh:6-28` |
+| Codex statusline | `components_global/scripts/setup_statusline_for_codex.sh` | `~/.codex/config.toml` | Codex installer が専用 script を実行 | `components_global/scripts/setup_statusline_for_codex.sh:1-93` |
+| Agy statusline | `components_global/scripts/setup_statusline_for_agy.sh` | `~/.local/bin/agy-rate-status` | Agy installer が symlink | `install.sh` |
 | site | `site/.vitepress/dist` | GitHub Pages | GitHub Actions | `.github/workflows/deploy.yml:39-52` |
 
 ## 補足

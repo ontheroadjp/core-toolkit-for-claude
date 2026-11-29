@@ -11,6 +11,7 @@ logs/
 !logs/.gitkeep
 
 # Python
+.venv/
 __pycache__/
 *.pyc
 
@@ -20,33 +21,33 @@ site/.vitepress/dist/
 site/.vitepress/cache/
 
 # Self-referential skill entry-point symlinks created by install.sh
-# Each skills/<name>/<name> symlink is generated at install time; intentionally not tracked.
-skills/analyze-access/analyze-access
-skills/analyze-auto-approve/analyze-auto-approve
-skills/analyze-token-usage/analyze-token-usage
-skills/coding-general/coding-general
-skills/coding-js/coding-js
-skills/coding-py/coding-py
-skills/coding-sh/coding-sh
-skills/coding-ts/coding-ts
-skills/codex-review/codex-review
-skills/docs-sync/docs-sync
-skills/init-docs/init-docs
-skills/new-issue/new-issue
-skills/patch/patch
-skills/report-review/report-review
-skills/review-resolve/review-resolve
-skills/task/task
-skills/git-commit/git-commit
-skills/git-pr/git-pr
-skills/triage-issues/triage-issues
-skills/work/work
-skills/coding-nextjs/coding-nextjs
-skills/coding-react/coding-react
-skills/concept-maker/concept-maker
-skills/work-multi/work-multi
-skills/analyze-hazard-scan/analyze-hazard-scan
-skills/triage-issues-for-hazard/triage-issues-for-hazard
-skills/mtg/mtg
-skills/task-manager/task-manager
-skills/git-pr-merge/git-pr-merge
+# Each components/skills/<name>/<name> symlink is generated at install time; intentionally not tracked.
+components/skills/analyze-access/analyze-access
+components/skills/analyze-auto-approve/analyze-auto-approve
+components/skills/analyze-token-usage/analyze-token-usage
+components/skills/coding-general/coding-general
+components/skills/coding-js/coding-js
+components/skills/coding-py/coding-py
+components/skills/coding-sh/coding-sh
+components/skills/coding-ts/coding-ts
+components/skills/codex-review/codex-review
+components/skills/docs-sync/docs-sync
+components/skills/init-docs/init-docs
+components/skills/new-issue/new-issue
+components/skills/patch/patch
+components/skills/report-review/report-review
+components/skills/review-resolve/review-resolve
+components/skills/task/task
+components/skills/git-commit/git-commit
+components/skills/git-pr/git-pr
+components/skills/triage-issues/triage-issues
+components/skills/work/work
+components/skills/coding-nextjs/coding-nextjs
+components/skills/coding-react/coding-react
+components/skills/concept-maker/concept-maker
+components/skills/work-multi/work-multi
+components/skills/analyze-hazard-scan/analyze-hazard-scan
+components/skills/triage-issues-for-hazard/triage-issues-for-hazard
+components/skills/mtg/mtg
+components/skills/task-manager/task-manager
+components/skills/git-pr-merge/git-pr-merge

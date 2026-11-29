@@ -88,45 +88,20 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 
 ## Installation
 
-> Symlink-only principle: files placed under `~/.claude/` and `~/.codex/` should be symlinks pointing to this repository. This repository is the single source of truth.
-
-### Quick Install
+Choose either or both independent installers:
 
 ```bash
-./install.sh
+./install.sh         # Install project-local Claude Code or Codex CLI assets
+./install_global.sh  # Install selected global components (currently status lines)
 ```
 
-Run the installer from the root of the repository where you want to use an agent. It rejects a subdirectory or a non-Git directory, then displays a Claude Code / Codex CLI / Agy menu.
+Run `install.sh` from the root of the target Git repository and select Claude Code or Codex CLI. It symlinks commands, hooks, project workflow scripts, skills, and templates from `components/` into that repository's `.claude/` or `.codex/` directory, registers project-local hooks when `jq` is available, and adds generated paths to `.gitignore`. It does not modify home-directory configuration.
 
-For Claude Code or Codex CLI, commands, hooks, scripts, skills, and templates are symlinked into that repository's `.claude/` or `.codex/` directory. Hook settings are written to `.claude/settings.local.json` or `.codex/hooks.json` when `jq` is available; a Claude reinstall removes toolkit hooks that earlier versions registered in the shared `.claude/settings.json`. The installer also appends these generated directories and the hook settings file to the repository's `.gitignore`, skipping exact duplicates and paths that are already ignored. The selected agent's status line is the sole global configuration: Claude uses `~/.claude/statusline.sh`, and Codex uses `~/.codex/config.toml`.
+The installer writes `components/CLAUDE.md` as a managed block into the target `CLAUDE.md` (Claude) or `AGENTS.md` (Codex). Existing content and symlinks are preserved, and reinstalling replaces the block. Workflow references to `commands/*.md` resolve through the selected agent's project-local `.claude/commands/` or `.codex/commands/` directory.
 
-Claude Code and Codex CLI installs also write `global/CLAUDE.md` into the repository's `CLAUDE.md` (Claude Code) or `AGENTS.md` (Codex CLI) inside `<!-- BEGIN/END core-toolkit-for-claude (install.sh) -->` markers. A missing file is created, an existing file keeps its content and gets the block appended, and a reinstall replaces only the marked block. Symlinked files stay symlinks. These files are meant to be committed, so they are not added to `.gitignore`.
+After updating the toolkit, run `install.sh` again in each target repository to replace symlinks to the previous layout. Restart the agent to discover installed commands and skills. Global links and hook registrations from older installations are not automatically removed; inspect those user settings separately before removing obsolete entries.
 
-Toolkit workflow references to `commands/*.md` resolve through the selected agent’s project-local `.claude/commands/` or `.codex/commands/` directory, including delegated workflows. Restart the agent after installation so it discovers the installed commands and skills.
-
-For Agy, the installer creates the global `~/.local/bin/agy-rate-status` symlink and configures the command in `~/.gemini/antigravity-cli/settings.json`. It creates nothing in the repository and does not update `.gitignore`.
-
-Before installing, the script removes global symlinks and hook/status-line registrations that point to this toolkit. It preserves credentials, history, and unrelated user configuration.
-
-### Status Lines
-
-For Claude Code:
-
-```bash
-./scripts/setup_statusline_for_claude.sh
-```
-
-This links `scripts/statusline.sh` to `~/.claude/statusline.sh` and adds a `statusLine` entry to `~/.claude/settings.json` when `jq` is available.
-
-For Codex, `./install.sh` automatically runs the idempotent `scripts/setup_statusline_for_codex.sh`. It configures context usage, used tokens, five-hour limit, and weekly limit in `~/.codex/config.toml`. To update only this setting, run:
-
-```bash
-./scripts/setup_statusline_for_codex.sh
-```
-
-Codex omits status items whose current values are unavailable. Restart the relevant CLI after changing its status line configuration.
-
-For Agy, the installed `agy-rate-status` command reads `~/.cache/agy/rate_limit.json` when available and prints a placeholder when the cache is unavailable.
+Run `install_global.sh` from any directory to select Claude Code, Codex CLI, or Agy. It currently configures the selected agent's status line in the user environment; it does not install project-local assets. Re-run it to update an old status-line link after moving the toolkit. Codex omits unavailable status items; restart the relevant CLI after changing its configuration.
 
 ## Usage
 
@@ -193,10 +168,13 @@ bash tests/scripts/test-link-worktree-untracked.sh
 bash tests/scripts/test-rename-thread.sh
 bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-work-run-events.sh
-python3 -m pytest tests/scripts/
+uv run --locked pytest tests/scripts/
 python3 scripts/analyze_work_runs.py logs/work-runs
 shellcheck -x $(find . -not -path "./node_modules/*" -not -path "./site/node_modules/*" -not -path "./.git/*" -iname "*.sh")
 ```
+
+For Python tests, install `uv` and run `uv sync --locked` once to create the ignored `.venv/`. Run the tests with `uv run --locked pytest tests/scripts/`, or activate `.venv` to use `pytest` directly.
+
 
 ## Design Principles
 
@@ -215,7 +193,7 @@ shellcheck -x $(find . -not -path "./node_modules/*" -not -path "./site/node_mod
 - `/task-manager` runs delegated `/task` workers strictly one at a time in user-provided order — each `#k` branches from the post-squash `origin/main` that already contains `#(k-1)`, in the shared working tree with no per-issue worktree — so divergence conflicts cannot arise and delivery stays sequential. It is not a speed optimization (a batch costs no more than the same issues run as sequential `/work`) and does not duplicate `/work` investigation or `/task` implementation contracts.
 - `/git-pr-merge` never uses a local `main` workspace for delivery or conflict repair; every Draft and Ready PR is refreshed and validated on its actual head branch before explicit squash merge.
 - `/init-docs` defaults to standalone mode; documentation-only mode is used only when explicitly instructed and never creates a branch, commit, push, or PR.
-- `~/.claude/` and `~/.codex/` are symlink-only; this repository remains the source of truth.
+- Project-local toolkit assets are symlinks to this repository; global components are installed separately.
 - Workspace cleanup uses stash; destructive git operations require explicit human control.
 - `docs/L0_concept/` is 100% user-controlled; the only AI write path is `/concept-maker`'s per-candidate wording review and explicit approval, besides `/init-docs`'s first-time creation.
 
@@ -225,18 +203,20 @@ shellcheck -x $(find . -not -path "./node_modules/*" -not -path "./site/node_mod
 .github/workflows/deploy.yml      GitHub Actions for VitePress -> GitHub Pages
 .github/workflows/shellcheck.yml  GitHub Actions running ShellCheck against all *.sh
 .github/workflows/test.yml        GitHub Actions running the approval hooks test suite
-commands/                     Markdown command specifications (includes /git-commit, /git-pr)
-hooks/                        Claude Code / Codex hook scripts and shared helpers
-skills/                       Codex skill wrappers around commands/*.md
-templates/                    Issue, PR, and README templates
+components/                   installable toolkit assets
+  CLAUDE.md                   common instructions written into a target repo
+  commands/                   workflow specifications (source of truth)
+  skills/                     Codex wrappers for the command specifications
+  hooks/                      agent hooks and shared helpers
+  scripts/                    project workflow shell scripts
+components_global/            global assets (currently status lines)
+  templates/                  issue, PR, and README templates
+scripts/                      development and analysis scripts
 docs/                         /init-docs generated L0-L3 design docs
 site/                         VitePress documentation site
-scripts/                      status line and token usage utilities
-tests/                        verification scripts for hooks, workflows, and installer contracts
-install.sh                    symlink installer for commands/hooks/skills/templates
-scripts/setup_statusline_for_claude.sh  Claude Code status line installer
-scripts/setup_statusline_for_codex.sh   Codex TUI status line installer
-global/CLAUDE.md              generic agent instructions written into a target repo's CLAUDE.md/AGENTS.md by install.sh
+tests/                        verification scripts
+install.sh                    project-local asset installer
+install_global.sh             global component installer
 CLAUDE.md                     this repository's own project-local AI operating guidance
 AGENTS.md                     symlink to CLAUDE.md (project-local) for Codex CLI
 ```

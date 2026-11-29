@@ -225,7 +225,7 @@ mkdir -p "<上記で得た絶対パス>"
 - あり → Phase 1 Step 3 に戻って実装・コミットする（push 前のため commit 操作は自由）
 - なし → `/docs-sync` を自動実行し、完了後にユーザー確認なしで即座に `/git-pr` を自動実行する
 
-`/docs-sync` が HARD STOP した場合はそこで処理が止まり、ユーザーへ報告される（`/git-pr` は実行しない）。
+`/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP の復旧は `/docs-sync` が所有する。
 `/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。
 Phase 3 へ進む。
 

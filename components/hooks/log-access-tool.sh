@@ -43,7 +43,7 @@ _get_log_file() {
   local script="${BASH_SOURCE[0]}"
   [ -L "$script" ] && script="$(readlink "$script")"
   local repo_dir
-  repo_dir="$(cd "$(dirname "$script")/.." && pwd)"
+  repo_dir="$(cd "$(dirname "$script")/../.." && pwd)"
   local log_dir="${repo_dir}/logs/access"
   mkdir -p "$log_dir"
   echo "${log_dir}/$(date '+%Y-%m').log"

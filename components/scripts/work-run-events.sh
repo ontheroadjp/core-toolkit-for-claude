@@ -20,9 +20,9 @@ fail() {
 
 SCRIPT_PATH="${BASH_SOURCE[0]}"
 [ -L "$SCRIPT_PATH" ] && SCRIPT_PATH="$(readlink "$SCRIPT_PATH")"
-REPO_DIR="$(cd "$(dirname "$SCRIPT_PATH")/.." && pwd)" || fail "cannot resolve repository"
-# shellcheck source=hooks/lib/session-id.sh
-. "${REPO_DIR}/hooks/lib/session-id.sh" || fail "cannot load session id helper"
+REPO_DIR="$(cd "$(dirname "$SCRIPT_PATH")/../.." && pwd)" || fail "cannot resolve repository"
+# shellcheck source=components/hooks/lib/session-id.sh
+. "${REPO_DIR}/components/hooks/lib/session-id.sh" || fail "cannot load session id helper"
 
 SESSION_ID="$(session_id_resolve "")" || fail "cannot resolve agent session"
 SESSION_TMP_ROOT="${CLAUDE_CODE_KIT_TMP_ROOT:-/tmp/claude-code-kit}"

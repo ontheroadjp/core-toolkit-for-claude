@@ -39,13 +39,13 @@ esac
 
 _SCRIPT="$HOOK_INVOKED_PATH"
 [ -L "$_SCRIPT" ] && _SCRIPT="$(readlink "$_SCRIPT")"
-REPO_DIR="$(cd "$(dirname "$_SCRIPT")/.." && pwd)"
+REPO_DIR="$(cd "$(dirname "$_SCRIPT")/../.." && pwd)"
 LOG_FILE="${REPO_DIR}/logs/auto-approve/$(date '+%Y-%m').log"
 
-# shellcheck source=hooks/lib/approval-safety.sh
-. "${REPO_DIR}/hooks/lib/approval-safety.sh"
-# shellcheck source=hooks/lib/session-id.sh
-. "${REPO_DIR}/hooks/lib/session-id.sh"
+# shellcheck source=components/hooks/lib/approval-safety.sh
+. "${REPO_DIR}/components/hooks/lib/approval-safety.sh"
+# shellcheck source=components/hooks/lib/session-id.sh
+. "${REPO_DIR}/components/hooks/lib/session-id.sh"
 
 STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state}/claude-code-kit}"
 SESSION_ID="$(session_id_resolve "$payload")"

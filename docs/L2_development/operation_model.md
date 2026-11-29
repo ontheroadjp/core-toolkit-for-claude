@@ -129,8 +129,8 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 | コマンド | 用途 | 根拠 |
 |---|---|---|
 | `./install.sh` | agent 選択、repository-local symlink/hook settings、選択 agent の global status line 登録 | `install.sh` |
-| `./scripts/setup_statusline_for_claude.sh` | Claude statusline symlink と settings 登録 | `scripts/setup_statusline_for_claude.sh:6-57` |
-| `./scripts/setup_statusline_for_codex.sh` | Codex TUI status line の冪等設定 | `scripts/setup_statusline_for_codex.sh:6-93` |
+| `./components_global/scripts/setup_statusline_for_claude.sh` | Claude statusline symlink と settings 登録 | `components_global/scripts/setup_statusline_for_claude.sh:6-57` |
+| `./components_global/scripts/setup_statusline_for_codex.sh` | Codex TUI status line の冪等設定 | `components_global/scripts/setup_statusline_for_codex.sh:6-93` |
 | `cd site && npm ci` | CI と同じ lockfile-based install | `.github/workflows/deploy.yml:31-33` |
 | `cd site && npm run docs:dev` | VitePress dev server | `site/package.json:4-8` |
 | `cd site && npm run docs:build` | VitePress build。CI でも実行 | `site/package.json:4-8`, `.github/workflows/deploy.yml:35-37` |
@@ -155,7 +155,7 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 | `bash tests/scripts/test-rename-thread.sh` | Claude transcript title update contract | `tests/scripts/test-rename-thread.sh` |
 | `bash tests/scripts/test-worktree-status.sh` | linked path filtering contract | `tests/scripts/test-worktree-status.sh` |
 | `bash tests/scripts/test-work-run-events.sh` | work-run writerの並列追記・privacy・fail-open contract | `tests/scripts/test-work-run-events.sh` |
-| `python3 -m pytest tests/scripts/` | log analysis scripts の parse / aggregate / CLI contract | `tests/scripts/` |
+| `uv run --locked pytest tests/scripts/` | log analysis scripts の parse / aggregate / CLI contract | `tests/scripts/` |
 
 ## CI/CD
 

@@ -15,7 +15,7 @@ _SCRIPT="${BASH_SOURCE[0]}"
 [ -L "$_SCRIPT" ] && _SCRIPT="$(readlink "$_SCRIPT")"
 SCRIPT_DIR="$(cd "$(dirname "$_SCRIPT")" && pwd)"
 
-# shellcheck source=hooks/lib/session-id.sh
+# shellcheck source=components/hooks/lib/session-id.sh
 . "${SCRIPT_DIR}/session-id.sh"
 
 case "${1:-}" in

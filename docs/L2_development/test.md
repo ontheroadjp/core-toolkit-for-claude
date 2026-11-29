@@ -103,10 +103,11 @@ bash tests/scripts/test-work-run-events.sh
 
 ## Log analysis script tests
 
-`tests/scripts/` はaccess/auto-approve/token-usage/work-run analyzerのパース・集計ロジックをprivacy-safeな合成log fixtureで検証するpytestテストである。work-run testsはsuccess、gate stop、partial failure、interruption、invalid JSON、timing/concurrency metricsを固定する。
+`pyproject.toml` と `uv.lock` は開発用 pytest の依存関係を固定し、`uv sync --locked` は ignore 対象の `.venv/` を作成する。`tests/scripts/` はaccess/auto-approve/token-usage/work-run analyzerのパース・集計ロジックをprivacy-safeな合成log fixtureで検証するpytestテストである。work-run testsはsuccess、gate stop、partial failure、interruption、invalid JSON、timing/concurrency metricsを固定する。
 
 ```bash
-python3 -m pytest tests/scripts/
+uv sync --locked
+uv run --locked pytest tests/scripts/
 ```
 
 根拠: `tests/scripts/test_analyze_access.py`, `tests/scripts/test_analyze_auto_approve.py`, `tests/scripts/test_analyze_token_usage.py`, `tests/scripts/test_analyze_work_runs.py`, `tests/scripts/conftest.py`
