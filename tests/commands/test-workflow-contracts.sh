@@ -90,6 +90,31 @@ assert_contains "$WORK" '`commands/task-manager.md` へ委譲する' 'work deleg
 assert_contains "$WORK" '委譲先が完了または停止して制御を返した後' 'work owns final cleanup after delegation'
 assert_contains "$TASK" '通常の単一 issue と、`/task-manager` が起動する delegated worker は同じ実装契約' 'ordinary and delegated tasks share one contract'
 
+assert_contains "$DOCS_SYNC" '方針がない repository にはこのルールを強制しない' 'docs-sync respects repository-specific documentation policy'
+assert_contains "$INIT_DOCS" '方針がない repository にこの役割分担を強制しない' 'init-docs respects repository-specific documentation policy'
+assert_contains "$TASK" 'その方針と正本を変更対象の調査・プランに含める' 'task investigates repository documentation policy'
+
+if python3 - "$REPO_DIR" <<'PYTEST'
+import subprocess
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+tracked = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root)
+nested = [name for name in tracked.decode().split("\0") if name and Path(name).name == "README.md" and name != "README.md" and (root / name).exists()]
+if nested:
+    raise SystemExit("nested README.md exists: " + ", ".join(nested))
+guides = root / "docs/L2_development/scripts/guides"
+for name in ("python_scripts.md", "project_scripts.md", "global_scripts.md"):
+    if not (guides / name).is_file():
+        raise SystemExit("missing script guide: " + name)
+PYTEST
+then
+  printf 'PASS: only root README exists and script guides are present\n'
+else
+  printf 'FAIL: nested README or missing script guide\n'
+  failures=$((failures + 1))
+fi
+
 if ((failures > 0)); then
   printf '\n%d workflow contract test(s) failed.\n' "$failures"
   exit 1

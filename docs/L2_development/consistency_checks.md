@@ -93,4 +93,4 @@ CI 定義は `.github/workflows/` に3件存在する。shell tests 17本のう�
 
 ## Done Criteria
 
-配布先、profile に列挙された paths、docs の具体的な source paths、CI 定義と README の必須見出しを再確認した。`scripts/README.md` の旧パスは既知の不一致として分離する。根拠: `docs/.ai/repo.profile.json`, `install.sh`, `install_global.sh`, `.github/workflows/`, `docs/L3_implementation/scripts/README.md`。
+配布先、profile に列挙された paths、docs の具体的な source paths、CI 定義と README の必須見出しを再確認した。ルート以外のディレクトリ README は置かず、一覧と利用手順は `docs/` に集約する。根拠: `docs/.ai/repo.profile.json`, `install.sh`, `install_global.sh`, `.github/workflows/`, `docs/L2_development/scripts/guides/python_scripts.md`。

@@ -12,7 +12,7 @@
 
 この構成は command directory を全面移行するための暫定互換層ではなく、Claude Code と Codex の公開機構を分けながら workflow definition を一元化する実装である。
 
-根拠: `components/commands/README.md:1-61`, `components/skills/README.md:1-65`, `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-29`
+根拠: `docs/L2_development/module_guides/commands.md`, `docs/L2_development/module_guides/skills.md`, `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-29`
 
 ## Command Specifications
 

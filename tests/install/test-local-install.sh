@@ -38,8 +38,15 @@ ln -s "$TOOLKIT_ROOT/hooks/lib/session-id.sh" "$PROJECT_ROOT/.codex/hooks/lib/se
 ln -s "$TOOLKIT_ROOT/scripts/worktree-status.sh" "$PROJECT_ROOT/.codex/scripts/worktree-status.sh"
 ln -s "$TOOLKIT_ROOT/skills/work" "$PROJECT_ROOT/.codex/skills/work"
 ln -s "$TOOLKIT_ROOT/templates/pr.md" "$PROJECT_ROOT/.codex/templates/pr.md"
+ln -s "$TOOLKIT_ROOT/commands/README.md" "$PROJECT_ROOT/.codex/commands/README.md"
+ln -s "$TOOLKIT_ROOT/components/templates/README.md" "$PROJECT_ROOT/.codex/templates/README.md"
+printf 'user guide\n' > "$TMP_DIR/custom-guide.md"
+ln -s "$TMP_DIR/custom-guide.md" "$PROJECT_ROOT/.codex/skills/README.md"
 printf '2\n' | (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
 printf '2\n' | (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+test ! -L "$PROJECT_ROOT/.codex/commands/README.md"
+test ! -L "$PROJECT_ROOT/.codex/templates/README.md"
+test "$(readlink "$PROJECT_ROOT/.codex/skills/README.md")" = "$TMP_DIR/custom-guide.md"
 for item in commands/work.md hooks/lib/session-id.sh scripts/worktree-status.sh skills/work templates/pr.md; do
   test "$(readlink "$PROJECT_ROOT/.codex/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$PROJECT_ROOT/.codex/$item"
@@ -73,11 +80,17 @@ ln -s "$TOOLKIT_ROOT/hooks/auto-approve-readonly.sh" "$CLAUDE_PROJECT/.claude/ho
 ln -s "$TOOLKIT_ROOT/scripts/worktree-status.sh" "$CLAUDE_PROJECT/.claude/scripts/worktree-status.sh"
 ln -s "$TOOLKIT_ROOT/skills/work" "$CLAUDE_PROJECT/.claude/skills/work"
 ln -s "$TOOLKIT_ROOT/templates/pr.md" "$CLAUDE_PROJECT/.claude/templates/pr.md"
+ln -s "$TOOLKIT_ROOT/components/commands/README.md" "$CLAUDE_PROJECT/.claude/commands/README.md"
+ln -s "$TOOLKIT_ROOT/skills/README.md" "$CLAUDE_PROJECT/.claude/skills/README.md"
+ln -s "$TOOLKIT_ROOT/templates/README.md" "$CLAUDE_PROJECT/.claude/templates/README.md"
 # shellcheck disable=SC2016 # The literal $CLAUDE_PROJECT_DIR is what earlier installs wrote.
 jq -n '{permissions: {allow: ["Bash(ls)"]}, hooks: {Stop: [
   {matcher: "", hooks: [{type: "command", command: "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/cleanup-session.sh\""}]},
   {matcher: "", hooks: [{type: "command", command: "bash ./my-hook.sh"}]}]}}' >"$CLAUDE_PROJECT/.claude/settings.json"
 printf '1\n' | (cd "$CLAUDE_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+test ! -L "$CLAUDE_PROJECT/.claude/commands/README.md"
+test ! -L "$CLAUDE_PROJECT/.claude/skills/README.md"
+test ! -L "$CLAUDE_PROJECT/.claude/templates/README.md"
 for item in commands/work.md hooks/auto-approve-readonly.sh scripts/worktree-status.sh skills/work templates/pr.md; do
   test "$(readlink "$CLAUDE_PROJECT/.claude/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$CLAUDE_PROJECT/.claude/$item"

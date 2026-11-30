@@ -4,7 +4,7 @@
 
 `~/.claude/token-usage.log`（`components/hooks/log-token-usage.sh` が Stop hook で追記）を集計し、複数の表示モード（list / sum / model / cost / project / time / anomaly）で可視化する CLI。
 
-根拠: `components/scripts/show-token-usage.sh:1-27`, `docs/L3_implementation/scripts/README.md:5`
+根拠: `components/scripts/show-token-usage.sh:1-27`, `docs/L2_development/scripts/guides/python_scripts.md`
 
 ## 動作の概要
 

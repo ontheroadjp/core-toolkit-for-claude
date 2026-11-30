@@ -97,6 +97,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
 - Step 2（プラン策定）に必要な情報が不足している場合のみ、差分を調査・補完する
 - 未確認事項が残る場合はユーザーに報告し、確定するまで Step 2 に進まない
 - delegated worker mode では project-wide handoff を引き継ぎ、issue-specific な不足だけを補完する。再読理由と supplemental evidence を plan に記録する
+- 対象 repository が詳細 docs の配置やディレクトリ内 README の扱いを定めている場合は、その方針と正本を変更対象の調査・プランに含める。
 - 変更対象ファイルが確定したら、各ファイルに対応する L3 per-file doc を確認し、存在する場合は必ず Read する:
     - 対応パス: `docs/L3_implementation/<変更対象ファイルのパス>.md`（例: `commands/task.md` → `docs/L3_implementation/commands/task.md`）
     - L3 per-file doc はファイルの現状スナップショットと設計意図を記録したもの

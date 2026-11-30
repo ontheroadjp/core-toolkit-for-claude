@@ -1,6 +1,6 @@
 # scripts/
 
-このディレクトリには、ツールキットのログを分析する Python スクリプトを置く。対象リポジトリに配布する shell スクリプトは `components/scripts/`、ユーザー環境全体に導入する status line の資産は `components_global/scripts/` に置く。
+このディレクトリには、このリポジトリで使用する Python スクリプトを置く。現在はログ分析スクリプトがある。対象リポジトリに配布する shell スクリプトは `components/scripts/`、ユーザー環境全体に導入する status line の資産は `components_global/scripts/` に置く。
 
 ## ファイル一覧
 
@@ -34,9 +34,7 @@ JSONL を記録する `work-run-events.sh` は `components/scripts/` にある�
 
 ## 配布用スクリプト
 
-`components/scripts/` には worktree の補助、会話スレッド名の更新、トークン使用量表示、work-run 記録の shell スクリプトがある。`install.sh` はこれらを選択した agent の project-local `.claude/scripts/` または `.codex/scripts/` にリンクする。
-
-status line は別の `install_global.sh` で導入する。詳細と再インストール手順はリポジトリルートの `README.md` を参照する。
+project-local の shell スクリプトは [Project-local スクリプトの利用ガイド](project_scripts.md)、global の status line は [Global スクリプトの利用ガイド](global_scripts.md) を参照する。
 
 ## テスト
 

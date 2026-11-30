@@ -36,14 +36,14 @@ hook scripts 間で共有する Bash helper 関数ライブラリ。
 
 ```bash
 # hook script 内で source する
-. "${REPO_DIR}/hooks/lib/session-id.sh"
+. "${REPO_DIR}/components/hooks/lib/session-id.sh"
 
 SESSION_ID="$(session_id_resolve "$payload")"
 ```
 
 ### commands/*.md での扱い
 
-`commands/task.md` / `patch.md` / `review-resolve.md` / `docs-sync.md` / `git-pr.md` / `triage-issues-for-hazard.md` の Bash スニペットは、この repo の外（ユーザーの任意のプロジェクトディレクトリ）で実行されるため、このファイルを `source` しない。以前は同じ解決式（`CLAUDE_CODE_KIT_SESSION_ID` → `CLAUDE_CODE_SESSION_ID` → `CODEX_THREAD_ID` のハッシュ）を各ファイルへインライン展開していたが、この式自体が brace expansion（`${VAR}`）と代入への command substitution（`$(...)`）を含むため、worktree 隔離セッション（`/work-multi`）では Claude Code harness の worktree 隔離ガードに拒否されていた（issue #316）。現在は `session-paths.sh` 経由で `session_id_resolve` を再利用し、各ファイルは `bash .claude/hooks/lib/session-paths.sh <session-approved|session-tmp-dir>` という単一のプレーンな呼び出しのみを埋め込む。
+`components/commands/task.md` / `patch.md` / `review-resolve.md` / `docs-sync.md` / `git-pr.md` / `triage-issues-for-hazard.md` の Bash スニペットは、この repo の外（ユーザーの任意のプロジェクトディレクトリ）で実行されるため、このファイルを `source` しない。以前は同じ解決式（`CLAUDE_CODE_KIT_SESSION_ID` → `CLAUDE_CODE_SESSION_ID` → `CODEX_THREAD_ID` のハッシュ）を各ファイルへインライン展開していたが、この式自体が brace expansion（`${VAR}`）と代入への command substitution（`$(...)`）を含むため、worktree 隔離セッション（`/work-multi`）では Claude Code harness の worktree 隔離ガードに拒否されていた（issue #316）。現在は `session-paths.sh` 経由で `session_id_resolve` を再利用し、各ファイルは `bash .claude/hooks/lib/session-paths.sh <session-approved|session-tmp-dir>` という単一のプレーンな呼び出しのみを埋め込む。
 
 ## session-paths.sh
 
@@ -51,7 +51,7 @@ SESSION_ID="$(session_id_resolve "$payload")"
 
 ### モード
 
-- `session-approved`: `hooks/cleanup-session.sh`/`hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で session-approved ファイルの絶対パスを返す
+- `session-approved`: `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で session-approved ファイルの絶対パスを返す
 - `session-tmp-dir`: `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下のセッション temp ディレクトリの絶対パスを返す
 
 いずれの引数でもない場合は使い方を stderr に出力して exit 1 する。
@@ -98,7 +98,7 @@ brace expansion も代入への command substitution も含まないため、wor
 
 ```bash
 # hook script 内で source する
-. "${REPO_DIR}/hooks/lib/approval-safety.sh"
+. "${REPO_DIR}/components/hooks/lib/approval-safety.sh"
 
 # コマンドが破壊的か判定する
 reason=$(approval_safety_destructive_reason "$command")

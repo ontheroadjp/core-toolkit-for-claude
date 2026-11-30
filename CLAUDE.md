@@ -11,6 +11,10 @@ site は `site/` 配下で npm を使う。npm を利用する際は最初に `n
 - 変更後は `docs/` の更新が必要になることが多い（/docs-sync を呼ぶ）
 - シンボリックリンクはリンク先の実体を変更するだけで反映される
 
+## ドキュメントの配置
+
+このリポジトリではドキュメントを `docs/` に集約し、`README.md` はリポジトリルートにのみ置く。スクリプトの一覧・利用手順は `docs/L2_development/scripts/guides/`、実装仕様は `docs/L3_implementation/` に置く。`scripts/` はこのリポジトリで使用する Python スクリプトの配置先であり、用途をログ分析に限定しない。
+
 ## Local Tooling Environment
 
 Observed by /init-docs on 2026-11-30:

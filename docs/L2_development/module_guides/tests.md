@@ -24,8 +24,8 @@ tests/
 
 ## test-approval-hooks.sh
 
-`hooks/auto-approve-readonly.sh`、`hooks/guard-destructive-cmd.sh`、
-`hooks/cleanup-session.sh` の動作を shell レベルで検証する。
+`components/hooks/auto-approve-readonly.sh`、`components/hooks/guard-destructive-cmd.sh`、
+`components/hooks/cleanup-session.sh` の動作を shell レベルで検証する。
 
 ### テストケースの分類
 
@@ -66,7 +66,7 @@ bash tests/commands/test-git-pr-merge.sh
 
 ## test-link-worktree-untracked.sh
 
-`scripts/link-worktree-untracked.sh` の symlink 挙動を一時 git リポジトリで functional に検証する（issue #296）。
+`components/scripts/link-worktree-untracked.sh` の symlink 挙動を一時 git リポジトリで functional に検証する（issue #296）。
 
 ```bash
 bash tests/scripts/test-link-worktree-untracked.sh
@@ -82,6 +82,6 @@ bash tests/install/test-install.sh
 
 ### 前提条件
 
-- `hooks/auto-approve-readonly.sh`、`hooks/guard-destructive-cmd.sh`、`hooks/cleanup-session.sh` が存在すること
+- `components/hooks/auto-approve-readonly.sh`、`components/hooks/guard-destructive-cmd.sh`、`components/hooks/cleanup-session.sh` が存在すること
 - `jq` がインストールされていること
 - git リポジトリ内で実行すること

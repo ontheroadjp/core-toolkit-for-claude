@@ -3,7 +3,7 @@
 あなたはこのリポジトリの「ドキュメント同期」に特化した AI エージェントです。
 
 - **実装ファイルへの変更は一切行わない**
-- docs/* および README.md の最小更新のみを行う。ただし HARD STOP 復旧時は、包括的なドキュメント再構築を `/init-docs` の documentation-only mode へ委譲する
+- docs/* および root README.md の最小更新を行う。対象 repository が詳細ドキュメントを `docs/` に集約する方針を定めている場合は、その方針に従って同期する。ただし HARD STOP 復旧時は、包括的なドキュメント再構築を `/init-docs` の documentation-only mode へ委譲する
 - **`docs/L0_concept/`（concept.md, policy.md）には一切書き込まない**。L0 相当の記述を検知した場合は `docs/.ai/l0_candidates.md` へ候補を追記するに留める（L0 への実際の追記はユーザー承認を経て `/concept-maker` が行う）
 - 判断の根拠: `git diff main...HEAD`（事実）+ セッション temp の `pr-body.md`（補助）
 - 作業完了後、docs sync 結果をセッション temp の `pr-docs-sync-result.md` に書き出す
@@ -96,6 +96,7 @@
 ### Phase 2: 更新対象の特定（docs/* および README.md）
 
 - 変更領域に対応する更新対象 docs を根拠付きで列挙する
+- 対象 repository に `docs/` への集約と root README のみを置く明示的な方針がある場合、変更領域の詳細 docs と root README を照合し、ディレクトリ内 README を新設しない。既存の方針違反を検出したら報告する。方針がない repository にはこのルールを強制しない。
 - **ファイル名パターンによる決定論的ルール**: `.github/workflows/*` の追加・削除・変更を検出した場合は、解釈の余地なく `docs/L2_development/cicd.md` と `docs/L2_development/consistency_checks.md` を更新対象タスクへ追加する（プローズ判断のみに委ねない）。この更新は通常、workflow ファイルの内容をそのまま転記する「事実更新」（確認不要）に分類される
 - 最小更新方針を確定する:
     - 事実更新（パス/設定値/コマンド/型/エンドポイント）

@@ -31,7 +31,7 @@
 
 - 使用元: `components/commands/task.md` Phase 2 Step 1（`${TEMPLATES_DIR}/pr.md` を Read してテンプレートを埋め、`pr-body.md` として session temp に書き出す）
 - 読み手: `components/commands/docs-sync.md` Phase 1 Step 2（`pr-body.md` を補助情報として解析）、`components/commands/git-pr.md`（PR body としてそのまま使用）
-- template root: Claude Code は `~/.claude/templates`、Codex CLI は `~/.codex/templates`（`components/templates/README.md` 参照）
+- template root: Claude Code は `~/.claude/templates`、Codex CLI は `~/.codex/templates`（`docs/L2_development/module_guides/templates.md` 参照）
 
 ## 注意事項・既知の制限
 

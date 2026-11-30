@@ -17,7 +17,7 @@ template の実体はこのディレクトリに保持する。コマンド仕�
 |---|---|---|
 | `issue.md` | GitHub issue のドラフトテンプレート | `/task`（Step 2）、`/new-issue`（Step 4）、`/patch`（エスカレーション時） |
 | `pr.md` | GitHub PR 本文のテンプレート | `/task`（Phase 2）、`/git-pr` |
-| `readme.md` | 新規リポジトリの README scaffold | `/init-docs`（Phase 6） |
+| `readme.md` | 新規リポジトリの README scaffold | `/init-docs`（Phase 5） |
 
 ## 各テンプレートの構成
 

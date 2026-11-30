@@ -27,6 +27,8 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 根拠: `components/commands/task.md:43-57`, `components/commands/task.md:132-159`, `components/commands/task.md:232-245`
 
+調査・プランには、対象 repository が定めた docs 配置とディレクトリ内 README の扱いを含める。 根拠: `components/commands/task.md:100`。
+
 ## 重要な設計判断
 
 - ordinary/delegated task の実装契約を一つにし、task-manager が function/test/doc plan を再定義する二重構造をなくす。

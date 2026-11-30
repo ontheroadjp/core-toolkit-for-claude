@@ -4,7 +4,7 @@
 
 Claude Code の statusLine コマンドとして登録されるスクリプト。stdin から渡される JSON からコンテキスト使用率と 5時間/7日レートリミットを抽出し、色付きの1行サマリを標準出力へ返す。
 
-根拠: `components_global/scripts/statusline.sh:1-2`, `docs/L3_implementation/scripts/README.md:9`
+根拠: `components_global/scripts/statusline.sh:1-2`, `docs/L2_development/scripts/guides/python_scripts.md`
 
 ## 動作の概要
 

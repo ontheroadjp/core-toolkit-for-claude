@@ -69,6 +69,8 @@ Phase 4: 最終報告（L0 候補ありの案内を含む）
 - e6845d7 feat(#273): introduce L0 promotion queue and /concept-maker; make L0 write-once by /init-docs
 - 5722f08 feat(#271): add deterministic docs-sync CI rule, wire approval hook tests into CI, dedupe work.md investigation text
 
+対象 repository が `docs/` への集約と root README のみを明示している場合は、変更領域の docs と root README を照合し、方針違反の既存ディレクトリ README を報告する。方針のない repository には強制しない。 根拠: `components/commands/docs-sync.md:99`。
+
 ## 重要な設計判断
 
 ### git diff を事実とし pr-body.md を補助とする理由

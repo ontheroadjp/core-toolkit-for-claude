@@ -29,9 +29,9 @@ assert_contains "$TRIAGE" 'gh issue list --label hazard-candidate' 'triage selec
 assert_contains "$TRIAGE" '--remove-label "hazard-candidate" --add-label "triage-approved"' 'triage clears the work gate on approval'
 assert_contains "$WORK" '`hazard-candidate` が完全一致' 'work gates generic candidate issues'
 
-if rg -q --fixed-strings -- "$LEGACY_LABEL" components/commands components/skills README.md CLAUDE.md .gitignore components/hooks/lib/README.md \
-  || rg -q --fixed-strings -- "$LEGACY_SCAN" components/commands components/skills README.md CLAUDE.md .gitignore components/hooks/lib/README.md \
-  || rg -q --fixed-strings -- "$LEGACY_TRIAGE" components/commands components/skills README.md CLAUDE.md .gitignore components/hooks/lib/README.md; then
+if rg -q --fixed-strings -- "$LEGACY_LABEL" components/commands components/skills README.md CLAUDE.md .gitignore docs/L2_development/module_guides/hook_helpers.md \
+  || rg -q --fixed-strings -- "$LEGACY_SCAN" components/commands components/skills README.md CLAUDE.md .gitignore docs/L2_development/module_guides/hook_helpers.md \
+  || rg -q --fixed-strings -- "$LEGACY_TRIAGE" components/commands components/skills README.md CLAUDE.md .gitignore docs/L2_development/module_guides/hook_helpers.md; then
   printf 'FAIL: legacy hazard names remain in active workflow files\n'
   exit 1
 fi

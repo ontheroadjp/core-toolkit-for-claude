@@ -14,7 +14,7 @@
 bash tests/hooks/test-approval-hooks.sh
 ```
 
-根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `tests/README.md`, `.github/workflows/test.yml:1-18`
+根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `docs/L2_development/module_guides/tests.md`, `.github/workflows/test.yml:1-18`
 
 `tests/hooks/test-session-paths.sh` は session-approved / session temp path の既定値、環境変数 override、symlink 経由の helper 解決、不正引数の拒否を検証する。
 

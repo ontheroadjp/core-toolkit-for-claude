@@ -18,10 +18,10 @@ core-toolkit-for-claude/
 ├── components/hooks/            # Claude Code / Codex hook scripts
 ├── logs/                        # access / auto-approval / token usage の月次ログ
 ├── components/scripts/          # 配布する shell scripts
-├── scripts/                     # 開発・分析用 scripts
+├── scripts/                     # repository で使用する Python scripts
 ├── site/                        # VitePress documentation site
 ├── components/skills/           # Codex skill wrappers
-├── tests/                       # hook などの検証 scripts（README.md あり）
+├── tests/                       # hook などの検証 scripts
 └── components/templates/        # issue / PR / README templates
 ```
 
@@ -33,31 +33,31 @@ core-toolkit-for-claude/
 
 Claude Code / Codex CLI が読む Markdown command 仕様を置く。`work.md` が通常実装入口で、`git-pr.md` のready PR作成で `/work` と `/task` は完結する。review後の単一PR deliveryは `git-pr-merge.md` がapproved head・isolated worktree・current-head validation・squash mergeを管理する。`task-manager.md` は `/work` が検証した2〜3 issueを入力順に完全直列で1件ずつ実装し、per-issueのReady PR承認後に同delivery workflowへ入力順で委譲する。
 
-根拠: `components/commands/work.md:1-187`, `components/commands/git-pr.md:62-65`, `components/commands/git-pr-merge.md:1-149`, `components/commands/task-manager.md:1-177`, `components/commands/README.md`
+根拠: `components/commands/work.md:1-187`, `components/commands/git-pr.md:62-65`, `components/commands/git-pr-merge.md:1-149`, `components/commands/task-manager.md:1-177`, `docs/L2_development/module_guides/commands.md`
 
 ### `components/skills/`
 
 Codex 用 skill wrapper を置く。各 `SKILL.md` は対応する command markdown を Source of Truth として読むことを指示する。
 
-根拠: `components/skills/init-docs/SKILL.md:1-14`, `components/skills/work/SKILL.md`, `components/skills/README.md`
+根拠: `components/skills/init-docs/SKILL.md:1-14`, `components/skills/work/SKILL.md`, `docs/L2_development/module_guides/skills.md`
 
 ### `components/hooks/`
 
 Claude Code / Codex hook scripts と共有 helper を置く。現在存在する hook は `auto-approve-readonly.sh`, `cleanup-session.sh`, `guard-destructive-cmd.sh`, `log-access-prompt.sh`, `log-access-stop.sh`, `log-access-tool.sh`, `log-token-usage.sh`, `notify-slack.sh`, `tmux-agent-status.sh` の 9 本である。`components/hooks/lib/approval-safety.sh` は PreToolUse Bash safety checks を共有する helper である。
 
-根拠: `components/hooks/` 実体一覧, `components/hooks/lib/approval-safety.sh`, `install.sh:127-151`, `components/hooks/README.md`
+根拠: `components/hooks/` 実体一覧, `components/hooks/lib/approval-safety.sh`, `install.sh:127-151`, `docs/L2_development/module_guides/hooks.md`
 
 ### `tests/`
 
 shell 検証 scripts と Python の pytest suite を置く。command testsにはagenda/coding/workflow/worktree契約に加え、`test-task-manager.sh`のbatch orchestration契約と`test-git-pr-merge.sh`のreviewed PR delivery契約がある。installer、hook safety、worktree linker、analysis scriptsのtestsも配置する。
 
-根拠: `tests/README.md:1-88`, `tests/commands/test-task-manager.sh:1-132`, `tests/commands/test-git-pr-merge.sh:1-81`, `tests/hooks/test-approval-hooks.sh`, `tests/install/test-install.sh`, `tests/scripts/`
+根拠: `docs/L2_development/module_guides/tests.md`, `tests/commands/test-task-manager.sh:1-132`, `tests/commands/test-git-pr-merge.sh:1-81`, `tests/hooks/test-approval-hooks.sh`, `tests/install/test-install.sh`, `tests/scripts/`
 
 ### `components/templates/`
 
 issue、PR、README scaffold の template 実体を置く。`install.sh` は選択した agent の対象 repository 内 `.claude/templates/` または `.codex/templates/` へ symlink し、commands は実行 agent に応じた local path を参照する。
 
-根拠: `components/templates/issue.md:1-25`, `components/templates/pr.md:1-32`, `components/commands/task.md:11-18`, `components/commands/new-issue.md:11-18`, `install.sh:127-151`, `components/templates/README.md`
+根拠: `components/templates/issue.md:1-25`, `components/templates/pr.md:1-32`, `components/commands/task.md:11-18`, `components/commands/new-issue.md:11-18`, `install.sh:127-151`, `docs/L2_development/module_guides/templates.md`
 
 ### `docs/`
 
@@ -72,6 +72,8 @@ VitePress の公開サイトを置く。`site/package.json` に npm scripts と�
 根拠: `site/package.json:1-14`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:24-42`
 
 ### `scripts/` と status line setup
+
+`scripts/` はこのリポジトリで使用する Python スクリプトの配置先であり、用途をログ分析に限定しない。現在の一覧・実行方法は `docs/L2_development/scripts/guides/python_scripts.md` を参照する。
 
 `components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、`~/.claude/settings.json` に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は `~/.codex/config.toml` の `[tui].status_line` を4項目へ冪等更新する。`components_global/scripts/setup_statusline_for_agy.sh` は Agy が利用する rate-limit renderer で、installer は `~/.local/bin/agy-rate-status` へ symlink する。これら status line 以外の assets は対象 repository に local install される。
 

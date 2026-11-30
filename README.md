@@ -197,6 +197,10 @@ For Python tests, install `uv` and run `uv sync --locked` once to create the ign
 - Workspace cleanup uses stash; destructive git operations require explicit human control.
 - `docs/L0_concept/` is 100% user-controlled; the only AI write path is `/concept-maker`'s per-candidate wording review and explicit approval, besides `/init-docs`'s first-time creation.
 
+## Documentation
+
+The project documentation is maintained under `docs/`. Script usage guides cover [repository Python scripts](docs/L2_development/scripts/guides/python_scripts.md), [project-local scripts](docs/L2_development/scripts/guides/project_scripts.md), and [global scripts](docs/L2_development/scripts/guides/global_scripts.md). [Module guides](docs/L2_development/module_guides/) describe commands, hooks, skills, templates, and tests. Individual implementation specifications remain under `docs/L3_implementation/`.
+
 ## Repository Structure
 
 ```text
@@ -211,7 +215,7 @@ components/                   installable toolkit assets
   scripts/                    project workflow shell scripts
 components_global/            global assets (currently status lines)
   templates/                  issue, PR, and README templates
-scripts/                      development and analysis scripts
+scripts/                      Python scripts used by this repository
 docs/                         /init-docs generated L0-L3 design docs
 site/                         VitePress documentation site
 tests/                        verification scripts

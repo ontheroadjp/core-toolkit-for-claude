@@ -22,6 +22,8 @@ README scaffold の基準は `${TEMPLATES_DIR}/readme.md` である。`TEMPLATES
 
 根拠: `components/commands/init-docs.md:3-5`, `components/commands/init-docs.md:275-292`
 
+対象 repository が `docs/` への集約と root README のみを明示している場合は、その方針に従い、既存の方針違反を報告する。方針のない repository には強制しない。 根拠: `components/commands/init-docs.md:152`。
+
 ## 重要な設計判断
 
 template 実体を repository に保持し、agent 固有 installed path の symlink から参照することで、同じ scaffold を Claude/Codex の双方で利用する。

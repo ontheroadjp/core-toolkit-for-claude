@@ -28,6 +28,28 @@ install_project_scripts() {
   done
 }
 
+is_obsolete_readme_link() {
+  local link=$1 kind=$2 target
+  [ -L "$link" ] || return 1
+  target=$(readlink "$link")
+  case "$target" in
+    "$TOOLKIT_ROOT/$kind/README.md"|"$TOOLKIT_ROOT/components/$kind/README.md") return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+remove_claude_obsolete_readmes() {
+  if is_obsolete_readme_link .claude/commands/README.md commands; then rm -f .claude/commands/README.md; fi
+  if is_obsolete_readme_link .claude/skills/README.md skills; then rm -f .claude/skills/README.md; fi
+  if is_obsolete_readme_link .claude/templates/README.md templates; then rm -f .claude/templates/README.md; fi
+}
+
+remove_codex_obsolete_readmes() {
+  if is_obsolete_readme_link .codex/commands/README.md commands; then rm -f .codex/commands/README.md; fi
+  if is_obsolete_readme_link .codex/skills/README.md skills; then rm -f .codex/skills/README.md; fi
+  if is_obsolete_readme_link .codex/templates/README.md templates; then rm -f .codex/templates/README.md; fi
+}
+
 remove_hook_registrations() {
   local settings_file=$1 prefix=$2 current tmp
   [ -f "$settings_file" ] || return 0
@@ -126,6 +148,7 @@ ensure_agent_instructions() {
 
 install_claude() {
   local target="$PROJECT_ROOT/.claude"
+  remove_claude_obsolete_readmes
   link_directory "$TOOLKIT_ROOT/components/commands" "$target/commands" '*.md'
   link_directory "$TOOLKIT_ROOT/components/hooks" "$target/hooks" '*.sh'
   link_directory "$TOOLKIT_ROOT/components/hooks/lib" "$target/hooks/lib" '*.sh'
@@ -139,6 +162,7 @@ install_claude() {
 
 install_codex() {
   local target="$PROJECT_ROOT/.codex"
+  remove_codex_obsolete_readmes
   link_directory "$TOOLKIT_ROOT/components/commands" "$target/commands" '*.md'
   link_directory "$TOOLKIT_ROOT/components/hooks" "$target/hooks" '*.sh'
   link_directory "$TOOLKIT_ROOT/components/hooks/lib" "$target/hooks/lib" '*.sh'

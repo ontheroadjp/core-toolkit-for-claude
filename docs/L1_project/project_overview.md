@@ -29,7 +29,7 @@
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layerを合成する汎用実装規約 | `components/commands/coding-general.md:1-52`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
 | Codex skills | `components/skills/*/SKILL.md` | 28個の wrapper が対応する command markdown を Source of Truth として実行する | `components/skills/*/SKILL.md` 実体一覧 |
 | hooks | `components/hooks/*.sh` | 自動承認、破壊的操作 guard、ログ、セッション cleanup | `components/hooks/auto-approve-readonly.sh`, `components/hooks/guard-destructive-cmd.sh`, `components/hooks/cleanup-session.sh` |
-| tests | `tests/hooks/*.sh`, `tests/commands/*.sh`, `tests/install/*.sh`, `tests/scripts/*` | hook safety、declarative workflow、installer symlink、work-run writerをshellで、ログ解析をpytestで検証 | `tests/README.md`, `tests/scripts/test-work-run-events.sh`, `tests/scripts/test_analyze_work_runs.py` |
+| tests | `tests/hooks/*.sh`, `tests/commands/*.sh`, `tests/install/*.sh`, `tests/scripts/*` | hook safety、declarative workflow、installer symlink、work-run writerをshellで、ログ解析をpytestで検証 | `docs/L2_development/module_guides/tests.md`, `tests/scripts/test-work-run-events.sh`, `tests/scripts/test_analyze_work_runs.py` |
 | site | `site/` | VitePress による公開ドキュメントサイト | `site/package.json:1-14`, `site/.vitepress/config.mts:1-183` |
 
 ## 技術スタック
@@ -68,7 +68,7 @@
 
 Codex では各 workflow を skill wrapper で公開するが、workflow definition は対応する `components/commands/*.md` に一元化している。wrapper は現行 workflow を再解釈せず読み込む adapter であり、user-controlled workflow の開始権限を agent の自発的選択へ移すものではない。
 
-根拠: `components/commands/README.md`, `components/skills/README.md`, `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-29`
+根拠: `docs/L2_development/module_guides/commands.md`, `docs/L2_development/module_guides/skills.md`, `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-29`
 
 ## 依存関係
 
