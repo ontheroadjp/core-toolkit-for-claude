@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-`logs/token-usage/*.log`（`hooks/log-token-usage.sh` が記録するトークン使用量ログ）をパースし、集計結果を JSON として標準出力へ出力する。HTML生成・分析文の作成は行わない（`commands/analyze-token-usage.md` が担う）。
+`logs/token-usage/*.log`（`components/hooks/log-token-usage.sh` が記録するトークン使用量ログ）をパースし、集計結果を JSON として標準出力へ出力する。HTML生成・分析文の作成は行わない（`components/commands/analyze-token-usage.md` が担う）。
 
 根拠: `scripts/analyze_token_usage.py:1-9`
 
@@ -18,13 +18,13 @@
 
 ## 主要な判定ロジック・フロー
 
-`hooks/log-token-usage.sh` は Stop イベントのたびに **transcript 全体を再集計**して1行追記するため、同一セッションについて複数行が存在し、後の行ほど値が大きい（累積）。単純に全行を合算すると同一セッションのコストを何倍にも水増ししてしまうため、`dedupe_last_per_session()` で `session_id` をキーに最後の行だけを残してから集計する。
+`components/hooks/log-token-usage.sh` は Stop イベントのたびに **transcript 全体を再集計**して1行追記するため、同一セッションについて複数行が存在し、後の行ほど値が大きい（累積）。単純に全行を合算すると同一セッションのコストを何倍にも水増ししてしまうため、`dedupe_last_per_session()` で `session_id` をキーに最後の行だけを残してから集計する。
 
 `raw_line_count`（生の行数）と `session_count`（重複排除後）を両方 JSON に含め、呼び出し元がどちらを見ているか誤認しないようにしている。
 
-`low_cache_sessions`（`turns > 2` かつ `cache_ratio < 50%`）と `high_density_sessions`（`total / turns > 20000`）の閾値は、既存の `scripts/show-token-usage.sh --anomaly` の閾値をそのまま踏襲した。`avg_cache_ratio` / `low_cache_sessions_ratio` / `high_density_sessions_ratio` は、`/analyze-token-usage` の KPI ダッシュボードが冒頭で示す単一の効率指標として issue #216 で追加した（それまでは絶対件数・絶対リストしかなく、レポート冒頭に置ける比率指標が無かった）。
+`low_cache_sessions`（`turns > 2` かつ `cache_ratio < 50%`）と `high_density_sessions`（`total / turns > 20000`）の閾値は、既存の `components/scripts/show-token-usage.sh --anomaly` の閾値をそのまま踏襲した。`avg_cache_ratio` / `low_cache_sessions_ratio` / `high_density_sessions_ratio` は、`/analyze-token-usage` の KPI ダッシュボードが冒頭で示す単一の効率指標として issue #216 で追加した（それまでは絶対件数・絶対リストしかなく、レポート冒頭に置ける比率指標が無かった）。
 
-`duration_ms`（`hooks/log-token-usage.sh` 自体の実行時間）はコスト・トークンと違い**累積値ではない** — 各行はその回の Stop hook 呼び出し単体の実行時間を表す。そのため `duration_ms_stats()` は他の指標のように `dedupe_last_per_session()` 後の `sessions`（セッションあたり1行に潰したもの）ではなく、dedupe 前の生 `records`（全行）を対象にプールする。仮に dedupe 後の値を使うと、同一セッション内の2回目以降のターンの `duration_ms` がすべて捨てられてしまう（issue #252）。
+`duration_ms`（`components/hooks/log-token-usage.sh` 自体の実行時間）はコスト・トークンと違い**累積値ではない** — 各行はその回の Stop hook 呼び出し単体の実行時間を表す。そのため `duration_ms_stats()` は他の指標のように `dedupe_last_per_session()` 後の `sessions`（セッションあたり1行に潰したもの）ではなく、dedupe 前の生 `records`（全行）を対象にプールする。仮に dedupe 後の値を使うと、同一セッション内の2回目以降のターンの `duration_ms` がすべて捨てられてしまう（issue #252）。
 
 根拠: `scripts/analyze_token_usage.py:102-107`, `scripts/analyze_token_usage.py:26-30`, `scripts/analyze_token_usage.py:204-232`
 
@@ -34,11 +34,11 @@
 
 ## 統合ポイント
 
-- 入力: `logs/token-usage/<YYYY-MM>.log`（`hooks/log-token-usage.sh` が生成）
+- 入力: `logs/token-usage/<YYYY-MM>.log`（`components/hooks/log-token-usage.sh` が生成）
 - 共通処理: `scripts/lib/analyze_common.py`（`percentile()` を含む）
-- 呼び出し元: `commands/analyze-token-usage.md`
+- 呼び出し元: `components/commands/analyze-token-usage.md`
 - テスト: `tests/scripts/test_analyze_token_usage.py`
-- 関連する既存ツール: `scripts/show-token-usage.sh`（重複排除を行わない別実装。参照パスも `~/.claude/token-usage.log` と異なる）
+- 関連する既存ツール: `components/scripts/show-token-usage.sh`（重複排除を行わない別実装。参照パスも `~/.claude/token-usage.log` と異なる）
 
 ## 注意事項・既知の制限
 

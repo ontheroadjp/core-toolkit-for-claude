@@ -32,7 +32,7 @@
 ## 統合ポイント
 
 - 対象: `scripts/analyze_token_usage.py`, `scripts/lib/analyze_common.py`
-- 実行: `python3 -m pytest tests/scripts/test_analyze_token_usage.py`
+- 実行: `uv run --locked pytest tests/scripts/test_analyze_token_usage.py`
 - `tests/scripts/conftest.py` が `scripts/` を `sys.path` に追加している
 
 ## 注意事項・既知の制限

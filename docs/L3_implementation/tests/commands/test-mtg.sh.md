@@ -18,7 +18,7 @@ Markdown workflow は直接実行可能なプログラムではないため、�
 
 ## 統合ポイント
 
-- 対象: `commands/work.md`、`commands/mtg.md`、`skills/mtg/SKILL.md`
+- 対象: `components/commands/work.md`、`components/commands/mtg.md`、`components/skills/mtg/SKILL.md`
 - 実行: `bash tests/commands/test-mtg.sh`
 
 ## 注意事項・既知の制限

@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-`scripts/link-worktree-untracked.sh` の lazy linking と venv 実体構築を functional に検証する shell test。`prepare` が symlink を作らないこと、指定した untracked/ignored path だけを link すること、manifest の冪等性と安全な拒否、`venv` サブコマンドの安全策と `uv`/`python3 -m venv` の両方の構築経路を確認する。
+`components/scripts/link-worktree-untracked.sh` の lazy linking と venv 実体構築を functional に検証する shell test。`prepare` が symlink を作らないこと、指定した untracked/ignored path だけを link すること、manifest の冪等性と安全な拒否、`venv` サブコマンドの安全策と `uv`/`python3 -m venv` の両方の構築経路を確認する。
 
 根拠: `tests/scripts/test-link-worktree-untracked.sh:1-35`
 
@@ -38,14 +38,14 @@ venv 関連の assertion は、実行環境に `uv`・`python3` が無くても�
 
 ## 統合ポイント
 
-- 対象: `scripts/link-worktree-untracked.sh`
+- 対象: `components/scripts/link-worktree-untracked.sh`
 - 実行: `bash tests/scripts/test-link-worktree-untracked.sh`
 - 外部ツール（venv assertion のみ、任意）: `uv`、`python3`
 
 ## 注意事項・既知の制限
 
-- `node_modules` のような「セッション中に書き換わる」性質そのものはこのテストでは検証していない（symlink が正しい場所に作られることのみを検証する）。並行書き込みによる衝突リスクは `commands/work-multi.md`・`CLAUDE.md` の既知の限界として文書化するに留めている。
-- manifest テストで使う `hooks/lib/session-paths.sh` スタブは `session-tmp-dir` モードのみを模擬する最小実装（固定ディレクトリを1行 echo するだけ）であり、`hooks/lib/session-paths.sh` 本体の `session-approved` モードや `session_id_resolve` のロジック自体は検証しない（それらは別のテスト・実機検証で担保する）。
+- `node_modules` のような「セッション中に書き換わる」性質そのものはこのテストでは検証していない（symlink が正しい場所に作られることのみを検証する）。並行書き込みによる衝突リスクは `components/commands/work-multi.md`・`CLAUDE.md` の既知の限界として文書化するに留めている。
+- manifest テストで使う `components/hooks/lib/session-paths.sh` スタブは `session-tmp-dir` モードのみを模擬する最小実装（固定ディレクトリを1行 echo するだけ）であり、`components/hooks/lib/session-paths.sh` 本体の `session-approved` モードや `session_id_resolve` のロジック自体は検証しない（それらは別のテスト・実機検証で担保する）。
 - `venv` の実ビルド検証（`uv` 経路・`python3 -m venv` フォールバック経路）は、テスト実行環境に該当ツールが無い場合 SKIP されるため、CI や開発機の構成によっては拒否系の assertion のみが実行される。
 
 ## 変更履歴（git log より自動生成）

@@ -3,18 +3,18 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-GUARD_HOOK="${REPO_DIR}/hooks/guard-destructive-cmd.sh"
-CLEANUP_HOOK="${REPO_DIR}/hooks/cleanup-session.sh"
+GUARD_HOOK="${REPO_DIR}/components/hooks/guard-destructive-cmd.sh"
+CLEANUP_HOOK="${REPO_DIR}/components/hooks/cleanup-session.sh"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 TEST_REPO_DIR="${TMP_DIR}/repo"
-mkdir -p "${TEST_REPO_DIR}/hooks/lib"
-cp "${REPO_DIR}/hooks/auto-approve-readonly.sh" "${TEST_REPO_DIR}/hooks/auto-approve-readonly.sh"
-cp "${REPO_DIR}/hooks/lib/approval-safety.sh" "${TEST_REPO_DIR}/hooks/lib/approval-safety.sh"
-cp "${REPO_DIR}/hooks/lib/session-id.sh" "${TEST_REPO_DIR}/hooks/lib/session-id.sh"
-AUTO_HOOK="${TEST_REPO_DIR}/hooks/auto-approve-readonly.sh"
+mkdir -p "${TEST_REPO_DIR}/components/hooks/lib"
+cp "${REPO_DIR}/components/hooks/auto-approve-readonly.sh" "${TEST_REPO_DIR}/components/hooks/auto-approve-readonly.sh"
+cp "${REPO_DIR}/components/hooks/lib/approval-safety.sh" "${TEST_REPO_DIR}/components/hooks/lib/approval-safety.sh"
+cp "${REPO_DIR}/components/hooks/lib/session-id.sh" "${TEST_REPO_DIR}/components/hooks/lib/session-id.sh"
+AUTO_HOOK="${TEST_REPO_DIR}/components/hooks/auto-approve-readonly.sh"
 LOG_FILE="${TEST_REPO_DIR}/logs/auto-approve/$(date '+%Y-%m').log"
 SESSION_FILE="${TMP_DIR}/session-approved"
 SESSION_ID="test-session-fixed"

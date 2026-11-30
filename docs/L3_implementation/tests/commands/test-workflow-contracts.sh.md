@@ -12,11 +12,13 @@ docs-sync/init-docs/task/git-pr の既存境界に加え、unified `/work` entry
 
 ## 統合ポイント
 
-- targets: `commands/work.md`, `commands/task.md`, `commands/docs-sync.md`, `commands/init-docs.md`, `commands/patch.md`, `commands/git-pr.md`
+- targets: `components/commands/work.md`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/init-docs.md`, `components/commands/patch.md`, `components/commands/git-pr.md`
 
 ## 注意事項
 
 固定文字列による責務境界testであり、GitHub操作は実行しない。
+
+root README のみを維持する repository 方針と関連する docs ガイドの存在を検証する。 根拠: `tests/commands/test-workflow-contracts.sh:93-117`。
 
 ## 変更履歴（git log より自動生成）
 

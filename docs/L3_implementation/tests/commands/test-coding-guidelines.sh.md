@@ -6,7 +6,7 @@ coding guidelineの合成関係、routing、代表anti-pattern、汎用性を静
 
 ## 動作の概要
 
-固定文字列assertionでReact/Next.jsの依存順、Hook/key/client boundary/self-fetch/version確認、task/patch routingを検証する。全`commands/coding-*.md`にlocal absolute pathやrepository名が混入していないことも確認する。
+固定文字列assertionでReact/Next.jsの依存順、Hook/key/client boundary/self-fetch/version確認、task/patch routingを検証する。全`components/commands/coding-*.md`にlocal absolute pathやrepository名が混入していないことも確認する。
 
 根拠: `tests/commands/test-coding-guidelines.sh:1-52`
 

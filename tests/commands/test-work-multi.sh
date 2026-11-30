@@ -4,12 +4,12 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-WORK="$REPO_DIR/commands/work.md"
-WORK_MULTI="$REPO_DIR/commands/work-multi.md"
-WORK_SKILL="$REPO_DIR/skills/work/SKILL.md"
-WORK_MULTI_SKILL="$REPO_DIR/skills/work-multi/SKILL.md"
-LINK_SCRIPT="$REPO_DIR/scripts/link-worktree-untracked.sh"
-STATUS_SCRIPT="$REPO_DIR/scripts/worktree-status.sh"
+WORK="$REPO_DIR/components/commands/work.md"
+WORK_MULTI="$REPO_DIR/components/commands/work-multi.md"
+WORK_SKILL="$REPO_DIR/components/skills/work/SKILL.md"
+WORK_MULTI_SKILL="$REPO_DIR/components/skills/work-multi/SKILL.md"
+LINK_SCRIPT="$REPO_DIR/components/scripts/link-worktree-untracked.sh"
+STATUS_SCRIPT="$REPO_DIR/components/scripts/worktree-status.sh"
 
 failures=0
 

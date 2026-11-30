@@ -38,7 +38,7 @@
 
 ## approval-hooks job
 
-`approval-hooks` job（`test.yml`）は `ubuntu-latest` で `timeout-minutes: 10` の制限付きで実行される。手順は checkout の後 `bash tests/hooks/test-approval-hooks.sh` を実行するのみである。このテストは `hooks/auto-approve-readonly.sh`・`hooks/guard-destructive-cmd.sh`・`hooks/cleanup-session.sh` の安全性契約を検証する（詳細: `docs/L2_development/test.md`）。ローカル実測では約4分で完了する。
+`approval-hooks` job（`test.yml`）は `ubuntu-latest` で `timeout-minutes: 10` の制限付きで実行される。手順は checkout の後 `bash tests/hooks/test-approval-hooks.sh` を実行するのみである。このテストは `components/hooks/auto-approve-readonly.sh`・`components/hooks/guard-destructive-cmd.sh`・`components/hooks/cleanup-session.sh` の安全性契約を検証する（詳細: `docs/L2_development/test.md`）。ローカル実測では約4分で完了する。
 
 根拠: `.github/workflows/test.yml:8-18`, `tests/hooks/test-approval-hooks.sh:1-1163`
 

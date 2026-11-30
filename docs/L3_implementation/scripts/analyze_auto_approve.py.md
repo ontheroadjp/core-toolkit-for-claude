@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-`logs/auto-approve/*.log`（`hooks/auto-approve-readonly.sh` の `log_decision()` が記録する PreToolUse 判定ログ）をパースし、集計結果を JSON として標準出力へ出力する。HTML生成・分析文の作成は行わない（`commands/analyze-auto-approve.md` が担う）。
+`logs/auto-approve/*.log`（`components/hooks/auto-approve-readonly.sh` の `log_decision()` が記録する PreToolUse 判定ログ）をパースし、集計結果を JSON として標準出力へ出力する。HTML生成・分析文の作成は行わない（`components/commands/analyze-auto-approve.md` が担う）。
 
 根拠: `scripts/analyze_auto_approve.py:1-7`
 
@@ -27,7 +27,7 @@
 
 - `count_values()` は TypedDict のキーを文字列引数で動的に取り出す代わりに、呼び出し側で `(d["field"] for d in decisions)` というジェネレータを渡す設計にしている。これにより mypy strict 下で `# type: ignore` を使わずに型安全性を保っている
 - `top_detail_patterns()` は完全一致の `(tool, detail)` ペアでグルーピングする。`detail` は hook 側で truncate されず全文が記録される（issue #280）ため、長いコマンドの一部だけが一致してグルーピングされることは想定していない
-- `classify_routine_op(tool, detail)` は `ROUTINE_OP_PATTERNS` の正規表現リストを先頭一致で試し、Bash の `detail` 先頭が `hooks/auto-approve-readonly.sh` の `check_session_approved()` が認識する git/gh write系コマンド形状（`git add` / `git commit` / `git push` / ... / `gh pr merge` 等）に一致すればそのラベルを返す。一致しなければ `None`（定型処理として扱わない）。パターンの並び順・粒度は `check_session_approved()` の分岐と1:1対応させており、あるパターンを恒久的に自動承認へ追加したくなった場合、hook 側のどの正規表現分岐を編集すべきかがそのまま分かるようにしている
+- `classify_routine_op(tool, detail)` は `ROUTINE_OP_PATTERNS` の正規表現リストを先頭一致で試し、Bash の `detail` 先頭が `components/hooks/auto-approve-readonly.sh` の `check_session_approved()` が認識する git/gh write系コマンド形状（`git add` / `git commit` / `git push` / ... / `gh pr merge` 等）に一致すればそのラベルを返す。一致しなければ `None`（定型処理として扱わない）。パターンの並び順・粒度は `check_session_approved()` の分岐と1:1対応させており、あるパターンを恒久的に自動承認へ追加したくなった場合、hook 側のどの正規表現分岐を編集すべきかがそのまま分かるようにしている
 - `routine_ops_breakdown()` は `classify_routine_op` で分類できた判定のみを対象に、パターンごとの result 内訳を集計し、`user_prompt_count > 0` のパターンを `user_prompt_count` 降順で `patterns_needing_approval` として抽出する。各要素には `pattern_command_samples()` の結果を `sample_commands` として付与する（issue #278）
 - `pattern_command_samples(routine, label, n)` は該当パターンかつ `result == "user_prompt"` の `detail` を `count_values()` でユニーク集計し、`(count 降順, detail 昇順)` でソートして上位 `n` 件を返す。件数タイ時のソート順を `detail` の辞書順で固定しているのは、テストの期待値を決定論的にするため。各要素は `{"command", "count"}` を持つ
 - `monthly_trend()` は `timestamp` の先頭 `MONTH_PATTERN_LENGTH`（7文字 = `YYYY-MM`）を月キーとして `decisions` をグルーピングする
@@ -38,9 +38,9 @@
 
 ## 重要な設計判断とその理由
 
-`result_ratio_pct` の `user_prompt` 比率を摩擦指標として扱う設計は、hook 自体（`hooks/auto-approve-readonly.sh`）の許可ルールがどれだけカバレッジを持っているかを定量的に示すため。`blocked` は防御が機能した件数であり、`user_prompt` は自動判定できず人間の確認に落ちた件数という区別を JSON レベルで保持している。
+`result_ratio_pct` の `user_prompt` 比率を摩擦指標として扱う設計は、hook 自体（`components/hooks/auto-approve-readonly.sh`）の許可ルールがどれだけカバレッジを持っているかを定量的に示すため。`blocked` は防御が機能した件数であり、`user_prompt` は自動判定できず人間の確認に落ちた件数という区別を JSON レベルで保持している。
 
-`/analyze-auto-approve` の目的は「安全性を保ちながら自動承認率を100%に近づける」ことであり、その一部として「`/work` パイプラインの定型処理（git/gh write系操作）がどれだけユーザー確認に落ちているか」を明示的な KPI として求められた（issue #216）。これを実データから機械的に判定するために、`hooks/auto-approve-readonly.sh` が既に持つ `check_session_approved()` の分類ロジックをそのまま踏襲した。独自の分類基準を新しく作ると hook の実際の動作とズレるおそれがあるため、既存の唯一の正の情報源（hook 自体の allowlist）をミラーする設計にした。ただし文字列一致の複製であるため、hook 側の allowlist が変わった場合はこのファイルの `ROUTINE_OP_PATTERNS` も追従して更新する必要がある（ドリフトの可能性は `docs/L3_implementation/commands/analyze-auto-approve.md` にも明記）。
+`/analyze-auto-approve` の目的は「安全性を保ちながら自動承認率を100%に近づける」ことであり、その一部として「`/work` パイプラインの定型処理（git/gh write系操作）がどれだけユーザー確認に落ちているか」を明示的な KPI として求められた（issue #216）。これを実データから機械的に判定するために、`components/hooks/auto-approve-readonly.sh` が既に持つ `check_session_approved()` の分類ロジックをそのまま踏襲した。独自の分類基準を新しく作ると hook の実際の動作とズレるおそれがあるため、既存の唯一の正の情報源（hook 自体の allowlist）をミラーする設計にした。ただし文字列一致の複製であるため、hook 側の allowlist が変わった場合はこのファイルの `ROUTINE_OP_PATTERNS` も追従して更新する必要がある（ドリフトの可能性は `docs/L3_implementation/components/commands/analyze-auto-approve.md` にも明記）。
 
 `monthly_trend` は、`--all` 実行時に過去のチューニング施策（hook の allowlist 拡張など）が自動承認率を実際に改善させたかどうかを時系列で確認できるようにするために追加した。
 
@@ -50,21 +50,21 @@
 
 `patterns_needing_approval` はカテゴリ集計（パターン名＋件数）のみを提供しており、「具体的にどのコマンド文字列を allowlist に足すべきか」の判断にはユーザーが `logs/auto-approve/*.log` の生ログを手動でコピペして精査する必要があった。`sample_commands` はこの手動精査を減らすために追加した（issue #278）。独自の要約・推測は行わず、ログに実際に記録された `detail` 文字列をそのまま頻度付きで返す設計にしている — allowlist 追加の判断材料は AI の解釈ではなく実データそのものであるべきという方針のため。
 
-`sample_commands` は当初 `possibly_truncated`（hook 側の120文字切り詰めを長さで推測するフラグ）を持っていたが、issue #280 で `hooks/auto-approve-readonly.sh` の truncate 自体を撤廃したため削除した。truncate がなくなった以上、このフラグは新規ログ行に対して常に無意味（かつ長いコマンドを誤って truncated 扱いする偽陽性の原因）になるため、フラグを残さず完全に削除する判断をした。#280 以前に書かれた旧ログ行（120文字で実際に truncate 済み）はこのフィールドで区別できなくなる。`logs/*.log` に自動ローテーション・削除の仕組みはなく月次ファイルが無期限に蓄積されるため、旧フォーマットの truncate 済み行は今後も `--all` 集計に混在し続ける。区別できないことは既知の制限として残す（下記）。
+`sample_commands` は当初 `possibly_truncated`（hook 側の120文字切り詰めを長さで推測するフラグ）を持っていたが、issue #280 で `components/hooks/auto-approve-readonly.sh` の truncate 自体を撤廃したため削除した。truncate がなくなった以上、このフラグは新規ログ行に対して常に無意味（かつ長いコマンドを誤って truncated 扱いする偽陽性の原因）になるため、フラグを残さず完全に削除する判断をした。#280 以前に書かれた旧ログ行（120文字で実際に truncate 済み）はこのフィールドで区別できなくなる。`logs/*.log` に自動ローテーション・削除の仕組みはなく月次ファイルが無期限に蓄積されるため、旧フォーマットの truncate 済み行は今後も `--all` 集計に混在し続ける。区別できないことは既知の制限として残す（下記）。
 
 ## 統合ポイント
 
-- 入力: `logs/auto-approve/<YYYY-MM>.log`（`hooks/auto-approve-readonly.sh` が生成）
-- 分類ロジックの参照元: `hooks/auto-approve-readonly.sh` の `check_session_approved()`（`tool:git_write` / `tool:gh_issue_write` / `tool:gh_pr_write`）
+- 入力: `logs/auto-approve/<YYYY-MM>.log`（`components/hooks/auto-approve-readonly.sh` が生成）
+- 分類ロジックの参照元: `components/hooks/auto-approve-readonly.sh` の `check_session_approved()`（`tool:git_write` / `tool:gh_issue_write` / `tool:gh_pr_write`）
 - 共通処理: `scripts/lib/analyze_common.py`（`MONTH_PATTERN_LENGTH` を月グルーピングに再利用、`percentile()` を `duration_ms_stats` の p95 計算に再利用）
-- 呼び出し元: `commands/analyze-auto-approve.md`
+- 呼び出し元: `components/commands/analyze-auto-approve.md`
 - テスト: `tests/scripts/test_analyze_auto_approve.py`
 
 ## 注意事項・既知の制限
 
 - `top_blocked_patterns` / `top_user_prompt_patterns` / `top_sessions` は `TOP_N`（10件）、サンプルは `RECENT_N`（15件）に切り詰められる。`routine_ops.patterns_needing_approval` も `TOP_N`（10件）に切り詰められる
 - `routine_ops` は Bash ツールの決定のみを対象とする（`classify_routine_op` は `tool != "Bash"` を即座に除外する）
-- `ROUTINE_OP_PATTERNS` は `hooks/auto-approve-readonly.sh` の `check_session_approved()` の手動ミラーであり、自動同期はされない。hook 側の allowlist が変わった場合、このファイルも合わせて更新しないと `routine_ops` の分類が古くなる
+- `ROUTINE_OP_PATTERNS` は `components/hooks/auto-approve-readonly.sh` の `check_session_approved()` の手動ミラーであり、自動同期はされない。hook 側の allowlist が変わった場合、このファイルも合わせて更新しないと `routine_ops` の分類が古くなる
 - `duration_ms_stats.top_slow_patterns` も `TOP_N`（10件）に切り詰められる
 - `duration_ms_stats` は `"NA"` およびフィールド欠損（旧フォーマットのログ行）を区別せず一律 `excluded_count` にまとめる。bash バージョンによる計測不能とログフォーマット移行前の欠損を JSON レベルでは区別できない
 - `patterns_needing_approval` の各 `sample_commands` は `SAMPLE_COMMANDS_PER_PATTERN`（10件）に切り詰められる。あるパターンのユニークコマンドが10件を超える場合、頻度の低いコマンドは出力に含まれない

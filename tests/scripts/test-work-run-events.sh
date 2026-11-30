@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-HELPER="${REPO_DIR}/scripts/work-run-events.sh"
+HELPER="${REPO_DIR}/components/scripts/work-run-events.sh"
 TEST_ROOT="$(mktemp -d)"
 
 export CLAUDE_CODE_KIT_TMP_ROOT="${TEST_ROOT}/tmp"

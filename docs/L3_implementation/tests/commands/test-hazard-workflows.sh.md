@@ -4,6 +4,8 @@ Static contract test for generic hazard workflows. It verifies both log analyzer
 
 根拠: `tests/commands/test-hazard-workflows.sh`
 
+旧名称の再導入検査は hook helper の詳細ガイドも対象とする。 根拠: `tests/commands/test-hazard-workflows.sh:32-34`。
+
 ## 変更履歴（git log より自動生成）
 
 - c3d9528 feat(#321): remove legacy hazard workflow remnants

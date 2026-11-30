@@ -4,9 +4,9 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-WORK="$REPO_DIR/commands/work.md"
-MTG="$REPO_DIR/commands/mtg.md"
-SKILL="$REPO_DIR/skills/mtg/SKILL.md"
+WORK="$REPO_DIR/components/commands/work.md"
+MTG="$REPO_DIR/components/commands/mtg.md"
+SKILL="$REPO_DIR/components/skills/mtg/SKILL.md"
 
 failures=0
 

@@ -16,7 +16,7 @@ raw access/approval/token logは読まず、`agent_session_ids` を外部join ke
 
 ## 統合ポイント
 
-- producer: `scripts/work-run-events.sh`
+- producer: `components/scripts/work-run-events.sh`
 - input: `logs/work-runs/**/*.jsonl`
 - tests: `tests/scripts/test_analyze_work_runs.py`
 

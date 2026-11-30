@@ -3,9 +3,9 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-SCAN="$REPO_DIR/commands/analyze-hazard-scan.md"
-TRIAGE="$REPO_DIR/commands/triage-issues-for-hazard.md"
-WORK="$REPO_DIR/commands/work.md"
+SCAN="$REPO_DIR/components/commands/analyze-hazard-scan.md"
+TRIAGE="$REPO_DIR/components/commands/triage-issues-for-hazard.md"
+WORK="$REPO_DIR/components/commands/work.md"
 LEGACY_PREFIX='auto-approve'
 LEGACY_LABEL="${LEGACY_PREFIX}-candidate"
 LEGACY_SCAN="/${LEGACY_PREFIX}-hazard-scan"
@@ -29,9 +29,9 @@ assert_contains "$TRIAGE" 'gh issue list --label hazard-candidate' 'triage selec
 assert_contains "$TRIAGE" '--remove-label "hazard-candidate" --add-label "triage-approved"' 'triage clears the work gate on approval'
 assert_contains "$WORK" '`hazard-candidate` が完全一致' 'work gates generic candidate issues'
 
-if rg -q --fixed-strings -- "$LEGACY_LABEL" commands skills README.md CLAUDE.md .gitignore hooks/lib/README.md \
-  || rg -q --fixed-strings -- "$LEGACY_SCAN" commands skills README.md CLAUDE.md .gitignore hooks/lib/README.md \
-  || rg -q --fixed-strings -- "$LEGACY_TRIAGE" commands skills README.md CLAUDE.md .gitignore hooks/lib/README.md; then
+if rg -q --fixed-strings -- "$LEGACY_LABEL" components/commands components/skills README.md CLAUDE.md .gitignore docs/L2_development/module_guides/hook_helpers.md \
+  || rg -q --fixed-strings -- "$LEGACY_SCAN" components/commands components/skills README.md CLAUDE.md .gitignore docs/L2_development/module_guides/hook_helpers.md \
+  || rg -q --fixed-strings -- "$LEGACY_TRIAGE" components/commands components/skills README.md CLAUDE.md .gitignore docs/L2_development/module_guides/hook_helpers.md; then
   printf 'FAIL: legacy hazard names remain in active workflow files\n'
   exit 1
 fi

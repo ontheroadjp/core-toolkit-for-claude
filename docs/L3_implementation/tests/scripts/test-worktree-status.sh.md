@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-`scripts/worktree-status.sh` が manifest 記録済み symlink だけを除外し、実際の差分と通常 worktree の status を保持することを functional に検証する。
+`components/scripts/worktree-status.sh` が manifest 記録済み symlink だけを除外し、実際の差分と通常 worktree の status を保持することを functional に検証する。
 
 根拠: `tests/scripts/test-worktree-status.sh:1-91`
 
@@ -14,7 +14,7 @@
 
 ## 統合ポイント
 
-- 対象: `scripts/worktree-status.sh`
+- 対象: `components/scripts/worktree-status.sh`
 - 実行: `bash tests/scripts/test-worktree-status.sh`
 
 ## 注意事項・既知の制限

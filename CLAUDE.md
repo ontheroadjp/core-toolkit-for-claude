@@ -1,6 +1,38 @@
 # CLAUDE.md
 
-このファイルは AI 運用の起点となる情報をまとめる。Claude Code がこのリポジトリで作業する際はここを先に読む。
+### npm 関連の操作
+site は `site/` 配下で npm を使う。npm を利用する際は最初に `node --version` を実行して node をロードする。
+
+## このリポジトリへの変更作業
+
+このリポジトリ自体を変更する場合も `/work` を呼ぶ。ただし:
+- コマンド仕様・hooks・skills は Markdown + Bash が中心
+- `site/` は VitePress + npm で、CI は `cd site && npm run docs:build` を実行する
+- 変更後は `docs/` の更新が必要になることが多い（/docs-sync を呼ぶ）
+- シンボリックリンクはリンク先の実体を変更するだけで反映される
+
+## ドキュメントの配置
+
+このリポジトリではドキュメントを `docs/` に集約し、`README.md` はリポジトリルートにのみ置く。スクリプトの一覧・利用手順は `docs/L2_development/scripts/guides/`、実装仕様は `docs/L3_implementation/` に置く。`scripts/` はこのリポジトリで使用する Python スクリプトの配置先であり、用途をログ分析に限定しない。
+
+## Local Tooling Environment
+
+Observed by /init-docs on 2026-11-30:
+- gh: 2.102.0
+- gh auth: logged in to github.com; active account available for repository operations
+- node: v24.16.0
+- npm: 11.13.0
+- Node runtime manager hints: mise (`node 24.16.0`)
+
+Notes:
+- If `gh` operations fail with API schema or compatibility errors, check `gh --version` first. Prefer upgrading `gh` when possible; if upgrading is impossible, use an equivalent `gh api` REST call or GitHub Web UI for the affected operation.
+- Before npm operations, run `node --version` and `npm --version` to confirm Node.js and npm are available in the current shell. This also initializes Node.js in lazy-loaded runtime manager environments such as nvm or mise.
+- Do not install or upgrade `gh`, Node.js, or npm automatically without explicit user confirmation.
+
+<!-- BEGIN core-toolkit-for-claude (install.sh) -->
+# CLAUDE.md
+
+このファイルは AI 運用の起点となる情報をまとめる。AI エージェントがこのリポジトリで作業する際はここを先に読む。
 指示がない限り日本語で対応すること。
 
 ## このリポジトリについて
@@ -10,6 +42,10 @@
 - **Features**: アクティブな機能・コマンド一覧
 - **Design Principles**: 守るべき設計制約
 - **Usage**: run/test/build コマンド・開発手順
+
+## インストール済みコマンドの参照
+
+workflow や skill 内の `commands/<name>.md` は toolkit のコマンド仕様を指す。対象リポジトリの root にある `commands/` ではなく、実行 agent のインストール先から読む: Claude Code は `.claude/commands/<name>.md`、Codex CLI は `.codex/commands/<name>.md`。委譲先へも同じコマンド root を渡す。対象リポジトリ自身の `commands/` は toolkit の仕様として扱わない。
 
 ## Custom / Command の使い分け（AI向けルール）
 
@@ -21,7 +57,7 @@
   - docs 変更不要 → patch.md を Read して patch フロー（issue/PR なし、branch + commit → ユーザーが ff-merge）
   - docs 変更あり → task.md を Read して task フロー（issue 自動生成 → 実装 → /docs-sync → ready PR）
   - ready issue が2〜3件 → task-manager.md へ complete context を渡し、delegated task workers を起動
-- **work-multi.md**: `/work` と全く同じワークフローを、`EnterWorktree` で作成した専用 worktree 内で実行する明示的 opt-in 入口（issue #296）。複数セッションが同じ working tree を共有すると `git checkout` が他セッションの作業中ファイルを書き換える衝突が起こり得るため、意図的に並行セッションを走らせるとわかっている場合に使う。**「2セッション目以降だけ隔離すればよい」という判断はしない** — どのセッションが「隔離不要な primary」かを常に追跡するのは同種の人為ミスの温床になるため、並行実行するバッチが分かった時点で、最初のセッションを含む全セッションで `/work-multi` を使う。通常の単一セッション作業では引き続き `/work` を使う（overhead なし）。untracked ファイル・ディレクトリ（`.git`・`.claude` を除く）は worktree 作成後に自動で symlink されるが、これには `node_modules` 等セッション中に書き換わる依存ディレクトリも含まれるため、同じ依存ディレクトリを持つ複数 `/work-multi` セッションでパッケージマネージャの書き込み操作（`npm install` 等）を同時実行しないこと。
+- **work-multi.md**: `/work` と全く同じワークフローを、`EnterWorktree` で作成した専用 worktree 内で実行する明示的 opt-in 入口（issue #296）。複数セッションが同じ working tree を共有すると `git checkout` が他セッションの作業中ファイルを書き換える衝突が起こり得るため、意図的に並行セッションを走らせるとわかっている場合に使う。**「2セッション目以降だけ隔離すればよい」という判断はしない** — どのセッションが「隔離不要な primary」かを常に追跡するのは同種の人為ミスの温床になるため、並行実行するバッチが分かった時点で、最初のセッションを含む全セッションで `/work-multi` を使う。通常の単一セッション作業では引き続き `/work` を使う（overhead なし）。必要な untracked・ignored path だけを明示的に symlink する。リンク先は読み取り専用とし、書き込みが必要なものは worktree 内に独立して作成する。
 - **mtg.md**: `agenda` label の issue を、人間と AI が対話して進める。必要時に Facts / Assessment / Opinions / Proposals を用いて論点を具体化するが、方向性・実装範囲・close は人間だけが決定する。`/new-issue` はユーザーの明示指示でのみ実行する。
 - **new-issue.md**: 漠然としたアイデアから 1 件または複数件の整形された issue を生成する任意の pre-`/work` エントリポイント。issue 作成のみで実装は行わない。
 - **triage-issues.md**: open issue を現状 docs と照合し、stale / inconsistent / duplicated / unclear / ready に分類するスタンドアロン入口。issue 操作はユーザー承認後のみ行う。
@@ -30,13 +66,13 @@
 - **task-manager.md**: `/work` から検証済み2〜3 issueを受ける internal orchestrator。delegated `/task` workers のplan/Ready PR approvalを独立管理し、deliveryだけを入力順に `/git-pr-merge`へ委譲してstateを `/work`へ返す。
 - **task.md**: ordinary/delegated共通のissue-specific実装フロー。delegated modeは `/work` contextを再利用し、同じworkerがplanからdocs同期・Ready PRまで進む。merge・parent cleanupは行わない。
 - **patch.md**: ドキュメント変更を伴わない軽微な修正に特化。issue/PR 不要。branch + commit → ユーザーが main へマージ。スコープが広がった場合は /task へエスカレーション。
-- **docs-sync.md**: git diff を事実として docs を最小更新し、ドラフト PR を公開する。HARD STOP 時は /init-docs を要求して終了する。L0（`docs/L0_concept/`）には書き込まず、L0 相当の記述を検知した場合は候補を `docs/.ai/l0_candidates.md` に積んで /concept-maker の実行を案内するに留める。
+- **docs-sync.md**: git diff を事実として docs を最小更新する。HARD STOP 時は /init-docs の documentation-only mode を自動実行し、完了後に同期を再開する。push・Ready PR 作成は /git-pr が担う。L0（`docs/L0_concept/`）には書き込まず、L0 相当の記述を検知した場合は候補を `docs/.ai/l0_candidates.md` に積んで /concept-maker の実行を案内するに留める。
 - **init-docs.md**: repo の実態把握と設計ドキュメント再構築。重い初期化。docs-sync が説明不能になった時点でここに戻る。L0（`docs/L0_concept/`）は存在しない場合のみ新規作成し、既に存在する場合は再実行時も一切変更しない。
 - **concept-maker.md**: `docs/.ai/l0_candidates.md` に溜まった L0 昇格候補を、ユーザーとの壁打ちと明示的承認を経て L0 へ追記する唯一の経路。スタンドアロン入口で `/docs-sync` が候補ありを案内した時にユーザーが呼び出す。
 
 ## 重要な設計原則
 
-- **symlink-only 原則**: `~/.claude/`・`~/.codex/` 配下には実体ファイルを置かず、全て本リポジトリへの symlink とする。このリポジトリが single source of truth。
+- **配布資産の原則**: 本リポジトリを single source of truth とし、ツールキット資産は対象リポジトリ内に symlink する。ユーザー環境全体の components は `install_global.sh` で別途導入する。
 - **L0（`docs/L0_concept/`）は 100% ユーザー管理**: AI が L0 に直接書き込むことはない。唯一の書き込み経路は `/concept-maker` によるユーザー承認付き追記であり、`/init-docs` は L0 が存在しない場合の初回作成のみを行う（既存 L0 は再実行時も変更しない）。
 - ルーティング判定は単一質問: 「この変更で `docs/*` への追加・変更・削除が必要か？」
 - 実装 issue は task フローで扱い、agenda issue は mtg フローで人間が実装範囲を決定する（patch フローには issue 不要）
@@ -46,8 +82,8 @@
 
 ## テンプレートの場所
 
-- template の実体は本リポジトリの `templates/` に保持する
-- Claude Code は `~/.claude/templates/*.md`、Codex CLI は `~/.codex/templates/*.md` の symlink 経由で参照する
+- template の実体は toolkit の `components/templates/` に保持する
+- Claude Code は `.claude/templates/*.md`、Codex CLI は `.codex/templates/*.md` の symlink 経由で参照する
 - `templates/issue.md` → issue draft
 - `templates/pr.md` → PR body
 - `templates/readme.md` → 新規リポジトリの README.md 雛形
@@ -60,9 +96,6 @@
 **ファイルを編集・追加・削除する際は、`/review-resolve` フロー内を除き、必ず `/work` を実行すること。**
 直接編集は禁止。`/work` 経由でルーティング判定・ブランチ作成・コミットを行う。
 `/review-resolve` フロー内での実装は、PR ブランチ上で直接行い commit・push まで完結させる。
-
-### npm 関連の操作
-site は `site/` 配下で npm を使う。npm を利用する際は最初に `node --version` を実行して node をロードする。
 
 ### 一時ファイルの作成
 AI agent がテスト・検証・中間生成物などで一時ファイルを作成する必要がある場合は、原則として `/tmp/claude-code-kit/$SESSION_ID/` 配下を使用すること。
@@ -102,25 +135,4 @@ L3 per-file doc の `根拠: <file>:<line-range>` citation を使った対象読
 - `git push --force`
 - ブランチの強制削除（`git branch -D`）
 - その他、不可逆または共有状態に影響する git 操作
-
-## このリポジトリへの変更作業
-
-このリポジトリ自体を変更する場合も `/work` を呼ぶ。ただし:
-- コマンド仕様・hooks・skills は Markdown + Bash が中心
-- `site/` は VitePress + npm で、CI は `cd site && npm run docs:build` を実行する
-- 変更後は `docs/` の更新が必要になることが多い（/docs-sync を呼ぶ）
-- シンボリックリンクはリンク先の実体を変更するだけで反映される
-
-## Local Tooling Environment
-
-Observed by /init-docs on 2026-08-29:
-- gh: 2.98.0
-- gh auth: logged in to github.com; active account available for repository operations
-- node: v24.16.0
-- npm: 11.13.0
-- Node runtime manager hints: mise (`node 24.16.0`)
-
-Notes:
-- If `gh` operations fail with API schema or compatibility errors, check `gh --version` first. Prefer upgrading `gh` when possible; if upgrading is impossible, use an equivalent `gh api` REST call or GitHub Web UI for the affected operation.
-- Before npm operations, run `node --version` and `npm --version` to confirm Node.js and npm are available in the current shell. This also initializes Node.js in lazy-loaded runtime manager environments such as nvm or mise.
-- Do not install or upgrade `gh`, Node.js, or npm automatically without explicit user confirmation.
+<!-- END core-toolkit-for-claude (install.sh) -->

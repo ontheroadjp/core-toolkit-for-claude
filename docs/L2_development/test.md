@@ -2,7 +2,7 @@
 
 ## 対象
 
-このリポジトリには Bash で直接実行する shell tests が15本、pytest で実行する Python tests が `tests/scripts/` にある。`tests/hooks/test-approval-hooks.sh` と全shell scriptへのShellCheckはCI実行されるが、command contract tests・installer tests・pytestは現状ローカル検証のみである。
+このリポジトリには Bash で直接実行する shell tests が17本、pytest で実行する Python tests が `tests/scripts/` にある。`tests/hooks/test-approval-hooks.sh` と全shell scriptへのShellCheckはCI実行されるが、command contract tests・installer tests・pytestは現状ローカル検証のみである。
 
 根拠: `tests/commands/*.sh`（7本）, `tests/hooks/*.sh`（2本）, `tests/install/*.sh`（2本）, `tests/scripts/*.sh`（4本）, `tests/scripts/test_*.py`（4本）, `site/package.json:4-8`, `.github/workflows/deploy.yml:17-52`, `.github/workflows/test.yml:1-18`
 
@@ -14,7 +14,7 @@
 bash tests/hooks/test-approval-hooks.sh
 ```
 
-根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `tests/README.md`, `.github/workflows/test.yml:1-18`
+根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `docs/L2_development/module_guides/tests.md`, `.github/workflows/test.yml:1-18`
 
 `tests/hooks/test-session-paths.sh` は session-approved / session temp path の既定値、環境変数 override、symlink 経由の helper 解決、不正引数の拒否を検証する。
 
@@ -56,7 +56,7 @@ bash tests/commands/test-workflow-contracts.sh
 bash tests/commands/test-work-multi.sh
 ```
 
-`test-work-multi.sh` は `commands/work-multi.md` が `EnterWorktree` 呼び出しと `commands/work.md` への委譲のみで構成されゲート定義を重複していないこと、`skills/work-multi/SKILL.md` の scope guard、`commands/work.md` の worktree パスガードと `worktree-` prefix ベースのブランチ分類、`scripts/link-worktree-untracked.sh` の実行権限と `.git`/`.claude` 除外を確認する（issue #296、PR #304）。
+`test-work-multi.sh` は `components/commands/work-multi.md` が `EnterWorktree` 呼び出しと `components/commands/work.md` への委譲のみで構成されゲート定義を重複していないこと、`components/skills/work-multi/SKILL.md` の scope guard、`components/commands/work.md` の worktree パスガードと `worktree-` prefix ベースのブランチ分類、`components/scripts/link-worktree-untracked.sh` の実行権限と `.git`/`.claude` 除外を確認する（issue #296、PR #304）。
 
 根拠: `tests/commands/test-work-multi.sh:1-83`
 
@@ -72,7 +72,7 @@ bash tests/commands/test-hazard-workflows.sh
 
 ## Installer contract test
 
-`tests/install/test-local-install.sh` は temporary fixture repository と isolated HOME を作成する。repository root 外で installer が失敗すること、Codex assets と hook settings が project-local `.codex/` に作られること、`.gitignore` へ生成物が重複なく追記されること（Agy では変更しないこと）、Claude hook が `.claude/settings.local.json` に登録され旧 `settings.json` の toolkit hook だけが除去されること、toolkit が作った旧 global Claude assets/status line が除去されること、Codex status line が `~/.codex/config.toml` に設定されることを検証する。
+`tests/install/test-local-install.sh` は isolated HOME と fixture repository で、両 agent の project-local assets・hook・既存指示維持・旧 symlink 更新・再実行の冪等性を検証する。`tests/install/test-global-install.sh` は独立した global status line 導入、旧リンク更新、project 設定と home 設定の相互非干渉を確認する。
 
 ```bash
 bash tests/install/test-local-install.sh
@@ -88,7 +88,7 @@ bash tests/install/test-setup-statusline-for-codex.sh
 
 ## Shell script functional tests
 
-`tests/scripts/test-link-worktree-untracked.sh` は `scripts/link-worktree-untracked.sh` の symlink 挙動を、一時 git リポジトリを使った functional test で検証する（issue #296）。
+`tests/scripts/test-link-worktree-untracked.sh` は `components/scripts/link-worktree-untracked.sh` の symlink 挙動を、一時 git リポジトリを使った functional test で検証する（issue #296）。
 
 ```bash
 bash tests/scripts/test-link-worktree-untracked.sh
@@ -97,16 +97,17 @@ bash tests/scripts/test-rename-thread.sh
 bash tests/scripts/test-work-run-events.sh
 ```
 
-トップレベル untracked ファイル/ディレクトリの symlink、tracked ディレクトリ配下にネストした untracked ディレクトリの symlink、`.git`/`.claude` の除外、再実行時の冪等性、および `hooks/lib/session-paths.sh` が解決可能な場合の manifest（`worktree-untracked-symlinks.txt`）書き出しを確認する（issue #318）。`test-worktree-status.sh` は manifest 記録済み symlink のみを status から除外し、実変更を残すことを検証する。`test-rename-thread.sh` は session transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。
+トップレベル untracked ファイル/ディレクトリの symlink、tracked ディレクトリ配下にネストした untracked ディレクトリの symlink、`.git`/`.claude` の除外、再実行時の冪等性、および `components/hooks/lib/session-paths.sh` が解決可能な場合の manifest（`worktree-untracked-symlinks.txt`）書き出しを確認する（issue #318）。`test-worktree-status.sh` は manifest 記録済み symlink のみを status から除外し、実変更を残すことを検証する。`test-rename-thread.sh` は session transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。
 
 根拠: `tests/scripts/test-link-worktree-untracked.sh:1-208`, `tests/scripts/test-worktree-status.sh:1-95`, `tests/scripts/test-rename-thread.sh:1-48`
 
 ## Log analysis script tests
 
-`tests/scripts/` はaccess/auto-approve/token-usage/work-run analyzerのパース・集計ロジックをprivacy-safeな合成log fixtureで検証するpytestテストである。work-run testsはsuccess、gate stop、partial failure、interruption、invalid JSON、timing/concurrency metricsを固定する。
+`pyproject.toml` と `uv.lock` は開発用 pytest の依存関係を固定し、`uv sync --locked` は ignore 対象の `.venv/` を作成する。`tests/scripts/` はaccess/auto-approve/token-usage/work-run analyzerのパース・集計ロジックをprivacy-safeな合成log fixtureで検証するpytestテストである。work-run testsはsuccess、gate stop、partial failure、interruption、invalid JSON、timing/concurrency metricsを固定する。
 
 ```bash
-python3 -m pytest tests/scripts/
+uv sync --locked
+uv run --locked pytest tests/scripts/
 ```
 
 根拠: `tests/scripts/test_analyze_access.py`, `tests/scripts/test_analyze_auto_approve.py`, `tests/scripts/test_analyze_token_usage.py`, `tests/scripts/test_analyze_work_runs.py`, `tests/scripts/conftest.py`
@@ -129,6 +130,6 @@ CI は Node.js 24 と `site/package-lock.json` を使う。
 ## Coverage と未確認事項
 
 - coverage collection と threshold の定義は存在しない。
-- `tests/hooks/test-approval-hooks.sh` は CI に登録されている。他の14本の shell tests と pytest は CI に登録されていない。ただし全shell testsはShellCheck対象である。
-- 2026-08-21 の `/init-docs` 実行では `tests/commands/test-workflow-contracts.sh` の2 assertion が失敗した。`commands/task.md` から `/rename` 手順を削除した実装（commit `4f0953a`）に対し、同 test が `/rename` と installed helper の呼び出しを引き続き要求しているためである。確認・修正対象: `tests/commands/test-workflow-contracts.sh:43-46`, `commands/task.md`。
+- `tests/hooks/test-approval-hooks.sh` は CI に登録されている。他の16本の shell tests と pytest は CI に登録されていない。ただし全shell testsはShellCheck対象である。
+- 2026-08-21 の `/init-docs` 実行では `tests/commands/test-workflow-contracts.sh` の2 assertion が失敗した。`components/commands/task.md` から `/rename` 手順を削除した実装（commit `4f0953a`）に対し、同 test が `/rename` と installed helper の呼び出しを引き続き要求しているためである。確認・修正対象: `tests/commands/test-workflow-contracts.sh:43-46`, `components/commands/task.md`。
 - 上記を変更する場合は `site/package.json` または `.github/workflows/` の実体を更新し、この文書も再観測する。

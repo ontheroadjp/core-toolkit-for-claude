@@ -12,7 +12,7 @@ isolated session/log rootでparent start、worker attach、20並列emitを実行
 
 ## 統合ポイント
 
-- target: `scripts/work-run-events.sh`
+- target: `components/scripts/work-run-events.sh`
 - tools: Bash, jq
 
 ## 注意事項

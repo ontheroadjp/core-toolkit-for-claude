@@ -3,14 +3,14 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-DOCS_SYNC="$REPO_DIR/commands/docs-sync.md"
-INIT_DOCS="$REPO_DIR/commands/init-docs.md"
-TASK="$REPO_DIR/commands/task.md"
-TASK_MANAGER="$REPO_DIR/commands/task-manager.md"
-PATCH="$REPO_DIR/commands/patch.md"
-GIT_PR="$REPO_DIR/commands/git-pr.md"
-GIT_PR_MERGE="$REPO_DIR/commands/git-pr-merge.md"
-WORK="$REPO_DIR/commands/work.md"
+DOCS_SYNC="$REPO_DIR/components/commands/docs-sync.md"
+INIT_DOCS="$REPO_DIR/components/commands/init-docs.md"
+TASK="$REPO_DIR/components/commands/task.md"
+TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
+PATCH="$REPO_DIR/components/commands/patch.md"
+GIT_PR="$REPO_DIR/components/commands/git-pr.md"
+GIT_PR_MERGE="$REPO_DIR/components/commands/git-pr-merge.md"
+WORK="$REPO_DIR/components/commands/work.md"
 
 failures=0
 
@@ -59,6 +59,8 @@ assert_contains "$INIT_DOCS" 'このフェーズは standalone mode でのみ実
 assert_contains "$INIT_DOCS" '`/git-commit` を実行する' 'init-docs delegates final commit creation to /git-commit'
 assert_contains "$INIT_DOCS" 'fixed_message="<上記で組み立てたメッセージ>"' 'init-docs passes the fixed init-docs commit message to /git-commit'
 
+assert_contains "$TASK" '`/docs-sync` が停止または失敗として返った場合' 'task stops only when docs-sync reports failure or stop'
+assert_contains "$TASK" 'HARD STOP の復旧は `/docs-sync` が所有する' 'docs-sync owns recovery from hard stop'
 assert_contains "$TASK" '`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する' 'task remains unaware of docs-sync internal escalation'
 assert_contains "$TASK" '`/rename <作業ブランチ名>` と同じ結果になるよう更新する' 'task renames the thread after switching to a work branch'
 assert_contains "$TASK" 'bash .claude/scripts/rename-thread.sh "$branch_name" || true' 'task invokes the project-local thread-renaming helper'
@@ -87,6 +89,31 @@ assert_contains "$WORK" 'この Phase が完了するまで、project-wide inves
 assert_contains "$WORK" '`commands/task-manager.md` へ委譲する' 'work delegates accepted batches to task-manager'
 assert_contains "$WORK" '委譲先が完了または停止して制御を返した後' 'work owns final cleanup after delegation'
 assert_contains "$TASK" '通常の単一 issue と、`/task-manager` が起動する delegated worker は同じ実装契約' 'ordinary and delegated tasks share one contract'
+
+assert_contains "$DOCS_SYNC" '方針がない repository にはこのルールを強制しない' 'docs-sync respects repository-specific documentation policy'
+assert_contains "$INIT_DOCS" '方針がない repository にこの役割分担を強制しない' 'init-docs respects repository-specific documentation policy'
+assert_contains "$TASK" 'その方針と正本を変更対象の調査・プランに含める' 'task investigates repository documentation policy'
+
+if python3 - "$REPO_DIR" <<'PYTEST'
+import subprocess
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+tracked = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root)
+nested = [name for name in tracked.decode().split("\0") if name and Path(name).name == "README.md" and name != "README.md" and (root / name).exists()]
+if nested:
+    raise SystemExit("nested README.md exists: " + ", ".join(nested))
+guides = root / "docs/L2_development/scripts/guides"
+for name in ("python_scripts.md", "project_scripts.md", "global_scripts.md"):
+    if not (guides / name).is_file():
+        raise SystemExit("missing script guide: " + name)
+PYTEST
+then
+  printf 'PASS: only root README exists and script guides are present\n'
+else
+  printf 'FAIL: nested README or missing script guide\n'
+  failures=$((failures + 1))
+fi
 
 if ((failures > 0)); then
   printf '\n%d workflow contract test(s) failed.\n' "$failures"

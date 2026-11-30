@@ -9,8 +9,8 @@
   ],
   "commands": {
     "install": "./install.sh",
-    "statusline:claude:install": "./scripts/setup_statusline_for_claude.sh",
-    "statusline:codex:install": "./scripts/setup_statusline_for_codex.sh",
+    "statusline:claude:install": "./components_global/scripts/setup_statusline_for_claude.sh",
+    "statusline:codex:install": "./components_global/scripts/setup_statusline_for_codex.sh",
     "ci:install": "cd site && npm ci",
     "site:dev": "cd site && npm run docs:dev",
     "site:build": "cd site && npm run docs:build",
@@ -35,37 +35,40 @@
     "test:rename-thread": "bash tests/scripts/test-rename-thread.sh",
     "test:worktree-status": "bash tests/scripts/test-worktree-status.sh",
     "test:work-run-events": "bash tests/scripts/test-work-run-events.sh",
-    "test:analysis-scripts": "python3 -m pytest tests/scripts/"
+    "test:analysis-scripts": "uv run --locked pytest tests/scripts/",
+    "install:global": "./install_global.sh",
+    "test:install-global": "bash tests/install/test-global-install.sh",
+    "install:python-dev": "uv sync --locked"
   },
   "active_commands": [
-    "commands/work.md",
-    "commands/work-multi.md",
-    "commands/task-manager.md",
-    "commands/mtg.md",
-    "commands/analyze-access.md",
-    "commands/analyze-auto-approve.md",
-    "commands/analyze-token-usage.md",
-    "commands/analyze-hazard-scan.md",
-    "commands/triage-issues.md",
-    "commands/triage-issues-for-hazard.md",
-    "commands/new-issue.md",
-    "commands/review-resolve.md",
-    "commands/codex-review.md",
-    "commands/task.md",
-    "commands/patch.md",
-    "commands/docs-sync.md",
-    "commands/init-docs.md",
-    "commands/concept-maker.md",
-    "commands/coding-general.md",
-    "commands/coding-py.md",
-    "commands/coding-js.md",
-    "commands/coding-ts.md",
-    "commands/coding-sh.md",
-    "commands/coding-react.md",
-    "commands/coding-nextjs.md",
-    "commands/git-commit.md",
-    "commands/git-pr.md",
-    "commands/git-pr-merge.md"
+    "components/commands/work.md",
+    "components/commands/work-multi.md",
+    "components/commands/task-manager.md",
+    "components/commands/mtg.md",
+    "components/commands/analyze-access.md",
+    "components/commands/analyze-auto-approve.md",
+    "components/commands/analyze-token-usage.md",
+    "components/commands/analyze-hazard-scan.md",
+    "components/commands/triage-issues.md",
+    "components/commands/triage-issues-for-hazard.md",
+    "components/commands/new-issue.md",
+    "components/commands/review-resolve.md",
+    "components/commands/codex-review.md",
+    "components/commands/task.md",
+    "components/commands/patch.md",
+    "components/commands/docs-sync.md",
+    "components/commands/init-docs.md",
+    "components/commands/concept-maker.md",
+    "components/commands/coding-general.md",
+    "components/commands/coding-py.md",
+    "components/commands/coding-js.md",
+    "components/commands/coding-ts.md",
+    "components/commands/coding-sh.md",
+    "components/commands/coding-react.md",
+    "components/commands/coding-nextjs.md",
+    "components/commands/git-commit.md",
+    "components/commands/git-pr.md",
+    "components/commands/git-pr-merge.md"
   ],
   "templates": [
     "templates/issue.md",
@@ -73,15 +76,15 @@
     "templates/readme.md"
   ],
   "hooks": [
-    "hooks/auto-approve-readonly.sh",
-    "hooks/cleanup-session.sh",
-    "hooks/guard-destructive-cmd.sh",
-    "hooks/log-access-prompt.sh",
-    "hooks/log-access-stop.sh",
-    "hooks/log-access-tool.sh",
-    "hooks/log-token-usage.sh",
-    "hooks/notify-slack.sh",
-    "hooks/tmux-agent-status.sh"
+    "components/hooks/auto-approve-readonly.sh",
+    "components/hooks/cleanup-session.sh",
+    "components/hooks/guard-destructive-cmd.sh",
+    "components/hooks/log-access-prompt.sh",
+    "components/hooks/log-access-stop.sh",
+    "components/hooks/log-access-tool.sh",
+    "components/hooks/log-token-usage.sh",
+    "components/hooks/notify-slack.sh",
+    "components/hooks/tmux-agent-status.sh"
   ],
   "external_cli_deps": [
     "git",
@@ -136,34 +139,34 @@
     "lock_file": "site/package-lock.json"
   },
   "skills": [
-    "skills/analyze-access/SKILL.md",
-    "skills/analyze-auto-approve/SKILL.md",
-    "skills/analyze-token-usage/SKILL.md",
-    "skills/analyze-hazard-scan/SKILL.md",
-    "skills/codex-review/SKILL.md",
-    "skills/work/SKILL.md",
-    "skills/work-multi/SKILL.md",
-    "skills/task-manager/SKILL.md",
-    "skills/mtg/SKILL.md",
-    "skills/triage-issues/SKILL.md",
-    "skills/triage-issues-for-hazard/SKILL.md",
-    "skills/task/SKILL.md",
-    "skills/patch/SKILL.md",
-    "skills/docs-sync/SKILL.md",
-    "skills/init-docs/SKILL.md",
-    "skills/concept-maker/SKILL.md",
-    "skills/new-issue/SKILL.md",
-    "skills/review-resolve/SKILL.md",
-    "skills/coding-general/SKILL.md",
-    "skills/coding-py/SKILL.md",
-    "skills/coding-js/SKILL.md",
-    "skills/coding-ts/SKILL.md",
-    "skills/coding-sh/SKILL.md",
-    "skills/coding-react/SKILL.md",
-    "skills/coding-nextjs/SKILL.md",
-    "skills/git-commit/SKILL.md",
-    "skills/git-pr/SKILL.md",
-    "skills/git-pr-merge/SKILL.md"
+    "components/skills/analyze-access/SKILL.md",
+    "components/skills/analyze-auto-approve/SKILL.md",
+    "components/skills/analyze-token-usage/SKILL.md",
+    "components/skills/analyze-hazard-scan/SKILL.md",
+    "components/skills/codex-review/SKILL.md",
+    "components/skills/work/SKILL.md",
+    "components/skills/work-multi/SKILL.md",
+    "components/skills/task-manager/SKILL.md",
+    "components/skills/mtg/SKILL.md",
+    "components/skills/triage-issues/SKILL.md",
+    "components/skills/triage-issues-for-hazard/SKILL.md",
+    "components/skills/task/SKILL.md",
+    "components/skills/patch/SKILL.md",
+    "components/skills/docs-sync/SKILL.md",
+    "components/skills/init-docs/SKILL.md",
+    "components/skills/concept-maker/SKILL.md",
+    "components/skills/new-issue/SKILL.md",
+    "components/skills/review-resolve/SKILL.md",
+    "components/skills/coding-general/SKILL.md",
+    "components/skills/coding-py/SKILL.md",
+    "components/skills/coding-js/SKILL.md",
+    "components/skills/coding-ts/SKILL.md",
+    "components/skills/coding-sh/SKILL.md",
+    "components/skills/coding-react/SKILL.md",
+    "components/skills/coding-nextjs/SKILL.md",
+    "components/skills/git-commit/SKILL.md",
+    "components/skills/git-pr/SKILL.md",
+    "components/skills/git-pr-merge/SKILL.md"
   ],
   "primary_docs": {
     "investigation": "docs/L3_implementation/specification_summary.md",
@@ -172,54 +175,54 @@
   "deploy": {
     "commands": {
       "method": "symlink",
-      "source": "commands/",
-      "target": "~/.claude/commands/"
+      "source": "components/commands/",
+      "target": "<project>/.claude/commands/"
     },
     "codex_commands": {
       "method": "symlink",
-      "source": "commands/",
-      "target": "~/.codex/commands/"
+      "source": "components/commands/",
+      "target": "<project>/.codex/commands/"
     },
     "hooks": {
       "method": "symlink",
-      "source": "hooks/",
-      "target": "~/.claude/hooks/"
+      "source": "components/hooks/",
+      "target": "<project>/.claude/hooks/"
     },
     "claude_md": {
-      "method": "symlink",
-      "source": "global/CLAUDE.md",
-      "target": "~/.claude/CLAUDE.md",
+      "method": "managed block",
+      "source": "components/CLAUDE.md",
+      "target": "<project>/CLAUDE.md",
       "installer": "./install.sh"
     },
     "codex_agents_md": {
-      "method": "symlink",
-      "source": "global/CLAUDE.md",
-      "target": "~/.codex/AGENTS.md",
+      "method": "managed block",
+      "source": "components/CLAUDE.md",
+      "target": "<project>/AGENTS.md",
       "installer": "./install.sh"
     },
     "skills": {
       "method": "symlink",
-      "source": "skills/",
-      "target": "~/.codex/skills/"
+      "source": "components/skills/",
+      "target": "<project>/.codex/skills/"
     },
     "templates": {
       "method": "symlink",
-      "source": "templates/",
+      "source": "components/templates/",
       "targets": [
-        "~/.claude/templates/",
-        "~/.codex/templates/"
+        "<project>/.claude/templates/",
+        "<project>/.codex/templates/"
       ],
       "installer": "./install.sh"
     },
     "statusline": {
       "method": "manual installer",
-      "source": "scripts/statusline.sh",
+      "source": "components_global/scripts/statusline.sh",
       "target": "~/.claude/statusline.sh",
       "installer": "./scripts/setup_statusline_for_claude.sh"
     },
     "codex_statusline": {
       "method": "config.toml registration",
-      "source": "scripts/setup_statusline_for_codex.sh",
+      "source": "components_global/scripts/setup_statusline_for_codex.sh",
       "target": "~/.codex/config.toml",
       "installer": "./install.sh"
     },
@@ -230,9 +233,9 @@
     },
     "codex_hooks": {
       "method": "symlink + hooks.json registration",
-      "source": "hooks/",
-      "target": "~/.codex/hooks/",
-      "config": "~/.codex/hooks.json"
+      "source": "components/hooks/",
+      "target": "<project>/.codex/hooks/",
+      "config": "<project>/.codex/hooks.json"
     }
   }
 }
