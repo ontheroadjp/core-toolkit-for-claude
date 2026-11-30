@@ -12,7 +12,7 @@ docs-sync/init-docs/task/git-pr の既存境界に加え、unified `/work` entry
 
 ## 統合ポイント
 
-- targets: `commands/work.md`, `commands/task.md`, `commands/docs-sync.md`, `commands/init-docs.md`, `commands/patch.md`, `commands/git-pr.md`
+- targets: `components/commands/work.md`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/init-docs.md`, `components/commands/patch.md`, `components/commands/git-pr.md`
 
 ## 注意事項
 

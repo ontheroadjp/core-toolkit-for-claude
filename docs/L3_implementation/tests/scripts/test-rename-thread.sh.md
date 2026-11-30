@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-`scripts/rename-thread.sh` が Claude Code transcript に正しい `custom-title` レコードを追記し、セッション ID がない場合は変更しないことを検証する。
+`components/scripts/rename-thread.sh` が Claude Code transcript に正しい `custom-title` レコードを追記し、セッション ID がない場合は変更しないことを検証する。
 
 根拠: `tests/scripts/test-rename-thread.sh:1-38`
 
@@ -14,7 +14,7 @@
 
 ## 統合ポイント
 
-- 対象: `scripts/rename-thread.sh`
+- 対象: `components/scripts/rename-thread.sh`
 - 実行: `bash tests/scripts/test-rename-thread.sh`
 
 ## 変更履歴（git log より自動生成）

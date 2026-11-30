@@ -16,7 +16,7 @@
 - `parse_summary()` が `[phase:count, ...]` サフィックスを持たない旧フォーマットの重複行（issue #308 以前）を `by_phase == {}` として後方互換にパースすること
 - 重複なし（`重複アクセス: なし`）・トークン使用量セクション欠如・`[Hook処理時間]` セクション欠如のケース（SESSION_1・SESSION_2 は `[Hook処理時間]` を持たない旧フォーマット相当）を正しく `[]` / `None` として扱うこと
 - SESSION_3 の `[Hook処理時間]`（`45,120,NA`）が `parse_hook_durations()` によりトークンのまま `["45", "120", "NA"]` として抽出されること
-- `monkeypatch` で `lib.analyze_common.repo_root` を `tmp_path` に差し替え、`load_sessions()` → `aggregate()` を通した集計値（セッション数・総アクセス数・上位重複ファイル とその `by_phase` 内訳・`redundant_access_waste`）が期待値と一致すること。SESSION_4（`hooks/auto-approve-readonly.sh` が `work`/`task` の2 phase にまたがって重複）により、`top_duplicate_files` の `by_phase` がセッション横断で正しく合算されることを検証する
+- `monkeypatch` で `lib.analyze_common.repo_root` を `tmp_path` に差し替え、`load_sessions()` → `aggregate()` を通した集計値（セッション数・総アクセス数・上位重複ファイル とその `by_phase` 内訳・`redundant_access_waste`）が期待値と一致すること。SESSION_4（`components/hooks/auto-approve-readonly.sh` が `work`/`task` の2 phase にまたがって重複）により、`top_duplicate_files` の `by_phase` がセッション横断で正しく合算されることを検証する
 - `redundant_accesses_total` / `sessions_with_duplicates` / `sessions_with_duplicates_ratio` が、セッション単位の重複（`count - 1` の合計）から正しく算出されること
 - `top_redundant_sessions` が無駄な再読み込み回数の降順（SESSION_3, SESSION_4, SESSION_1 の順）で並び、各要素が日時・無駄な再読み込み回数・`by_phase` を含む重複ファイル一覧・`modified`（そのセッションで実際にファイルを修正したか）を保持すること
 - `duration_ms_stats` が全セッションの `hook_durations_ms` をプールし（SESSION_3 のみ持つ `45,120,NA` から `"NA"` を除外）、`sample_count=2`・`excluded_count=1`・`avg_ms=82.5`・`max_ms=120` になること。サンプルが1件もない場合（空リスト直接呼び出し）はゼロ値スタッツを返すこと
@@ -32,7 +32,7 @@
 
 `duration_ms_stats` のテストは `"NA"` を意図的に SESSION_3 のフィクスチャへ混在させ、除外ロジック（`excluded_count`）が数値集計に紛れ込まないことを固定する。SESSION_1・SESSION_2 に `[Hook処理時間]` を含めていないのは、この機能追加前に flush されたセッション（後方互換ケース）を自然にカバーするため（issue #252）。
 
-SESSION_4（issue #308）は既存の3セッションとは別に追加した、`hooks/auto-approve-readonly.sh` を `work` phase で2回・`task` phase で1回読んだケースである。SESSION_1/SESSION_3 の重複行は phase タグ（`[work:N]`）を持つ現行フォーマットに更新した一方、`by_phase` が空 dict になる旧フォーマット（サフィックスなし）の後方互換は `test_parse_summary_backward_compatible_with_pre_308_format` で `LOG_CONTENT` を介さず直接 `parse_summary()` に短いテキストを渡して独立に検証している — 全セッションフィクスチャを敢えて新フォーマットへ揃えることで、有効なログが実運用でどう見えるかをテストしつつ、後方互換は単体テストとして別軸に切り分ける設計にした。
+SESSION_4（issue #308）は既存の3セッションとは別に追加した、`components/hooks/auto-approve-readonly.sh` を `work` phase で2回・`task` phase で1回読んだケースである。SESSION_1/SESSION_3 の重複行は phase タグ（`[work:N]`）を持つ現行フォーマットに更新した一方、`by_phase` が空 dict になる旧フォーマット（サフィックスなし）の後方互換は `test_parse_summary_backward_compatible_with_pre_308_format` で `LOG_CONTENT` を介さず直接 `parse_summary()` に短いテキストを渡して独立に検証している — 全セッションフィクスチャを敢えて新フォーマットへ揃えることで、有効なログが実運用でどう見えるかをテストしつつ、後方互換は単体テストとして別軸に切り分ける設計にした。
 
 ## 統合ポイント
 

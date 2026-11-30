@@ -22,7 +22,7 @@
 
 3スクリプトすべてで「対象月の解決」「JSON出力」のロジックが同一だったため、DRY原則に従い共通モジュールへ抽出した。`resolve_target_months` は個々のログ種別に依存しない汎用実装とし、`log_type` を文字列引数として受け取ることで `access` / `auto-approve` / `token-usage` の3種別に対して同一コードを再利用する。
 
-エラー時に例外を握り潰さず `SystemExit` で即座に終了するのは、コマンド呼び出し元（`commands/analyze-*.md`）がスクリプトの終了コードでエラーを検知し、そのままユーザーへ報告する設計と対応している。
+エラー時に例外を握り潰さず `SystemExit` で即座に終了するのは、コマンド呼び出し元（`components/commands/analyze-*.md`）がスクリプトの終了コードでエラーを検知し、そのままユーザーへ報告する設計と対応している。
 
 `percentile()` はもともと `scripts/analyze_auto_approve.py` の内部関数だった（issue #218）。`scripts/analyze_access.py` / `scripts/analyze_token_usage.py` にも hook 処理時間の `duration_ms_stats` を追加した際、3スクリプト共通で使う唯一の統計計算だったためここへ移した（issue #252）。挙動・シグネチャは変更していない。
 
@@ -33,7 +33,7 @@
 
 ## 注意事項・既知の制限
 
-- 型アノテーションは `commands/coding-py.md` の規約に従い全関数に付与している
+- 型アノテーションは `components/commands/coding-py.md` の規約に従い全関数に付与している
 - `MONTH_PATTERN_LENGTH` は `"YYYY-MM"` の長さ（7）を表す名前付き定数であり、マジックナンバーを避けている
 
 ## 変更履歴（git log より自動生成）

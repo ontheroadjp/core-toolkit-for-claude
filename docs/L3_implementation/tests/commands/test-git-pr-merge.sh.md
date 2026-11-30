@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-`commands/git-pr-merge.md`と`skills/git-pr-merge/SKILL.md`のreviewed PR deliveryに関する安全契約を固定文字列で検証するshell contract testである。
+`components/commands/git-pr-merge.md`と`components/skills/git-pr-merge/SKILL.md`のreviewed PR deliveryに関する安全契約を固定文字列で検証するshell contract testである。
 
 根拠: `tests/commands/test-git-pr-merge.sh:1-41`
 
@@ -18,7 +18,7 @@ Markdown workflowは直接実行可能なprogramではないため、repository�
 
 ## 統合ポイント
 
-- targets: `commands/git-pr-merge.md`, `skills/git-pr-merge/SKILL.md`
+- targets: `components/commands/git-pr-merge.md`, `components/skills/git-pr-merge/SKILL.md`
 - execution: `bash tests/commands/test-git-pr-merge.sh`
 - lint: `shellcheck -x tests/commands/test-git-pr-merge.sh`
 

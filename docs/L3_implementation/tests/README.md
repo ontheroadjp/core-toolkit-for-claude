@@ -20,7 +20,7 @@
 
 ## 統合ポイント
 
-- テスト対象: hooks、command workflows、`commands/task-manager.md`、`commands/git-pr-merge.md`
+- テスト対象: hooks、command workflows、`components/commands/task-manager.md`、`components/commands/git-pr-merge.md`
 - installer test 対象: `install.sh` の template symlink contract
 - CI での実行は現時点では定義されていない（手動実行のみ）
 

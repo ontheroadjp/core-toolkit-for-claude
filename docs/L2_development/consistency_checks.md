@@ -6,17 +6,17 @@
 
 ### Command / skill paths
 
-- `commands/` には README を除いて28個の command specification が存在する。
-- `skills/` には28個の `SKILL.md` が存在し、command basename と1:1で対応する。
+- `components/commands/` には README を除いて28個の command specification が存在する。
+- `components/skills/` には28個の `SKILL.md` が存在し、command basename と1:1で対応する。
 - `docs/.ai/repo.profile.json` の `active_commands` と `skills` は、この28件を漏れなく列挙する。
 
-根拠: `commands/` 実体一覧、`skills/` 実体一覧、`docs/.ai/repo.profile.json:active_commands`、`docs/.ai/repo.profile.json:skills`
+根拠: `components/commands/` 実体一覧、`components/skills/` 実体一覧、`docs/.ai/repo.profile.json:active_commands`、`docs/.ai/repo.profile.json:skills`
 
 ### Hooks
 
-`install.sh` が symlink 対象とする top-level hook script は9本で、Repo Profile の `hooks` と一致する。`hooks/lib/` の3 helper は top-level 配置対象ではない。
+`install.sh` が symlink 対象とする top-level hook script は9本で、Repo Profile の `hooks` と一致する。`components/hooks/lib/` の3 helper は top-level 配置対象ではない。
 
-根拠: `install.sh:20-45`, `hooks/` 実体一覧、`docs/.ai/repo.profile.json:hooks`
+根拠: `install.sh:127-151`, `components/hooks/` 実体一覧、`docs/.ai/repo.profile.json:hooks`
 
 ### Runtime / build / test commands
 
@@ -53,20 +53,20 @@ Repo Profile の commands はすべて実体に対応する。
 | shell test | `bash tests/scripts/test-work-run-events.sh` | work-run writer contract |
 | Python test | `uv run --locked pytest tests/scripts/` | analysis-script contract |
 
-根拠: `docs/.ai/repo.profile.json:commands`, `site/package.json:4-8`, `.github/workflows/deploy.yml:31-37`, `commands/analyze-access.md:27-35`, `commands/analyze-auto-approve.md:28-36`, `commands/analyze-token-usage.md:27-35`, `tests/` 実体一覧
+根拠: `docs/.ai/repo.profile.json:commands`, `site/package.json:4-8`, `.github/workflows/deploy.yml:31-37`, `components/commands/analyze-access.md:27-35`, `components/commands/analyze-auto-approve.md:28-36`, `components/commands/analyze-token-usage.md:27-35`, `tests/` 実体一覧
 
 ## repo.profile.json ↔ docs
 
 - `doc_roots` の4 directory は実在し、L0、L1、L2、L3 の生成済み構造と一致する。
 - `primary_docs.investigation` と `primary_docs.structure` は実在する。
-- `commands` の全28項目は `operation_model.md`、`test.md`、`cicd.md` のいずれかで説明される。
+- `commands` の全31項目は `operation_model.md`、`test.md`、`cicd.md` のいずれかで説明される。
 - `active_commands` 28件、`skills` 28件、`hooks` 9件は実体一覧と一致する。
 
 根拠: `docs/.ai/repo.profile.json`, `docs/L2_development/operation_model.md`, `docs/L2_development/test.md`, `docs/L2_development/cicd.md`
 
 ## CI 定義との整合性
 
-CI 定義は `.github/workflows/` に3件存在する。shell tests 16本のうち CI job が直接実行するのは `tests/hooks/test-approval-hooks.sh` のみで、他15本と pytest（`tests/scripts/`）は CI job に含まれない。全 shell tests は ShellCheck の対象である。
+CI 定義は `.github/workflows/` に3件存在する。shell tests 17本のうち CI job が直接実行するのは `tests/hooks/test-approval-hooks.sh` のみで、他16本と pytest（`tests/scripts/`）は CI job に含まれない。全 shell tests は ShellCheck の対象である。
 
 根拠: `.github/workflows/deploy.yml:1-53`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/test.yml:1-18`, `README.md:80-98`, `docs/L2_development/cicd.md`, `docs/L2_development/test.md`
 
@@ -76,21 +76,21 @@ CI 定義は `.github/workflows/` に3件存在する。shell tests 16本のう�
 - README の Features は28 command のうち内部委譲用を含む全 command を列挙する。
 - repository root に license file は存在しないため、根拠のない license 名は README に記載しない。
 - `AGENTS.md` は `CLAUDE.md`（project-local）への symlink であり、このリポジトリで作業する両 agent は project-local な AI 運用情報を参照する。
-- 配布用指示は `components/CLAUDE.md` に保持し、`install.sh` が対象 repository の `CLAUDE.md` または `AGENTS.md` に管理ブロックとして追加・更新する。既存内容と symlink は保持する（`install.sh:174-203`）。
+- 配布用指示は `components/CLAUDE.md` に保持し、`install.sh` が対象 repository の `CLAUDE.md` または `AGENTS.md` に管理ブロックとして追加・更新する。既存内容と symlink は保持する（`install.sh:105-125`）。
 - local tooling のバージョンは環境と観測時点に依存する。
 
-根拠: `templates/readme.md:5-21`, `README.md`, `readlink AGENTS.md` の結果 `CLAUDE.md`, `CLAUDE.md:95-106`, `docs/.ai/repo.profile.json`（`deploy.claude_md`, `deploy.codex_agents_md`）, issue #365
+根拠: `components/templates/readme.md:5-21`, `README.md`, `readlink AGENTS.md` の結果 `CLAUDE.md`, `CLAUDE.md:95-106`, `docs/.ai/repo.profile.json`（`deploy.claude_md`, `deploy.codex_agents_md`）, issue #365
 
 ## 未確認事項
 
 - coverage collection / threshold は定義されていない。確認先: `tests/`、`.github/workflows/`。
-- `tests/hooks/test-approval-hooks.sh` は CI（`test.yml`）で実行されるが、他15本の shell tests と pytest は引き続き CI で実行されない。確認先: `.github/workflows/test.yml`。
+- `tests/hooks/test-approval-hooks.sh` は CI（`test.yml`）で実行されるが、他16本の shell tests と pytest は引き続き CI で実行されない。確認先: `.github/workflows/test.yml`。
 - Python 開発用依存関係は `pyproject.toml` と `uv.lock` に記録され、`uv sync --locked` で再現する。
 
 ## 検出した不整合
 
-過去に記録された task の `/rename` に関する workflow contract test の不整合は、現在の `commands/task.md` と `tests/commands/test-workflow-contracts.sh` で解消されている。同テストは今回の確認で成功した。
+過去に記録された task の `/rename` に関する workflow contract test の不整合は、現在の `components/commands/task.md` と `tests/commands/test-workflow-contracts.sh` で解消されている。同テストは今回の確認で成功した。
 
 ## Done Criteria
 
-今回の documentation-only 再観測では配布先の実装と profile・関連 docs の食い違いを修正した。全 docs の参照と CI の網羅的な突合は未完了のため、リポジトリ全体の整合性は未確認である。
+配布先、profile に列挙された paths、docs の具体的な source paths、CI 定義と README の必須見出しを再確認した。`scripts/README.md` の旧パスは既知の不一致として分離する。根拠: `docs/.ai/repo.profile.json`, `install.sh`, `install_global.sh`, `.github/workflows/`, `docs/L3_implementation/scripts/README.md`。

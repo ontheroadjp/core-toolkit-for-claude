@@ -30,8 +30,8 @@ READMEはL0のplatform-independentな思想を短く提示した後、現行comm
 
 ## 統合ポイント
 
-- command specifications: `commands/*.md`
-- Codex wrappers: `skills/*/SKILL.md`
+- command specifications: `components/commands/*.md`
+- Codex wrappers: `components/skills/*/SKILL.md`
 - command tests: `tests/commands/*.sh`
 - installer: `install.sh`
 

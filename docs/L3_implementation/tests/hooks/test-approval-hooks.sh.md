@@ -2,13 +2,13 @@
 
 ## 目的・役割
 
-`hooks/auto-approve-readonly.sh` の shell verification。Claude PreToolUse と Codex PermissionRequest の常時許可、session-approved、複合 command、write mode、destructive block、session temp、cleanup、working repo dynamic defense を positive / negative の両面から検証する。
+`components/hooks/auto-approve-readonly.sh` の shell verification。Claude PreToolUse と Codex PermissionRequest の常時許可、session-approved、複合 command、write mode、destructive block、session temp、cleanup、working repo dynamic defense を positive / negative の両面から検証する。
 
-根拠: `tests/hooks/test-approval-hooks.sh:1-40`, `docs/L3_implementation/hooks/auto_approve_readonly.md`
+根拠: `tests/hooks/test-approval-hooks.sh:1-40`, `docs/L3_implementation/components/hooks/auto_approve_readonly.md`
 
 ## 動作概要
 
-`run_auto`（Claude Code の PreToolUse payload）と `run_auto_codex_symlink`（Codex CLI の PermissionRequest payload）で `hooks/auto-approve-readonly.sh` を isolated `TMP_DIR`（`SESSION_FILE` を含む）上で直接実行する。Claude の legacy decision JSON、Codex の `hookSpecificOutput.decision.behavior: allow`、ログ行をそれぞれの assertion で検証する。
+`run_auto`（Claude Code の PreToolUse payload）と `run_auto_codex_symlink`（Codex CLI の PermissionRequest payload）で `components/hooks/auto-approve-readonly.sh` を isolated `TMP_DIR`（`SESSION_FILE` を含む）上で直接実行する。Claude の legacy decision JSON、Codex の `hookSpecificOutput.decision.behavior: allow`、ログ行をそれぞれの assertion で検証する。
 
 主なカバレッジ:
 - Bash allowlist の境界（Git / GitHub CLI / Unix read tools / curl / npm / mise / journalctl / gsettings / gnome-extensions / gdbus / gresource / dpkg / tmux 等）の positive / negative ペア(`gh --version`・`mise current`/`ls`/`list` の positive case、`mise use`/`install`/`settings set` の negative case を含む。issue #276)
@@ -27,19 +27,19 @@
 
 ## 重要な設計判断
 
-`$(...)` 関連のテストは、レビューのたびに発見された個別 bypass をその発見順に regression test として追記する形で蓄積している（例: escaped `"` の誤認、depth=0 でのクォート未追跡、nested `$(...)` のクォート状態リーク、`saw_dollar` flag のリセット漏れ、ANSI-C クォートの誤認）。これは `hooks/auto-approve-readonly.sh` 側の `_find_top_level_subshell_spans` 単一 tokenizer への統一（issue #200）を経ても、tokenizer が対象とする bash 文法の各要素（クォート種別・エスケープ・ネスト）を個別に固定する回帰テストとして引き続き有効なため、統合や削除は行わない。
+`$(...)` 関連のテストは、レビューのたびに発見された個別 bypass をその発見順に regression test として追記する形で蓄積している（例: escaped `"` の誤認、depth=0 でのクォート未追跡、nested `$(...)` のクォート状態リーク、`saw_dollar` flag のリセット漏れ、ANSI-C クォートの誤認）。これは `components/hooks/auto-approve-readonly.sh` 側の `_find_top_level_subshell_spans` 単一 tokenizer への統一（issue #200）を経ても、tokenizer が対象とする bash 文法の各要素（クォート種別・エスケープ・ネスト）を個別に固定する回帰テストとして引き続き有効なため、統合や削除は行わない。
 
 根拠: `tests/hooks/test-approval-hooks.sh:292-349`
 
 ## 統合ポイント
 
-- 対象: `hooks/auto-approve-readonly.sh`, `hooks/lib/approval-safety.sh`
+- 対象: `components/hooks/auto-approve-readonly.sh`, `components/hooks/lib/approval-safety.sh`
 - 実行: `bash tests/hooks/test-approval-hooks.sh`
 - `docs/.ai/repo.profile.json` の `commands.test:approval-hooks`
 
 ## 注意事項・既知の制限
 
-isolated `TMP_DIR` 上での直接実行による静的検証であり、実際の Claude Code / Codex CLI セッションを介した end-to-end 検証ではない。`hooks/auto-approve-readonly.sh` の判定ロジックを変更した場合は、対応する positive / negative case をこのファイルに追加してから `/git-commit` すること。
+isolated `TMP_DIR` 上での直接実行による静的検証であり、実際の Claude Code / Codex CLI セッションを介した end-to-end 検証ではない。`components/hooks/auto-approve-readonly.sh` の判定ロジックを変更した場合は、対応する positive / negative case をこのファイルに追加してから `/git-commit` すること。
 
 ファイル内の test fixture 文字列（例: `'for f in README.md CLAUDE.md; do ...; done'`）は意図的に単一引用符で書かれており、`$` をシェルに展開させず auto-approve hook への入力として渡している。ShellCheck SC2016 の誤検知対象のため、ファイル先頭（`set -euo pipefail` の前）に file-wide directive で抑制している（issue #267）。
 
