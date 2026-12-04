@@ -45,7 +45,7 @@ Codex 用 skill wrapper を置く。各 `SKILL.md` は対応する command markd
 
 Claude Code / Codex hook scripts と共有 helper を置く。現在存在する hook は `auto-approve-readonly.sh`, `cleanup-session.sh`, `guard-destructive-cmd.sh`, `log-access-prompt.sh`, `log-access-stop.sh`, `log-access-tool.sh`, `log-token-usage.sh`, `notify-slack.sh`, `tmux-agent-status.sh` の 9 本である。`components/hooks/lib/approval-safety.sh` は PreToolUse Bash safety checks を共有する helper である。
 
-根拠: `components/hooks/` 実体一覧, `components/hooks/lib/approval-safety.sh`, `install.sh:127-151`, `docs/L2_development/module_guides/hooks.md`
+根拠: `components/hooks/` 実体一覧, `components/hooks/lib/approval-safety.sh`, `install.sh:13-28,149-175`, `docs/L2_development/module_guides/hooks.md`
 
 ### `tests/`
 
@@ -57,7 +57,7 @@ shell 検証 scripts と Python の pytest suite を置く。command testsには
 
 issue、PR、README scaffold の template 実体を置く。`install.sh` は選択した agent の対象 repository 内 `.claude/templates/` または `.codex/templates/` へ symlink し、commands は実行 agent に応じた local path を参照する。
 
-根拠: `components/templates/issue.md:1-25`, `components/templates/pr.md:1-32`, `components/commands/task.md:11-18`, `components/commands/new-issue.md:11-18`, `install.sh:127-151`, `docs/L2_development/module_guides/templates.md`
+根拠: `components/templates/issue.md:1-25`, `components/templates/pr.md:1-32`, `components/commands/task.md:11-18`, `components/commands/new-issue.md:11-18`, `install.sh:13-28,149-175`, `docs/L2_development/module_guides/templates.md`
 
 ### `docs/`
 

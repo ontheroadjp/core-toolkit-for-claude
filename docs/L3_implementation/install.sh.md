@@ -10,7 +10,7 @@
 - 廃止済みの README を指す旧 symlink は、toolkit 配下の旧配置または現配置へのリンクに限って削除する。利用者が所有する別のファイル・リンクは保持する。根拠: `install.sh:31-52`。
 - `components/CLAUDE.md` を `CLAUDE.md` または `AGENTS.md` の管理ブロックに書き、既存内容と symlink を保持する。根拠: `install.sh:127-147`。
 - `jq` がある場合に project-local hook を登録し、生成物を `.gitignore` に追加する。既存の一致する hook と ignore entry は重複させない。根拠: `install.sh:54-125`。
-- home directory の設定・旧 global hook は変更しない。status line は `install_global.sh` を別途実行する。根拠: `install.sh:1-182`, `tests/install/test-global-install.sh`。
+- home directory の設定・旧 global hook は変更しない。status line は `install_global.sh` を別途実行する。根拠: `install.sh:1-184`, `tests/install/test-global-install.sh`。
 
 ## 検証
 

@@ -60,7 +60,7 @@ claude() { command claude "$@"; bash ~/.claude/hooks/tmux-agent-status.sh 2>/dev
 codex()  { command codex  "$@"; bash ~/.claude/hooks/tmux-agent-status.sh 2>/dev/null; }
 ```
 
-根拠: `install.sh:155-187`
+根拠: `install.sh:69-110`
 
 ## 注意事項・既知の制限
 

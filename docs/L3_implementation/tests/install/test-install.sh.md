@@ -8,4 +8,4 @@
 
 `.gitignore` については、末尾改行のない既存ファイルの保持、2回インストールしても各 entry と識別コメントが1件のままであること、Codex 導入後に `.codex/` が `git status` に現れないこと、Agy 選択で `.gitignore` が変わらないことを検証する。Claude では、旧 installer が共有 `.claude/settings.json` に登録した toolkit hook だけが除去されユーザー hook・permissions が残ること、hook が `.claude/settings.local.json` に登録され ignore されること、`.claude/` 全体を ignore 済みの repository には追記しないことを検証する。
 
-根拠: `tests/install/test-local-install.sh:1-88`
+根拠: `tests/install/test-local-install.sh:1-165`
