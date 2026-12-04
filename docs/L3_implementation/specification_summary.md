@@ -28,7 +28,7 @@ preflight 通過後だけ main/worktree branch と dirty workspace を扱い、p
 
 `/work` と全く同じワークフローを `EnterWorktree` 隔離下の専用 worktree 内で実行する、意図的な並行セッション利用向けの明示的 opt-in 入口（issue #296）。Step 0 で現在の作業ディレクトリを `ORIGINAL_WORKDIR` として記録し、`EnterWorktree`（`path` 指定なし、常に新規 worktree）で切り替えた後、installer が agent 別に配布する lazy linker の `prepare` で元 working tree を current session に記録する。`ORIGINAL_WORKDIR` はこの初期化専用であり、切り替え後の Read・現状調査・Git 操作は共有 checkout へ移動せず隔離 worktree から行う。この段階では untracked/ignored path を link しない。必要になった path だけを `link <relative-path>` で作成し、manifest に記録する。lazy link した path は読み取り専用であり、単独・並行を問わず symlink 経由で書き換えてはならない。書き込みが必要な path は link 前に worktree 内へ独立して作成する。venv/.venv だけは `link` の対象外で、`venv <relative-path>` サブコマンドを使う（issue #374）。basename が `venv`・`.venv`・path が既存・`.gitignore` で ignore されていない、のいずれかに該当すると拒否し、通過した場合のみ `uv`（無ければ `python3 -m venv`）で symlink ではない実体の仮想環境を worktree 内に構築する。構築した venv/.venv は書き込み境界の対象外で自由に書き込んでよく、symlink と同じ manifest に記録されて `worktree-status.sh` の除外対象になる。`worktree-status.sh` はその manifest を使い、後続の `components/commands/work.md` G-2・`components/commands/task.md` Phase 2 から自己作成 symlink（および venv 実体）を自動除外する。manifest が空または不在なら通常 status を返すため、単体 `/work` の挙動は変わらない。親 issue の検出と次に実行すべき子 issue の報告・終了は `components/commands/work.md` に一元化し、`work-multi` は worktree 準備後に同ファイルを一字一句そのまま実行する（ゲート・ルーティングロジックは重複定義しない）。
 
-根拠: `components/commands/work-multi.md:1-76`, `install.sh:24-29,127-151`, issue #374
+根拠: `components/commands/work-multi.md:1-76`, `install.sh:23-28,149-175`, issue #374
 
 ### `/task-manager` (`components/commands/task-manager.md`)
 
@@ -228,13 +228,13 @@ Standalone helper called by Claude Code / Codex hooks to display AI agent status
 
 Semantic mapping: `UserPromptSubmit` / `PreToolUse` / `PostToolUse` → 🔵 (executing or execution resuming), `Notification` → 🔴 (permission/input needed), `Stop` → ✅ (turn complete, ready for next input). `PreToolUse` and `PostToolUse` are included so permission/input acknowledgements that do not emit `UserPromptSubmit` can still return the tmux prefix to executing state. The installer registers this helper in each agent’s project-local hook settings; it accepts no argument to clear the prefix.
 
-根拠: `components/hooks/tmux-agent-status.sh:1-35`, `install.sh:47-89`
+根拠: `components/hooks/tmux-agent-status.sh:1-35`, `install.sh:61-110`
 
 ### `components/hooks/notify-slack.sh`
 
 Notification と Stop で Claude/Codex の hook 設定から呼ばれる Slack 通知 script。installer は top-level hooks の symlink と event registration を両環境へ追加する。
 
-根拠: `components/hooks/notify-slack.sh`, `install.sh:47-89`
+根拠: `components/hooks/notify-slack.sh`, `install.sh:61-110`
 
 ### access / token log hooks
 
@@ -256,7 +256,7 @@ caller側の契約（いつ・どのeventをemitするか、best-effortの6不�
 
 `components/templates/issue.md` は issue draft、`components/templates/pr.md` は PR body、`components/templates/readme.md` は README scaffold の template である。実体は repository の `components/templates/` に保持し、`install.sh` が各ファイルを `.claude/templates/` と `.codex/templates/` へ symlink する。template を使う commands は実行 agent に応じた installed path を参照する。`components/templates/pr.md` の `Specific docs sections to update` フィールドは、`/task` の投資調査で解決済みの specification_summary.md citation（`file:line-range`）を運ぶ handoff チャネルとしても使われ、`/docs-sync` がこれを再利用する（issue #307）。
 
-根拠: `components/templates/issue.md:1-25`, `components/templates/pr.md:1-32`, `install.sh:127-151`, `components/commands/task.md:11-18`, `components/templates/pr.md:29`, issue #307
+根拠: `components/templates/issue.md:1-25`, `components/templates/pr.md:1-32`, `install.sh:13-28,149-175`, `components/commands/task.md:11-18`, `components/templates/pr.md:29`, issue #307
 
 ## Tests
 
@@ -282,7 +282,7 @@ caller側の契約（いつ・どのeventをemitするか、best-effortの6不�
 
 `tests/install/test-install.sh` は project-local installer の symlink 更新・hook 設定・既存指示保持・冪等性を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 
-根拠: `tests/install/test-local-install.sh:1-152`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
+根拠: `tests/install/test-local-install.sh:1-165`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
 
 `tests/hooks/test-session-paths.sh` は `components/hooks/lib/session-paths.sh`（issue #316）の functional test である。`session-approved`/`session-tmp-dir` 両モードの既定 formula、`CLAUDE_CODE_KIT_STATE_HOME`/`CLAUDE_CODE_KIT_SESSION_DIR`/`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE`/`CLAUDE_CODE_KIT_TMP_ROOT` オーバーライドの優先順位、symlink 経由実行時の自己位置解決、不正引数時の異常終了を検証する。
 
@@ -310,7 +310,7 @@ caller側の契約（いつ・どのeventをemitするか、best-effortの6不�
 
 `components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、settings に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は既存 TOML の他設定を維持しながら `[tui].status_line` を `context-used`, `used-tokens`, `five-hour-limit`, `weekly-limit` へ冪等更新する。Codex は取得不能な項目を表示時に省略する。
 
-根拠: `install.sh:13-160`, `install_global.sh:6-30`, `components_global/scripts/setup_statusline_for_claude.sh:6-57`, `components_global/scripts/setup_statusline_for_codex.sh:6-93`, `components_global/scripts/statusline.sh:10-83`
+根拠: `install.sh:13-184`, `install_global.sh:6-30`, `components_global/scripts/setup_statusline_for_claude.sh:6-57`, `components_global/scripts/setup_statusline_for_codex.sh:6-93`, `components_global/scripts/statusline.sh:10-83`
 
 `scripts/analyze_access.py` / `analyze_auto_approve.py` / `analyze_token_usage.py` は `logs/<type>/*.log` を月単位（`--month YYYY-MM` / `--all` / 省略時は最新月）でパースし、集計結果を JSON として標準出力へ出力する（対応する `/analyze-*` command から呼ばれる）。`scripts/lib/analyze_common.py` が対象月解決・ログ列挙・CLI引数定義・百分位計算（`percentile()`）を3スクリプト共通で提供する。`analyze_token_usage.py` は `logs/token-usage/*.log` がセッションごとの累積値である点を踏まえ、セッションIDごとの最終行のみを集計する。3スクリプトとも、対応する hook 自身の実行時間（`duration_ms`）を `duration_ms_stats` として集計する。
 

@@ -30,6 +30,7 @@
     "test:git-pr-merge": "bash tests/commands/test-git-pr-merge.sh",
     "test:hazard-workflows": "bash tests/commands/test-hazard-workflows.sh",
     "test:install": "bash tests/install/test-install.sh",
+    "test:local-install": "bash tests/install/test-local-install.sh",
     "test:codex-statusline": "bash tests/install/test-setup-statusline-for-codex.sh",
     "test:link-worktree-untracked": "bash tests/scripts/test-link-worktree-untracked.sh",
     "test:rename-thread": "bash tests/scripts/test-rename-thread.sh",
@@ -71,9 +72,9 @@
     "components/commands/git-pr-merge.md"
   ],
   "templates": [
-    "templates/issue.md",
-    "templates/pr.md",
-    "templates/readme.md"
+    "components/templates/issue.md",
+    "components/templates/pr.md",
+    "components/templates/readme.md"
   ],
   "hooks": [
     "components/hooks/auto-approve-readonly.sh",
@@ -218,13 +219,13 @@
       "method": "manual installer",
       "source": "components_global/scripts/statusline.sh",
       "target": "~/.claude/statusline.sh",
-      "installer": "./scripts/setup_statusline_for_claude.sh"
+      "installer": "./install_global.sh (or ./components_global/scripts/setup_statusline_for_claude.sh)"
     },
     "codex_statusline": {
       "method": "config.toml registration",
       "source": "components_global/scripts/setup_statusline_for_codex.sh",
       "target": "~/.codex/config.toml",
-      "installer": "./install.sh"
+      "installer": "./install_global.sh"
     },
     "github_pages": {
       "method": "github-actions",
@@ -236,6 +237,12 @@
       "source": "components/hooks/",
       "target": "<project>/.codex/hooks/",
       "config": "<project>/.codex/hooks.json"
+    },
+    "agy_statusline": {
+      "method": "symlink + settings registration",
+      "source": "components_global/scripts/setup_statusline_for_agy.sh",
+      "target": "~/.local/bin/agy-rate-status",
+      "installer": "./install_global.sh"
     }
   }
 }
