@@ -20,7 +20,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 - handed-off evidence の再読は `missing evidence`、`stale evidence`、`base drift` の path/range/reason を記録した場合だけ許可する。
 - plan approval 前に file edit を行わず、session-approved へ tool/file/L3 scope を一度だけ書く。
-- delegated worker は `/task-manager` 経由で issue-specific plan/implementation approval を受け、同じ worker が Ready PR まで継続する。
+- delegated worker は `/task-manager` 経由で issue-specific plan approval を受け、同じ worker が Ready PR まで継続する。
 - 通常モードも delegated mode も、plan 承認後に worker が作業ブランチを作る。通常モードは approved plan の slug、delegated mode は payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）を根にする。別 worktree は作らず、branch の付け替えもしない。
 - delegated mode は `task.md`・`coding-*.md`・`work-run-events.sh` を payload の絶対パス（`Command root`・`Work-run events helper`）から読み、ファイルシステム探索をしない。helper が `unavailable` なら event emit を省略する。
 - reusable evidence は `validated_head_sha`、`validated_base_sha`（latest `origin/main`）、exact `full` scope、exact validation plan、`success` outcome をすべて持つ場合だけ生成する。head/base drift、失敗、targeted-only result は evidence に昇格しない。
@@ -47,7 +47,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## 注意事項・既知の制限
 
-- delegated mode でも plan・実装レビュー・Ready PR の approval は issue ごとに必須で、`/task-manager` は他 worker の gate と束ねずに relay する。
+- delegated mode でも plan・Ready PR の approval は issue ごとに必須で、`/task-manager` は他 worker の gate と束ねずに relay する。
 - worker は merge、parent workspace cleanup、stash restoration を行わない。
 - L3 per-file docs 以外の aggregate docs は `/docs-sync` が diff を事実として更新する。
 - batch は入力順に1 issue ずつ完全直列で処理され、`#(k+1)` の worker は `#k` の delivery 完了後に起動する。実装 wall time は直列（3 issue で概ね 3×）。
@@ -55,19 +55,11 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## 変更履歴（git log より自動生成）
 
-- dcfb4af refactor(#414): replace the task-manager approved-head chain with fully-serial, worktree-free implementation
-- 118ab35 feat(#412): chain delegated task-manager workers on the predecessor approved PR head (#413)
-- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
-- ff0872c feat(#408): carry resolved command and helper paths in worker payload (#409)
-- 3a2f223 feat(#406): forbid batching approval gates across task-manager issues (#407)
-- 29b88f2 feat(#404): reuse SHA-bound full-suite validation (#405)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
-- 72a11b5 feat(#400): unify work entry point (#402)
-- a9fbb5f fix(#369): generate conventional task PR titles (#395)
-- 4f0953a docs(task): remove /rename step from Step 3 pre-implementation checklist
+- f9a5d08 fix(#441): remove pre-PR implementation approval
+- 6085a27 refactor(#422): separate project and global installation (#423)
 
 ## Work-run observability
 
-共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照し再記述しない。`/task` は plan/implementation/Ready PR の issue-specific state と approval wait だけを emit する。ordinary modeは親session context、delegated modeはworker attach済みcontext（helper パスは payload の `Work-run events helper`）を使う。
+共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照し再記述しない。`/task` は plan/Ready PR の issue-specific state と approval wait だけを emit する。ordinary modeは親session context、delegated modeはworker attach済みcontext（helper パスは payload の `Work-run events helper`）を使う。
 
 根拠: `components/commands/task.md`（Work-run event contract）

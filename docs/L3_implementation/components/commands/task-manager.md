@@ -10,7 +10,7 @@
 
 1. `/work` から accepted issue metadata、complete project context、base SHA、workspace/stash ownership を受け取る。
 2. accepted issue を入力順に1件ずつ処理する。各 `#k` について、共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し、その SHA を `Base SHA` として real `task-worker` sub-agent 1つに渡し、解決済み絶対パス（`Command root`・`Work-run events helper`・`L3 doc root`）とともに `<Command root>/task.md` delegated mode を実行させる。
-3. plan・実装レビュー・Ready PR を到着順に issue 単独で承認へ relay し、複数 issue の gate を束ねて提示せず、1 プロンプト＝1 issue の問いにする。plan 承認で即実装、PR 承認で `delivery_eligible`。
+3. plan・Ready PR を到着順に issue 単独で承認へ relay し、複数 issue の gate を束ねて提示せず、1 プロンプト＝1 issue の問いにする。plan 承認で即実装、PR 承認で `delivery_eligible`。
 4. approved PR を `/git-pr-merge` に渡して delivery する。`#k` は `#(k-1)` を含む latest `origin/main` から分岐しているため、latest-main refresh は通常 no-op か clean fast-forward になる。
 5. `#k` が `completed` になってから `#(k+1)` の worker を起動する。
 6. completion/failure、head、PR、validation、remaining worktree を `/work` へ返す。
@@ -25,7 +25,7 @@
 - `MAX_TASK_WORKERS = 1`（同時実行数）。1 batch の issue 数は2〜3。worker model override なし。
 - worker payload は `task.md`・`coding-*.md`・`work-run-events.sh` の解決済み絶対パスを運ぶ。worker は cwd 相対解決やファイルシステム探索をせず payload パスから読む（worker cwd はターゲットレポの working tree で、toolkit レポの `components/commands/` は相対解決できないため）。
 - **per-issue worktree を作らない。** 同時に実装する issue が1件のため、delegated worker は ordinary `/task` と同じく共有 working tree 上で作業ブランチ `feat/<issue-number>-<slug>` を作成する。branch は worker が plan 承認後に作り、task-manager は事前作成しない。branch の付け替え（`reset` 等 rewriting）もしない。
-- approval relay は非バッチ（必須）。ready handoff を他 issue と揃える目的で保留せず、複数 issue の plan・実装レビュー・PR gate を1プロンプトに束ねず、1 issue ずつ承認・却下・修正指示を受ける。
+- approval relay は非バッチ（必須）。ready handoff を他 issue と揃える目的で保留せず、複数 issue の plan・PR gate を1プロンプトに束ねず、1 issue ずつ承認・却下・修正指示を受ける。
 - cross-issue の待ちは1つだけ: `#(k+1)` の worker 起動 = `#k` の delivery 完了。それ以外の gate は対象 issue の handoff 到着だけで進む。
 - worker message 待機中は状態遷移のない進捗ナレーションを新ターンとして出さず、単一の長い wait で実 message / 必須 gate 到来時のみ発話する。
 - delivery は先行 issue が completed のときだけ進む（batch は1 issue ずつ進むため in-flight PR は常に1本）。
@@ -59,16 +59,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- dcfb4af refactor(#414): replace the task-manager approved-head chain with fully-serial, worktree-free implementation
-- 118ab35 feat(#412): chain delegated task-manager workers on the predecessor approved PR head (#413)
-- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
-- ff0872c feat(#408): carry resolved command and helper paths in worker payload (#409)
-- 3a2f223 feat(#406): forbid batching approval gates across task-manager issues (#407)
-- 29b88f2 feat(#404): reuse SHA-bound full-suite validation (#405)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
-- 72a11b5 feat(#400): unify work entry point (#402)
-- b3d7d3b feat(#398): stream task-manager issue pipelines (#399)
-- a9fbb5f fix(#369): generate conventional task PR titles (#395)
+- f9a5d08 fix(#441): remove pre-PR implementation approval
+- 6085a27 refactor(#422): separate project and global installation (#423)
 
 ## Work-run observability
 

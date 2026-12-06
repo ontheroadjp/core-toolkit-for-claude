@@ -102,12 +102,12 @@ worker message を到着順に処理する。batch は1 issue ずつ直列に進
 
 approval relay は issue ごとに完全独立で行う。次を禁止する。
 
-- ready な plan / 実装レビュー / PR handoff を、他 issue の handoff と足並みを揃える目的で保留すること。到着した時点で、他 issue の状態に関係なくその issue 単独で提示する。
-- 複数 issue の plan・実装レビュー・PR gate を1つのプロンプトに束ねて提示すること。gate は常に「issue #N の ○○ をレビューしてください」という単一 issue の問いにする。
+- ready な plan / PR handoff を、他 issue の handoff と足並みを揃える目的で保留すること。到着した時点で、他 issue の状態に関係なくその issue 単独で提示する。
+- 複数 issue の plan・PR gate を1つのプロンプトに束ねて提示すること。gate は常に「issue #N の ○○ をレビューしてください」という単一 issue の問いにする。
 - 複数 issue をまとめて承認・却下させること。承認・却下・修正指示は1 issue ずつ受け、対象 issue だけに適用する。
 - 「両方揃ってから」「まとめて最終承認」「整合性をまとめて確認」を判断根拠にすること。batch は常に1 issue in flight で、`#k` は `#(k-1)` が squash 済みの main から分岐しているため、独立 PR 間の整合を「まとめて確認」する必要はない。
 
-gate の提示・承認は常に対象 issue の handoff 到着だけで進む。cross-issue の待ちは1つだけ: `#(k+1)` の worker 起動は `#k` の delivery 完了（`completed`）を前提とする。それ以外の investigating・plan・実装レビュー・PR の各 gate は、対象 issue の handoff 到着だけで進む。
+gate の提示・承認は常に対象 issue の handoff 到着だけで進む。cross-issue の待ちは1つだけ: `#(k+1)` の worker 起動は `#k` の delivery 完了（`completed`）を前提とする。それ以外の plan・PR の各 gate は、対象 issue の handoff 到着だけで進む。
 
 worker message の待機中は、状態遷移のない進捗ナレーション（「まだ worker が作業中です」等）を新しいターンとして出力しない。単一の長い wait を発行し、実 worker message の到着または必須の user gate 到来時にだけ発話する。
 
