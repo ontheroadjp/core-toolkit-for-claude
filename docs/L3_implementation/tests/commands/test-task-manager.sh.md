@@ -7,7 +7,7 @@
 ## 動作の概要
 
 - `/work` の multi-input、atomic preflight、one-time context、single/multi routing、cleanup ownershipを検証する。
-- `/task` の shared delegated mode、supplemental investigation、same-worker continuity、Ready PR handoff、先頭 worker の SHA-bound full-suite evidenceを検証する。
+- `/task` の shared delegated mode、supplemental investigation、same-worker continuity、実装レビュー待ちなしの Ready PR handoff、先頭 worker の SHA-bound full-suite evidenceを検証する。
 - `/task-manager` が preflight/project investigation/PR creation/reuse policyを複製せず、optional evidence forwarding、independent state、fixed-order deliveryだけを持つことを検証する。
 - skill adapters が同じ ownership boundaryを保持することを検証する。
 

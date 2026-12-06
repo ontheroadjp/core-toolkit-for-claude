@@ -30,8 +30,6 @@ Phase 3: 最終報告
 
 - plan 提示時: `issue_state_changed issue_number=<N> state=awaiting_plan_approval`
 - plan 承認後: `issue_state_changed issue_number=<N> state=implementing`
-- 実装レビュー待ち: `approval_wait_started issue_number=<N> approval_kind=implementation`
-- 実装 OK/NG: 対応する `approval_wait_finished` (`outcome=approved|rejected`)
 - Ready PR 作成後: `issue_state_changed issue_number=<N> state=awaiting_pr_approval`
 
 ordinary mode では親 `/work` と同じ session context を読む。delegated mode では worker lifecycle の `attach` 済み context を読む。
@@ -166,12 +164,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
 3.1 作業プランに従って実装を行う
 
 3.2 実装完了後:
-    - 作業内容をユーザーに報告（delegated worker mode は `/task-manager` へ implementation result を返す）
-    - ユーザーに実機テストおよびコードレビューを促して待機（delegated worker mode は `/task-manager` が gate を relay する。この実装レビュー gate も対象 issue 単独で relay され、他 worker の実装レビュー・PR gate と束ねられない）
-    - ユーザーから追加指示が出た場合:
-        - Step 2（必要に応じて Step 1）へ戻る
-        - ゲートは通過済みの前提で作業を続ける
-    - ユーザーから OK が出た場合:
+    - 承認済みプランに従って検証し、実装レビューの確認を待たずに以下を実行する。追加修正が必要になった場合は同じ PR にコミットを追加する。
         - 変更した各ソースファイルに対応する L3 per-file doc を作成または更新する:
             - パス: `docs/L3_implementation/<変更したファイルのパス>.md`（例: `commands/task.md` → `docs/L3_implementation/commands/task.md`）
             - 内容: **現時点のスナップショット**（changelogや作業履歴ではない）
