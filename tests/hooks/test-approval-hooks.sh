@@ -873,7 +873,7 @@ run_cleanup "$SESSION_ID"
 
 TEST_GIT_REPO="${TMP_DIR}/test-git-repo"
 mkdir -p "$TEST_GIT_REPO"
-git -C "$TEST_GIT_REPO" init -q
+git -C "$TEST_GIT_REPO" init -q -b wip-test
 git -C "$TEST_GIT_REPO" config user.email "ci-test-noreply"
 git -C "$TEST_GIT_REPO" config user.name "Test"
 echo "initial" > "${TEST_GIT_REPO}/initial.txt"
@@ -928,6 +928,37 @@ for command in \
     output=$(run_auto_in_repo "$command")
     assert_no_output "$output"
 done
+
+# On main and detached HEAD, every dynamic-defense entry point must leave
+# both the index and working tree untouched, including existing staged files.
+git -C "$TEST_GIT_REPO" switch -q -c main
+echo "staged" > "${TEST_GIT_REPO}/staged.txt"
+git -C "$TEST_GIT_REPO" add staged.txt
+echo "unstaged" >> "${TEST_GIT_REPO}/initial.txt"
+echo "untracked" > "${TEST_GIT_REPO}/untracked.txt"
+for state in main detached; do
+    if [ "$state" = detached ]; then
+        git -C "$TEST_GIT_REPO" switch -q --detach
+    fi
+    head_before=$(git -C "$TEST_GIT_REPO" rev-parse HEAD)
+    status_before=$(git -C "$TEST_GIT_REPO" status --porcelain)
+    index_before=$(git -C "$TEST_GIT_REPO" write-tree)
+    for action in Write Edit apply_patch rm rm-rf; do
+        case "$action" in
+            Write|Edit) output=$(run_file_tool_in_repo "$action" "${TEST_GIT_REPO}/initial.txt") ;;
+            apply_patch) output=$(run_apply_patch_in_repo) ;;
+            rm) output=$(run_auto_in_repo "rm -f ${TEST_GIT_REPO}/initial.txt") ;;
+            rm-rf) output=$(run_auto_in_repo "rm -rf ${TEST_GIT_REPO}/subdir") ;;
+        esac
+        assert_json_decision "$output" "approve"
+        [ "$(git -C "$TEST_GIT_REPO" rev-parse HEAD)" = "$head_before" ] || { printf 'Unexpected commit on %s for %s\n' "$state" "$action" >&2; exit 1; }
+        [ "$(git -C "$TEST_GIT_REPO" status --porcelain)" = "$status_before" ] || { printf 'Unexpected status change on %s for %s\n' "$state" "$action" >&2; exit 1; }
+        [ "$(git -C "$TEST_GIT_REPO" write-tree)" = "$index_before" ] || { printf 'Unexpected index change on %s for %s\n' "$state" "$action" >&2; exit 1; }
+    done
+done
+git -C "$TEST_GIT_REPO" switch -q wip-test
+git -C "$TEST_GIT_REPO" add -A
+git -C "$TEST_GIT_REPO" commit --no-verify -q -m 'prepare dynamic defense tests'
 
 # Write on repo-internal path → approved
 output=$(run_file_tool_in_repo "Write" "${TEST_GIT_REPO}/new.txt")

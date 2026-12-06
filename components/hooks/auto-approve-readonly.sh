@@ -1186,8 +1186,11 @@ is_in_working_repo() {
 
 do_wip_commit() {
     local detail="${1:-write}"
-    local repo_root
+    local repo_root branch
     repo_root=$(detect_working_repo_root) || return 1
+    # Never stage or commit on main or when HEAD is not a named branch.
+    branch=$(git -C "$repo_root" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 0
+    [ "$branch" != "main" ] || return 0
     git -C "$repo_root" status --porcelain 2>/dev/null | grep -q . || return 0
     git -C "$repo_root" add -A >/dev/null 2>&1 &&
         git -C "$repo_root" commit --no-verify \

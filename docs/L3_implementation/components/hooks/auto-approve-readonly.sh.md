@@ -1,0 +1,18 @@
+# `components/hooks/auto-approve-readonly.sh`
+
+## 目的・動作
+
+Claude Code の PreToolUse と Codex CLI の PermissionRequest に対し、操作の自動承認や通常の許可フローへの委譲を判定する。詳細な判定順序と安全境界は [hook specification](auto_approve_readonly.md) を参照する。
+
+working repo 内の Write、Edit、apply_patch、対象の rm 操作では `do_wip_commit` を呼ぶ。現在の HEAD が名前付きの非 `main` branch で、未コミット変更がある場合だけ `git add -A` と WIP commit を試みる。`main`、detached HEAD、branch 名を取得できない場合はステージもコミットもしない。WIP 作成は best-effort であり、スキップまたは失敗しても承認判定は従来どおり続く。
+
+根拠: `components/hooks/auto-approve-readonly.sh`（`do_wip_commit`、Write / Edit / apply_patch / rm dispatch）
+
+## 統合と制限
+
+`install.sh` がエージェントごとに hook を登録し、`tests/hooks/test-approval-hooks.sh` が判定と WIP 作成を検証する。`main` 等では削除操作が承認されても WIP による退避はない。
+
+## 変更履歴（git log より自動生成）
+
+- 60687b5 fix(#439): avoid WIP commits on main
+- 6085a27 refactor(#422): separate project and global installation (#423)

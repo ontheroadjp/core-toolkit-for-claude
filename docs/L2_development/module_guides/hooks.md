@@ -24,7 +24,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 
 | ファイル | 用途 |
 |---|---|
-| `auto-approve-readonly.sh` | PreToolUse hook。Read・読み取り専用 Bash・session-approved カテゴリを自動承認。作業 repo 内の Write/Edit/apply_patch は WIP commit 後に承認 |
+| `auto-approve-readonly.sh` | PreToolUse hook。Read・読み取り専用 Bash・session-approved カテゴリを自動承認。作業 repo 内の Write/Edit/apply_patch は条件付き WIP commit 後に承認 |
 | `guard-destructive-cmd.sh` | PreToolUse hook。`lib/approval-safety.sh` を使って破壊的 Bash コマンドをブロックする wrapper |
 | `cleanup-session.sh` | Stop hook。`session-approved` ファイルを削除し、空になった session ディレクトリを削除する |
 | `log-access-prompt.sh` | UserPromptSubmit hook。ユーザー指示を session ファイルと月次ログに記録 |
@@ -50,10 +50,12 @@ PreToolUse イベント
   ├─ session-approved fast path → 承認
   ├─ Read ツール → 承認
   ├─ 読み取り専用 Bash → 承認
-  ├─ 作業 repo 内 Write/Edit/apply_patch → WIP commit → 承認
+  ├─ 作業 repo 内 Write/Edit/apply_patch → 条件付き WIP commit → 承認
   ├─ 破壊的操作 → ブロック
   └─ 分類不能 → ユーザー確認フォールバック
 ```
+
+`main`、detached HEAD、branch 名取得失敗時は WIP commit を作成せず、承認判定は変わらない。
 
 ## 使い方
 
