@@ -46,21 +46,16 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 
 ## 変更履歴（git log より自動生成）
 
-- 5f3aacf feat(#401): add structured work run observability
-- 8aeaa64 feat(#352): auto-approve WIP squash resets
-- c146ead fix(#340): approve Codex permission requests
+- 60687b5 fix(#439): avoid WIP commits on main
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 9fc5b9a feat(#401): add structured work run observability (#403)
+- c42aae6 #352 Auto-approve WIP squash resets (#353)
+- d5359f7 #340 Approve Codex permission requests (#341)
+- a46be53 feat(#321): unify operational hazard workflows
 - 880ee07 feat(#301): consolidate /new-issue draft/label/creation approval into Step 4
 - a38d7ad feat(#290): accept a single branch token in git fetch <remote> allow-shape
 - 16babcc feat(#289): allow bare 'git checkout main' / 'git switch main' unconditionally
 - c5776f2 feat(#297): scope tool:gh_issue_write/tool:gh_pr_write session grants to issue/PR number
-- 2429f81 refactor: parallelize independent run_auto loops in approval hook tests
-- 5748c69 feat(#283): add --explain diagnostic mode to auto-approve-readonly.sh
-- 8d684e6 fix(#280): remove 120-char truncation from auto-approve decision log
-- 0685826 feat(#276): allowlist gh --version and mise current/ls/list in auto-approve hook
-- d4bd418 feat(#267): add /coding-sh command and enforce shellcheck across all shell scripts
-- 82b21e2 fix(#265): emit valid JSON on Codex fallback path in auto-approve-readonly.sh
-- af81df0 fix(#262): remove G-0's defensive empty-write to session-approved
-- f096447 feat(#258): recognize heredocs nested inside quoted $(...) in _mask_quoted_heredoc_bodies
 
 ## Work-run helper coverage
 

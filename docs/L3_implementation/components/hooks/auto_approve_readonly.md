@@ -69,12 +69,12 @@ Codex は hook の呼出しパスまたは `CODEX_MANAGED_BY_NPM`、`CODEX_MANAG
 2. `Read` は常時承認する。
 3. `Write` は session temp、承認ファイル自身、session-approved file、working repo の順に評価する。
 4. `Edit` は session temp、session-approved file、working repo の順に評価する。
-5. `apply_patch` は working repo 内であれば WIP commit 後に承認する。repo 外は通常許可フローへ戻す。
+5. `apply_patch` は working repo 内であれば条件付き WIP commit の後に承認する。repo 外は通常許可フローへ戻す。
 6. `Bash` 以外の未対応 tool は通常許可フローへ戻す。
 7. `Bash` の `command` から、quoted-delimiter heredoc body をマスクした `command_for_analysis` を作る（以降の判定は全てこれを使う。ログのみ元の `command` を使う）。
 8. session-approved fast path を最初に評価する（全 segment が session-approved の場合のみ即時承認）。
-9. repo 内単一パスへの `rm -rf` は動的防御（WIP commit）後に承認する。
-9b. `rm`/`rm -f` に literal（変数・グロブ・複数トークンなし）な単一パスが続き、それが保護対象パス（`is_rm_protected_path`。現在は session-approved ファイル自身のみ）でなく working repo 内であれば承認する（WIP commit 後）。session-approved ファイル自身への `rm`/`rm -f` は保護対象のため通常許可フローへ戻る。
+9. repo 内単一パスへの `rm -rf` は条件付き WIP commit の後に承認する。
+9b. `rm`/`rm -f` に literal（変数・グロブ・複数トークンなし）な単一パスが続き、それが保護対象パス（`is_rm_protected_path`。現在は session-approved ファイル自身のみ）でなく working repo 内であれば条件付き WIP commit の後に承認する。session-approved ファイル自身への `rm`/`rm -f` は保護対象のため通常許可フローへ戻る。
 10. 共有 destructive guard を評価し、該当する場合は block する。
 11. `/dev/null` redirect と escaped pipe を正規化する。
 12. quote-aware にファイルへの write redirect（unquoted かつ `>&` ではない `>`）を検出した場合は通常許可フローへ戻す。
@@ -118,7 +118,7 @@ Codex は hook の呼出しパスまたは `CODEX_MANAGED_BY_NPM`、`CODEX_MANAG
 - `Write` 対象が現在の承認ファイル自身であり、初回作成、同一内容、または既存スコープを狭める変更である
 - 対象パスが working repo（Claude/Codex 起動時の PWD が属する git リポジトリ）内にある（`apply_patch` の場合は PWD がいずれかの git リポジトリ内）
 
-承認ファイル自身へのスコープ追加は block する。working repo 内の Write / Edit / apply_patch の場合は承認前に WIP commit を作成する。その他は通常許可フローへ戻す。
+承認ファイル自身へのスコープ追加は block する。working repo 内の Write / Edit / apply_patch の場合は承認前に条件付きで WIP commit を作成する。その他は通常許可フローへ戻す。
 
 根拠: `components/hooks/auto-approve-readonly.sh:83-115`, `components/hooks/auto-approve-readonly.sh:815-918`
 
@@ -439,7 +439,7 @@ decision log は `logs/auto-approve/YYYY-MM.log` に次の形式で追記する�
 
 ### コンセプト
 
-操作対象が working repo（Claude/Codex 起動時の `PWD` が属する git リポジトリ）内であれば、**実行前に WIP commit** を作成して自動承認する。WIP commit は `git add -A && git commit --no-verify -m "wip: <timestamp> before <detail>"` の形式で作成する。何か問題が生じた場合は `git reflog` または `git log` で WIP commit まで巻き戻すことができる。
+操作対象が working repo（Claude/Codex 起動時の `PWD` が属する git リポジトリ）内であれば、自動承認する。名前付き非 `main` branch に未コミット変更がある場合は、**実行前に WIP commit** を試みる。`main`、detached HEAD、branch 名取得失敗時はステージも WIP commit も行わず、承認判定は変えない。WIP commit は `git add -A && git commit --no-verify -m "wip: <timestamp> before <detail>"` の形式で作成する。何か問題が生じた場合は `git reflog` または `git log` で WIP commit まで巻き戻すことができる。
 
 この動的防御は既存の静的防御（`approval_safety.sh` による destructive block）の **前段** に位置する。ただし、以下は動的防御の対象外とし静的防御に委ねる。
 
@@ -451,8 +451,9 @@ decision log は `logs/auto-approve/YYYY-MM.log` に次の形式で追記する�
 
 | 条件 | 挙動 |
 |---|---|
-| working tree が clean | WIP commit は作成しない（承認のみ） |
-| working tree が dirty | `git add -A` でステージングし commit |
+| `main`、detached HEAD、branch 名取得失敗 | ステージも WIP commit も行わない（承認のみ） |
+| 名前付き非 `main` branch で working tree が clean | WIP commit は作成しない（承認のみ） |
+| 名前付き非 `main` branch で working tree が dirty | `git add -A` でステージングし commit |
 
 WIP commit が積み上がった場合、`components/commands/git-commit.md` は HEAD の message が `wip:` で始まるときだけ、HEAD から遡って最初の non-WIP commit を特定し、その commit へ soft reset する。これにより直近で連続する WIP commits だけを staged changes に戻し、それ以前の non-WIP commits は変更しない。
 
@@ -468,7 +469,7 @@ WIP commit が積み上がった場合、`components/commands/git-commit.md` は
 After:
   session-tmp         → approve
   session-approved-file → approve / block
-  [NEW] file_path が repo 内 → WIP commit → approve
+  [NEW] file_path が repo 内 → 条件付き WIP commit → approve
   user_prompt
 ```
 
@@ -476,7 +477,7 @@ After:
 
 ```
 After:
-  [NEW] PWD が repo 内 → WIP commit → approve
+  [NEW] PWD が repo 内 → 条件付き WIP commit → approve
   user_prompt
 ```
 
@@ -485,8 +486,8 @@ After:
 ```
 After:
   [NEW] 全 segment が session-approved → approve  ← 先頭に移動（fast path）
-  [NEW] rm -rf + repo 内単一パス → WIP commit → approve
-  [NEW] rm[-f] + literal単一パス（保護対象でなく repo内） → approve（WIP commit後）。session-approved file 自身は保護対象のため対象外
+  [NEW] rm -rf + repo 内単一パス → 条件付き WIP commit → approve
+  [NEW] rm[-f] + literal単一パス（保護対象でなく repo内） → approve（条件付き WIP commit 後）。session-approved file 自身は保護対象のため対象外
   approval_safety → block
   正規化・write redirect → user_prompt
   segment allowlist → approve
@@ -500,7 +501,7 @@ After:
 `is_rm_f_on_safe_literal_path()` は `is_rm_rf_on_working_repo_path()` の姉妹関数であり、次の点が異なる。
 
 - 対象は `-rf`/`-fr`（recursive+force）ではなく、`rm` 単体または `rm -f` のみ（非再帰）。
-- 承認先は working repo 内パスのみ（WIP commit 後）。
+- 承認先は working repo 内パスのみ（条件付き WIP commit 後）。
 
 **なぜ hook は変数を解決せずに安全と判定できるか:** この関数は他の allowlist 判定と同じく、コマンドの**テキスト**だけを見て判定し、一切実行しない。危険操作の対象が実行時変数に依存する場合、hook 側でその値を検証する手段はないため、エージェント側が「read-only な解決ステップ（例: `echo "$SESSION_APPROVED"`）→ 解決済みの値をリテラルとして次のコマンドに埋め込む」という2段階（resolve-then-embed）に分けることを運用規約とする（`CLAUDE.md` の「リポジトリへの操作ルール」節）。hook が見るのは変数を含まない最終的なリテラルテキストだけであり、それを `is_rm_protected_path`/`is_in_working_repo` という既存の（hook が独立に再計算する）述語と照合する。
 
@@ -508,7 +509,7 @@ After:
 
 **`is_rm_protected_path()`（issue #250）:** issue #248 の初期実装は working repo 内パスに加え、`is_session_approved_path()` による現在セッションの session-approved ファイル自身も無条件承認対象に含めていた。これは `components/commands/work.md` G-0 の Write ベースの回避策（Bash `rm -f "$SESSION_APPROVED"` が確認プロンプトに落ちる問題）に対する、hook 側の汎用的な解決策として導入されたものだった。
 
-しかしこの2つの安全性の根拠は同一ではない。working repo 内パスが安全なのは WIP commit で復元可能だからであり、session-approved ファイルは repo 外にあり、この根拠が成立しない。session-approved は Write ハンドラのスコープ拡張ガード（判定順序3、`session-approved scope expansion blocked`）の状態そのものであり、これを無確認で削除できると、`rm -f` → 空ファイルへの「初回書き込み」として再作成、という手順でガードを回避し、ユーザーに一切提示していないスコープを無断で確定できてしまう（issue #250 で実際に観測: 一度は無確認のまま、一度は正規の追加確認と無許可の既存分の持ち越しが混在する形で発生）。issue #248 導入前はこの `rm -f` は常に通常の確認プロンプトに落ちており、それで問題なく機能していた（session-approved に含まれない操作のたびに確認が必要という不便さはあった）。
+しかしこの2つの安全性の根拠は同一ではない。working repo 内パスは名前付き非 `main` branch なら WIP commit を試みるが、`main` や detached HEAD では WIP による復元点は作られない。session-approved ファイル自身は保護対象として明示的に除外される。session-approved は Write ハンドラのスコープ拡張ガード（判定順序3、`session-approved scope expansion blocked`）の状態そのものであり、これを無確認で削除できると、`rm -f` → 空ファイルへの「初回書き込み」として再作成、という手順でガードを回避し、ユーザーに一切提示していないスコープを無断で確定できてしまう（issue #250 で実際に観測: 一度は無確認のまま、一度は正規の追加確認と無許可の既存分の持ち越しが混在する形で発生）。issue #248 導入前はこの `rm -f` は常に通常の確認プロンプトに落ちており、それで問題なく機能していた（session-approved に含まれない操作のたびに確認が必要という不便さはあった）。
 
 `is_rm_protected_path()` は `is_rm_f_on_safe_literal_path()` の先頭で評価する明示的な拒否リストであり、session-approved ファイル自身を保護対象として切り出す。これにより working repo 内の rm 自動承認（issue #248 の本来の目的）はそのまま維持しつつ、session-approved への `rm` は issue #248 以前の挙動（常に人間の実確認が必須）に戻る。将来的に同種の per-session 状態ファイルを追加する場合は、`is_rm_f_on_safe_literal_path()` 内に個別分岐を増やすのではなく、この関数に追加すること。
 
