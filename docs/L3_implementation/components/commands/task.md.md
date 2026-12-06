@@ -8,7 +8,7 @@
 
 ## 動作の概要
 
-Phase 1 で調査、プラン承認、issue 作成、実装、テスト、L3 doc 更新、commit を行う。Phase 2 では PR 本文を準備して `/docs-sync` と `/git-pr` へ委譲する。Phase 2 の clean workspace guard は `worktree-status.sh` を利用し、隔離 worktree の自己作成 symlink を自動除外して実際の差分だけを判定する。
+Phase 1 で調査、プラン承認、issue 作成、実装、テスト、L3 doc 更新、commit を行う。実装レビュー待ちを挟まず Phase 2 で PR 本文を準備して `/docs-sync` と `/git-pr` へ委譲する。Phase 2 の clean workspace guard は `worktree-status.sh` を利用し、隔離 worktree の自己作成 symlink を自動除外して実際の差分だけを判定する。
 
 根拠: `components/commands/task.md:31-205`
 
@@ -25,3 +25,8 @@ G-2 と Phase 2 の self-created symlink 判定を同じヘルパーに委譲す
 ## 注意事項・既知の制限
 
 helper が manifest を解決できない場合、workspace status は未フィルタの porcelain 出力として扱う。
+
+## 変更履歴（git log より自動生成）
+
+- f9a5d08 fix(#441): remove pre-PR implementation approval
+- 6085a27 refactor(#422): separate project and global installation (#423)

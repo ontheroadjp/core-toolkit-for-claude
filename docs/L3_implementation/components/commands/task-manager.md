@@ -59,16 +59,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- dcfb4af refactor(#414): replace the task-manager approved-head chain with fully-serial, worktree-free implementation
-- 118ab35 feat(#412): chain delegated task-manager workers on the predecessor approved PR head (#413)
-- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
-- ff0872c feat(#408): carry resolved command and helper paths in worker payload (#409)
-- 3a2f223 feat(#406): forbid batching approval gates across task-manager issues (#407)
-- 29b88f2 feat(#404): reuse SHA-bound full-suite validation (#405)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
-- 72a11b5 feat(#400): unify work entry point (#402)
-- b3d7d3b feat(#398): stream task-manager issue pipelines (#399)
-- a9fbb5f fix(#369): generate conventional task PR titles (#395)
+- f9a5d08 fix(#441): remove pre-PR implementation approval
+- 6085a27 refactor(#422): separate project and global installation (#423)
 
 ## Work-run observability
 
