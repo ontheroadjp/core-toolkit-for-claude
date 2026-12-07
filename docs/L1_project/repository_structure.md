@@ -31,9 +31,9 @@ core-toolkit-for-claude/
 
 ### `components/commands/`
 
-Claude Code / Codex CLI が読む Markdown command 仕様を置く。`work.md` が通常実装入口で、`git-pr.md` のready PR作成で `/work` と `/task` は完結する。review後の単一PR deliveryは `git-pr-merge.md` がapproved head・isolated worktree・current-head validation・squash mergeを管理する。`task-manager.md` は `/work` が検証した2〜3 issueを入力順に完全直列で1件ずつ実装し、per-issueのReady PR承認後に同delivery workflowへ入力順で委譲する。
+Claude Code / Codex CLI が読む Markdown command 仕様を置く。`work.md` が通常実装入口で、`git-pr.md` はready PR作成までを担い、その後のレビュー・merge・ローカル main 取り込みは親エージェントが `task.md` Phase 3（新規サブエージェントレビュー最大3回 → squash merge）で行う。`task-manager.md` は `/work` が検証した2〜3 issueを入力順に完全直列で1件ずつ実装し、Ready PR handoff 後は親として同 Phase 3 を入力順に実行する。
 
-根拠: `components/commands/work.md:1-187`, `components/commands/git-pr.md:62-65`, `components/commands/git-pr-merge.md:1-149`, `components/commands/task-manager.md:1-177`, `docs/L2_development/module_guides/commands.md`
+根拠: `components/commands/work.md:1-187`, `components/commands/git-pr.md:62-65`, `components/commands/task-manager.md:1-177`, `docs/L2_development/module_guides/commands.md`
 
 ### `components/skills/`
 
@@ -49,9 +49,9 @@ Claude Code / Codex hook scripts と共有 helper を置く。現在存在する
 
 ### `tests/`
 
-shell 検証 scripts と Python の pytest suite を置く。command testsにはagenda/coding/workflow/worktree契約に加え、`test-task-manager.sh`のbatch orchestration契約と`test-git-pr-merge.sh`のreviewed PR delivery契約がある。installer、hook safety、worktree linker、analysis scriptsのtestsも配置する。
+shell 検証 scripts と Python の pytest suite を置く。command testsにはagenda/coding/workflow/worktree契約に加え、`test-task-manager.sh`のbatch orchestration契約がある。installer、hook safety、worktree linker、analysis scriptsのtestsも配置する。
 
-根拠: `docs/L2_development/module_guides/tests.md`, `tests/commands/test-task-manager.sh:1-132`, `tests/commands/test-git-pr-merge.sh:1-81`, `tests/hooks/test-approval-hooks.sh`, `tests/install/test-install.sh`, `tests/scripts/`
+根拠: `docs/L2_development/module_guides/tests.md`, `tests/commands/test-task-manager.sh:1-132`, `tests/hooks/test-approval-hooks.sh`, `tests/install/test-install.sh`, `tests/scripts/`
 
 ### `components/templates/`
 

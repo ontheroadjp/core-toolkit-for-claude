@@ -13,8 +13,7 @@ tests/
 │   ├── test-coding-guidelines.sh  ← coding guideline contract
 │   ├── test-workflow-contracts.sh ← docs-sync/init-docs/task/git-pr 間の契約
 │   ├── test-work-multi.sh         ← work-multi contract（issue #296）
-│   ├── test-task-manager.sh       ← task-manager orchestration contract
-│   └── test-git-pr-merge.sh       ← reviewed PR delivery contract
+│   └── test-task-manager.sh       ← task-manager orchestration contract
 ├── install/
 │   └── test-install.sh          ← installer symlink contract の自動テストスクリプト
 └── scripts/
@@ -53,7 +52,7 @@ bash tests/hooks/test-approval-hooks.sh
 
 ## command contract tests
 
-`test-mtg.sh` はagenda routing、ユーザー主導の close、`/new-issue` の明示指示ゲート、Facts / Assessment / Opinions / Proposals による詳細検討を検証する。`test-coding-guidelines.sh` はReact/Next.js layerの依存順・routing・repository非依存性、`test-workflow-contracts.sh` は docs-sync/init-docs/task/git-pr 間の契約、`test-work-multi.sh` は worktree isolation、`test-task-manager.sh` はbatch orchestration、`test-git-pr-merge.sh` はapproved-head drift・latest-main refresh・validation・workspace safety・squash deliveryを固定文字列で検証する。
+`test-mtg.sh` はagenda routing、ユーザー主導の close、`/new-issue` の明示指示ゲート、Facts / Assessment / Opinions / Proposals による詳細検討を検証する。`test-coding-guidelines.sh` はReact/Next.js layerの依存順・routing・repository非依存性、`test-workflow-contracts.sh` は docs-sync/init-docs/task/git-pr 間の契約、`test-work-multi.sh` は worktree isolation、`test-task-manager.sh` はbatch orchestrationを固定文字列で検証する。
 
 ```bash
 bash tests/commands/test-mtg.sh
@@ -61,7 +60,6 @@ bash tests/commands/test-coding-guidelines.sh
 bash tests/commands/test-workflow-contracts.sh
 bash tests/commands/test-work-multi.sh
 bash tests/commands/test-task-manager.sh
-bash tests/commands/test-git-pr-merge.sh
 ```
 
 ## test-link-worktree-untracked.sh

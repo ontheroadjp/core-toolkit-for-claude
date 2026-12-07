@@ -9,7 +9,6 @@ TASK="$REPO_DIR/components/commands/task.md"
 TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
 PATCH="$REPO_DIR/components/commands/patch.md"
 GIT_PR="$REPO_DIR/components/commands/git-pr.md"
-GIT_PR_MERGE="$REPO_DIR/components/commands/git-pr-merge.md"
 WORK="$REPO_DIR/components/commands/work.md"
 
 failures=0
@@ -84,7 +83,6 @@ assert_contains "$TASK" 'Work-run observability › 共有契約' 'task referenc
 assert_contains "$TASK_MANAGER" 'Work-run observability › 共有契約' 'task-manager references the shared work-run contract'
 assert_contains "$PATCH" 'Work-run observability › 共有契約' 'patch references the shared work-run contract'
 assert_contains "$GIT_PR" 'Work-run observability › 共有契約' 'git-pr references the shared work-run contract'
-assert_contains "$GIT_PR_MERGE" 'Work-run observability › 共有契約' 'git-pr-merge references the shared work-run contract'
 assert_contains "$DOCS_SYNC" 'Work-run observability › 共有契約' 'docs-sync references the shared work-run contract'
 assert_contains "$WORK" '単一 issue と複数 issue の両方に対する唯一の実装エントリポイント' 'work is the unified implementation entry point'
 assert_contains "$WORK" 'この Phase が完了するまで、project-wide investigation、checkout、stash' 'work preflight precedes investigation and mutation'

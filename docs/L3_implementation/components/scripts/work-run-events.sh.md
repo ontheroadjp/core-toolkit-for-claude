@@ -24,7 +24,7 @@ event 名と key の正準は `allowed_event()` / `allowed_key()`。caller 側�
 ## 統合ポイント
 
 - shared caller contract: `components/commands/work.md`（Work-run observability › 共有契約）
-- callers: work/task-manager/task/patch/docs-sync/git-pr/git-pr-merge command specs
+- callers: work/task-manager/task/patch/docs-sync/git-prcommand specs
 - session resolver: `components/hooks/lib/session-id.sh`
 - analyzer: `scripts/analyze_work_runs.py`
 - approval shape: `components/hooks/auto-approve-readonly.sh`

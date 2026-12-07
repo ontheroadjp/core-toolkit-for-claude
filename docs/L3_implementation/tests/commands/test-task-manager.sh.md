@@ -20,7 +20,7 @@ orchestratorだけでなく3 workflow間のabsence contractも検証し、旧来
 ## 統合ポイント
 
 - targets: `components/commands/work.md`, `components/commands/task.md`, `components/commands/task-manager.md`
-- related: `tests/commands/test-workflow-contracts.sh`, `tests/commands/test-git-pr-merge.sh`
+- related: `tests/commands/test-workflow-contracts.sh`
 
 ## 注意事項
 

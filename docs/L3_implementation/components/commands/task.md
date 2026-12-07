@@ -4,14 +4,15 @@
 
 docs 変更を伴う issue-specific implementation workflow。通常の単一 issue と `/task-manager` 配下の delegated worker が同一の調査・plan・実装・validation・documentation・Ready PR contract を共有する。
 
-根拠: `components/commands/task.md:1-44`
+根拠: `components/commands/task.md:1-44`, `components/commands/task.md:241-306`（Phase 3）
 
 ## 動作の概要
 
 - 通常モードは `/work` から単一作業として呼ばれ、ユーザー gate を直接扱う。
 - delegated worker mode は `/work` の complete project context と `Base SHA`（起動時点の latest `origin/main`）を受け取り、issue-specific な不足だけを shortest-path で補完する。作業ブランチは事前作成されず、plan 承認後に worker 自身が共有 working tree の現在 HEAD（= `Base SHA`）から `feat/<issue-number>-<slug>` を作る。別 worktree は作らない。
 - いずれも plan approval 後に実装・tests・L3 per-file docs・`/docs-sync`・`/git-pr` を順に実行し、Ready PR を作る。
-- delegated mode は Ready PR handoff を `/task-manager` へ返し、merge、parent cleanup、stash restoration を行わない。
+- delegated mode は Ready PR handoff を `/task-manager` へ返し、レビュー・merge・ローカル main 取り込み・parent cleanup・stash restoration を行わない。
+- 通常モードは Ready PR 作成後、トップレベル agent が Phase 3（親エージェントによるレビュー・merge）を実行する。
 - delegated mode の全 worker は、Ready PR の final remote head 確定後に approved full suite を issue につき1回実行し、成功時のみ SHA-bound validation evidence を handoff に含める。base は payload の `Base SHA`（latest `origin/main`。handoff 直前に依然 latest であることを確認する）。ordinary mode は evidence を生成しない。
 
 根拠: `components/commands/task.md:43-57`, `components/commands/task.md:71-246`
@@ -20,7 +21,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 - handed-off evidence の再読は `missing evidence`、`stale evidence`、`base drift` の path/range/reason を記録した場合だけ許可する。
 - plan approval 前に file edit を行わず、session-approved へ tool/file/L3 scope を一度だけ書く。
-- delegated worker は `/task-manager` 経由で issue-specific plan approval を受け、同じ worker が Ready PR まで継続する。
+- delegated worker は `/task-manager` 経由で issue-specific plan approval を受け、同じ worker が Ready PR まで継続し、以降のレビュー・merge は親が行う。
 - 通常モードも delegated mode も、plan 承認後に worker が作業ブランチを作る。通常モードは approved plan の slug、delegated mode は payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）を根にする。別 worktree は作らず、branch の付け替えもしない。
 - delegated mode は `task.md`・`coding-*.md`・`work-run-events.sh` を payload の絶対パス（`Command root`・`Work-run events helper`）から読み、ファイルシステム探索をしない。helper が `unavailable` なら event emit を省略する。
 - reusable evidence は `validated_head_sha`、`validated_base_sha`（latest `origin/main`）、exact `full` scope、exact validation plan、`success` outcome をすべて持つ場合だけ生成する。head/base drift、失敗、targeted-only result は evidence に昇格しない。
@@ -32,9 +33,9 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 ## 重要な設計判断
 
 - ordinary/delegated task の実装契約を一つにし、task-manager が function/test/doc plan を再定義する二重構造をなくす。
-- project-wide context は `/work`、issue-specific judgment は `/task`、直列実装順/delivery order は `/task-manager` に分離する。
+- project-wide context は `/work`、issue-specific judgment は `/task`、直列実装順/レビュー・merge の順序は `/task-manager` に分離する。Ready PR 後のレビュー・merge・ローカル main 取り込みは親エージェント（通常モードはトップレベル agent、batch は `/task-manager`）が `### Phase 3` で行う。サブエージェントを起動できない delegated worker は handoff で待機するだけとし、レビューは毎回新規コンテキストのサブエージェント（最大3回、セキュリティ/個人情報・秘密情報の検出は常に blocking、判定は `approve | changes_requested`）が担い、修正は同じ PR ブランチへの push のみで PR は作り直さない。
 - PR は ordinary path と同じ Ready 状態まで作り、worker 固有の Draft-only result を導入しない。
-- delegated worker は `#(k-1)` が squash 済みの latest `origin/main` から分岐して実装する（#412 の approved-head chain を撤回、issue #414）。base が本物の latest `origin/main` なので、full-suite を issue につき1回だけ結合状態に対して回せば足り、`/git-pr-merge` は #404 の厳密な head/base/plan SHA 一致でのみ evidence を再利用する。
+- delegated worker は `#(k-1)` が squash 済みの latest `origin/main` から分岐して実装する（#412 の approved-head chain を撤回、issue #414）。base が本物の latest `origin/main` なので、full-suite を issue につき1回だけ結合状態に対して回せば足り、親エージェントは厳密な head/base SHA 一致でのみ evidence を merge 前検証に再利用する。
 - full-suite evidence は final Ready PR head の確定後にだけ生成し、pre-commit validation や後から docs commit が加わる途中 head を再利用可能として扱わない。
 
 ## 統合ポイント
@@ -47,11 +48,13 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## 注意事項・既知の制限
 
-- delegated mode でも plan・Ready PR の approval は issue ごとに必須で、`/task-manager` は他 worker の gate と束ねずに relay する。
-- worker は merge、parent workspace cleanup、stash restoration を行わない。
+- delegated mode でも plan の approval は issue ごとに必須で、`/task-manager` は他 worker の gate と束ねずに relay する。Ready PR の人間承認ゲートはサブエージェントレビューに置き換えられた。
+- worker はレビュー起動、merge、ローカル main 取り込み、parent workspace cleanup、stash restoration を行わない。
+- レビューが3回通らない場合は merge せず、理由を最終報告に含めて終了する。merge は `--match-head-commit` でレビュー済み head に固定し、conflict は自動解決しない。
+- work-run events は新しい event/state を追加せず、`awaiting_pr_approval` をレビュー・merge 待ちに、`delivery_result outcome=success|failed|stopped` を merge 結果に再利用する。
 - L3 per-file docs 以外の aggregate docs は `/docs-sync` が diff を事実として更新する。
-- batch は入力順に1 issue ずつ完全直列で処理され、`#(k+1)` の worker は `#k` の delivery 完了後に起動する。実装 wall time は直列（3 issue で概ね 3×）。
-- 全 delegated worker が PR preparation で結合状態に対する authoritative full-suite を1回実行し、`/git-pr-merge` は #404 の厳密な head/base/plan SHA 一致でのみその evidence を再利用する。
+- batch は入力順に1 issue ずつ完全直列で処理され、`#(k+1)` の worker は `#k` の merge 完了後に起動する。実装 wall time は直列（3 issue で概ね 3×）。
+- 全 delegated worker が PR preparation で結合状態に対する authoritative full-suite を1回実行し、親エージェントは厳密な head/base SHA 一致でのみその evidence を merge 前検証に再利用する。
 
 ## 変更履歴（git log より自動生成）
 
@@ -60,6 +63,6 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## Work-run observability
 
-共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照し再記述しない。`/task` は plan/Ready PR の issue-specific state と approval wait だけを emit する。ordinary modeは親session context、delegated modeはworker attach済みcontext（helper パスは payload の `Work-run events helper`）を使う。
+共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照し再記述しない。`/task` は plan/Ready PR の issue-specific state（および Phase 3 の `delivery_result`） と approval wait だけを emit する。ordinary modeは親session context、delegated modeはworker attach済みcontext（helper パスは payload の `Work-run events helper`）を使う。
 
 根拠: `components/commands/task.md`（Work-run event contract）

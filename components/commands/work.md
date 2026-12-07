@@ -12,7 +12,7 @@
 
 ### 共有契約（work-run events を emit する全 command 共通）
 
-`/work`・`/task`・`/task-manager`・`/patch`・`/git-pr`・`/git-pr-merge`・`/docs-sync` が work-run event を emit するときは、次に従う。各 command は自分がこの節を参照していることと、自分が emit する event の一覧だけを持ち、以下の不変条件を再記述しない。
+`/work`・`/task`・`/task-manager`・`/patch`・`/git-pr`・`/docs-sync` が work-run event を emit するときは、次に従う。各 command は自分がこの節を参照していることと、自分が emit する event の一覧だけを持ち、以下の不変条件を再記述しない。
 
 1. **best-effort のみ。** helper の失敗・空出力・emit 失敗はすべて無視し、gate・routing・approval・validation・merge・completion・停止判断を一切変更せず、追加の確認も求めない。
 2. **content を入れない。** event に prompt・response・body・diff・source・tool input/output・commit message・conflict/check output・自由記述を渡さない。

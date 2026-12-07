@@ -10,7 +10,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 ## 通常作業フロー
 
-`/review-resolve` は PR review 専用、`/mtg` は agenda の対話専用である。実装は単一・複数とも `/work` から開始する。`/work` は入力全体を mutation 前に検証し、project context を一度だけ取得する。単一 work は task/patch、2〜3 issue は internal task-manager へ進め、最終 cleanup も `/work` が行う。
+`/mtg` は agenda の対話専用である。実装は単一・複数とも `/work` から開始する。`/work` は入力全体を mutation 前に検証し、project context を一度だけ取得する。単一 work は task/patch、2〜3 issue は internal task-manager へ進め、最終 cleanup も `/work` が行う。
 
 根拠: `components/commands/work.md:7-149`
 
@@ -36,7 +36,7 @@ issue 番号がある場合は state、exact label、native dependency、managem
 
 ## task flow
 
-`task.md` は ordinary/delegated 共通の issue-specific workflowで、issue確認、調査補完、plan承認、実装、L3、commit、`/docs-sync`、`/git-pr`へ進む。delegated modeは `/work` evidenceを再利用し、Ready PR handoffをtask-managerへ返すがmerge・parent cleanupを行わない。delegated worker は plan 承認後に payload の `Base SHA`（起動時点の latest `origin/main`）から共有 working tree 上で作業ブランチを作り（別 worktree は作らない）、全 delegated worker が latest `origin/main` を base に結合状態の full-suite を issue につき1回実行して SHA-bound evidence を返す。
+`task.md` は ordinary/delegated 共通の issue-specific workflowで、issue確認、調査補完、plan承認、実装、L3、commit、`/docs-sync`、`/git-pr`へ進む。delegated modeは `/work` evidenceを再利用し、Ready PR handoffをtask-managerへ返すがレビュー・merge・parent cleanupを行わない。通常modeでは Ready PR 作成後に親（`/task` を実行するトップレベル agent）が Phase 3 を実行する: 毎回新規コンテキストのレビュー用サブエージェント（観点にセキュリティ/個人情報・秘密情報の検出を含み、検出は常に blocking。判定は `approve | changes_requested`）を最大3回起動し、指摘は同じ PR ブランチへの commit/push で修正する（PR は作り直さない）。approve なら `gh pr merge --squash --match-head-commit` で merge しローカル main を `pull --ff-only` で取り込む。3回通らなければ merge せず理由を報告して終了する。delegated worker は plan 承認後に payload の `Base SHA`（起動時点の latest `origin/main`）から共有 working tree 上で作業ブランチを作り（別 worktree は作らない）、全 delegated worker が latest `origin/main` を base に結合状態の full-suite を issue につき1回実行して SHA-bound evidence を返す。
 
 根拠: `components/commands/task.md:1-57`, `components/commands/task.md:71-257`
 
@@ -68,21 +68,9 @@ L0 は `/init-docs`（初回新規作成のみ）とこの flow の 2 経路以�
 
 根拠: `components/commands/concept-maker.md:1-92`
 
-## review-resolve flow
-
-`review-resolve.md` は PR 番号を受け取り、PR branch へ checkout し、inline comment と review body comment を取得し、コメントごとに対応・反対返信・理由返信・skip を選ぶ。対応時は commit/push/reply まで行う。
-
-根拠: `components/commands/review-resolve.md:1-175`
-
-## git-pr-merge flow
-
-`git-pr-merge.md` はreview済み単一PRをdeliveryする。standalone invocationは表示したPRとcurrent head SHAへの明示承認を得る。delegated invocationはPR番号、approved head、scope/behavior、final validation plan、approval source、isolated delivery worktree作成許可を必須とし、optional で `full_validation_evidence` を受け取る。unknown head driftは対象PRだけを再承認し、自分で作成したisolated worktree内でactual PR branchへlatest `origin/main`をnormal mergeしてcurrent headをCI/local commandsで検証後、DraftだけReady化してexplicit squash mergeする。delegated deliveryでは対象PRが起動時点のlatest `origin/main`から分岐しているためlatest-main refreshは通常no-opかclean fast-forward（`conflict_count=0` 期待）で、evidence再利用は #404 の厳密な head/base/plan SHA 一致でのみ行う。local `main` workspaceは一切writeに使わない。
-
-根拠: `components/commands/git-pr-merge.md:1-149`
-
 ## task-manager flow
 
-`task-manager.md` は `/work` が検証した2〜3 issueだけを受け取る internal orchestratorである。real workerはdelegated `components/commands/task.md`を実行してissue-specific planからReady PRまで進む。issueは入力順に完全直列で1件ずつ処理し、`#(k+1)`のworkerは`#k`が`origin/main`にsquash mergeされてから起動する。各workerは起動前にfast-forwardした共有 working treeのlatest `origin/main`（`#(k-1)`を含む）から作業ブランチを作り、per-issue worktreeは作らない。各workerがPR作成前に結合状態のfull-suiteを1回実行し、`/git-pr-merge`は #404 の厳密なSHA一致でのみそれを再利用する。plan/PR approvalは独立し、deliveryだけをinput orderで `/git-pr-merge`へ委譲する。preflight・project investigation・task contract・parent cleanupは複製しない。直列化による短縮は目的でなく、batchのコストは逐次 `/work` 以下に保つ（3 issueのwall timeは概ね 3×。#412のapproved-head chainは実測のsquash divergence conflictを受けてissue #414で撤回）。
+`task-manager.md` は `/work` が検証した2〜3 issueだけを受け取る internal orchestratorである。real workerはdelegated `components/commands/task.md`を実行してissue-specific planからReady PRまで進む。issueは入力順に完全直列で1件ずつ処理し、`#(k+1)`のworkerは`#k`が`origin/main`にsquash mergeされてから起動する。各workerは起動前にfast-forwardした共有 working treeのlatest `origin/main`（`#(k-1)`を含む）から作業ブランチを作り、per-issue worktreeは作らない。各workerがPR作成前に結合状態のfull-suiteを1回実行し、親の `/task-manager` は厳密なSHA一致でのみそれを merge 前検証に再利用する。plan approvalは独立し、Ready PR は worker が handoff するだけで、親が `task.md` Phase 3 に従い新規サブエージェントでレビュー（最大3回、セキュリティ観点含む）して squash merge・ローカル main 取り込みをinput orderで行う。preflight・project investigation・task contract・parent cleanupは複製しない。直列化による短縮は目的でなく、batchのコストは逐次 `/work` 以下に保つ（3 issueのwall timeは概ね 3×。#412のapproved-head chainは実測のsquash divergence conflictを受けてissue #414で撤回）。
 
 根拠: `components/commands/task-manager.md:1-177`
 
@@ -94,11 +82,6 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 
 根拠: `components/commands/work.md:160-175`, `components/commands/git-commit.md:25-52`, `components/commands/git-pr.md:18-44`, `components/commands/task-manager.md:173-177`
 
-## codex-review flow
-
-`codex-review.md` は PR 番号を受け取り、PR branch へ checkout して `codex review --base origin/<baseRefName>` を実行する。レビュー結果を一時ファイルに保存し、`CODEX_REVIEW_TOKEN` が設定されている場合だけ `gh pr review --approve` または `--request-changes` を提出する。問題ありの場合は `/review-resolve #<PR番号>` を続けて実行する。
-
-根拠: `components/commands/codex-review.md:1-155`
 
 ## triage-issues flow
 
@@ -148,7 +131,6 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 | `bash tests/commands/test-workflow-contracts.sh` | docs/workflow responsibility boundary contract | `tests/commands/test-workflow-contracts.sh` |
 | `bash tests/commands/test-work-multi.sh` | isolated worktree workflow contract | `tests/commands/test-work-multi.sh` |
 | `bash tests/commands/test-task-manager.sh` | task-manager batch orchestration contract | `tests/commands/test-task-manager.sh` |
-| `bash tests/commands/test-git-pr-merge.sh` | reviewed PR delivery safety contract | `tests/commands/test-git-pr-merge.sh` |
 | `bash tests/commands/test-hazard-workflows.sh` | hazard scan / triage / work routing contract | `tests/commands/test-hazard-workflows.sh` |
 | `bash tests/install/test-install.sh` | local installer test entry | `tests/install/test-install.sh` |
 | `bash tests/install/test-global-install.sh` | global installer と local との独立性 | `tests/install/test-global-install.sh` |

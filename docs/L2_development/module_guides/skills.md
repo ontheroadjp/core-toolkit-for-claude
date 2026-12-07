@@ -39,17 +39,14 @@ skills/
 | `docs-sync/` | `components/commands/docs-sync.md` | docs 最小更新 |
 | `init-docs/` | `components/commands/init-docs.md` | docs 再構築 |
 | `new-issue/` | `components/commands/new-issue.md` | issue 生成 |
-| `review-resolve/` | `components/commands/review-resolve.md` | PR レビューコメント対応 |
 | `triage-issues/` | `components/commands/triage-issues.md` | issue トリアージ |
 | `analyze-hazard-scan/` | `components/commands/analyze-hazard-scan.md` | auto-approve と access のハザード候補を分析 |
 | `triage-issues-for-hazard/` | `components/commands/triage-issues-for-hazard.md` | hazard-candidate issue の人間審査 |
-| `codex-review/` | `components/commands/codex-review.md` | Codex による PR レビュー |
 | `analyze-access/` | `components/commands/analyze-access.md` | access log の evidence-driven analysis |
 | `analyze-auto-approve/` | `components/commands/analyze-auto-approve.md` | auto-approve log の evidence-driven analysis |
 | `analyze-token-usage/` | `components/commands/analyze-token-usage.md` | token-usage log の evidence-driven analysis |
 | `git-commit/` | `components/commands/git-commit.md` | コミット作成 |
 | `git-pr/` | `components/commands/git-pr.md` | push と PR 作成 |
-| `git-pr-merge/` | `components/commands/git-pr-merge.md` | 承認済みPRのlatest-main refresh・検証・squash delivery |
 | `concept-maker/` | `components/commands/concept-maker.md` | ユーザー承認済み L0 candidate の処理 |
 | `coding-general/` | `components/commands/coding-general.md` | 言語非依存コーディング原則 |
 | `coding-py/` | `components/commands/coding-py.md` | Python コーディングルール |
@@ -68,7 +65,6 @@ skills/
 # Codex CLI での呼び出し例
 /work
 /task
-/review-resolve #174
 ```
 
 新しいコマンドを追加した場合は、対応する `skills/<name>/SKILL.md` も作成すること。`install.sh` は `skills/*/` を検出して自動的に symlink する。

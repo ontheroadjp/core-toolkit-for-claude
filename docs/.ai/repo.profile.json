@@ -27,7 +27,6 @@
     "test:workflow-contracts": "bash tests/commands/test-workflow-contracts.sh",
     "test:work-multi": "bash tests/commands/test-work-multi.sh",
     "test:task-manager": "bash tests/commands/test-task-manager.sh",
-    "test:git-pr-merge": "bash tests/commands/test-git-pr-merge.sh",
     "test:hazard-workflows": "bash tests/commands/test-hazard-workflows.sh",
     "test:install": "bash tests/install/test-install.sh",
     "test:local-install": "bash tests/install/test-local-install.sh",
@@ -53,8 +52,6 @@
     "components/commands/triage-issues.md",
     "components/commands/triage-issues-for-hazard.md",
     "components/commands/new-issue.md",
-    "components/commands/review-resolve.md",
-    "components/commands/codex-review.md",
     "components/commands/task.md",
     "components/commands/patch.md",
     "components/commands/docs-sync.md",
@@ -68,8 +65,7 @@
     "components/commands/coding-react.md",
     "components/commands/coding-nextjs.md",
     "components/commands/git-commit.md",
-    "components/commands/git-pr.md",
-    "components/commands/git-pr-merge.md"
+    "components/commands/git-pr.md"
   ],
   "templates": [
     "components/templates/issue.md",
@@ -144,7 +140,6 @@
     "components/skills/analyze-auto-approve/SKILL.md",
     "components/skills/analyze-token-usage/SKILL.md",
     "components/skills/analyze-hazard-scan/SKILL.md",
-    "components/skills/codex-review/SKILL.md",
     "components/skills/work/SKILL.md",
     "components/skills/work-multi/SKILL.md",
     "components/skills/task-manager/SKILL.md",
@@ -157,7 +152,6 @@
     "components/skills/init-docs/SKILL.md",
     "components/skills/concept-maker/SKILL.md",
     "components/skills/new-issue/SKILL.md",
-    "components/skills/review-resolve/SKILL.md",
     "components/skills/coding-general/SKILL.md",
     "components/skills/coding-py/SKILL.md",
     "components/skills/coding-js/SKILL.md",
@@ -166,8 +160,7 @@
     "components/skills/coding-react/SKILL.md",
     "components/skills/coding-nextjs/SKILL.md",
     "components/skills/git-commit/SKILL.md",
-    "components/skills/git-pr/SKILL.md",
-    "components/skills/git-pr-merge/SKILL.md"
+    "components/skills/git-pr/SKILL.md"
   ],
   "primary_docs": {
     "investigation": "docs/L3_implementation/specification_summary.md",

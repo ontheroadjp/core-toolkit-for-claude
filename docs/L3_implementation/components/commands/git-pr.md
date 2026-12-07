@@ -51,7 +51,7 @@ temp の PR body がない場合は `${TEMPLATES_DIR}/pr.md` を fallback とし
 
 ### フローの終端
 
-Step 7 の結果報告（PR URL）でこのコマンドの責務は完結する。作成後の review・merge は自動実行せず、人間（または `/review-resolve`・`/codex-review` を手動起動するユーザー）が行う。
+Step 7 の結果報告（PR URL）でこのコマンドの責務は完結する。作成後の review・merge は `/git-pr` ではなく呼び出し元の親エージェント（`task.md` Phase 3）が行い、修正は既存 PR ブランチへの push で反映するため `/git-pr` を再実行して PR を作り直すことはない。
 
 根拠: `components/commands/git-pr.md:62-65`
 
@@ -80,7 +80,7 @@ Step 7 の結果報告（PR URL）でこのコマンドの責務は完結する�
 ## 注意事項
 
 - PR は ready for review として作成する（draft では作成しない）
-- PR 作成・URL 報告でフローは完結し、review・merge は行わない（人間、または `/review-resolve`・`/codex-review` の手動起動に委ねる）
+- PR 作成・URL 報告でフローは完結し、review・merge は行わない（親エージェントの `task.md` Phase 3 が担う）
 - SESSION_TMP_DIR が特定できない場合は temp ファイルなしとして動作する（エラーにしない）
 - 手動呼び出し時に temp ファイルがなければ diff からタイトル・本文を生成するため、単独でも動作する
 

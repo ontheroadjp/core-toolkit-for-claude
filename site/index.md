@@ -29,14 +29,6 @@ features:
     title: /docs-sync
     details: Syncs docs to match implementation using git diff as truth, then publishes the draft PR.
     link: /developer/
-  - icon: <i class="fa-solid fa-code-pull-request"></i>
-    title: /review-resolve
-    details: Fetches PR review comments and guides through addressing or declining each one interactively.
-    link: /guide/
-  - icon: <i class="fa-solid fa-book"></i>
-    title: /codex-review
-    details: Runs Codex CLI review on a PR, posts the result, and hands off to /review-resolve when changes are requested.
-    link: /developer/specification
   - icon: <i class="fa-solid fa-shield-halved"></i>
     title: Hooks
     details: Auto-approve readonly commands, guard destructive operations, log access, and track token usage.

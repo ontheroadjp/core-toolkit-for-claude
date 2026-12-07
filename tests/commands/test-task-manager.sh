@@ -9,6 +9,7 @@ TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
 WORK_SKILL="$REPO_DIR/components/skills/work/SKILL.md"
 TASK_SKILL="$REPO_DIR/components/skills/task/SKILL.md"
 TASK_MANAGER_SKILL="$REPO_DIR/components/skills/task-manager/SKILL.md"
+GIT_PR="$REPO_DIR/components/commands/git-pr.md"
 
 failures=0
 
@@ -66,16 +67,16 @@ assert_contains "$TASK_MANAGER" 'input validation、issue readiness、project-wi
 assert_contains "$TASK_MANAGER" 'delegated `commands/task.md` を完全に Read' 'workers execute the shared task workflow'
 assert_contains "$TASK_MANAGER" 'source/test/docs の調査・plan・実装・validation・PR 作成契約を親で複製しない' 'task-manager does not duplicate task contracts'
 assert_contains "$TASK_MANAGER" 'MAX_TASK_WORKERS = 1' 'only one delegated worker runs at a time'
-for state in investigating awaiting_plan_approval implementing awaiting_pr_approval delivery_eligible delivering completed failed; do
+for state in investigating awaiting_plan_approval implementing awaiting_pr_approval completed failed; do
   assert_contains "$TASK_MANAGER" "$state" "state $state is defined"
 done
 assert_contains "$TASK_MANAGER" 'worker message を到着順に処理' 'approval results are streamed'
-assert_contains "$TASK_MANAGER" 'Ready PR をレビュー' 'Ready PR approval is issue-specific'
+assert_contains "$TASK_MANAGER" 'ユーザー承認ゲートなし' 'Ready PR human gate is replaced by sub-agent review'
 assert_contains "$TASK_MANAGER" 'Command root: <absolute project-local commands dir for the executing agent' 'worker payload carries the resolved command root'
 assert_contains "$TASK_MANAGER" 'Work-run events helper: <absolute project-local work-run-events.sh path' 'worker payload carries the resolved work-run helper path'
 assert_contains "$TASK_MANAGER" 'filesystem-searching for task.md, coding-*.md, or work-run-events.sh instead of using the payload paths' 'worker must not search the filesystem for command/helper files'
 assert_contains "$TASK_MANAGER" 'Read <Command root>/task.md completely' 'worker reads task.md from the payload command root'
-assert_contains "$TASK_MANAGER" '複数 issue の plan・PR gate を1つのプロンプトに束ねて提示すること' 'task-manager forbids batching gates across issues'
+assert_contains "$TASK_MANAGER" '複数 issue の plan gate を1つのプロンプトに束ねて提示すること' 'task-manager forbids batching gates across issues'
 assert_contains "$TASK_MANAGER" '複数 issue をまとめて承認・却下させること' 'task-manager forbids one approval covering multiple issues'
 assert_contains "$TASK_MANAGER" 'cross-issue の待ちは1つだけ' 'the only cross-issue wait is launching the next worker after the predecessor is delivered'
 assert_contains "$TASK_MANAGER" '状態遷移のない進捗ナレーション' 'task-manager suppresses idle progress-narration turns'
@@ -83,7 +84,9 @@ assert_contains "$TASK" '実装レビューの確認を待たずに' 'task proce
 assert_absent "$TASK" 'approval_kind=implementation' 'task emits no implementation approval wait'
 assert_absent "$TASK_MANAGER" '実装レビュー' 'task-manager has no implementation review gate'
 assert_contains "$TASK_MANAGER" '先行 issue がすべて `completed`' 'delivery remains in input order'
-assert_contains "$TASK_MANAGER" '`commands/git-pr-merge.md` を完全に Read' 'delivery delegates to git-pr-merge'
+assert_contains "$TASK_MANAGER" '「Phase 3: 親エージェントによる Ready PR レビュー・merge」を完全に Read' 'task-manager runs the task.md parent review/merge loop'
+assert_absent "$TASK_MANAGER" 'git-pr-merge' 'task-manager has no git-pr-merge reference'
+assert_contains "$TASK_MANAGER" '同じ worker を `/task-manager` が resume' 'task-manager resumes the same worker for fixes'
 assert_contains "$TASK_MANAGER" 'return to /work' 'task-manager returns lifecycle state to work'
 assert_contains "$TASK_MANAGER" 'parent workspace、stash、force cleanup を操作しない' 'task-manager does not own cleanup'
 assert_absent "$TASK_MANAGER" 'gh pr create --draft' 'task-manager no longer duplicates PR creation'
@@ -99,9 +102,8 @@ assert_contains "$TASK_MANAGER_SKILL" 'Without a valid `/work` handoff' 'direct 
 assert_contains "$TASK_MANAGER_SKILL" 'never own parent workspace cleanup or stash restoration' 'task-manager skill returns cleanup to work'
 assert_contains "$TASK_MANAGER" 'work_run_id: <logical /work run id' 'task-manager receives the parent work run id'
 assert_contains "$TASK_MANAGER" 'approval_wait_started issue_number=<N>' 'task-manager records issue-specific approval waits'
-assert_contains "$TASK_MANAGER" 'approved_head_recorded issue_number=<N>' 'task-manager correlates approved PR heads'
-assert_contains "$TASK_MANAGER" 'reuse 可否を判断せず' 'task-manager forwards evidence without owning reuse policy'
-assert_contains "$TASK_MANAGER" 'full_validation_evidence: <SHA-bound successful full-suite evidence returned by that issue'"'"'s task worker' 'task-manager delivery handoff carries per-issue full validation evidence'
+assert_contains "$TASK_MANAGER" 'delivery_result issue_number=<N>' 'task-manager emits the merge result'
+assert_contains "$TASK_MANAGER" 'full_validation_evidence' 'task-manager keeps the per-issue full validation evidence'
 
 # Serial model (issue #414): fully-serial, worktree-free implementation from post-squash latest main.
 assert_contains "$TASK_MANAGER" '完全直列' 'task-manager processes issues fully serially'
@@ -114,7 +116,24 @@ assert_contains "$TASK_MANAGER" 'Base SHA: <full latest origin/main SHA at this 
 assert_absent "$TASK_MANAGER" 'Predecessor approved head' 'no predecessor-approved-head payload field remains'
 assert_absent "$TASK_MANAGER" 'chain' 'no approved-head chain framing remains'
 assert_contains "$TASK_MANAGER" 'creating a separate worktree' 'the worker is forbidden from creating a separate worktree'
-assert_contains "$TASK_MANAGER" '#404 の厳密な head/base/plan SHA 一致' 'delivery reuse follows the strict #404 SHA-bound equality'
+assert_contains "$TASK_MANAGER" '`validated_head_sha`・`validated_base_sha` と完全一致' 'evidence reuse requires strict SHA equality'
+
+# Parent-agent review and merge loop (task.md Phase 3).
+assert_contains "$TASK" '### Phase 3: 親エージェントによる Ready PR レビュー・merge' 'task defines the parent review/merge phase'
+assert_contains "$TASK" '毎回**新規コンテキストのサブエージェント**を起動する' 'reviewer is a fresh sub-agent every round'
+assert_contains "$TASK" 'verdict: approve | changes_requested' 'review verdict format is defined'
+assert_contains "$TASK" '個人情報（氏名・メールアドレス・ユーザー固有の絶対パス' 'review covers personal information'
+assert_contains "$TASK" '**常に blocking**' 'personal/secret findings are always blocking'
+assert_contains "$TASK" '最大3回' 'review is capped at three rounds'
+assert_contains "$TASK" '**merge せず**終了する' 'merge is skipped when review never passes'
+assert_contains "$TASK" '`/git-pr` の再実行はしない' 'fixes update the existing PR instead of recreating it'
+assert_contains "$TASK" '--match-head-commit <reviewed_head_sha>' 'merge is bound to the reviewed head'
+assert_contains "$TASK" 'git checkout main && git pull --ff-only origin main' 'local main is refreshed after merge'
+assert_contains "$TASK" 'この Phase を実行しない' 'delegated worker does not review or merge'
+for removed in git-pr-merge review-resolve codex-review; do
+  assert_absent "$TASK" "$removed" "task has no $removed reference"
+  assert_absent "$GIT_PR" "$removed" "git-pr has no $removed reference"
+done
 
 if ((failures > 0)); then
   printf '\n%d unified work contract test(s) failed.\n' "$failures"
