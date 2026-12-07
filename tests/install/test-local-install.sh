@@ -145,7 +145,7 @@ test ! -e "$NEW_PROJECT/CLAUDE.md"
 
 # Idempotency matrix: every case is installed twice and must not change after the first run.
 # Malformed marker layouts must stay byte-identical to the input and only warn.
-instr_install() { printf '1\n' | (cd "$1" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$1/stderr.log" >/dev/null); }
+instr_install() { printf '1\n' | (cd "$1" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$1/stderr.log" >"$1/stdout.log"); }
 fresh_project() { local d="$TMP_DIR/$1"; git init -q "$d"; printf '%s' "$d"; }
 BLOCK_FILE="$TMP_DIR/block.md"
 { printf '%s\n' "$BEGIN_MARK"; cat "$TOOLKIT_ROOT/components/CLAUDE.md"; printf '%s\n' "$END_MARK"; } >"$BLOCK_FILE"
@@ -163,6 +163,14 @@ check_idempotent() { # name initial-content-file expected(ok|malformed)
     grep -q 'inconsistent' "$dir/stderr.log" || { printf 'FAIL: %s did not warn\n' "$1" >&2; exit 1; }
     test -f "$dir/.claude/commands/work.md" # install continues
   fi
+}
+
+# Report helpers: the outcome line must land on the expected stream and stay the last report before completion.
+assert_report() { # dir stream(stdout|stderr) fixed-text
+  grep -Fq -- "$3" "$1/$2.log" || { printf 'FAIL: %s missing in %s.log of %s\n' "$3" "$2" "$1" >&2; exit 1; }
+}
+assert_no_report() { # dir stream fixed-text
+  if grep -Fq -- "$3" "$1/$2.log"; then printf 'FAIL: unexpected %s in %s.log of %s\n' "$3" "$2" "$1" >&2; exit 1; fi
 }
 
 check_idempotent new ''  ok
@@ -201,6 +209,38 @@ for f in "$d/.gitignore" "$d/.claude/settings.local.json" "$d/.codex/hooks.json"
   a=$(md5sum <"$f"); printf '1\n' | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); printf '2\n' | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
   test "$a" = "$(md5sum <"$f")" || { printf 'FAIL: %s changed on reinstall\n' "$f" >&2; exit 1; }
 done
+
+# End-of-install report: each outcome appears on the expected stream and Installation complete. stays last.
+assert_last_line() { test "$(tail -n 1 "$1/stdout.log")" = 'Installation complete.' || { printf 'FAIL: completion is not the last line in %s\n' "$1" >&2; exit 1; }; }
+report_case() { # name initial-file selection
+  local dir; dir=$(fresh_project "report-$1")
+  if [ -n "$2" ]; then cp "$2" "$dir/CLAUDE.md"; fi
+  instr_install "$dir"; printf '%s' "$dir"
+}
+d=$(report_case created ''); assert_report "$d" stdout 'Agent instructions: created CLAUDE.md with the core-toolkit-for-claude block (no markers found).'; assert_last_line "$d"
+assert_no_report "$d" stderr 'ACTION REQUIRED'
+instr_install "$d"; assert_report "$d" stdout 'Agent instructions: CLAUDE.md already up to date; no changes made.'
+d=$(report_case appended "$TMP_DIR/legacy.md"); assert_report "$d" stdout 'Agent instructions: appended the core-toolkit-for-claude block to the end of CLAUDE.md (no markers found).'
+printf 'top\n%s\nstale\n%s\n' "$BEGIN_MARK" "$END_MARK" >"$TMP_DIR/stale.md"
+d=$(report_case updated "$TMP_DIR/stale.md"); assert_report "$d" stdout 'Agent instructions: updated the core-toolkit-for-claude block in CLAUDE.md (markers found).'
+assert_last_line "$d"
+d=$(report_case inconsistent "$TMP_DIR/noend.md")
+assert_report "$d" stderr 'ACTION REQUIRED: CLAUDE.md was NOT modified because the markers are inconsistent'
+assert_report "$d" stderr 'Fix it manually'
+assert_no_report "$d" stdout 'Agent instructions:'; assert_last_line "$d"
+# Codex reports AGENTS.md.
+d=$(fresh_project report-codex); printf '2\n' | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$d/stderr.log" >"$d/stdout.log")
+assert_report "$d" stdout 'Agent instructions: created AGENTS.md with'
+# Missing components/CLAUDE.md: skipped with ACTION REQUIRED, exit code stays 0.
+FAKE_TOOLKIT="$TMP_DIR/fake-toolkit"; mkdir -p "$FAKE_TOOLKIT/components"
+cp "$TOOLKIT_ROOT/install.sh" "$FAKE_TOOLKIT/install.sh"
+for item in "$TOOLKIT_ROOT"/components/*; do
+  [ "$(basename "$item")" = CLAUDE.md ] || ln -s "$item" "$FAKE_TOOLKIT/components/$(basename "$item")"
+done
+d=$(fresh_project report-skipped)
+printf '1\n' | (cd "$d" && HOME="$TEST_HOME" bash "$FAKE_TOOLKIT/install.sh" 2>"$d/stderr.log" >"$d/stdout.log")
+assert_report "$d" stderr 'ACTION REQUIRED: skipped CLAUDE.md because components/CLAUDE.md was not found.'
+test ! -e "$d/CLAUDE.md"; assert_last_line "$d"
 
 # Installed instructions and every skill resolve toolkit commands through agent-local links.
 for agent in codex claude; do

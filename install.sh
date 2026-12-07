@@ -125,13 +125,19 @@ ensure_gitignore_entries() {
 }
 
 ensure_agent_instructions() {
-  local file_name=$1 target="$PROJECT_ROOT/$1" source="$TOOLKIT_ROOT/components/CLAUDE.md" tmp state
+  local file_name=$1 target="$PROJECT_ROOT/$1" source="$TOOLKIT_ROOT/components/CLAUDE.md" tmp state existed=no
   local begin='<!-- BEGIN core-toolkit-for-claude (install.sh) -->' end='<!-- END core-toolkit-for-claude (install.sh) -->'
-  [ -f "$source" ] || { printf 'Warning: %s not found; skipped %s.\n' "$source" "$file_name" >&2; return; }
+  # Each return path reports its own outcome (no state is kept); callers run this last so the report is the final output.
+  [ -f "$source" ] || {
+    printf 'Warning: %s not found; skipped %s.\n' "$source" "$file_name" >&2
+    printf 'ACTION REQUIRED: skipped %s because components/CLAUDE.md was not found.\n' "$file_name" >&2
+    return
+  }
   # Classify the managed markers (CR and trailing whitespace tolerated):
   # "none" = not installed, "ok" = exactly one BEGIN followed by one END, otherwise malformed.
   state=none
   if [ -f "$target" ]; then
+    existed=yes
     state="$(awk -v begin="$begin" -v end="$end" '
       { sub(/[ \t\r]+$/, "") }
       $0 == begin { nb++; if (!bl) bl = NR }
@@ -146,6 +152,7 @@ ensure_agent_instructions() {
   case "$state" in
     malformed*)
       printf 'Warning: %s has inconsistent core-toolkit-for-claude markers (%s); left untouched. Fix it manually so it has exactly one BEGIN and one END (in that order), then re-run install.sh.\n' "$target" "${state#malformed: }" >&2
+      printf 'ACTION REQUIRED: %s was NOT modified because the markers are inconsistent (%s). Fix it manually so it has exactly one BEGIN and one END (in that order), then re-run install.sh.\n' "$file_name" "${state#malformed: }" >&2
       return ;;
   esac
   tmp="$(mktemp)"
@@ -163,13 +170,20 @@ ensure_agent_instructions() {
   fi
   if [ -f "$target" ] && cmp -s "$tmp" "$target"; then
     rm -f "$tmp"
-    printf '  Unchanged %s (managed block)\n' "$target"
+    printf 'Agent instructions: %s already up to date; no changes made.\n' "$file_name"
     return
   fi
   # Write in place (not mv) so a symlinked CLAUDE.md/AGENTS.md keeps pointing at its target.
   cat "$tmp" >"$target"
   rm -f "$tmp"
-  printf '  Updated %s (managed block)\n' "$target"
+  case "$state" in
+    ok) printf 'Agent instructions: updated the core-toolkit-for-claude block in %s (markers found).\n' "$file_name" ;;
+    *) if [ "$existed" = yes ]; then
+         printf 'Agent instructions: appended the core-toolkit-for-claude block to the end of %s (no markers found).\n' "$file_name"
+       else
+         printf 'Agent instructions: created %s with the core-toolkit-for-claude block (no markers found).\n' "$file_name"
+       fi ;;
+  esac
 }
 
 install_claude() {
@@ -182,8 +196,8 @@ install_claude() {
   link_directory "$TOOLKIT_ROOT/components/skills" "$target/skills" '*'
   link_directory "$TOOLKIT_ROOT/components/templates" "$target/templates" '*.md'
   ensure_gitignore_entries .claude settings.local.json
-  ensure_agent_instructions CLAUDE.md
   configure_claude_hooks
+  ensure_agent_instructions CLAUDE.md
 }
 
 install_codex() {
@@ -196,8 +210,8 @@ install_codex() {
   link_directory "$TOOLKIT_ROOT/components/skills" "$target/skills" '*'
   link_directory "$TOOLKIT_ROOT/components/templates" "$target/templates" '*.md'
   ensure_gitignore_entries .codex hooks.json
-  ensure_agent_instructions AGENTS.md
   configure_codex_hooks
+  ensure_agent_instructions AGENTS.md
 }
 
 printf '%s\n' 'Select an agent to install:' '  1) Claude Code' '  2) Codex CLI'
