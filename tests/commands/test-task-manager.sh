@@ -130,6 +130,18 @@ assert_contains "$TASK" '`/git-pr` の再実行はしない' 'fixes update the e
 assert_contains "$TASK" '--match-head-commit <reviewed_head_sha>' 'merge is bound to the reviewed head'
 assert_contains "$TASK" 'git checkout main && git pull --ff-only origin main' 'local main is refreshed after merge'
 assert_contains "$TASK" 'この Phase を実行しない' 'delegated worker does not review or merge'
+assert_contains "$TASK" '**全 check が success** であることを必須とする' 'merge requires all CI checks to succeed when CI exists'
+assert_contains "$TASK" 'pending / in_progress の check がある場合は merge せず' 'pending CI checks block merge'
+assert_contains "$TASK" 'CI が失敗した PR をローカルテスト成功で merge してはならない' 'local tests cannot override failing CI'
+assert_contains "$TASK" 'CI check が1つも存在しない場合に限り' 'local tests substitute CI only when no CI exists'
+assert_contains "$TASK" '3回連続で無効なら merge せず停止' 'invalid-verdict retries are capped'
+assert_contains "$TASK" '3回目が `approve` でも、merge 前に head' 'head drift after the final approve stops without merging'
+assert_contains "$TASK" '6観点すべてについて1行ずつ' 'review verdict requires per-criterion results'
+assert_contains "$TASK" '1つでも欠落・空欄の出力は形式不正' 'missing criteria make the verdict malformed'
+assert_contains "$TASK" '`task-merge: auto stash` を作成した場合は stash 名と復元方法' 'final report records the merge stash and how to restore it'
+assert_contains "$TASK_MANAGER" '全 check success を必須とし、failure・pending では merge しない' 'task-manager requires green CI before merge'
+assert_contains "$TASK_MANAGER" '`criteria` の6行を必須' 'task-manager requires per-criterion review results'
+assert_contains "$TASK_MANAGER" '連続2回まで' 'task-manager caps invalid-verdict retries'
 for removed in git-pr-merge review-resolve codex-review; do
   assert_absent "$TASK" "$removed" "task has no $removed reference"
   assert_absent "$GIT_PR" "$removed" "git-pr has no $removed reference"

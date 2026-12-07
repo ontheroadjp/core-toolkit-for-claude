@@ -134,6 +134,8 @@ PR handoff の到着時と各レビュー判定時に `approval_wait` 系 event 
 - レビュー用サブエージェントは issue ごとに毎回新規起動する（worker とは別。最大3回）。
 - `changes_requested` の場合は、同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して同じ PR ブランチへ commit/push させる。worker は PR を作り直さず、新しい head SHA を返す。
 - 3回目でも通らなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
+- レビュー判定は `criteria` の6行を必須とする（欠落は形式不正で1回消費）。reviewed_head_sha 不一致の再試行は連続2回までで、超えたら merge せず停止する。3回目が approve でも merge 前に head がずれたら停止して報告する。
+- merge 前は CI check が存在する場合に全 check success を必須とし、failure・pending では merge しない（failure は回数が残っていれば修正ループ、pending は待機）。ローカルテストでの代替は CI が存在しない場合のみ。
 - `approve` なら task.md の merge 手順（`--match-head-commit`）に従う。merge 後は task.md の手順で共有 working tree のローカル main を取り込む。worker が handoff に `full_validation_evidence` を含めている場合、current head と current latest `origin/main` が `validated_head_sha`・`validated_base_sha` と完全一致するときだけ merge 前の validation として再利用する。
 - `#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐しているため、通常は latest-main refresh は no-op か clean fast-forward である。conflict は task.md に従い merge せず報告する。
 
@@ -155,7 +157,7 @@ remaining_worktrees:
 manual_recovery:
 ```
 
-issue completion comment は投稿できるが、failure は merge failure にしない。parent workspace、stash、force cleanup を操作しない。完了済み merge は rollback しない。
+issue completion comment は投稿できるが、failure は merge failure にしない。parent workspace、stash、force cleanup を操作しない（merge 後の main 取り込みでワークスペースがクリーンでなければ stash せず停止して報告する）。完了済み merge は rollback しない。
 
 ## 運用制約
 

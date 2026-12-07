@@ -267,6 +267,13 @@ Ready PR 作成の通知を受けた**親エージェント**が、レビュー�
 ```text
 verdict: approve | changes_requested
 reviewed_head_sha: <full sha>
+criteria:   # 必須。6観点すべてについて1行ずつ
+  1_completion: <ok|ng> <確認結果1行>
+  2_scope: <ok|ng> <確認結果1行>
+  3_tests: <ok|ng> <確認結果1行>
+  4_docs: <ok|ng> <確認結果1行>
+  5_conventions: <ok|ng> <確認結果1行>
+  6_security_privacy: <ok|ng> <確認結果1行>
 findings:   # changes_requested の場合のみ
   - severity: blocking | non-blocking
     file: <path>:<line>
@@ -275,21 +282,23 @@ findings:   # changes_requested の場合のみ
 ```
 
 - blocking が1件でもあれば `changes_requested`。non-blocking のみなら `approve` とし、PR コメントに残すだけで修正は要求しない。
+- `criteria` の6行は必須。1つでも欠落・空欄の出力は形式不正とする（レビュー形骸化の防止）。`ng` の観点には対応する finding が必要。
 - 形式不正の出力は1回として数え、`changes_requested`（理由: 形式不正）として扱う。
-- `reviewed_head_sha` が現在の PR head と異なる場合は無効とし、レビューをやり直す（回数に数えない）。
+- `reviewed_head_sha` が現在の PR head と異なる場合は無効とし、レビューをやり直す（回数に数えない）。ただしこの無効判定の再試行は連続2回までとし、3回連続で無効なら merge せず停止して理由を報告する。
 
 #### ループ（最大3回）
 
 1. `gh pr view <PR> --json headRefOid` で head SHA を取得し、レビューを起動する（1〜3回目）。
 2. `approve` → merge へ進む。
 3. `changes_requested` → blocking の指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` → `git push` で同じ PR ブランチを更新して、次回のレビューへ戻る。
-4. 3回目でも `approve` にならなければ、**merge せず**終了する。通らなかった理由（最終回の blocking 指摘と各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を最終報告に明示する。
+4. 3回目でも `approve` にならなければ、**merge せず**終了する。3回目が `approve` でも、merge 前に head が `reviewed_head_sha` からずれていた場合は、追加レビューを行わず merge せずに停止して報告する。通らなかった理由（最終回の blocking 指摘と各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を最終報告に明示する。
 
 #### merge とローカル main 取り込み（approve 時のみ）
 
-1. `gh pr view <PR> --json state,mergeable,headRefOid` と `gh pr checks <PR>` で、PR が open・mergeable・CI 成功であることを確認する。head が `reviewed_head_sha` と異なる場合は merge せずレビューへ戻す（回数に数える）。CI が無い・失敗の場合は repo の test コマンド（`docs/.ai/repo.profile.json`）を実行して確認する。
+1. `gh pr view <PR> --json state,mergeable,headRefOid` と `gh pr checks <PR>` で、PR が open・mergeable であることを確認する。head が `reviewed_head_sha` と異なる場合は merge せず、レビュー回数が残っていればレビューへ戻し（回数に数える）、残っていなければ停止して報告する。
+   - CI check が存在する場合は**全 check が success** であることを必須とする。failure があれば merge せず、修正ループへ戻す（レビュー回数が残っている場合）か、残っていなければ停止して報告する。pending / in_progress の check がある場合は merge せず、完了まで待機して再確認する（待てない場合は停止して報告する）。ローカルテストでの代替は CI check が1つも存在しない場合に限り、repo の test コマンド（`docs/.ai/repo.profile.json`）を実行して全成功を確認する。CI が失敗した PR をローカルテスト成功で merge してはならない。
 2. `gh pr merge <PR> --squash --match-head-commit <reviewed_head_sha>` を実行し、`gh pr view <PR> --json state,mergedAt` で MERGED を確認する。force push・branch protection の回避・最新 main の自動 conflict 解決は行わない。conflict・merge 失敗の場合は merge せず理由を報告して終了する。
-3. ローカル main へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外はワークスペースがクリーンであることを `worktree-status.sh` で確認し（クリーンでなければ `git stash push -m "task-merge: auto stash"` で退避。復元は `/work` が所有する）、`git checkout main && git pull --ff-only origin main` を実行する。
+3. ローカル main へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外はワークスペースがクリーンであることを `worktree-status.sh` で確認し（クリーンでなければ、通常モードに限り `git stash push -m "task-merge: auto stash"` で退避する。この stash は `/work` の stash 復元（Phase 1 の `work-gate: auto stash` のみが対象）に含まれないため、最終報告 G に stash 名と復元方法 `git stash pop` を必須記載する。delegated mode（`/task-manager`）ではクリーンでなければ stash せず停止して報告する）、`git checkout main && git pull --ff-only origin main` を実行する。
 4. 作業ブランチの削除は行わない（破壊的操作禁止）。
 
 ---
@@ -302,6 +311,6 @@ C. テストの実行結果
 D. issue URL
 E. PR URL（/git-pr により公開済み）
 F. レビュー回数と各回の判定（non-blocking 指摘を含む）
-G. merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合はその理由
+G. merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合はその理由。`task-merge: auto stash` を作成した場合は stash 名と復元方法（`git stash pop`）
 
 delegated worker mode の worker は A〜E を含む handoff を返して終了する。F・G は親エージェント（`/task-manager`）が報告する。
