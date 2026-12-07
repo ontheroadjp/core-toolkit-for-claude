@@ -146,6 +146,8 @@ assert_contains "$TASK" '停止せず「merge 済み・ローカル main 未同�
 assert_contains "$TASK_MANAGER" '次 issue 起動前の fast-forward（Phase 1 手順1）が失敗した時点で既存の停止契約に従う' 'next-issue fast-forward failure follows existing stop contract'
 assert_contains "$TASK_MANAGER" '当該 issue は `completed` のまま' 'sync failure keeps the issue completed'
 assert_contains "$REVIEW_MERGE" '`git status --porcelain` が空でなければ、変更を加えずに停止' 'review-merge stops without changes on a dirty tree'
+assert_contains "$TASK" '復元方法（`git stash pop`）' 'phase 2 auto stash is reported with restore method'
+assert_contains "$TASK_MANAGER" 'task-phase2: auto stash' 'task-manager relays worker phase 2 stash report'
 assert_absent "$TASK" 'task-merge: auto stash' 'phase 3 creates no merge stash'
 assert_absent "$TASK" 'dirty なら stash せず停止' 'delegated phase 3 does not stop on dirty'
 assert_absent "$TASK_MANAGER" 'stash せず停止' 'task-manager does not stop on dirty after merge'

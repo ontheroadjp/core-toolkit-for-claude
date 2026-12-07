@@ -10,7 +10,7 @@
 
 1. `/work` から accepted issue metadata、complete project context、base SHA、workspace/stash ownership を受け取る。
 2. accepted issue を入力順に1件ずつ処理する。各 `#k` について、共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し（失敗したら `#k` を起動せず既存の停止契約に従い理由を返す）、その SHA を `Base SHA` として real `task-worker` sub-agent 1つに渡し、解決済み絶対パス（`Command root`・`Work-run events helper`・`L3 doc root`）とともに `<Command root>/task.md` delegated mode を実行させる。
-3. plan を到着順に issue 単独で承認へ relay し、複数 issue の gate を束ねて提示せず、1 プロンプト＝1 issue の問いにする。plan 承認で即実装。Ready PR handoff にユーザー承認ゲートはない。
+3. plan を到着順に issue 単独で承認へ relay し、複数 issue の gate を束ねて提示せず、1 プロンプト＝1 issue の問いにする。plan 承認で即実装。Ready PR handoff にユーザー承認ゲートはない。worker が Phase 2 の `task-phase2: auto stash` を報告した場合は、保持して `/work` への最終報告に含める。
 4. Ready PR handoff 後は親として `task.md` Phase 3 を実行する: 毎回新規のレビュー用サブエージェント（最大3回、セキュリティ観点含む）→ `changes_requested` なら同じ worker を resume して同じ PR へ push → approve なら `--match-head-commit` で squash merge しローカル main を取り込む。3回通らなければ merge せず停止し理由を返す。判定は `criteria` 6行必須、無効判定の再試行は連続2回まで、CI check が存在すれば全 success でなければ merge しない（ローカルテスト代替は CI 不在時のみ）。Phase 3 は stash せず作業ツリー状態を決めない（dirty を理由に停止しない）。main 取り込み失敗は想定外のため停止せず、「merge 済み・ローカル main 未同期」と実行コマンドを報告し、issue は `completed` のまま。batch は継続し、次 issue 起動前の fast-forward が失敗した時点で既存の停止契約に従う。CI の pending 待機は上限つき、check 0件でもワークフローがあれば再確認する。`#k` は `#(k-1)` を含む latest `origin/main` から分岐しているため、latest-main refresh は通常 no-op か clean fast-forward になる。
 5. `#k` が `completed` になってから `#(k+1)` の worker を起動する。
 6. completion/failure、head、PR、validation、remaining worktree を `/work` へ返す。
