@@ -83,7 +83,7 @@ bash tests/install/test-local-install.sh
 bash tests/install/test-setup-statusline-for-codex.sh
 ```
 
-根拠: `tests/install/test-local-install.sh:1-165`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
+根拠: `tests/install/test-local-install.sh:1-264`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
 
 ## Shell script functional tests
 

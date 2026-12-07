@@ -6,7 +6,7 @@ Claude Code と Codex CLI の両方に配布する AI エージェント向け�
 
 ## 動作と統合
 
-workflow と skill が参照する `commands/<name>.md` は、Claude では `.claude/commands/`、Codex では `.codex/commands/` から読み、委譲先にも同じ root を渡す。テンプレートも各 agent の project-local directory を参照する。根拠: `components/CLAUDE.md:3-16`, `components/CLAUDE.md:51-57`, `install.sh:105-151`。
+workflow と skill が参照する `commands/<name>.md` は、Claude では `.claude/commands/`、Codex では `.codex/commands/` から読み、委譲先にも同じ root を渡す。テンプレートも各 agent の project-local directory を参照する。根拠: `components/CLAUDE.md:3-16`, `components/CLAUDE.md:51-57`, `install.sh:127-187`。
 
 ## 変更履歴（git log より自動生成）
 
