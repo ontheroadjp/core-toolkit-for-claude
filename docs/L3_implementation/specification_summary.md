@@ -120,6 +120,12 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 根拠: `components/commands/triage-issues.md:1-178`
 
+### `/review-merge` (`components/commands/review-merge.md`)
+
+任意の既存 PR を `task.md` Phase 3 と同じルールでレビューし、approve なら squash merge するスタンドアロン入口（issue #449）。レビュー手順の正本は `task.md` Phase 3 のままで、この command はそれを完全に Read して従い、standalone 固有の前提（PR が open・Ready、base が main、fork 停止、head SHA 固定、修正は親が `gh pr checkout` で行う、work-run events は emit しない）だけを持つ。明示呼び出し自体が merge 承認で、approve 後の確認は挟まない。`/work` のルーティングには組み込まない。
+
+根拠: `components/commands/review-merge.md:1-60`, `components/commands/task.md:241-316`
+
 ### `/new-issue` (`components/commands/new-issue.md`)
 
 実装を伴わず、rough idea から issue draft を作成して `gh issue create` する任意 pre-`/work` flow。scope 分割方針（分割しない／Phase分割／親子issue分割／単体分割）はユーザー選択必須で、親子issue分割を選んだ場合は親issueを先に作成してから子issueを作成し、各子issueを GitHub の native sub-issue として紐付ける。親子関係は native sub-issue を唯一の source of truth とし、親本文の Markdown task list や子issueへの親参照コメントは使用しない。issue 本文は実行 agent に応じて `.claude/templates/issue.md` または `.codex/templates/issue.md` を使う。
@@ -270,7 +276,7 @@ caller側の契約（いつ・どのeventをemitするか、best-effortの6不�
 
 根拠: `tests/commands/test-work-multi.sh:1-83`
 
-`tests/commands/test-task-manager.sh` はinput boundary、real task-worker、親による Phase 3 レビュー・merge、input-order、embedded delivery mechanicsのabsence、partial completion、completion comment に加え、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse）を検証する。`tests/commands/test-task-manager.sh` は更に task.md Phase 3 の契約（新規サブエージェント、判定フォーマット、セキュリティ観点、最大3回、`--match-head-commit`、ローカル main 取り込み、削除済みコマンド参照の不在）を検証する。
+`tests/commands/test-task-manager.sh` は `/review-merge` の存在・task.md Phase 3 への参照・判定フォーマット非複製・実行環境固有ツール名の不在、およびinput boundary、real task-worker、親による Phase 3 レビュー・merge、input-order、embedded delivery mechanicsのabsence、partial completion、completion comment に加え、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse）を検証する。`tests/commands/test-task-manager.sh` は更に task.md Phase 3 の契約（新規サブエージェント、判定フォーマット、セキュリティ観点、最大3回、`--match-head-commit`、ローカル main 取り込み、削除済みコマンド参照の不在）を検証する。
 
 根拠: `tests/commands/test-task-manager.sh:1-122`
 

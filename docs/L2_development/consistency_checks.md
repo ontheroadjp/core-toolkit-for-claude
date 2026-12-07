@@ -6,7 +6,7 @@
 
 ### Command / skill paths
 
-- `components/commands/` には README を除いて28個の command specification が存在する。
+- `components/commands/` には README を除いて27個の command specification が存在する。
 - `components/skills/` には28個の `SKILL.md` が存在し、command basename と1:1で対応する。
 - `docs/.ai/repo.profile.json` の `active_commands` と `skills` は、この28件を漏れなく列挙する。
 

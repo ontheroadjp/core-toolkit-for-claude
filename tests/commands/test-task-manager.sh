@@ -10,6 +10,8 @@ WORK_SKILL="$REPO_DIR/components/skills/work/SKILL.md"
 TASK_SKILL="$REPO_DIR/components/skills/task/SKILL.md"
 TASK_MANAGER_SKILL="$REPO_DIR/components/skills/task-manager/SKILL.md"
 GIT_PR="$REPO_DIR/components/commands/git-pr.md"
+REVIEW_MERGE="$REPO_DIR/components/commands/review-merge.md"
+REVIEW_MERGE_SKILL="$REPO_DIR/components/skills/review-merge/SKILL.md"
 
 failures=0
 
@@ -120,7 +122,7 @@ assert_contains "$TASK_MANAGER" '`validated_head_sha`・`validated_base_sha` と
 
 # Parent-agent review and merge loop (task.md Phase 3).
 assert_contains "$TASK" '### Phase 3: 親エージェントによる Ready PR レビュー・merge' 'task defines the parent review/merge phase'
-assert_contains "$TASK" '毎回**新規コンテキストのサブエージェント**を起動する' 'reviewer is a fresh sub-agent every round'
+assert_contains "$TASK" '毎回**サブエージェントを新規コンテキストで起動**する' 'reviewer is a fresh sub-agent every round'
 assert_contains "$TASK" 'verdict: approve | changes_requested' 'review verdict format is defined'
 assert_contains "$TASK" '個人情報（氏名・メールアドレス・ユーザー固有の絶対パス' 'review covers personal information'
 assert_contains "$TASK" '**常に blocking**' 'personal/secret findings are always blocking'
@@ -153,6 +155,35 @@ assert_contains "$TASK_MANAGER" '手動復旧を `/work` へ報告する' 'dirty
 for removed in git-pr-merge review-resolve codex-review; do
   assert_absent "$TASK" "$removed" "task has no $removed reference"
   assert_absent "$GIT_PR" "$removed" "git-pr has no $removed reference"
+done
+
+# Standalone /review-merge (issue #449): task.md Phase 3 stays the single source of truth.
+assert_contains "$REVIEW_MERGE" '# /review-merge' 'review-merge command exists'
+assert_contains "$REVIEW_MERGE_SKILL" 'name: review-merge' 'review-merge skill exists'
+assert_contains "$REVIEW_MERGE_SKILL" 'Read `commands/review-merge.md`' 'review-merge skill reads its command'
+assert_contains "$REVIEW_MERGE" '「Phase 3: 親エージェントによる Ready PR レビュー・merge」' 'review-merge references task.md Phase 3'
+assert_contains "$REVIEW_MERGE" '完全に Read' 'review-merge reads task.md Phase 3 completely'
+assert_absent "$REVIEW_MERGE" 'verdict:' 'review-merge does not duplicate the Phase 3 verdict format'
+assert_absent "$REVIEW_MERGE" '1_completion' 'review-merge does not duplicate the Phase 3 criteria'
+assert_contains "$REVIEW_MERGE" 'isDraft が true' 'review-merge stops on Draft PRs'
+assert_contains "$REVIEW_MERGE" 'isCrossRepository が true' 'review-merge stops on fork PRs'
+assert_contains "$REVIEW_MERGE" 'baseRefName が `main` でない' 'review-merge stops on non-main base'
+assert_contains "$REVIEW_MERGE" 'headRefOid' 'review-merge fixes the head SHA'
+assert_contains "$REVIEW_MERGE" '明示的に呼ぶこと自体が「approve なら squash merge してよい」という承認' 'review-merge invocation is the merge approval'
+assert_contains "$REVIEW_MERGE" 'work-run events は emit しない' 'review-merge does not emit work-run events'
+assert_contains "$REVIEW_MERGE" 'non-blocking 指摘の一覧' 'review-merge final report lists non-blocking findings'
+assert_contains "$REVIEW_MERGE" 'レビュー回数と各回の判定' 'review-merge final report lists review rounds'
+assert_contains "$TASK" '`/review-merge` で行う' 'task.md hands off to /review-merge when sub-agents cannot be launched'
+assert_absent "$WORK" 'review-merge' 'work.md does not route to review-merge'
+for removed in git-pr-merge review-resolve codex-review; do
+  assert_absent "$REVIEW_MERGE" "$removed" "review-merge has no $removed reference"
+  assert_absent "$REVIEW_MERGE_SKILL" "$removed" "review-merge skill has no $removed reference"
+done
+# Commands are shared across agent runtimes: no runtime-specific tool names.
+for tool_name in 'Agent ツール' 'Agent tool' 'Task ツール' 'Task tool'; do
+  for f in "$TASK" "$REVIEW_MERGE" "$REVIEW_MERGE_SKILL"; do
+    assert_absent "$f" "$tool_name" "$(basename "$(dirname "$f")")/$(basename "$f") has no '$tool_name'"
+  done
 done
 
 if ((failures > 0)); then

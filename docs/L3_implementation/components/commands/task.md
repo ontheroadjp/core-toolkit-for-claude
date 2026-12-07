@@ -13,6 +13,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - いずれも plan approval 後に実装・tests・L3 per-file docs・`/docs-sync`・`/git-pr` を順に実行し、Ready PR を作る。
 - delegated mode は Ready PR handoff を `/task-manager` へ返し、レビュー・merge・ローカル main 取り込み・parent cleanup・stash restoration を行わない。
 - 通常モードは Ready PR 作成後、トップレベル agent が Phase 3（親エージェントによるレビュー・merge）を実行する。
+- 通常モードでもサブエージェントを起動できない場合、またはそれ自身がサブエージェントとして起動された場合は Phase 3 を実行せず Ready PR handoff（PR URL、head SHA、issue、検証結果）を返して終了する。レビュー・merge は起動可能な親が `/review-merge` で行う（issue #449）。command は実行環境固有のツール名を使わず「サブエージェント」で記述する。
 - delegated mode の全 worker は、Ready PR の final remote head 確定後に approved full suite を issue につき1回実行し、成功時のみ SHA-bound validation evidence を handoff に含める。base は payload の `Base SHA`（latest `origin/main`。handoff 直前に依然 latest であることを確認する）。ordinary mode は evidence を生成しない。
 
 根拠: `components/commands/task.md:43-57`, `components/commands/task.md:71-246`

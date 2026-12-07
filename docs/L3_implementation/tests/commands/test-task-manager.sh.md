@@ -10,6 +10,7 @@
 - `/task` の shared delegated mode、supplemental investigation、same-worker continuity、実装レビュー待ちなしの Ready PR handoff、先頭 worker の SHA-bound full-suite evidenceを検証する。
 - `/task-manager` が preflight/project investigation/PR creation/reuse policyを複製せず、optional evidence forwarding、independent state、fixed-order deliveryだけを持つことを検証する。
 - skill adapters が同じ ownership boundaryを保持することを検証する。
+- `/review-merge` の command・skill の存在、task.md Phase 3 への参照、判定フォーマットの非複製、standalone 前提（Draft・fork・base 停止、head SHA 固定、明示呼び出しが merge 承認）、`/work` 非ルーティング、削除済みコマンド名の不在、および task.md・review-merge の実行環境固有ツール名の不在を検証する（issue #449）。
 
 根拠: `tests/commands/test-task-manager.sh:1-103`
 

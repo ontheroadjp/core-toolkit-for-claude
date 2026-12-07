@@ -1,0 +1,39 @@
+# /review-merge specification
+
+## 目的・役割
+
+`components/commands/review-merge.md` は、任意の既存 PR（`/task` 以外で作成した PR を含む）を `commands/task.md` の Phase 3 と同じルールでレビューし、approve なら squash merge する standalone 入口である。`/work` のルーティングには組み込まない。
+
+根拠: `components/commands/review-merge.md:1-14`, issue #449
+
+## 動作の概要
+
+引数（`#N`・`N`・PR URL）の PR を検証し、task.md Phase 3 に従って新規コンテキストのサブエージェントでレビュー（最大3回）し、approve なら `--match-head-commit` 付き squash merge とローカル main 取り込みまで行う。最終報告にはレビュー回数と各回の判定、merge 結果、non-blocking 指摘の一覧を含める。
+
+根拠: `components/commands/review-merge.md:16-76`
+
+## 主要な判定ロジック
+
+- PR が OPEN・非 Draft・base が `main`・非 fork でなければ停止する。head SHA は取得して固定する。PR 作成者は制限しないが、push できないブランチの修正は行わず停止する。
+- issue は PR 本文の `Closes` / `Fixes` / `Resolves` から取得し、なければ PR 本文を完了条件の基準にする。L3 が存在しない repo では観点 4 を N/A の `ok` とし、criteria の6行は維持する。
+- changes_requested の修正は実行中の親が `gh pr checkout` で PR ブランチへ移って行う。clean でなければ `review-merge: auto stash` で退避し、最終報告に復元方法を記載する。
+- work-run events は emit しない。
+- 明示呼び出し自体が approve 後 merge の承認で、approve 後の確認は挟まない。停止条件は task.md と同じ。
+
+根拠: `components/commands/review-merge.md:18-64`
+
+## 重要な設計判断
+
+- 手順の正本は task.md Phase 3 のまま保ち、この command には差分だけを置く（二重管理の回避）。判定フォーマットは複製せず、契約テストが複製の不在を検査する。
+- command は複数の実行環境で共有されるため、実行環境固有のツール名を使わず「サブエージェント」と能力・状況で記述する。サブエージェントを起動できない環境では何もせず報告して終了する。
+
+## 統合ポイント
+
+- 正本: `components/commands/task.md`「Phase 3: 親エージェントによる Ready PR レビュー・merge」
+- skill: `components/skills/review-merge/SKILL.md`
+- テスト: `tests/commands/test-task-manager.sh`
+- 呼び出し元: ユーザーまたはサブエージェントを起動できる親（task.md の handoff 分岐経由）
+
+## 注意事項・既知の制限
+
+`/work` から呼ばれない。`/task` の通常モードでサブエージェントを起動できなかった場合の handoff 後に使う想定。

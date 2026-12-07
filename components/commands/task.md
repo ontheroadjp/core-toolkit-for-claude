@@ -243,12 +243,14 @@ full_validation_evidence:
 Ready PR 作成の通知を受けた**親エージェント**が、レビュー起動・修正・merge・ローカル main 取り込みを行う。
 
 - 通常モード: `/task` を実行しているトップレベル agent
+  - サブエージェントを起動できない場合、またはそれ自身がサブエージェントとして起動された場合は、Phase 3 を実行せず Ready PR の handoff（PR URL、head SHA、issue、検証結果）を返して終了する。レビューと merge は、サブエージェントを起動できる親が `/review-merge` で行う。
+- standalone: 既存 PR に対しては `/review-merge`（`commands/review-merge.md`）がこの Phase を親として実行する
 - delegated worker mode: `/task-manager`（worker は Ready PR handoff を返して待機するだけで、この Phase を実行しない）
 - 修正は既存 PR ブランチへの commit/push のみで行う。PR の作り直しや `/git-pr` の再実行はしない（PR 番号・レビュー履歴・issue リンクを保つため）。通常モードでは親自身が修正する。delegated mode では `/task-manager` が同じ worker を指摘つきで再開して修正させる。
 
 #### レビュー用サブエージェント
 
-- 親は Agent ツールで、毎回**新規コンテキストのサブエージェント**を起動する。実装者の会話履歴・推論は渡さない。resume もしない。model override は指定しない。
+- 親は毎回**サブエージェントを新規コンテキストで起動**する。実装者の会話履歴・推論は渡さない。resume もしない。model override は指定しない。
 - 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号、承認済みプランの完了条件、本節のレビュー観点と判定フォーマット。
 - レビュアーは read-only とする。`gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コードの Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
 - レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
@@ -259,7 +261,7 @@ Ready PR 作成の通知を受けた**親エージェント**が、レビュー�
 2. 承認済みプランの範囲を超えた変更がないか
 3. テスト・検証が十分か
 4. docs / L3 per-file doc の同期が取れているか
-5. `coding-*` 規約と repo の設計原則に沿っているか
+5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）
 6. セキュリティ・プライバシー: diff・PR 本文・コミットメッセージ・docs・テスト・ログに、個人情報（氏名・メールアドレス・ユーザー固有の絶対パス・ホームディレクトリ名）や秘密情報（トークン・API キー・認証情報）が含まれていないか。見つかった場合は**常に blocking** とする。指摘では該当箇所（ファイルと行）だけを示し、値そのものを引用しない。
 
 #### 判定フォーマット

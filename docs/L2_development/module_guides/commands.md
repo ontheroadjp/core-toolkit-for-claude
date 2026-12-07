@@ -38,6 +38,7 @@ Claude Code では `/コマンド名` で、Codex CLI では対応 skill を通�
 | `patch.md` | `/patch` | docs 変更不要の軽微修正フロー。branch + commit → ユーザーが main へ ff-merge |
 | `docs-sync.md` | `/docs-sync` | git diff を事実として docs を最小更新し commit する |
 | `init-docs.md` | `/init-docs` | repo 再観測・設計ドキュメント再構築（重い初期化） |
+| `review-merge.md` | `/review-merge` | 任意の既存 PR を `task.md` Phase 3 と同じルールでレビューし、approve なら squash merge するスタンドアロン入口 |
 | `new-issue.md` | `/new-issue` | 漠然としたアイデアから issue を生成する任意 pre-/work ステップ |
 | `triage-issues.md` | `/triage-issues` | open issue をドキュメントと照合して分類するスタンドアロン入口 |
 | `analyze-hazard-scan.md` | `/analyze-hazard-scan` | auto-approve と access のログから Issue 化候補を分析する |
