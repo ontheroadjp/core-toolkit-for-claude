@@ -17,6 +17,7 @@
 - PR が OPEN・非 Draft・base が `main`・非 fork でなければ停止する。head SHA は取得して固定する。PR 作成者は制限しないが、push できないブランチの修正は行わず停止する。
 - issue は PR 本文の `Closes` / `Fixes` / `Resolves` から取得し、なければ PR 本文を完了条件の基準にする。L3 が存在しない repo では観点 4 を N/A の `ok` とし、criteria の6行は維持する。
 - changes_requested の修正は実行中の親が `gh pr checkout` で PR ブランチへ移って行う。clean でなければ `review-merge: auto stash` で退避し、最終報告に復元方法を記載する。
+- merge 後の終了状態: 通常は `main`（`.claude/worktrees/` 内では fetch のみで修正開始前のブランチ）。`review-merge: auto stash` は元のブランチで、main 取り込み時に作られ得る task.md 側の `task-merge: auto stash` は `main` で `git stash pop` する。最終報告には両方の stash 名と復元方法を記載する。
 - work-run events は emit しない。
 - 明示呼び出し自体が approve 後 merge の承認で、approve 後の確認は挟まない。停止条件は task.md と同じ。
 

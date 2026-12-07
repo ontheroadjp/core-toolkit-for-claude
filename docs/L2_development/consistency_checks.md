@@ -6,9 +6,9 @@
 
 ### Command / skill paths
 
-- `components/commands/` には README を除いて27個の command specification が存在する。
-- `components/skills/` には28個の `SKILL.md` が存在し、command basename と1:1で対応する。
-- `docs/.ai/repo.profile.json` の `active_commands` と `skills` は、この28件を漏れなく列挙する。
+- `components/commands/` には README を除いて26個の command specification が存在する。
+- `components/skills/` には26個の `SKILL.md` が存在し、command basename と1:1で対応する。
+- `docs/.ai/repo.profile.json` の `active_commands` と `skills` は、この26件を漏れなく列挙する。
 
 根拠: `components/commands/` 実体一覧、`components/skills/` 実体一覧、`docs/.ai/repo.profile.json:active_commands`、`docs/.ai/repo.profile.json:skills`
 
@@ -59,7 +59,7 @@ Repo Profile の commands はすべて実体に対応する。
 - `doc_roots` の4 directory は実在し、L0、L1、L2、L3 の生成済み構造と一致する。
 - `primary_docs.investigation` と `primary_docs.structure` は実在する。
 - `commands` の全31項目は `operation_model.md`、`test.md`、`cicd.md` のいずれかで説明される。
-- `active_commands` 28件、`skills` 28件、`hooks` 9件は実体一覧と一致する。
+- `active_commands` 26件、`skills` 26件、`hooks` 9件は実体一覧と一致する。
 
 根拠: `docs/.ai/repo.profile.json`, `docs/L2_development/operation_model.md`, `docs/L2_development/test.md`, `docs/L2_development/cicd.md`
 
@@ -72,7 +72,7 @@ CI 定義は `.github/workflows/` に3件存在する。shell tests 17本のう�
 ## README / AGENTS / CLAUDE
 
 - README は template が要求する Features、Installation、Usage、Design Principles を持つ。
-- README の Features は28 command のうち内部委譲用を含む全 command を列挙する。
+- README の Features は26 command のうち内部委譲用を含む全 command を列挙する。
 - repository root に license file は存在しないため、根拠のない license 名は README に記載しない。
 - `AGENTS.md` は `CLAUDE.md`（project-local）への symlink であり、このリポジトリで作業する両 agent は project-local な AI 運用情報を参照する。
 - 配布用指示は `components/CLAUDE.md` に保持し、`install.sh` が対象 repository の `CLAUDE.md` または `AGENTS.md` に管理ブロックとして追加・更新する。既存内容と symlink は保持する（`install.sh:127-147`）。

@@ -43,7 +43,11 @@ task.md Phase 3 の「レビュー用サブエージェント」「レビュー�
   3. blocking 指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` → `git push` で同じブランチを更新する。
   4. 次のレビューへ戻る。
 - PR の作り直し、`/git-pr` の再実行、force push、新規 worktree 作成は行わない。
-- 終了時は元のブランチへ戻る。ローカル main 取り込みは task.md の手順どおり。作業ブランチは削除しない。
+- merge 後は task.md の手順でローカル main を取り込む。最終的な状態は次のとおり。
+  - 取り込みで checkout する場合（`.claude/worktrees/` 外）、終了ブランチは `main` で、元のブランチへは戻らない。`.claude/worktrees/` 内では checkout せず fetch のみで、PR ブランチに移っていた場合は修正開始前のブランチへ戻る。
+  - `review-merge: auto stash` の `git stash pop` は、元のブランチ（修正開始前にいたブランチ）で行う。main 取り込み時に作業ツリーが clean でなければ task.md 側の `task-merge: auto stash` が作られ得る。その stash は `main` で `git stash pop` する。
+  - 最終報告には、作成した stash の名前を両方とも、それぞれの復元方法と復元する場所とともに記載する。
+- 作業ブランチは削除しない。
 
 ## 最終報告
 

@@ -26,7 +26,7 @@
 | issue 作成 | `components/commands/new-issue.md` | 漠然としたアイデアから issue を作成する任意 pre-step | `components/commands/new-issue.md:1-126` |
 | 既存 PR のレビュー・merge | `components/commands/review-merge.md` | 任意の既存 PR を `task.md` Phase 3 と同じルールでレビューし、approve なら squash merge するスタンドアロン入口。`/work` には組み込まない | `components/commands/review-merge.md:1-60` |
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layerを合成する汎用実装規約 | `components/commands/coding-general.md:1-52`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
-| Codex skills | `components/skills/*/SKILL.md` | 28個の wrapper が対応する command markdown を Source of Truth として実行する | `components/skills/*/SKILL.md` 実体一覧 |
+| Codex skills | `components/skills/*/SKILL.md` | 26個の wrapper が対応する command markdown を Source of Truth として実行する | `components/skills/*/SKILL.md` 実体一覧 |
 | hooks | `components/hooks/*.sh` | 自動承認、破壊的操作 guard、ログ、セッション cleanup | `components/hooks/auto-approve-readonly.sh`, `components/hooks/guard-destructive-cmd.sh`, `components/hooks/cleanup-session.sh` |
 | tests | `tests/hooks/*.sh`, `tests/commands/*.sh`, `tests/install/*.sh`, `tests/scripts/*` | hook safety、declarative workflow、installer symlink、work-run writerをshellで、ログ解析をpytestで検証 | `docs/L2_development/module_guides/tests.md`, `tests/scripts/test-work-run-events.sh`, `tests/scripts/test_analyze_work_runs.py` |
 | site | `site/` | VitePress による公開ドキュメントサイト | `site/package.json:1-14`, `site/.vitepress/config.mts:1-183` |
