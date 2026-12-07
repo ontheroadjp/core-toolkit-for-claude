@@ -38,7 +38,7 @@
 ## 統合ポイント
 
 - 呼び出し元: `components/hooks/auto-approve-readonly.sh`、`components/hooks/cleanup-session.sh`、`components/hooks/lib/session-paths.sh`（いずれも `source` して使用）
-- 参照（`session-paths.sh` 経由の間接呼び出し、`source` はしない）: `components/commands/task.md`、`components/commands/patch.md`、`components/commands/review-resolve.md`、`components/commands/docs-sync.md`、`components/commands/git-pr.md`、`components/commands/triage-issues-for-hazard.md`
+- 参照（`session-paths.sh` 経由の間接呼び出し、`source` はしない）: `components/commands/task.md`、`components/commands/patch.md`、`components/commands/docs-sync.md`、`components/commands/git-pr.md`、`components/commands/triage-issues-for-hazard.md`
 - 呼び出すもの: なし（外部コマンドなし。`sha256sum`/`cksum` に依存）
 
 ## 注意事項

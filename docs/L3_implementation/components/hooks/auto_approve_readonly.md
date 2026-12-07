@@ -301,7 +301,7 @@ destructive guard に該当する操作は category があっても block する
 
 `check_session_approved()` の `tool:gh_issue_write:*`/`tool:gh_pr_write:*` 分岐は、`category` から `:` 以降を `N` として抽出し、数字のみであることを検証する（非数値・空文字は grant として一切機能しない — fail closed）。`create` はそもそも対象となる既存番号が存在しないため（issue/PR がまだ存在しない時点で呼ばれる）、N の値に関わらず該当カテゴリの grant が1行でも存在すれば承認する。それ以外の verb（`gh issue edit/close/delete/comment/reopen <N>`、`gh pr edit/close/comment/reopen/ready/review/checkout/merge <N>`）は、コマンド中の対象番号が grant の N と完全一致する場合のみ承認する。`session-approved` に複数の numbered grant（例: `tool:gh_issue_write:42` と `tool:gh_issue_write:57`）を並べることで、複数 issue を扱うフローでも issue ごとに個別のグラントを持てる。
 
-**`gh pr checkout` の既知の制限:** `gh pr checkout` は PR 番号だけでなく branch 名や URL も受け付けるが、この matcher は数値の対象番号のみを N と照合する。branch 名/URL を渡す呼び出しは grant があっても常に通常許可フローへ戻る（narrowing — 以前の session-scoped 広域許可では checkout 対象を一切区別していなかったため、これは意図した安全側の挙動変化である）。現在の呼び出し元（`components/commands/codex-review.md` の `gh pr checkout <PR番号>`）は常に数値の PR 番号のみを渡すため、実際の呼び出しパスに影響はない。
+**`gh pr checkout` の既知の制限:** `gh pr checkout` は PR 番号だけでなく branch 名や URL も受け付けるが、この matcher は数値の対象番号のみを N と照合する。branch 名/URL を渡す呼び出しは grant があっても常に通常許可フローへ戻る（narrowing — 以前の session-scoped 広域許可では checkout 対象を一切区別していなかったため、これは意図した安全側の挙動変化である）。現在の標準 workflow の呼び出し元は数値の PR 番号のみを渡すため、実際の呼び出しパスに影響はない。
 
 根拠: `components/hooks/auto-approve-readonly.sh:1094-1141`（`check_session_approved`）, `tests/hooks/test-approval-hooks.sh`（numbered grant の positive/negative ケース）, issue #297
 

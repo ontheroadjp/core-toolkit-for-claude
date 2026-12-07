@@ -69,4 +69,4 @@ work-run event の共有契約は `commands/work.md` の「Work-run observabilit
 ### Step 7: 結果報告
 
 - PR URL を報告する
-- `/git-pr` の責務はここで完結する。以降の review・merge は自動実行せず、人間（または `/review-resolve`・`/codex-review` 等の別コマンドを手動起動するユーザー）が行う
+- `/git-pr` の責務はここで完結する。以降の review・merge は呼び出し元の親エージェント（`/task` Phase 3）が担う。`/git-pr` は PR 作成までで、修正時の再実行（PR の作り直し）もしない

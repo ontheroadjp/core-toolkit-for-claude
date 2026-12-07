@@ -12,7 +12,7 @@
 
 ### 共有契約（work-run events を emit する全 command 共通）
 
-`/work`・`/task`・`/task-manager`・`/patch`・`/git-pr`・`/git-pr-merge`・`/docs-sync` が work-run event を emit するときは、次に従う。各 command は自分がこの節を参照していることと、自分が emit する event の一覧だけを持ち、以下の不変条件を再記述しない。
+`/work`・`/task`・`/task-manager`・`/patch`・`/git-pr`・`/docs-sync` が work-run event を emit するときは、次に従う。各 command は自分がこの節を参照していることと、自分が emit する event の一覧だけを持ち、以下の不変条件を再記述しない。
 
 1. **best-effort のみ。** helper の失敗・空出力・emit 失敗はすべて無視し、gate・routing・approval・validation・merge・completion・停止判断を一切変更せず、追加の確認も求めない。
 2. **content を入れない。** event に prompt・response・body・diff・source・tool input/output・commit message・conflict/check output・自由記述を渡さない。
@@ -148,7 +148,7 @@ stash_state:
 
 - 全 issue を delegated `/task` worker として扱う。multi-issue `/patch` は対象外。
 - `/task-manager` に preflight、project-wide investigation、parent workspace cleanup を再実行させない。
-- plan / PR approval wait 中の user interaction は `/task-manager` から relay されるが、session owner は `/work` のままとする。
+- plan approval wait 中の user interaction は `/task-manager` から relay されるが、session owner は `/work` のままとする。
 - `/task-manager` が返した issue state、Ready PR、merge/delivery result、remaining worktree を受け取る。
 
 ## Phase 3: cleanup と最終報告
@@ -160,4 +160,4 @@ stash_state:
 3. included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。
 4. `/task-manager` の途中停止や一部 merge を rollback しない。
 
-単一 issue の `/task` は Ready PR 作成で完了し、review/merge は自動実行しない。複数 issue は `/task-manager` の fixed-order delivery contract に従う。
+単一 issue の `/task` は Ready PR 作成後、`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー（最大3回）し、approve なら squash merge してローカル main へ取り込む。複数 issue は `/task-manager` が同じ Phase 3 を親として入力順に行う。

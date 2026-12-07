@@ -11,7 +11,7 @@
 ## 動作の概要
 
 - command routing と repository 操作ルールを定義する
-- review済み単一PRの `/git-pr-merge` とbatch executor `/task-manager` の責務をcommand catalogで示す
+- batch executor `/task-manager` と `/task` Phase 3（親エージェントのレビュー・merge）の責務をcommand catalogで示す
 - symlink-only 原則と docs/task workflow の境界を示す
 - local tooling と template installed path を記録する
 
@@ -56,7 +56,6 @@ resolve-then-embed 規約は `components/commands/coding-general.md`（ソース
 - `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`（共に配布先） → `global/CLAUDE.md` symlink（`install.sh` が自動化、issue #367）
 - installer: `install.sh`
 - template source: `components/templates/*.md`
-- reviewed PR delivery: `components/commands/git-pr-merge.md`
 - batch executor: `components/commands/task-manager.md`
 
 ## 注意事項・既知の制限

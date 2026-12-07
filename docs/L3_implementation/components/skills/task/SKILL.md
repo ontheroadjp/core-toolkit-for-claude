@@ -6,7 +6,7 @@ active parent workflow が ordinary または delegated issue-specific implement
 
 ## 動作の概要
 
-delegated mode では `/work` context を再利用し、plan approval から同じ worker で implementation、docs、validation、Ready PR 作成まで進む。merge、parent cleanup、stash restoration は行わない。
+delegated mode では `/work` context を再利用し、plan approval から同じ worker で implementation、docs、validation、Ready PR 作成まで進む。Ready PR の merge・レビュー起動・main 取り込み、parent cleanup、stash restoration は行わない（親が行う）。通常モードでは Ready PR 作成後に `task.md` Phase 3 のレビュー・merge を自分で実行する。
 
 根拠: `components/skills/task/SKILL.md:1-27`
 

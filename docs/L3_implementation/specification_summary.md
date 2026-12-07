@@ -36,7 +36,7 @@ preflight 通過後だけ main/worktree branch と dirty workspace を扱い、p
 
 親の `work_run_id` をworkerへ伝播し、worker registration、issue state、approval wait、approved headを既存lifecycle ownerからbest-effort記録する。telemetry用の別state machineは持たない。
 
-issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS = 1`）。各 `#k` の起動前に共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し、その SHA を `Base SHA` として、解決済みの command root・work-run helper パスとともに payload で渡し、delegated `components/commands/task.md` を完全に実行させる。per-issue worktree は作らず、worker は plan 承認後に共有 working tree 上で作業ブランチ `feat/<issue-number>-<slug>` を作る（別 worktree なし、branch の付け替えなし）。investigation・planning・実装がすべて直列で、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。plan・Ready PR approval は issue 単独で relay し、複数 issue の gate を1プロンプトに束ねず、まとめ承認も求めない。cross-issue の待ちは「`#(k+1)` 起動 = `#k` の delivery 完了」の1つだけ。全 worker が返す SHA-bound full-suite evidence（結合状態を issue につき1回検証、base は latest `origin/main`）は補完・推測・reuse 判定をせず `/git-pr-merge` へ転送し、`/git-pr-merge` は #404 の厳密な head/base/plan SHA 一致でのみ再利用する。delivery は `/git-pr-merge` へ委譲し（`/git-pr-merge` が自分で isolated delivery worktree を作る）、completion/failure/head/PR/worktree state を `/work` へ返す。直列化による短縮は目的でなく、batch のコストは逐次 `/work` 以下に保つ（3 issue の wall time は概ね 3×）。#412 の approved-head chain は実測の squash divergence conflict を受けて issue #414 で撤回した。final batch docs PR、Draft-only pipeline、persistent batch state は持たない。
+issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS = 1`）。各 `#k` の起動前に共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し、その SHA を `Base SHA` として、解決済みの command root・work-run helper パスとともに payload で渡し、delegated `components/commands/task.md` を完全に実行させる。per-issue worktree は作らず、worker は plan 承認後に共有 working tree 上で作業ブランチ `feat/<issue-number>-<slug>` を作る（別 worktree なし、branch の付け替えなし）。investigation・planning・実装がすべて直列で、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。plan approval は issue 単独で relay し（Ready PR の人間承認ゲートはなく、サブエージェントレビューが代替）、複数 issue の gate を1プロンプトに束ねず、まとめ承認も求めない。cross-issue の待ちは「`#(k+1)` 起動 = `#k` の merge 完了」の1つだけ。全 worker が返す SHA-bound full-suite evidence（結合状態を issue につき1回検証、base は latest `origin/main`）は補完・推測をせず保持し、head/base の SHA が完全一致する場合にだけ merge 前検証に再利用する。Ready PR handoff 後は親として `task.md` Phase 3（新規サブエージェントレビュー最大3回 → 同 worker の resume で同 PR へ push 修正 → `--match-head-commit` squash merge → ローカル main 取り込み）を実行し、completion/failure/head/PR/worktree state を `/work` へ返す。直列化による短縮は目的でなく、batch のコストは逐次 `/work` 以下に保つ（3 issue の wall time は概ね 3×）。#412 の approved-head chain は実測の squash divergence conflict を受けて issue #414 で撤回した。final batch docs PR、Draft-only pipeline、persistent batch state は持たない。
 
 根拠: `components/commands/task-manager.md:1-177`, issue #400, issue #406, issue #408, issue #414
 
@@ -68,7 +68,7 @@ issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS =
 
 ordinary single issue と delegated worker が共有する docs-aware issue-specific flow。delegated mode は `/work` の complete evidence を再利用し、具体的な missing/stale/base-drift reason がある場合だけ shortest-path supplemental investigation を行う。plan approval後は同じworkerがsource、tests、L3、`/docs-sync`、`/git-pr`まで進みReady PRを作る。
 
-ordinary modeはユーザーgateを直接扱いReady PRで終了する。delegated modeはplanとReady PR handoffを `/task-manager`へ返し、merge、parent workspace cleanup、stash restorationを行わない。両 mode とも plan 承認後に worker が作業ブランチを作る（delegated mode は payload の `Base SHA` = 共有 working tree の現在 HEAD = latest `origin/main` を根にする。別 worktree は作らない）。全 delegated worker は final Ready PR head 確定後に exact approved full suite を issue につき1回実行し、成功時に SHA-bound evidence（base は latest `origin/main`）を返す。issue creation、session-approved、L3 snapshot、Conventional Commit、PR title/bodyの既存contractは両modeで共有する。
+ordinary modeはユーザーgateを直接扱い、Ready PR作成後にトップレベル agent が Phase 3（毎回新規のレビュー用サブエージェント、最大3回、観点にセキュリティ/個人情報・秘密情報の検出を含み検出は常に blocking、判定 `approve | changes_requested` と6観点の `criteria` 必須（欠落は形式不正）、無効判定の再試行は連続2回まで、修正は同じ PR への push のみ、approve でも CI check が存在する場合は全 check success が必須（failure・pending は merge せず、pending 待機は上限つき。check 0件でもワークフローがあれば再確認し、ローカルテストは CI 不在時のみ代替）、merge 前に head がずれたら停止、通れば `gh pr merge --squash --match-head-commit` とローカル main の `pull --ff-only`（通常モードで `task-merge: auto stash` を作った場合は最終報告に stash 名と復元方法を記載）、3回不通過なら merge せず理由報告）を実行して終了する。delegated modeはplanとReady PR handoffを `/task-manager`へ返し、レビュー・merge・parent workspace cleanup、stash restorationを行わない（これらは親の `/task-manager` が行う）。両 mode とも plan 承認後に worker が作業ブランチを作る（delegated mode は payload の `Base SHA` = 共有 working tree の現在 HEAD = latest `origin/main` を根にする。別 worktree は作らない）。全 delegated worker は final Ready PR head 確定後に exact approved full suite を issue につき1回実行し、成功時に SHA-bound evidence（base は latest `origin/main`）を返す。issue creation、session-approved、L3 snapshot、Conventional Commit、PR title/bodyの既存contractは両modeで共有する。
 
 根拠: `components/commands/task.md:1-248`, issue #400, issue #414
 
@@ -116,7 +116,7 @@ local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints
 
 ### `/triage-issues` (`components/commands/triage-issues.md`)
 
-open issue が溜まったタイミングで実行するスタンドアロンのトリアージ入口。`gh issue list` で全 open issue を取得し、`docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md` と照合して stale / inconsistent / duplicated / unclear / ready の 5 カテゴリに分類する。分類結果をユーザーに提示し、issue ごとに推奨アクション（close / comment / edit / label / skip）を「理由 + 推奨アクション」付きで提示してユーザー承認後のみ実行する。`/work`・`/task`・`/new-issue`・`/review-resolve` とは独立しており、既存コマンドの振る舞いは変更しない。
+open issue が溜まったタイミングで実行するスタンドアロンのトリアージ入口。`gh issue list` で全 open issue を取得し、`docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md` と照合して stale / inconsistent / duplicated / unclear / ready の 5 カテゴリに分類する。分類結果をユーザーに提示し、issue ごとに推奨アクション（close / comment / edit / label / skip）を「理由 + 推奨アクション」付きで提示してユーザー承認後のみ実行する。`/work`・`/task`・`/new-issue` とは独立しており、既存コマンドの振る舞いは変更しない。
 
 根拠: `components/commands/triage-issues.md:1-178`
 
@@ -128,18 +128,6 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 
 根拠: `components/commands/new-issue.md:1-172`, issue #301
 
-### `/review-resolve` (`components/commands/review-resolve.md`)
-
-PR 番号を受け取り、`tool:git_write` の session-approved ゲート（task.md/patch.md と同じ仕組み。git write のみが対象で `gh api` 経由のコメント返信は対象外）を1度だけ確認したうえで PR branch に checkout し、inline review comment・CHANGES_REQUESTED/COMMENTED/APPROVED 状態の review body comment を取得する。いずれも存在しない場合は「レビューコメントはありません」と報告して終了する。コメントごとにユーザーが対応・反対返信・理由返信・skip を選び、対応する場合は実装・commit・push・返信まで行う。
-
-根拠: `components/commands/review-resolve.md:1-199`
-
-### `/codex-review` (`components/commands/codex-review.md`)
-
-PR 番号を受け取り、PR ブランチに checkout し、事前に `git diff origin/<base>...HEAD` を取得し、`codex exec` に `--sandbox read-only` かつ標準入力（`<stdin>` ブロック）経由でその diff を渡してレビューを実行する。結果を一時ファイルに保存して ANSI コードを除去し、内容を判定して問題なし / 問題ありを決定する。`CODEX_REVIEW_TOKEN` 環境変数は必須で、未設定の場合は `~/.claude/settings.local.json` への設定方法を案内してエラー終了する。設定されている場合は `gh pr review --approve` または `--request-changes` を提出する。問題ありの場合は完了報告後に `/review-resolve #<PR番号>` を自動実行する。
-
-根拠: `components/commands/codex-review.md:1-164`
-
 ### `/coding-*` (`components/commands/coding-*.md`)
 
 `coding-general` はrepository固有の設定を優先する言語非依存原則を定義し、`coding-py`、`coding-js`、`coding-ts`、`coding-sh` が言語固有ルールを追加する。`coding-react` はJavaScript/TypeScript layerの後にpure render、Hook、state、Effect、identity、accessibility、behavior testのanti-patternを追加し、`coding-nextjs` はさらにserver/client boundary、認可、cache、rendering mode、routing、secret、mutationのanti-patternを追加する。Next.jsのversion依存semanticsは導入済みversionの一次情報で確認する。
@@ -148,7 +136,7 @@ PR 番号を受け取り、PR ブランチに checkout し、事前に `git diff
 
 ### `/git-commit` (`components/commands/git-commit.md`)
 
-コミット作成手順を定義するスラッシュコマンド。WIP commits の正規化では、HEAD が `wip:` の場合のみ first-parent 上の連続 WIP range の直前にある non-WIP commit へ `git reset --soft` し、差分を staging area に展開する。この完全な reset 形は approval hook が現在履歴と literal hash を照合して自動承認し、照合に失敗する reset は通常の許可フローに戻る。staged diff 取得、個人情報等のチェック、Conventional Commits message 作成、commit 実行も定義する。`task.md`・`patch.md`・`review-resolve.md`・`docs-sync.md` から `/git-commit` として呼び出される。
+コミット作成手順を定義するスラッシュコマンド。WIP commits の正規化では、HEAD が `wip:` の場合のみ first-parent 上の連続 WIP range の直前にある non-WIP commit へ `git reset --soft` し、差分を staging area に展開する。この完全な reset 形は approval hook が現在履歴と literal hash を照合して自動承認し、照合に失敗する reset は通常の許可フローに戻る。staged diff 取得、個人情報等のチェック、Conventional Commits message 作成、commit 実行も定義する。`task.md`・`patch.md`・`docs-sync.md` から `/git-commit` として呼び出される。
 
 根拠: `components/commands/git-commit.md:1-109`
 
@@ -158,21 +146,11 @@ PR 番号を受け取り、PR ブランチに checkout し、事前に `git diff
 
 根拠: `components/commands/git-pr.md:1-66`
 
-### `/git-pr-merge` (`components/commands/git-pr-merge.md`)
-
-review済みの単一Draft/Ready PRをapproved head SHAで固定し、自分で作成したisolated worktree上でlatest `origin/main`をnormal mergeし、current post-refresh headをCIまたはapproved local commandsで検証してexplicit squash mergeするworkflow。standaloneは表示したPR/headへの明示承認を求め、delegated invocationはPR番号、approved head、scope/behavior、validation plan、approval source、isolated delivery worktree作成許可を必須とし、optional full-suite evidence を受け取れる。
-
-successful full scope、exact approved plan、current post-refresh head SHA、current latest-main base SHA がすべて一致する evidence だけを authoritative local result として再利用し、同じ full suite の再実行を省略する（#404 の厳密一致）。delegated delivery では対象PRが起動時点の latest `origin/main` から分岐しているため latest-main refresh は通常 no-op か clean fast-forward（`conflict_count=0` 期待）になる。evidence が absent、targeted、failed、incomplete、stale、plan/head/base mismatch、判定不能なら既存 current-head validation にフォールバックする。required checks は evidence で省略しない。
-
-active invocation自身がSHA・parent・目的・changed pathsを記録したlatest-main merge/approved repairだけをknown commitとし、それ以外のhead driftは対象PRだけを再承認する。local `main` workspaceはcheckout、edit、repair、commit、pushに使わず、worktreeがdirty/unavailable/ownership不明ならfallbackせず停止する。merge後はPR state、squash OID、latest-main包含、1-commit resultを再取得して検証する。cleanupはcaller責務である。
-
-根拠: `components/commands/git-pr-merge.md:1-51`, `components/commands/git-pr-merge.md:52-116`, `components/commands/git-pr-merge.md:118-158`, issue #389, issue #412
-
 ## Skills
 
-`components/skills/*/SKILL.md` は wrapper で、対応する `components/commands/*.md` を実行 agent の project-local `.claude/commands/` または `.codex/commands/` から Source of Truth として読む。`mtg` skill は `/new-issue` と close をユーザー明示指示に限定する。`task-manager` skillは実 `task-worker`、親model継承、`git-pr-merge` delegationを固定する。`git-pr-merge` skillはstandalone/delegated approvalの区別、approved head必須、local main fallback禁止、caller-owned cleanupを固定する。
+`components/skills/*/SKILL.md` は wrapper で、対応する `components/commands/*.md` を実行 agent の project-local `.claude/commands/` または `.codex/commands/` から Source of Truth として読む。`mtg` skill は `/new-issue` と close をユーザー明示指示に限定する。`task-manager` skillは実 `task-worker`、親model継承、親としてのサブエージェントレビュー・merge（`task.md` Phase 3）を固定する。
 
-根拠: `components/skills/init-docs/SKILL.md:1-14`, `components/skills/mtg/SKILL.md`, `components/skills/task-manager/SKILL.md:1-29`, `components/skills/git-pr-merge/SKILL.md:1-25`, `components/skills/` 実体一覧
+根拠: `components/skills/init-docs/SKILL.md:1-14`, `components/skills/mtg/SKILL.md`, `components/skills/task-manager/SKILL.md:1-29`, `components/skills/` 実体一覧
 
 ## Hooks
 
@@ -204,7 +182,7 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 ### `components/hooks/lib/session-paths.sh`
 
-`components/commands/task.md`・`patch.md`・`review-resolve.md`・`docs-sync.md`・`git-pr.md`・`triage-issues-for-hazard.md` が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-tmp-dir>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
+`components/commands/task.md`・`patch.md`・`docs-sync.md`・`git-pr.md`・`triage-issues-for-hazard.md` が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-tmp-dir>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
 
 根拠: `components/hooks/lib/session-paths.sh:1-37`, `docs/L3_implementation/components/hooks/lib/session-paths.sh.md`, issue #316
 
@@ -246,7 +224,7 @@ Notification と Stop で Claude/Codex の hook 設定から呼ばれる Slack �
 
 `components/scripts/work-run-events.sh` は1 logical `/work` に24桁hex `work_run_id` を割り当て、parent/delegated workerの固定schema lifecycle eventを `logs/work-runs/<YYYY-MM>/<work_run_id>.jsonl` へlock付きで追記する。通常modeはfail-openで、test専用 `--strict` のみerrorを非ゼロで返す。prompt、response、source/diff body、tool input/output、任意keyを拒否する。event名とkeyの正準は `allowed_event()` / `allowed_key()`。
 
-caller側の契約（いつ・どのeventをemitするか、best-effortの6不変条件）は `components/commands/work.md`「Work-run observability › 共有契約（work-run eventsをemitする全command共通）」に一元化され、`/task`・`/task-manager`・`/patch`・`/git-pr`・`/git-pr-merge`・`/docs-sync` はこの見出しを参照して自分のemit event一覧だけを持つ。
+caller側の契約（いつ・どのeventをemitするか、best-effortの6不変条件）は `components/commands/work.md`「Work-run observability › 共有契約（work-run eventsをemitする全command共通）」に一元化され、`/task`・`/task-manager`・`/patch`・`/git-pr`・`/docs-sync` はこの見出しを参照して自分のemit event一覧だけを持つ。
 
 `scripts/analyze_work_runs.py` はterminal/gate/issue stateからsuccessful、gate-stopped、partial failure、interrupted、cleanup-incompleteを分類し、elapsed、approval wait、PR preparation、delivery time、parallel worker peakを集計する。既存access/approval/token metricsは複製せず、eventの `agent_session_id` をjoin keyとして返す。
 
@@ -292,9 +270,9 @@ caller側の契約（いつ・どのeventをemitするか、best-effortの6不�
 
 根拠: `tests/commands/test-work-multi.sh:1-83`
 
-`tests/commands/test-task-manager.sh` はinput boundary、real task-worker、input-order `/git-pr-merge` delegation、embedded delivery mechanicsのabsence、partial completion、completion comment に加え、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse）を検証する。`tests/commands/test-git-pr-merge.sh` はstandalone/delegated approval、head drift、known/unknown commit、latest-main refresh、CI/local fallback、actual-branch conflict repair、Draft/Ready、local main prohibition、explicit squash verification に加え、`predecessor_approved_head` と delegated chain 例外の不在、delegated delivery が isolated worktree を自作すること、起動時 latest `origin/main` からの分岐を検証する。
+`tests/commands/test-task-manager.sh` はinput boundary、real task-worker、親による Phase 3 レビュー・merge、input-order、embedded delivery mechanicsのabsence、partial completion、completion comment に加え、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse）を検証する。`tests/commands/test-task-manager.sh` は更に task.md Phase 3 の契約（新規サブエージェント、判定フォーマット、セキュリティ観点、最大3回、`--match-head-commit`、ローカル main 取り込み、削除済みコマンド参照の不在）を検証する。
 
-根拠: `tests/commands/test-task-manager.sh:1-122`, `tests/commands/test-git-pr-merge.sh:1-93`
+根拠: `tests/commands/test-task-manager.sh:1-122`
 
 `tests/scripts/test-link-worktree-untracked.sh` は lazy linker の functional test である。`prepare` が source と空 manifest だけを記録し、`link` が指定された untracked/ignored path だけを作成・manifest へ一度だけ記録することを確認する。tracked path、unsafe path、unavailable path は拒否する。
 

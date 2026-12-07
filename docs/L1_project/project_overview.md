@@ -19,9 +19,7 @@
 | docs 同期 | `components/commands/docs-sync.md` | `git diff main...HEAD` を事実として docs/README を最小更新・commit し、結果を session temp へ記録 | `components/commands/docs-sync.md:1-173` |
 | docs 初期化 | `components/commands/init-docs.md` | repo 再観測、repo profile 生成、L0-L3 docs 生成（L0 は存在しない場合のみ）、整合性検証、ユーザー確認後の draft PR | `components/commands/init-docs.md:1-423` |
 | L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示的承認を経て `docs/L0_concept/` へ追記する唯一の経路。branch + commit → ユーザーが ff-merge | `components/commands/concept-maker.md:1-92` |
-| review 対応 | `components/commands/review-resolve.md` | PR review コメント取得、対応方針選択、実装/返信/push | `components/commands/review-resolve.md:1-175` |
-| reviewed PR delivery | `components/commands/git-pr-merge.md` | approved headを固定し、owned worktreeでlatest-main refresh、current-head validation、explicit squash mergeを行う | `components/commands/git-pr-merge.md:1-147` |
-| batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した2〜3 issueを入力順に完全直列で実装する delegated task workers と per-issue 独立承認を管理し、`/git-pr-merge`へ入力順で委譲する | `components/commands/task-manager.md:1-177` |
+| batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した2〜3 issueを入力順に完全直列で実装する delegated task workers と per-issue の plan 承認を管理し、親として `task.md` Phase 3 のサブエージェントレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-177` |
 | ハザード候補起票 | `components/commands/analyze-hazard-scan.md` | auto-approve と access のログを分析し、source 固有の診断とハザードチェックリストにより、既知ハザードなしの候補のみユーザー一括承認後に `hazard-candidate` issue を起票するスタンドアロン入口。hook自体は変更しない | `components/commands/analyze-hazard-scan.md:1-171` |
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後に各アクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
 | ハザード候補レビュー | `components/commands/triage-issues-for-hazard.md` | `hazard-candidate` label 付き open issue を一覧化し、source 固有のハザード分析を開示、yes/no ゲートを経て yes の場合は `hazard-candidate` → `triage-approved` へ label を swap した上で `/work #N` の実行を案内するスタンドアロン入口。`/work` は自身で呼ばない | `components/commands/triage-issues-for-hazard.md:1-115` |
@@ -38,15 +36,14 @@
 - hooks / 補助スクリプト: Bash（`components/hooks/*.sh`, `scripts/*.sh`）と Python（`scripts/analyze_*.py`, `scripts/lib/`、ログ解析用）。根拠: `components/hooks/*.sh`, `scripts/*.sh`, `scripts/analyze_access.py:1-6`, `install.sh:1-3`
 - 公開サイト: VitePress + npm。根拠: `site/package.json:1-14`, `site/package-lock.json`
 - CI: GitHub Actions + Node.js 24 + npm。根拠: `.github/workflows/deploy.yml:24-37`
-- 外部 CLI / runtime: `git`, `gh`, `jq`, `node`, `npm`, `python3`, `bc`, `codex`, `curl`。根拠: `components/commands/codex-review.md:65-87`, `components/commands/analyze-access.md:27-35`, `components/hooks/notify-slack.sh:35-45`, `components_global/scripts/statusline.sh:10-31`, `.github/workflows/deploy.yml:24-37`
+- 外部 CLI / runtime: `git`, `gh`, `jq`, `node`, `npm`, `python3`, `bc`, `codex`, `curl`。根拠: `components/commands/analyze-access.md:27-35`, `components/hooks/notify-slack.sh:35-45`, `components_global/scripts/statusline.sh:10-31`, `.github/workflows/deploy.yml:24-37`
 
 ## エントリポイント
 
 - AI implementation の唯一の入口は `/work #x [#y] [#z]`。全 input を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-96`, `README.md:59-77`
 - agenda issue は `/work #N` から `/mtg` へ委譲される。hazard-candidate issue は `/work #N` が実装ルーティングをせず `/triage-issues-for-hazard` の実行を案内して終了する。根拠: `components/commands/work.md:83-96`, `components/commands/mtg.md:1-77`
 - `/work`（および委譲先の `/task`）のゴールは ready PR の作成までであり、作成後の自律 review は行わない。根拠: `components/commands/git-pr.md:62-65`, `CLAUDE.md:15`
-- PR review コメント対応は `/review-resolve #N`。根拠: `components/commands/review-resolve.md:1-6`
-- review済みPRのdeliveryは `/git-pr-merge #N`。standaloneではcurrent headの明示承認を求め、`/task-manager`はper-issueのdelegated approval contextを渡す。根拠: `components/commands/git-pr-merge.md:1-38`, `components/commands/task-manager.md:135-155`
+- Ready PR のレビュー・merge は親エージェントが `task.md` Phase 3 で行う（サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）。
 - 2〜3 issueのbatch実装は `/work` が internal `/task-manager` へ委譲する。`/task-manager` は standalone entry ではなく、delegated `/task` と input-order delivery を管理する。根拠: `components/commands/work.md:126-135`, `components/commands/task-manager.md:1-31`
 - idea から issue を作る任意入口は `/new-issue`。根拠: `components/commands/new-issue.md:1-9`
 - open issue を整理する任意入口は `/triage-issues`。根拠: `components/commands/triage-issues.md:1-9`
@@ -62,7 +59,7 @@
 
 | 分類 | 役割 | 現行の例 |
 |---|---|---|
-| user-controlled workflow | ユーザーの明示意図で開始し、方向性・承認を伴う入口 | `/work`, `/work-multi`, `/mtg`, `/new-issue`, `/review-resolve`, issue triage / analysis workflows |
+| user-controlled workflow | ユーザーの明示意図で開始し、方向性・承認を伴う入口 | `/work`, `/work-multi`, `/mtg`, `/new-issue`, issue triage / analysis workflows |
 | internal workflow / stage | 上位 workflow が定めた順序で委譲する処理 | `/task-manager`, `/task`, `/patch`, `/docs-sync`, `/git-commit`, `/git-pr` |
 | supporting capability / policy | active workflow が対象技術や状況に応じて適用する知識・規約 | `coding-*` commands と skills、hooks、templates |
 

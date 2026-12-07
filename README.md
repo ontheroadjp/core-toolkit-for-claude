@@ -59,7 +59,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 | `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes single work to task/patch and accepted batches to task-manager, and owns final cleanup. |
 | Work-run observability | Records privacy-preserving lifecycle events for one logical `/work` run and delegated workers under `logs/work-runs/`; `scripts/analyze_work_runs.py` summarizes status, timing, concurrency, and session correlation without reading full agent transcripts. |
 | `/work-multi` | Explicit opt-in entry point that runs the exact same `/work` workflow inside a dedicated `EnterWorktree`-isolated worktree, for deliberate concurrent-session use. Records the original working tree and links only explicitly needed untracked/ignored paths; its self-created links are automatically excluded from status checks. |
-| `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan/Ready PR approvals and delivers through `/git-pr-merge` in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
+| `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue; implementation issues are created only when the user explicitly runs `/new-issue`. |
 | `/analyze-access` | Aggregates `logs/access/*.log` via a Python script, then prints a KPI dashboard (duplicate-read waste) followed by Key Findings & Proposals, and writes an HTML report to `logs/reports/access/`. |
 | `/analyze-auto-approve` | Aggregates `logs/auto-approve/*.log` via a Python script, then prints a KPI dashboard (auto-approval rate, routine-op user-prompt rate) followed by Key Findings & Proposals, and writes an HTML report to `logs/reports/auto-approve/`. |
@@ -68,14 +68,11 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 | `/triage-issues` | Standalone entry point for reviewing and cleaning up open issues so they are ready for `/work #N`. |
 | `/triage-issues-for-hazard` | Standalone entry point that lists `hazard-candidate` labeled issues, discloses each source-specific hazard analysis verbatim, and on a per-issue yes/no gate directs the user to run `/work #N` themselves. On yes, swaps the issue's label from `hazard-candidate` to `triage-approved` (clearing `/work`'s gate); no other GitHub writes, and never invokes `/work` itself. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more GitHub issues. |
-| `/review-resolve` | Handles PR review comments interactively without going through `/work`. |
-| `/codex-review` | Reviews a PR using the Codex CLI non-interactively, posts the result as a PR approval or change request (requires `CODEX_REVIEW_TOKEN`), and auto-invokes `/review-resolve` when changes are requested. |
 | `/patch` | Delegated by `/work` for lightweight fixes without docs changes. |
-| `/task` | Delegated by `/work` for implementation that requires docs changes. |
+| `/task` | Delegated by `/work` for implementation that requires docs changes. After the Ready PR, the parent agent runs a fresh sub-agent review (max 3 rounds, including a security/privacy check), pushes fixes to the same PR, then squash-merges and pulls local main; delegated workers stop at the Ready PR handoff. |
 | `/docs-sync` | Syncs `docs/*` and README from `git diff`; on HARD STOP, automatically delegates comprehensive regeneration to `/init-docs` in documentation-only mode, then resumes and writes Docs Sync Result for `/git-pr`. |
 | `/git-commit` | Normalizes WIP commits when needed, checks staged changes, and creates a Conventional Commit. |
-| `/git-pr` | Reads PR title/body/docs-sync-result from session temp and creates a ready PR. This is the end of the `/work`/`/task` flow — further review and merge are manual. |
-| `/git-pr-merge` | Delivers one explicitly reviewed Draft or Ready PR: pins the approved head SHA, refreshes the actual PR branch with latest main in an isolated worktree it creates, reuses SHA-bound successful full-suite evidence when the exact head/base/plan still match, otherwise validates the current head, and squash-merges it. Also serves as `/task-manager`'s sequential source-delivery component. |
+| `/git-pr` | Reads PR title/body/docs-sync-result from session temp and creates a ready PR. This is the end of the `/work`/`/task` flow — the parent agent then reviews (fresh sub-agent, max 3 rounds), squash-merges, and refreshes local main. |
 | `/init-docs` | Re-observes the repository and reconstructs project design docs. Defaults to standalone mode with its own draft PR; explicit documentation-only mode preserves the current branch and skips commit, push, and PR creation. Creates L0 only when absent. |
 | `/concept-maker` | Standalone entry point that processes L0 promotion candidates queued in `docs/.ai/l0_candidates.md` by `/docs-sync`, iterating on wording with the user until explicit approval, then appends to `docs/L0_concept/`. The only AI-facing write path to L0 besides `/init-docs`'s first-time creation. |
 | `/coding-general` | Language-independent coding principles. |
@@ -116,16 +113,11 @@ Run `install_global.sh` from any directory to select Claude Code, Codex CLI, or 
   one issue, docs not required -> patch flow: branch -> commit -> user ff-merges
   one issue, docs required     -> task flow: issue -> implement -> /docs-sync -> ready PR
                        HARD STOP -> /docs-sync runs /init-docs documentation-only -> resumes -> ready PR
-                       (end of single-issue flow -- review/merge are manual)
+                       -> parent agent: fresh sub-agent review (max 3 rounds; fixes pushed to same PR)
+                       -> approve: squash merge + local main pull / 3 rounds failed: no merge, reason reported
   two or three issues -> task-manager -> fully serial: one issue at a time in input order,
                        each worker branching from post-squash latest main (no per-issue worktree)
-                       -> per-issue Ready PR approval -> fixed-order /git-pr-merge -> work cleanup
-
-/review-resolve #N
-  PR review comments -> address/reply/skip interactively -> commit/push/reply as needed
-
-/git-pr-merge #N
-  reviewed PR + approved head SHA -> latest-main refresh -> current-head validation -> squash merge
+                       -> per-issue plan approval -> per-issue sub-agent review + merge (parent) -> work cleanup
 
 /work-multi (opt-in, for deliberate concurrent sessions)
   EnterWorktree -> new isolated worktree -> lazily link needed untracked files -> runs /work unchanged
@@ -133,8 +125,8 @@ Run `install_global.sh` from any directory to select Claude Code, Codex CLI, or 
 /task-manager (internal; invoked by /work for two or three accepted issues)
   /work handoff -> one delegated /task worker per issue, launched serially one at a time
   each worker branches from the current origin/main (already contains #(k-1)) in the shared tree
-  investigation, planning, and implementation are all serial; per-issue plan and Ready PR approval
-  approved PR -> /git-pr-merge in input order -> #(k+1) starts after #k is merged -> cleanup state to /work
+  investigation, planning, and implementation are all serial; per-issue plan approval
+  Ready PR handoff -> sub-agent review (max 3) + squash merge in input order -> #(k+1) starts after #k is merged -> cleanup state to /work
   not a speedup: a 3-issue batch's wall time is ~3x one issue
 ```
 
@@ -160,7 +152,6 @@ bash tests/commands/test-coding-guidelines.sh
 bash tests/commands/test-workflow-contracts.sh
 bash tests/commands/test-work-multi.sh
 bash tests/commands/test-task-manager.sh
-bash tests/commands/test-git-pr-merge.sh
 bash tests/commands/test-hazard-workflows.sh
 bash tests/install/test-install.sh
 bash tests/install/test-setup-statusline-for-codex.sh
@@ -191,7 +182,7 @@ For Python tests, install `uv` and run `uv sync --locked` once to create the ign
 - `/docs-sync` makes minimal updates and, when the structure can no longer be explained locally, runs `/init-docs` in documentation-only mode before resuming its normal commit/result flow.
 - `/work` owns atomic issue preflight, one-time project context, routing, and final workspace/stash cleanup for both single and multiple issue work.
 - `/task-manager` runs delegated `/task` workers strictly one at a time in user-provided order — each `#k` branches from the post-squash `origin/main` that already contains `#(k-1)`, in the shared working tree with no per-issue worktree — so divergence conflicts cannot arise and delivery stays sequential. It is not a speed optimization (a batch costs no more than the same issues run as sequential `/work`) and does not duplicate `/work` investigation or `/task` implementation contracts.
-- `/git-pr-merge` never uses a local `main` workspace for delivery or conflict repair; every Draft and Ready PR is refreshed and validated on its actual head branch before explicit squash merge.
+- `/task` parent agents (the top-level agent for a single issue, `/task-manager` for batches) review each Ready PR with a fresh sub-agent (max 3 rounds, security/privacy included), then squash-merge with `--match-head-commit` and fast-forward local main; fixes are pushed to the same PR. Delegated workers only return the Ready PR handoff.
 - `/init-docs` defaults to standalone mode; documentation-only mode is used only when explicitly instructed and never creates a branch, commit, push, or PR.
 - Project-local toolkit assets are symlinks to this repository; global components are installed separately.
 - Workspace cleanup uses stash; destructive git operations require explicit human control.

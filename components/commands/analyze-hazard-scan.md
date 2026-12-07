@@ -167,6 +167,6 @@ EOF
 
 ## スコープ外
 
-- `hooks/auto-approve-readonly.sh` を含む既存コード・hookの変更（`/review-resolve` またはユーザーが手動で行う `/work` が担う）
+- `hooks/auto-approve-readonly.sh` を含む既存コード・hookの変更（ユーザーが手動で行う `/work` が担う）
 - 起票した issue への `/work` の自動起動（`/triage-issues-for-hazard` または `/work #N` をユーザーが個別に呼ぶ）
 - ユーザー一括承認なしの issue 自動起票

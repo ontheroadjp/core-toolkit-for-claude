@@ -27,7 +27,7 @@ This section covers the internal design, workflow routing logic, and command spe
       └── NO  → /patch flow (branch → commit → user ff-merge)
 ```
 
-`/review-resolve #N` is a separate entry point for PR review comments and does not go through `/work`. `/triage-issues` is also standalone and only performs user-approved issue cleanup.
+After the Ready PR is created, the parent agent reviews it with a fresh sub-agent (max 3 rounds), then squash-merges and refreshes local main. `/triage-issues` is also standalone and only performs user-approved issue cleanup.
 
 ## Repository Structure
 

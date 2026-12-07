@@ -1,6 +1,6 @@
 # /task-manager
 
-`/work` から2〜3件の accepted implementation issue を受け取り、delegated `/task` worker を入力順に**完全直列で1件ずつ**実装・delivery する internal batch orchestrator です。standalone implementation entry point ではありません。
+`/work` から2〜3件の accepted implementation issue を受け取り、delegated `/task` worker を入力順に**完全直列で1件ずつ**実装し、親としてレビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。
 
 ## 呼び出し契約
 
@@ -23,24 +23,24 @@ work_run_id: <logical /work run id, if logging start succeeded>
 ## 責務と不変条件
 
 - membership、実装順、delivery order は `/work` が渡した入力順で固定する。
-- issue ごとに `investigating`、`awaiting_plan_approval`、`implementing`、`awaiting_pr_approval`、`delivery_eligible`、`delivering`、`completed`、`failed` を管理するが、**同時に active な worker は常に1つ**であり、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。
+- issue ごとに `investigating`、`awaiting_plan_approval`、`implementing`、`awaiting_pr_approval`（Ready PR のレビュー・merge 待ち）、`completed`、`failed` を管理するが、**同時に active な worker は常に1つ**であり、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。
 - accepted issue ごとに real `task-worker` sub-agent を1つ、入力順に起動する。model override を指定しない。`MAX_TASK_WORKERS = 1`（同時実行数。1 batch の issue 数は2〜3）。
 - worker は共有 working tree 上で delegated `commands/task.md` を完全に Read し、同 workflow の delegated worker mode を実行する。
 - **per-issue worktree を作らない。** 同時に実装する issue が1件だけなので、delegated worker は ordinary `/task` と同じく共有 working tree 上で作業ブランチを切り替えて実装する。branch の付け替え（`reset` 等の rewriting 操作）はしない。
 - source/test/docs の調査・plan・実装・validation・PR 作成契約を親で複製しない。
-- delivery は入力順に `/git-pr-merge` へ委譲する。`/git-pr-merge` は delivery 用の isolated worktree を自分で作成する。
+- delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。手順の正本は `commands/task.md` の「Phase 3: 親エージェントによる Ready PR レビュー・merge」であり、ここでは複製しない。worker は Ready PR handoff を返すだけで、レビュー・merge は行わない。
 - parent workspace と stash の cleanup owner は常に `/work`。
 
 ## Phase 1: serial worker lifecycle
 
-accepted issue を入力順に**1件ずつ**処理する。`#k` の全ステップ（起動 → plan gate → 実装 → PR gate → delivery → `completed`）が終わるまで `#(k+1)` を起動しない。
+accepted issue を入力順に**1件ずつ**処理する。`#k` の全ステップ（起動 → plan gate → 実装 → Ready PR handoff → サブエージェントレビュー・merge → `completed`）が終わるまで `#(k+1)` を起動しない。
 
 各 issue `#k` について:
 
 1. 共有 working tree を `main` に置き、`git fetch origin` 後に latest `origin/main` へ fast-forward する（`#(k-1)` の squash commit を含む状態）。この SHA を `Base SHA` として payload に載せる。
 2. real `task-worker` sub-agent を1つ起動し、下記 payload を渡して `<Command root>/task.md` の delegated worker mode を実行させる。
-3. plan gate と PR gate を Phase 2 に従って issue 単独で relay する。
-4. PR 承認後、Phase 3 に従って `/git-pr-merge` へ delivery を委譲する。
+3. plan gate を Phase 2 に従って issue 単独で relay する。
+4. Ready PR handoff を受けたら、Phase 3 に従って親として task.md の Phase 3 レビュー・merge ループを実行する。
 5. `completed` を確認したら次の issue へ進む。
 
 ```text
@@ -89,8 +89,8 @@ work-run event の共有契約は `commands/work.md` の「Work-run observabilit
 
 - `worker_registered`（上記 `attach` による worker 起動時）
 - `issue_state_changed issue_number=<N> state=<state>`（所有する issue state 遷移時）
-- `approval_wait_started` / `approval_wait_finished`（plan gate・PR gate。詳細は各 gate 節）
-- `approved_head_recorded`（PR 承認時。詳細は PR gate 節）
+- `approval_wait_started` / `approval_wait_finished`（plan gate のみ。`approval_kind=plan`）
+- `delivery_result`（Phase 3 の merge 結果）
 
 replacement worker には branch、project context、supplemental findings、approved plan、current state、failure evidence をすべて渡し、承認済み調査をやり直さない。
 
@@ -103,11 +103,11 @@ worker message を到着順に処理する。batch は1 issue ずつ直列に進
 approval relay は issue ごとに完全独立で行う。次を禁止する。
 
 - ready な plan / PR handoff を、他 issue の handoff と足並みを揃える目的で保留すること。到着した時点で、他 issue の状態に関係なくその issue 単独で提示する。
-- 複数 issue の plan・PR gate を1つのプロンプトに束ねて提示すること。gate は常に「issue #N の ○○ をレビューしてください」という単一 issue の問いにする。
+- 複数 issue の plan gate を1つのプロンプトに束ねて提示すること。gate は常に「issue #N のプランをレビューしてください」という単一 issue の問いにする。
 - 複数 issue をまとめて承認・却下させること。承認・却下・修正指示は1 issue ずつ受け、対象 issue だけに適用する。
 - 「両方揃ってから」「まとめて最終承認」「整合性をまとめて確認」を判断根拠にすること。batch は常に1 issue in flight で、`#k` は `#(k-1)` が squash 済みの main から分岐しているため、独立 PR 間の整合を「まとめて確認」する必要はない。
 
-gate の提示・承認は常に対象 issue の handoff 到着だけで進む。cross-issue の待ちは1つだけ: `#(k+1)` の worker 起動は `#k` の delivery 完了（`completed`）を前提とする。それ以外の plan・PR の各 gate は、対象 issue の handoff 到着だけで進む。
+gate の提示・承認は常に対象 issue の handoff 到着だけで進む。cross-issue の待ちは1つだけ: `#(k+1)` の worker 起動は `#k` の delivery 完了（`completed`）を前提とする。それ以外の plan gate は、対象 issue の handoff 到着だけで進む。
 
 worker message の待機中は、状態遷移のない進捗ナレーション（「まだ worker が作業中です」等）を新しいターンとして出力しない。単一の長い wait を発行し、実 worker message の到着または必須の user gate 到来時にだけ発話する。
 
@@ -119,39 +119,27 @@ delegated `/task` が返した issue-specific plan を到着後すぐユーザ�
 
 待機開始・回答確定時は `approval_wait_started issue_number=<N> approval_kind=plan` と `approval_wait_finished issue_number=<N> approval_kind=plan outcome=<approved|rejected>` を best-effort emit する。
 
-### PR gate
+### PR handoff（ユーザー承認ゲートなし）
 
-worker が Ready PR handoff を返したら、remote head、diff scope、documentation completeness、validation を確認してすぐ個別提示する。`#k` の Ready PR の diff は `#k` の変更だけを含む（`#(k-1)` は既に `origin/main` にある）。
+worker が Ready PR handoff を返したら、remote head と handoff の整合（head SHA、PR 番号、validation）を確認し、ユーザー承認を待たずに Phase 3 のサブエージェントレビューへ進む。Ready PR の人間レビューゲートはサブエージェントレビューに置き換えられている（plan gate は維持）。`#k` の Ready PR の diff は `#k` の変更だけを含む（`#(k-1)` は既に `origin/main` にある）。
 
-worker が `full_validation_evidence` を返した場合は、field の完全性と Ready PR remote head との一致だけを確認して保持する。task-manager 自身は reuse 可否を判断せず、evidence の補完・推測・生成も行わない。evidence がない PR も通常どおり approval と delivery の対象にする。
+worker が `full_validation_evidence` を返した場合は、field の完全性と Ready PR remote head との一致を確認して保持する。evidence の補完・推測・生成は行わない。evidence がない PR も通常どおりレビューと merge の対象にする。
 
-> issue #N の Ready PR をレビューしてください。これでよいですか？
+PR handoff の到着時と各レビュー判定時に `approval_wait` 系 event は emit しない（ユーザー待ちがないため）。`issue_state_changed state=awaiting_pr_approval` は handoff 受領時の state としてそのまま使い、merge 完了時に `completed` へ遷移する。
 
-- NG: 対象 worker だけを再開し、同じ PR を修正・再提示する。
-- OK: full `approved_head_sha`、approved scope/behavior、final validation plan を記録して `delivery_eligible` にする。
+## Phase 3: fixed-order review and delivery
 
-PR gate も同様に `approval_kind=pr` の wait events を emit し、承認時は `approved_head_recorded issue_number=<N> pr_number=<PR> head_sha=<full-sha>` を emit する。
+`commands/task.md` の「Phase 3: 親エージェントによる Ready PR レビュー・merge」を完全に Read し、親エージェントとして従う。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。
 
-## Phase 3: fixed-order delivery
+- レビュー用サブエージェントは issue ごとに毎回新規起動する（worker とは別。最大3回）。
+- `changes_requested` の場合は、同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して同じ PR ブランチへ commit/push させる。worker は PR を作り直さず、新しい head SHA を返す。
+- 3回目でも通らなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
+- レビュー判定は `criteria` の6行を必須とする（欠落は形式不正で1回消費）。reviewed_head_sha 不一致の再試行は連続2回までで、超えたら merge せず停止する。3回目が approve でも merge 前に head がずれたら停止して報告する。
+- merge 前は CI check が存在する場合に全 check success を必須とし、failure・pending では merge しない（failure は回数が残っていれば修正ループ、pending は上限つき待機で超過したら停止して報告）。check が0件でも `.github/workflows/` があれば数分待って再確認し、それでも0件なら停止して報告する。ローカルテストでの代替は CI が存在しない場合のみ。
+- `approve` なら task.md の merge 手順（`--match-head-commit`）に従う。merge 後は task.md の手順で共有 working tree のローカル main を取り込む。worker が handoff に `full_validation_evidence` を含めている場合、current head と current latest `origin/main` が `validated_head_sha`・`validated_base_sha` と完全一致するときだけ merge 前の validation として再利用する。
+- `#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐しているため、通常は latest-main refresh は no-op か clean fast-forward である。conflict は task.md に従い merge せず報告する。
 
-`commands/git-pr-merge.md` を完全に Read する。入力順の先行 issue がすべて `completed` で、対象 issue が `delivery_eligible` の場合だけ delivery する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。
-
-`#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐している。したがって delivery 時の `/git-pr-merge` の latest-main refresh は通常 no-op か clean fast-forward であり、conflict は起動後に外部変更が入った場合にのみ、standalone PR と同じ扱いで発生する。
-
-```text
-pr_number: <approved PR number>
-approved_head_sha: <approved full head SHA>
-approved_scope_or_behavior: <source, test, documentation, observable behavior>
-final_validation_plan: <required CI and local fallback>
-approval_source: task-manager issue-specific Ready PR approval
-owned_worktree: <permission to create an isolated delivery worktree for this PR>
-known_delivery_changes: <trivial latest-main merge and mechanical documentation refresh>
-full_validation_evidence: <SHA-bound successful full-suite evidence returned by that issue's task worker>
-```
-
-`/git-pr-merge` が actual PR branch で latest main refresh、current documentation truth、reused-or-executed authoritative current-head validation、squash merge、GitHub merged state を確認した後だけ `completed` とする。validation evidence の再利用判定は `/git-pr-merge` だけが所有する（#404 の厳密な head/base/plan SHA 一致）。
-
-mechanical latest-main/citation/history/catalog/aggregate-doc refresh と approved behavior を変えない repair は再承認不要。source behavior/public contract、design/security boundary、approved scope、unknown remote diff が変わる場合は対象 PR だけ `awaiting_pr_approval` に戻す。
+merge 成功時は `delivery_result issue_number=<N> pr_number=<PR> outcome=success head_sha=<full-sha>`、失敗・3回未通過は `outcome=failed`・`outcome=stopped` を best-effort emit し、`completed` / `failed` へ遷移させる。
 
 ## Phase 4: return to /work
 
@@ -159,7 +147,8 @@ mechanical latest-main/citation/history/catalog/aggregate-doc refresh と approv
 
 ```text
 issue_states:
-approved_and_current_heads:
+reviewed_and_current_heads:
+review_results:
 ready_pr_urls:
 delivery_results:
 validation_results:
@@ -168,7 +157,7 @@ remaining_worktrees:
 manual_recovery:
 ```
 
-issue completion comment は投稿できるが、failure は merge failure にしない。`/git-pr-merge` が作成した delivery worktree が残っていれば cleanup candidate として返し、parent workspace、stash、force cleanup を操作しない。完了済み merge は rollback しない。
+issue completion comment は投稿できるが、failure は merge failure にしない。parent workspace、stash、force cleanup を操作しない（merge 後の main 取り込みでワークスペースがクリーンでなければ stash せず停止して報告する。merge 済みなら当該 issue は `completed` のまま、batch は後続 issue を起動せず停止し、手動復旧を `/work` へ報告する）。完了済み merge は rollback しない。
 
 ## 運用制約
 

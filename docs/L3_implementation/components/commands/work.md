@@ -30,6 +30,7 @@
 - 全 issue の validation を project investigation と mutation より前に置き、batch の部分着手を防ぐ。
 - project-wide evidence は session owner が一度だけ取得し、delegated worker は具体的な missing/stale/base-drift 理由なしに再読しない。
 - cleanup と stash restoration を `/work` に残し、worker failure や partial delivery 時も ownership を一意にする。
+- 単一 issue の `/task` は Ready PR 作成後に親が `task.md` Phase 3（新規サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）を行い、複数 issue は `/task-manager` が同 Phase 3 を親として入力順に行う。`/work` は plan approval wait の relay のみを仲介する（Ready PR の承認ゲートはない）。
 - single agenda routing、parent-child selection、worktree prefix classification は既存の安全境界を維持する。
 
 ## 統合ポイント
@@ -61,6 +62,6 @@
 
 ## Work-run observability
 
-§Work-run observability は2部構成。`### 共有契約（work-run events を emit する全 command 共通）` が best-effort・no-content・context がある時だけ emit・helper パスは受け取った literal・schema は helper 所有・自分の遷移だけ emit の6不変条件を一度だけ定義し、`/task`・`/task-manager`・`/patch`・`/git-pr`・`/git-pr-merge`・`/docs-sync` はこの見出しを参照するだけで再記述しない。`### /work が emit する event` が `/work` 固有分（start 呼び出し・`work_run_id` handoff・gate_result・routing_result・cleanup_result・run_finished）を定義する。event 名と key の正準は `components/scripts/work-run-events.sh` の `allowed_event()` / `allowed_key()`。
+§Work-run observability は2部構成。`### 共有契約（work-run events を emit する全 command 共通）` が best-effort・no-content・context がある時だけ emit・helper パスは受け取った literal・schema は helper 所有・自分の遷移だけ emit の6不変条件を一度だけ定義し、`/task`・`/task-manager`・`/patch`・`/git-pr`・`/docs-sync` はこの見出しを参照するだけで再記述しない。`### /work が emit する event` が `/work` 固有分（start 呼び出し・`work_run_id` handoff・gate_result・routing_result・cleanup_result・run_finished）を定義する。event 名と key の正準は `components/scripts/work-run-events.sh` の `allowed_event()` / `allowed_key()`。
 
 根拠: `components/commands/work.md`（Work-run observability › 共有契約 / /work が emit する event）, `components/scripts/work-run-events.sh`

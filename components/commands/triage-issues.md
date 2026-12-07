@@ -2,7 +2,7 @@
 
 open issue が溜まったタイミングで実行する、issue トリアージ専用のエントリポイントです。open issue をレビューし、各 issue が `/work #xxx` で安全・一貫して使える状態かを確認・整理します。
 
-- `/work`・`/task`・`/new-issue`・`/review-resolve` とは独立したスタンドアロンのワークフローです
+- `/work`・`/task`・`/new-issue` とは独立したスタンドアロンのワークフローです
 - **AI による issue 操作（close / edit / comment / label など）はユーザーの明示的な承認なしに実行しません**
 - すべての提案は「理由」と「推奨アクション」をセットで提示してからユーザー承認を取ります
 - 既存コマンドの振る舞いは変更しません
@@ -175,4 +175,3 @@ EOF
 - 新規 issue の作成（`/new-issue` が担う）
 - 実装・コード変更・ブランチ作成（`/work` / `/task` / `/patch` が担う）
 - PR 作成・ドキュメント同期（`/docs-sync` が担う）
-- PR レビューコメントへの対応（`/review-resolve` が担う）

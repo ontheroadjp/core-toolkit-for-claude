@@ -62,13 +62,12 @@ bash tests/commands/test-work-multi.sh
 
 ```bash
 bash tests/commands/test-task-manager.sh
-bash tests/commands/test-git-pr-merge.sh
 bash tests/commands/test-hazard-workflows.sh
 ```
 
-`test-task-manager.sh` は `/work` のatomic multi-input contract、shared delegated `/task`、task-managerからpreflight/implementation/PR creation重複が除かれていること、independent approvals、Ready PR、input-order delivery、cleanup ownershipを検証する。`test-git-pr-merge.sh` はstandalone/delegated approval、unknown commit、latest-main refresh、current-head CI/local validation、actual-branch conflict repair、local main prohibition、explicit squash deliveryを検証する。`test-hazard-workflows.sh` は auto-approve/access の source 固有分析、legacy 名の排除、hazard-candidate から triage-approved への gate を検証する。
+`test-task-manager.sh` は `/work` のatomic multi-input contract、shared delegated `/task`、task-managerからpreflight/implementation/PR creation重複が除かれていること、independent plan approvals、Ready PR handoff、親エージェントのサブエージェントレビュー・merge（task.md Phase 3）、input-order delivery、cleanup ownershipを検証する。`test-hazard-workflows.sh` は auto-approve/access の source 固有分析、legacy 名の排除、hazard-candidate から triage-approved への gate を検証する。
 
-根拠: `tests/commands/test-task-manager.sh:1-103`, `tests/commands/test-git-pr-merge.sh:1-81`, `tests/commands/test-hazard-workflows.sh:1-39`
+根拠: `tests/commands/test-task-manager.sh:1-103`, `tests/commands/test-hazard-workflows.sh:1-39`
 
 ## Installer contract test
 

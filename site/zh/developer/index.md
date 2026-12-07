@@ -27,7 +27,7 @@
        └── 否 → /patch 流程（分支 → 提交 → 用户 ff-merge）
 ```
 
-`/review-resolve #N` 是 PR 审查评论响应的独立入口，不经过 `/work`。`/triage-issues` 也是独立工作流，只执行经用户批准的 issue 清理。
+Ready PR 创建后，由父 agent 用全新子 agent 审查（最多 3 次），通过后 squash merge 并更新本地 main。`/triage-issues` 也是独立工作流，只执行经用户批准的 issue 清理。
 
 ## 仓库结构
 

@@ -15,7 +15,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 ```
 Phase 1: 実装（コード変更を完結させる）
 Phase 2: PR 本文の準備 → /docs-sync 自動実行 → /git-pr 自動実行
-Phase 3: 最終報告
+Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終報告
 ```
 
 フェーズをまたいで遡ることはない（フェーズ内の Step を遡ることは許容）。
@@ -30,13 +30,14 @@ Phase 3: 最終報告
 
 - plan 提示時: `issue_state_changed issue_number=<N> state=awaiting_plan_approval`
 - plan 承認後: `issue_state_changed issue_number=<N> state=implementing`
-- Ready PR 作成後: `issue_state_changed issue_number=<N> state=awaiting_pr_approval`
+- Ready PR 作成後: `issue_state_changed issue_number=<N> state=awaiting_pr_approval`（この state は Phase 3 のレビュー・merge 待ちも表す。helper に新しい state は追加しない）
+- 通常モードの Phase 3 終了時（親エージェントとして）: merge 成功は `delivery_result issue_number=<N> pr_number=<PR> outcome=success head_sha=<full-sha>`、merge 失敗・conflict は `outcome=failed`、レビュー3回未通過は `outcome=stopped`。delegated mode では `/task-manager` が同じ event を emit する
 
 ordinary mode では親 `/work` と同じ session context を読む。delegated mode では worker lifecycle の `attach` 済み context を読む。
 
 ### 通常モード
 
-`/work` が単一 issue / 単一作業として委譲する。既存のユーザー gate をこの会話で直接扱い、Ready PR 作成後に終了する。
+`/work` が単一 issue / 単一作業として委譲する。既存のユーザー gate をこの会話で直接扱い、Ready PR 作成後に Phase 3 のレビュー・merge ループを自分で実行してから終了する。この場合 `/task` を実行しているトップレベル agent が「親エージェント」である。
 
 ### delegated worker mode
 
@@ -49,7 +50,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
 - plan 承認後、payload の `Base SHA`（= 共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成し、そのまま Step 3 へ進む。別 worktree は作らない（batch は1 issue ずつ直列に実装されるため共有 working tree で足りる）。
 - approval 後は同じ worker が Step 3、tests、L3 per-file docs、Phase 2、`/docs-sync`、`/git-pr` まで継続する。
 - `/git-pr` には Ready PR を作成させる。Draft PR で停止しない。
-- Ready PR handoff を `/task-manager` へ返して `awaiting_pr_approval` で待ち、自分では merge・parent cleanup・stash restoration を行わない。
+- Ready PR handoff を `/task-manager` へ返して `awaiting_pr_approval` で待ち、自分ではレビュー起動・merge・ローカル main 取り込み・parent cleanup・stash restoration を行わない。Phase 3 のレビュー・merge ループは親エージェント（`/task-manager`）が実行し、修正が必要な場合は同じ worker が指摘つきで再開される。
 - 全 delegated worker は、Ready PR の final remote head を確定してから、approved final validation plan の full suite を **issue につき1回だけ** 実行する。base は payload の `Base SHA`（latest `origin/main`。handoff 直前に依然として latest であることを確認する）。全 command が成功した場合だけ head/base SHA に束縛した validation evidence を handoff に含める。
 - replacement worker は approved plan、既存 evidence/state、作業ブランチの有無を引き継ぐ。
 
@@ -233,16 +234,83 @@ full_validation_evidence:
   validation_outcome: success
 ```
 
-`/git-pr-merge` はこの evidence を、#404 の厳密な head/base/plan SHA 一致（current post-refresh head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` の完全一致）を満たす場合にだけ再利用する。通常モードは自動 delivery handoff を持たないため evidence 生成の対象外とする。
+親エージェント（`/task-manager`）は merge 前の検証として、この evidence を、head/base/plan SHA の厳密一致（current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` の完全一致）を満たす場合にだけ再利用する。一致しない場合は evidence を使わず Phase 3 の merge 前検証に従う。通常モードは evidence 生成の対象外とする。
 
 ---
 
-### Phase 3: 最終報告
+### Phase 3: 親エージェントによる Ready PR レビュー・merge
+
+Ready PR 作成の通知を受けた**親エージェント**が、レビュー起動・修正・merge・ローカル main 取り込みを行う。
+
+- 通常モード: `/task` を実行しているトップレベル agent
+- delegated worker mode: `/task-manager`（worker は Ready PR handoff を返して待機するだけで、この Phase を実行しない）
+- 修正は既存 PR ブランチへの commit/push のみで行う。PR の作り直しや `/git-pr` の再実行はしない（PR 番号・レビュー履歴・issue リンクを保つため）。通常モードでは親自身が修正する。delegated mode では `/task-manager` が同じ worker を指摘つきで再開して修正させる。
+
+#### レビュー用サブエージェント
+
+- 親は Agent ツールで、毎回**新規コンテキストのサブエージェント**を起動する。実装者の会話履歴・推論は渡さない。resume もしない。model override は指定しない。
+- 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号、承認済みプランの完了条件、本節のレビュー観点と判定フォーマット。
+- レビュアーは read-only とする。`gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コードの Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
+- レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
+
+#### レビュー観点
+
+1. issue の完了条件を満たしているか
+2. 承認済みプランの範囲を超えた変更がないか
+3. テスト・検証が十分か
+4. docs / L3 per-file doc の同期が取れているか
+5. `coding-*` 規約と repo の設計原則に沿っているか
+6. セキュリティ・プライバシー: diff・PR 本文・コミットメッセージ・docs・テスト・ログに、個人情報（氏名・メールアドレス・ユーザー固有の絶対パス・ホームディレクトリ名）や秘密情報（トークン・API キー・認証情報）が含まれていないか。見つかった場合は**常に blocking** とする。指摘では該当箇所（ファイルと行）だけを示し、値そのものを引用しない。
+
+#### 判定フォーマット
+
+```text
+verdict: approve | changes_requested
+reviewed_head_sha: <full sha>
+criteria:   # 必須。6観点すべてについて1行ずつ
+  1_completion: <ok|ng> <確認結果1行>
+  2_scope: <ok|ng> <確認結果1行>
+  3_tests: <ok|ng> <確認結果1行>
+  4_docs: <ok|ng> <確認結果1行>
+  5_conventions: <ok|ng> <確認結果1行>
+  6_security_privacy: <ok|ng> <確認結果1行>
+findings:   # changes_requested の場合のみ
+  - severity: blocking | non-blocking
+    file: <path>:<line>
+    issue: <問題>
+    suggestion: <修正案>
+```
+
+- blocking が1件でもあれば `changes_requested`。non-blocking のみなら `approve` とし、PR コメントに残すだけで修正は要求しない。
+- `criteria` の6行は必須。1つでも欠落・空欄の出力は形式不正とする（レビュー形骸化の防止）。`ng` の観点には対応する finding が必要。
+- 形式不正の出力は1回として数え、`changes_requested`（理由: 形式不正）として扱う。
+- `reviewed_head_sha` が現在の PR head と異なる場合は無効とし、レビューをやり直す（回数に数えない）。ただしこの無効判定の再試行は連続2回までとし、3回連続で無効なら merge せず停止して理由を報告する。
+
+#### ループ（最大3回）
+
+1. `gh pr view <PR> --json headRefOid` で head SHA を取得し、レビューを起動する（1〜3回目）。
+2. `approve` → merge へ進む。
+3. `changes_requested` → blocking の指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` → `git push` で同じ PR ブランチを更新して、次回のレビューへ戻る。
+4. 3回目でも `approve` にならなければ、**merge せず**終了する。3回目が `approve` でも、merge 前に head が `reviewed_head_sha` からずれていた場合は、追加レビューを行わず merge せずに停止して報告する。通らなかった理由（最終回の blocking 指摘と各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を最終報告に明示する。
+
+#### merge とローカル main 取り込み（approve 時のみ）
+
+1. `gh pr view <PR> --json state,mergeable,headRefOid` と `gh pr checks <PR>` で、PR が open・mergeable であることを確認する。head が `reviewed_head_sha` と異なる場合は merge せず、レビュー回数が残っていればレビューへ戻し（回数に数える）、残っていなければ停止して報告する。
+   - CI check が存在する場合は**全 check が success** であることを必須とする。failure があれば merge せず、修正ループへ戻す（レビュー回数が残っている場合）か、残っていなければ停止して報告する。pending / in_progress の check がある場合は merge せず、完了まで待機して再確認する。待機には上限（数十分程度）を設け、超えたら merge せず停止して報告する。push 直後は check が未登録で `gh pr checks` が0件を返すことがあるため、0件でも `.github/workflows/` にワークフローが存在する場合は数分待って再確認し、それでも0件なら merge せず停止して報告する。ローカルテストでの代替は、ワークフローが存在せず CI check が1つも存在しない場合に限り、repo の test コマンド（`docs/.ai/repo.profile.json`）を実行して全成功を確認する。CI が失敗した PR をローカルテスト成功で merge してはならない。
+2. `gh pr merge <PR> --squash --match-head-commit <reviewed_head_sha>` を実行し、`gh pr view <PR> --json state,mergedAt` で MERGED を確認する。force push・branch protection の回避・最新 main の自動 conflict 解決は行わない。conflict・merge 失敗の場合は merge せず理由を報告して終了する。
+3. ローカル main へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外はワークスペースがクリーンであることを `worktree-status.sh` で確認し（クリーンでなければ、通常モードに限り `git stash push -m "task-merge: auto stash"` で退避する。この stash は `/work` の stash 復元（Phase 1 の `work-gate: auto stash` のみが対象）に含まれないため、最終報告 G に stash 名と復元方法 `git stash pop` を必須記載する。delegated mode（`/task-manager`）ではクリーンでなければ stash せず停止して報告する）、`git checkout main && git pull --ff-only origin main` を実行する。
+4. 作業ブランチの削除は行わない（破壊的操作禁止）。
+
+---
+
+### Phase 3 最終報告
 
 A. 実装したファイル（テストを除く）
 B. 作成/更新したテスト
 C. テストの実行結果
 D. issue URL
 E. PR URL（/git-pr により公開済み）
+F. レビュー回数と各回の判定（non-blocking 指摘を含む）
+G. merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合はその理由。`task-merge: auto stash` を作成した場合は stash 名と復元方法（`git stash pop`）
 
-`/task` フローのゴールはここで完結する ready PR の作成までである。PR に対する追加レビューや main への merge は自動実行せず、人間（または `/review-resolve`・`/codex-review` を手動起動するユーザー）が行う。
+delegated worker mode の worker は A〜E を含む handoff を返して終了する。F・G は親エージェント（`/task-manager`）が報告する。

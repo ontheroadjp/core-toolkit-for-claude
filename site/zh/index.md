@@ -29,14 +29,6 @@ features:
     title: /docs-sync
     details: 以 git diff 为事实，最小化更新文档，然后发布草稿 PR。
     link: /zh/developer/
-  - icon: <i class="fa-solid fa-code-pull-request"></i>
-    title: /review-resolve
-    details: 获取 PR 审查评论，交互式地处理或拒绝每条评论。
-    link: /zh/guide/
-  - icon: <i class="fa-solid fa-book"></i>
-    title: /codex-review
-    details: 使用 Codex CLI 审查 PR、发布结果，并在要求变更时交接给 /review-resolve。
-    link: /zh/developer/specification
   - icon: <i class="fa-solid fa-shield-halved"></i>
     title: Hooks
     details: 自动批准只读命令、防护破坏性操作、记录访问日志并跟踪 token 使用量。

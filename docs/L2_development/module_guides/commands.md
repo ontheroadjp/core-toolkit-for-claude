@@ -26,8 +26,6 @@ Claude Code では `/コマンド名` で、Codex CLI では対応 skill を通�
 └─ two or three issues → /task-manager → delegated /task workers
 ```
 
-PR レビューコメント対応は `/review-resolve`（`review-resolve.md`）が独立したエントリポイントとなる。
-
 ## コマンド一覧
 
 | ファイル | コマンド | 役割 |
@@ -41,17 +39,14 @@ PR レビューコメント対応は `/review-resolve`（`review-resolve.md`）�
 | `docs-sync.md` | `/docs-sync` | git diff を事実として docs を最小更新し commit する |
 | `init-docs.md` | `/init-docs` | repo 再観測・設計ドキュメント再構築（重い初期化） |
 | `new-issue.md` | `/new-issue` | 漠然としたアイデアから issue を生成する任意 pre-/work ステップ |
-| `review-resolve.md` | `/review-resolve` | PR レビューコメントへの対応専用エントリポイント |
 | `triage-issues.md` | `/triage-issues` | open issue をドキュメントと照合して分類するスタンドアロン入口 |
 | `analyze-hazard-scan.md` | `/analyze-hazard-scan` | auto-approve と access のログから Issue 化候補を分析する |
 | `triage-issues-for-hazard.md` | `/triage-issues-for-hazard` | hazard-candidate issue を人間審査するスタンドアロン入口 |
-| `codex-review.md` | `/codex-review` | Codex CLI で PR をレビューし approve/request-changes を投稿 |
 | `analyze-access.md` | `/analyze-access` | access log を集計し、重複 read の evidence と proposals を報告 |
 | `analyze-auto-approve.md` | `/analyze-auto-approve` | auto-approve log を集計し、承認摩擦の evidence と proposals を報告 |
 | `analyze-token-usage.md` | `/analyze-token-usage` | token-usage log を集計し、cache efficiency の evidence と proposals を報告 |
 | `git-commit.md` | `/git-commit` | コミット作成手順（WIP 正規化・Conventional Commits 形式） |
 | `git-pr.md` | `/git-pr` | `git push` と `gh pr create` を担う単一責任コマンド |
-| `git-pr-merge.md` | `/git-pr-merge` | 明示承認済み PR を latest-main refresh・検証後に squash merge する delivery workflow |
 | `concept-maker.md` | `/concept-maker` | ユーザー承認済み L0 promotion candidate を処理するスタンドアロン入口 |
 | `coding-general.md` | `/coding-general` | 言語非依存のコーディング原則 |
 | `coding-py.md` | `/coding-py` | Python 固有のコーディングルール |
@@ -70,7 +65,6 @@ PR レビューコメント対応は `/review-resolve`（`review-resolve.md`）�
 # Claude Code でコマンドを呼び出す例
 /work
 /work #175
-/review-resolve #174
 ```
 
 コマンドファイルは Markdown で記述されており、AI が Read して手順に従って実行する。

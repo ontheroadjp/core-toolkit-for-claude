@@ -30,13 +30,11 @@ components/skills/coding-js/coding-js
 components/skills/coding-py/coding-py
 components/skills/coding-sh/coding-sh
 components/skills/coding-ts/coding-ts
-components/skills/codex-review/codex-review
 components/skills/docs-sync/docs-sync
 components/skills/init-docs/init-docs
 components/skills/new-issue/new-issue
 components/skills/patch/patch
 components/skills/report-review/report-review
-components/skills/review-resolve/review-resolve
 components/skills/task/task
 components/skills/git-commit/git-commit
 components/skills/git-pr/git-pr
@@ -50,4 +48,3 @@ components/skills/analyze-hazard-scan/analyze-hazard-scan
 components/skills/triage-issues-for-hazard/triage-issues-for-hazard
 components/skills/mtg/mtg
 components/skills/task-manager/task-manager
-components/skills/git-pr-merge/git-pr-merge

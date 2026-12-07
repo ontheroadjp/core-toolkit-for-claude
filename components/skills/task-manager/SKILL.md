@@ -16,10 +16,10 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 1. Read `commands/task-manager.md` completely.
 2. Execute it only with the complete accepted-issue and project-context handoff from `/work`.
-3. Use one real delegated `task-worker` sub-agent per accepted issue (batch of two or three), launched serially one at a time — the next worker starts only after the previous issue's PR is squash-merged — without model overrides. Workers branch in the shared working tree; create no per-issue worktree.
+3. Use one real delegated `task-worker` sub-agent per accepted issue (batch of two or three), launched serially one at a time — the next worker starts only after the previous issue's PR is squash-merged — without model overrides. Workers return a Ready PR handoff only; the task-manager (as parent) runs the sub-agent review and merge. Workers branch in the shared working tree; create no per-issue worktree.
 4. Require every worker to read and execute delegated worker mode in `commands/task.md` instead of reproducing task investigation and delivery rules.
 5. Preserve the same worker across plan approval, implementation, documentation, validation, and Ready PR creation when possible.
-6. Keep plan and Ready PR approval states independent while preserving fixed input-order delivery through `commands/git-pr-merge.md`.
+6. Keep plan approval independent per issue, and run the Ready PR sub-agent review (max 3 rounds) and squash merge as the parent in fixed input order, following `commands/task.md` Phase 3.
 7. Return completion, failure, and remaining-worktree state to `/work`; never own parent workspace cleanup or stash restoration.
 8. Do not reinterpret or duplicate the workflow.
 
