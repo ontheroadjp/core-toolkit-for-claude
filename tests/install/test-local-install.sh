@@ -143,6 +143,65 @@ printf '2\n' | (cd "$NEW_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/insta
 assert_line_count "$NEW_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
 test ! -e "$NEW_PROJECT/CLAUDE.md"
 
+# Idempotency matrix: every case is installed twice and must not change after the first run.
+# Malformed marker layouts must stay byte-identical to the input and only warn.
+instr_install() { printf '1\n' | (cd "$1" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$1/stderr.log" >/dev/null); }
+fresh_project() { local d="$TMP_DIR/$1"; git init -q "$d"; printf '%s' "$d"; }
+BLOCK_FILE="$TMP_DIR/block.md"
+{ printf '%s\n' "$BEGIN_MARK"; cat "$TOOLKIT_ROOT/components/CLAUDE.md"; printf '%s\n' "$END_MARK"; } >"$BLOCK_FILE"
+
+check_idempotent() { # name initial-content-file expected(ok|malformed)
+  local dir f before after1 after2
+  dir=$(fresh_project "idem-$1"); f=$dir/CLAUDE.md
+  if [ -n "$2" ]; then cp "$2" "$f"; fi
+  before=none; if [ -f "$f" ]; then before=$(md5sum <"$f"); fi
+  instr_install "$dir"; after1=$(md5sum <"$f")
+  instr_install "$dir"; after2=$(md5sum <"$f")
+  if [ "$after1" != "$after2" ]; then printf 'FAIL: %s not idempotent\n' "$1" >&2; exit 1; fi
+  if [ "$3" = malformed ]; then
+    if [ "$before" != "$after1" ]; then printf 'FAIL: %s was modified\n' "$1" >&2; exit 1; fi
+    grep -q 'inconsistent' "$dir/stderr.log" || { printf 'FAIL: %s did not warn\n' "$1" >&2; exit 1; }
+    test -f "$dir/.claude/commands/work.md" # install continues
+  fi
+}
+
+check_idempotent new ''  ok
+printf 'user top\n\n' >"$TMP_DIR/pre.md"; cat "$BLOCK_FILE" >>"$TMP_DIR/pre.md"; printf '\nuser bottom\n' >>"$TMP_DIR/pre.md"
+check_idempotent marked "$TMP_DIR/pre.md" ok
+# Marked block is refreshed and user text around it is kept.
+d=$(fresh_project idem-refresh); { printf 'top\n%s\nstale\n%s\nbottom\n' "$BEGIN_MARK" "$END_MARK"; } >"$d/CLAUDE.md"
+instr_install "$d"
+assert_line_count "$d/CLAUDE.md" stale 0; assert_line_count "$d/CLAUDE.md" top 1; assert_line_count "$d/CLAUDE.md" bottom 1
+# Legacy unmarked copy: documented limitation, block is appended once and then stable.
+grep -v -e "^$BEGIN_MARK\$" -e "^$END_MARK\$" "$BLOCK_FILE" >"$TMP_DIR/legacy.md"
+check_idempotent legacy "$TMP_DIR/legacy.md" ok
+assert_line_count "$TMP_DIR/idem-legacy/CLAUDE.md" "$BEGIN_MARK" 1
+# CRLF / trailing-whitespace markers are recognised, so no second block appears.
+sed 's/$/\r/' "$BLOCK_FILE" >"$TMP_DIR/crlf.md"
+check_idempotent crlf "$TMP_DIR/crlf.md" ok
+test "$(grep -c 'BEGIN core-toolkit-for-claude' "$TMP_DIR/idem-crlf/CLAUDE.md")" = 1
+sed -e "s/^\($BEGIN_MARK\)\$/\1  /" -e "s/^\($END_MARK\)\$/\1\t/" "$BLOCK_FILE" >"$TMP_DIR/trail.md"
+check_idempotent trailing "$TMP_DIR/trail.md" ok
+test "$(grep -c 'BEGIN core-toolkit-for-claude' "$TMP_DIR/idem-trailing/CLAUDE.md")" = 1
+# Malformed layouts: untouched + warning.
+{ printf 'top\n%s\nbody\nuser tail\n' "$BEGIN_MARK"; } >"$TMP_DIR/noend.md"
+check_idempotent no-end "$TMP_DIR/noend.md" malformed
+{ printf 'top\n%s\nmid\n%s\nbottom\n' "$END_MARK" "$BEGIN_MARK"; } >"$TMP_DIR/reversed.md"
+check_idempotent end-before-begin "$TMP_DIR/reversed.md" malformed
+cat "$BLOCK_FILE" "$BLOCK_FILE" >"$TMP_DIR/two.md"
+check_idempotent two-blocks "$TMP_DIR/two.md" malformed
+{ printf '%s\n%s\n%s\n%s\n' "$BEGIN_MARK" "$BEGIN_MARK" "$END_MARK" "$END_MARK"; } >"$TMP_DIR/nested.md"
+check_idempotent nested "$TMP_DIR/nested.md" malformed
+# Symlinked AGENTS.md -> CLAUDE.md: both agents installed twice, one block, link kept.
+d=$(fresh_project idem-symlink); printf 'x\n' >"$d/CLAUDE.md"; ln -s CLAUDE.md "$d/AGENTS.md"
+for sel in 1 2 1 2; do printf '%s\n' "$sel" | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); done
+test -L "$d/AGENTS.md"; assert_line_count "$d/CLAUDE.md" "$BEGIN_MARK" 1
+# Hooks and .gitignore stay idempotent across reinstalls.
+for f in "$d/.gitignore" "$d/.claude/settings.local.json" "$d/.codex/hooks.json"; do
+  a=$(md5sum <"$f"); printf '1\n' | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); printf '2\n' | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
+  test "$a" = "$(md5sum <"$f")" || { printf 'FAIL: %s changed on reinstall\n' "$f" >&2; exit 1; }
+done
+
 # Installed instructions and every skill resolve toolkit commands through agent-local links.
 for agent in codex claude; do
   if [ "$agent" = codex ]; then

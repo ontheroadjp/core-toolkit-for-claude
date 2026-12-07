@@ -8,8 +8,12 @@
 
 - `components/commands/`・`hooks/`・指定された workflow scripts・`skills/`・`templates/` を選択 agent の `.claude/` または `.codex/` に symlink する。旧パスを指す symlink も再実行時に更新される。根拠: `install.sh:13-29`, `install.sh:149-173`。
 - 廃止済みの README を指す旧 symlink は、toolkit 配下の旧配置または現配置へのリンクに限って削除する。利用者が所有する別のファイル・リンクは保持する。根拠: `install.sh:31-52`。
-- `components/CLAUDE.md` を `CLAUDE.md` または `AGENTS.md` の管理ブロックに書き、既存内容と symlink を保持する。根拠: `install.sh:127-147`。
-- `jq` がある場合に project-local hook を登録し、生成物を `.gitignore` に追加する。既存の一致する hook と ignore entry は重複させない。根拠: `install.sh:54-125`。
+- `components/CLAUDE.md` を `CLAUDE.md` または `AGENTS.md` の管理ブロックに書き、既存内容と symlink を保持する。BEGIN/END マーカーは CR・行末空白を許容して検出し、状態で分岐する。根拠: `install.sh:127-173`。
+  - マーカーなし（未 install）: ファイル末尾に追記する。
+  - ちょうど1組の BEGIN→END（install 済み）: ブロック内だけを書き換える。内容が変わらなければファイルを書き換えない。
+  - それ以外（END 欠落、END が BEGIN より前、ブロック複数、入れ子）は不整合として stderr に警告し、そのファイルを一切変更せず処理を続行する。手動修正後に再実行する。
+  - 制限事項: マーカーを持たない旧版・手動コピーの同内容ブロックは「未 install」と扱われるため、ブロックが重複して残り得る。手動で削除する。
+- `jq` がある場合に project-local hook を登録し、生成物を `.gitignore` に追加する。既存の一致する hook と ignore entry は重複させない。根拠: `install.sh:54-125`。再実行しても `.claude/settings.local.json`・`.codex/hooks.json`・`.gitignore` は変化しない（回帰テストで確認）。
 - home directory の設定・旧 global hook は変更しない。status line は `install_global.sh` を別途実行する。根拠: `install.sh:1-184`, `tests/install/test-global-install.sh`。
 
 ## 検証
