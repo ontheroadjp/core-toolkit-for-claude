@@ -123,8 +123,18 @@ def summarize(parsed: ParsedRun) -> RunSummary:
     pr_preparation_seconds = paired_duration(
         events, "issue_state_changed", "pr_created", ("issue_number",), start_state="implementing"
     )
+    # Old contract runs emit `delivering`; current contract runs only emit
+    # `awaiting_pr_approval` (review/merge wait) before `delivery_result`.
+    has_delivering = any(
+        event.get("event") == "issue_state_changed" and event.get("state") == "delivering"
+        for event in events
+    )
     delivery_seconds = paired_duration(
-        events, "issue_state_changed", "delivery_result", ("issue_number",), start_state="delivering"
+        events,
+        "issue_state_changed",
+        "delivery_result",
+        ("issue_number",),
+        start_state="delivering" if has_delivering else "awaiting_pr_approval",
     )
     return {
         "work_run_id": run_id,

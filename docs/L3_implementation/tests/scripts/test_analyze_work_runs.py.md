@@ -6,7 +6,7 @@ analyzerのstatus inference、session correlation、duration/parallel metrics、
 
 ## 動作の概要
 
-synthetic JSONLからsuccess、gate-stopped、partial-failure、interrupted、parse-error incompleteを構成し、issue/session listsと各metricsを検証する。
+synthetic JSONLからsuccess、gate-stopped、partial-failure、interrupted、parse-error incompleteを構成し、issue/session listsと各metricsを検証する。delivery_secondsは旧契約（`delivering`）、現行契約（`awaiting_pr_approval`）、起点なし（0.0）の3ケースを確認する。
 
 根拠: `tests/scripts/test_analyze_work_runs.py:1-100`
 

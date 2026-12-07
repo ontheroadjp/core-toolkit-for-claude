@@ -59,6 +59,39 @@ def test_summarize_success_and_session_correlation(tmp_path: Path) -> None:
     assert summary["parallel_worker_peak"] == 1
 
 
+def test_delivery_seconds_new_contract_starts_at_awaiting_pr_approval(tmp_path: Path) -> None:
+    path = tmp_path / "new.jsonl"
+    write_events(
+        path,
+        [
+            event(1, "run_started", issue_number=401),
+            event(2, "issue_state_changed", issue_number=401, state="awaiting_pr_approval"),
+            event(5, "delivery_result", issue_number=401, outcome="success"),
+        ],
+    )
+
+    summary = MODULE.summarize(MODULE.parse_run(path))
+
+    assert summary["delivery_seconds"] == 3.0
+
+
+def test_delivery_seconds_prefers_delivering_and_defaults_to_zero(tmp_path: Path) -> None:
+    old = tmp_path / "old.jsonl"
+    none = tmp_path / "none.jsonl"
+    write_events(
+        old,
+        [
+            event(1, "issue_state_changed", issue_number=401, state="awaiting_pr_approval"),
+            event(4, "issue_state_changed", issue_number=401, state="delivering"),
+            event(5, "delivery_result", issue_number=401),
+        ],
+    )
+    write_events(none, [event(1, "run_started", issue_number=401), event(2, "delivery_result", issue_number=401)])
+
+    assert MODULE.summarize(MODULE.parse_run(old))["delivery_seconds"] == 1.0
+    assert MODULE.summarize(MODULE.parse_run(none))["delivery_seconds"] == 0.0
+
+
 def test_infers_gate_stop_partial_failure_and_interruption(tmp_path: Path) -> None:
     gate = tmp_path / "gate.jsonl"
     partial = tmp_path / "partial.jsonl"

@@ -226,7 +226,7 @@ Notification と Stop で Claude/Codex の hook 設定から呼ばれる Slack �
 
 caller側の契約（いつ・どのeventをemitするか、best-effortの6不変条件）は `components/commands/work.md`「Work-run observability › 共有契約（work-run eventsをemitする全command共通）」に一元化され、`/task`・`/task-manager`・`/patch`・`/git-pr`・`/docs-sync` はこの見出しを参照して自分のemit event一覧だけを持つ。
 
-`scripts/analyze_work_runs.py` はterminal/gate/issue stateからsuccessful、gate-stopped、partial failure、interrupted、cleanup-incompleteを分類し、elapsed、approval wait、PR preparation、delivery time、parallel worker peakを集計する。既存access/approval/token metricsは複製せず、eventの `agent_session_id` をjoin keyとして返す。
+`scripts/analyze_work_runs.py` はterminal/gate/issue stateからsuccessful、gate-stopped、partial failure、interrupted、cleanup-incompleteを分類し、elapsed、approval wait、PR preparation、delivery time（`delivering` があれば旧契約、なければ `awaiting_pr_approval` 起点）、parallel worker peakを集計する。既存access/approval/token metricsは複製せず、eventの `agent_session_id` をjoin keyとして返す。
 
 根拠: `components/scripts/work-run-events.sh`, `scripts/analyze_work_runs.py`, `components/commands/work.md`（Work-run observability › 共有契約）, `tests/scripts/test-work-run-events.sh`, `tests/scripts/test_analyze_work_runs.py`, issue #401, issue #410
 

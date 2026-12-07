@@ -6,7 +6,7 @@ work-run JSONLをread-only集計し、run status、時間、parallel worker acti
 
 ## 動作の概要
 
-sequence順にeventを読み、terminal event、gate stop、failed issue、終端欠落からstatusを分類する。elapsed、approval wait、PR preparation、delivery duration、parallel worker peakを算出する。invalid lineはcountしclean successをincompleteへ降格する。
+sequence順にeventを読み、terminal event、gate stop、failed issue、終端欠落からstatusを分類する。elapsed、approval wait、PR preparation、delivery duration（run内に `state=delivering` があれば旧契約として `delivering` から、なければ現行契約の `awaiting_pr_approval`（レビュー・merge待ち）から、`delivery_result` まで。起点なしは0.0）、parallel worker peakを算出する。invalid lineはcountしclean successをincompleteへ降格する。
 
 根拠: `scripts/analyze_work_runs.py:1-230`
 
