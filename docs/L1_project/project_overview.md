@@ -24,8 +24,9 @@
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後に各アクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
 | ハザード候補レビュー | `components/commands/triage-issues-for-hazard.md` | `hazard-candidate` label 付き open issue を一覧化し、source 固有のハザード分析を開示、yes/no ゲートを経て yes の場合は `hazard-candidate` → `triage-approved` へ label を swap した上で `/work #N` の実行を案内するスタンドアロン入口。`/work` は自身で呼ばない | `components/commands/triage-issues-for-hazard.md:1-115` |
 | issue 作成 | `components/commands/new-issue.md` | 漠然としたアイデアから issue を作成する任意 pre-step | `components/commands/new-issue.md:1-126` |
+| 既存 PR のレビュー・merge | `components/commands/review-merge.md` | 任意の既存 PR を `task.md` Phase 3 と同じルールでレビューし、approve なら squash merge するスタンドアロン入口。`/work` には組み込まない | `components/commands/review-merge.md:1-60` |
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layerを合成する汎用実装規約 | `components/commands/coding-general.md:1-52`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
-| Codex skills | `components/skills/*/SKILL.md` | 28個の wrapper が対応する command markdown を Source of Truth として実行する | `components/skills/*/SKILL.md` 実体一覧 |
+| Codex skills | `components/skills/*/SKILL.md` | 26個の wrapper が対応する command markdown を Source of Truth として実行する | `components/skills/*/SKILL.md` 実体一覧 |
 | hooks | `components/hooks/*.sh` | 自動承認、破壊的操作 guard、ログ、セッション cleanup | `components/hooks/auto-approve-readonly.sh`, `components/hooks/guard-destructive-cmd.sh`, `components/hooks/cleanup-session.sh` |
 | tests | `tests/hooks/*.sh`, `tests/commands/*.sh`, `tests/install/*.sh`, `tests/scripts/*` | hook safety、declarative workflow、installer symlink、work-run writerをshellで、ログ解析をpytestで検証 | `docs/L2_development/module_guides/tests.md`, `tests/scripts/test-work-run-events.sh`, `tests/scripts/test_analyze_work_runs.py` |
 | site | `site/` | VitePress による公開ドキュメントサイト | `site/package.json:1-14`, `site/.vitepress/config.mts:1-183` |
@@ -45,6 +46,7 @@
 - `/work`（および委譲先の `/task`）のゴールは ready PR の作成までであり、作成後の自律 review は行わない。根拠: `components/commands/git-pr.md:62-65`, `CLAUDE.md:15`
 - Ready PR のレビュー・merge は親エージェントが `task.md` Phase 3 で行う（サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）。
 - 2〜3 issueのbatch実装は `/work` が internal `/task-manager` へ委譲する。`/task-manager` は standalone entry ではなく、delegated `/task` と input-order delivery を管理する。根拠: `components/commands/work.md:126-135`, `components/commands/task-manager.md:1-31`
+- 既存 PR を `task.md` Phase 3 と同じルールでレビュー・merge するスタンドアロン入口は `/review-merge`（明示呼び出しが merge 承認）。根拠: `components/commands/review-merge.md:1-60`
 - idea から issue を作る任意入口は `/new-issue`。根拠: `components/commands/new-issue.md:1-9`
 - open issue を整理する任意入口は `/triage-issues`。根拠: `components/commands/triage-issues.md:1-9`
 - auto-approve と access のログから source 固有のハザード候補を洗い出し、ユーザー一括承認後に `hazard-candidate` issue を起票する任意入口は `/analyze-hazard-scan`。hook自体は変更しない。根拠: `components/commands/analyze-hazard-scan.md:1-171`
@@ -59,7 +61,7 @@
 
 | 分類 | 役割 | 現行の例 |
 |---|---|---|
-| user-controlled workflow | ユーザーの明示意図で開始し、方向性・承認を伴う入口 | `/work`, `/work-multi`, `/mtg`, `/new-issue`, issue triage / analysis workflows |
+| user-controlled workflow | ユーザーの明示意図で開始し、方向性・承認を伴う入口 | `/work`, `/work-multi`, `/mtg`, `/new-issue`, `/review-merge`, issue triage / analysis workflows |
 | internal workflow / stage | 上位 workflow が定めた順序で委譲する処理 | `/task-manager`, `/task`, `/patch`, `/docs-sync`, `/git-commit`, `/git-pr` |
 | supporting capability / policy | active workflow が対象技術や状況に応じて適用する知識・規約 | `coding-*` commands と skills、hooks、templates |
 
