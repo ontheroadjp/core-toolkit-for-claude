@@ -125,20 +125,46 @@ ensure_gitignore_entries() {
 }
 
 ensure_agent_instructions() {
-  local file_name=$1 target="$PROJECT_ROOT/$1" source="$TOOLKIT_ROOT/components/CLAUDE.md" tmp
+  local file_name=$1 target="$PROJECT_ROOT/$1" source="$TOOLKIT_ROOT/components/CLAUDE.md" tmp state
   local begin='<!-- BEGIN core-toolkit-for-claude (install.sh) -->' end='<!-- END core-toolkit-for-claude (install.sh) -->'
   [ -f "$source" ] || { printf 'Warning: %s not found; skipped %s.\n' "$source" "$file_name" >&2; return; }
+  # Classify the managed markers (CR and trailing whitespace tolerated):
+  # "none" = not installed, "ok" = exactly one BEGIN followed by one END, otherwise malformed.
+  state=none
+  if [ -f "$target" ]; then
+    state="$(awk -v begin="$begin" -v end="$end" '
+      { sub(/[ \t\r]+$/, "") }
+      $0 == begin { nb++; if (!bl) bl = NR }
+      $0 == end { ne++; if (!el) el = NR }
+      END {
+        if (nb == 0 && ne == 0) print "none"
+        else if (nb == 1 && ne == 1 && bl < el) print "ok"
+        else printf "malformed: BEGIN=%d END=%d%s\n", nb, ne, (bl && el && el < bl) ? " (END before BEGIN)" : ""
+      }
+    ' "$target")"
+  fi
+  case "$state" in
+    malformed*)
+      printf 'Warning: %s has inconsistent core-toolkit-for-claude markers (%s); left untouched. Fix it manually so it has exactly one BEGIN and one END (in that order), then re-run install.sh.\n' "$target" "${state#malformed: }" >&2
+      return ;;
+  esac
   tmp="$(mktemp)"
-  if [ -f "$target" ] && grep -qxF "$begin" "$target"; then
+  if [ "$state" = ok ]; then
     # Replace only the managed block, keeping everything around it.
     awk -v begin="$begin" -v end="$end" -v src="$source" '
-      $0 == begin { print; while ((getline line < src) > 0) print line; skipping = 1; next }
-      skipping && $0 == end { skipping = 0 }
+      { key = $0; sub(/[ \t\r]+$/, "", key) }
+      key == begin { print begin; while ((getline line < src) > 0) print line; skipping = 1; next }
+      skipping && key == end { skipping = 0; print end; next }
       !skipping { print }
     ' "$target" >"$tmp"
   else
     if [ -s "$target" ]; then cat "$target" >"$tmp"; [ -z "$(tail -c 1 "$target")" ] || printf '\n' >>"$tmp"; printf '\n' >>"$tmp"; fi
     { printf '%s\n' "$begin"; cat "$source"; printf '%s\n' "$end"; } >>"$tmp"
+  fi
+  if [ -f "$target" ] && cmp -s "$tmp" "$target"; then
+    rm -f "$tmp"
+    printf '  Unchanged %s (managed block)\n' "$target"
+    return
   fi
   # Write in place (not mv) so a symlinked CLAUDE.md/AGENTS.md keeps pointing at its target.
   cat "$tmp" >"$target"

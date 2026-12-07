@@ -7,3 +7,5 @@
 ## 主な検証
 
 旧配置の symlink の更新、廃止済み README を指す toolkit 管理 symlink の削除、別のユーザー所有 symlink の保持、hook・指示・ignore 設定の維持と冪等性を確認する。根拠: `tests/install/test-local-install.sh:34-100`。
+
+管理ブロックの冪等性マトリクス（新規・マーカーあり・マーカーなし旧ブロック・CRLF/末尾空白・END 欠落・END が BEGIN より前・ブロック複数・入れ子・symlink）を各2回実行し、2回目以降で md5 が不変であること、不整合ケースは入力と同一で警告が出て install が継続することを検証する。hook 設定・`.gitignore` の再実行不変も確認する。
