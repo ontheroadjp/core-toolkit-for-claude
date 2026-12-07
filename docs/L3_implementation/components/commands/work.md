@@ -30,6 +30,7 @@
 - 全 issue の validation を project investigation と mutation より前に置き、batch の部分着手を防ぐ。
 - project-wide evidence は session owner が一度だけ取得し、delegated worker は具体的な missing/stale/base-drift 理由なしに再読しない。
 - cleanup と stash restoration を `/work` に残し、worker failure や partial delivery 時も ownership を一意にする。
+- 単一 issue の `/task` は Ready PR 作成後に親が `task.md` Phase 3（新規サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）を行い、複数 issue は `/task-manager` が同 Phase 3 を親として入力順に行う。`/work` は plan approval wait の relay のみを仲介する（Ready PR の承認ゲートはない）。
 - single agenda routing、parent-child selection、worktree prefix classification は既存の安全境界を維持する。
 
 ## 統合ポイント

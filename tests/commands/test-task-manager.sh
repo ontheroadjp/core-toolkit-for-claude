@@ -142,6 +142,14 @@ assert_contains "$TASK" '`task-merge: auto stash` を作成した場合は stash
 assert_contains "$TASK_MANAGER" '全 check success を必須とし、failure・pending では merge しない' 'task-manager requires green CI before merge'
 assert_contains "$TASK_MANAGER" '`criteria` の6行を必須' 'task-manager requires per-criterion review results'
 assert_contains "$TASK_MANAGER" '連続2回まで' 'task-manager caps invalid-verdict retries'
+assert_absent "$WORK" 'Ready PR 作成で完了し' 'work.md no longer says /task ends at Ready PR creation'
+assert_absent "$WORK" 'plan / PR approval wait' 'work.md no longer mentions a PR approval wait'
+assert_contains "$WORK" '`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー' 'work.md points at the task.md Phase 3 parent review'
+assert_absent "$TASK_SKILL" 'merge the Ready PR, or take ownership' 'task skill has no unconditional merge ban'
+assert_contains "$TASK_SKILL" 'In ordinary mode, run the Phase 3 review and merge yourself' 'task skill lets ordinary mode run Phase 3'
+assert_contains "$TASK" '数分待って再確認し、それでも0件なら merge せず停止して報告する' 'zero CI checks with workflows wait then stop'
+assert_contains "$TASK" '待機には上限' 'pending CI wait is bounded'
+assert_contains "$TASK_MANAGER" '手動復旧を `/work` へ報告する' 'dirty-workspace stop after merge keeps completed and stops the batch'
 for removed in git-pr-merge review-resolve codex-review; do
   assert_absent "$TASK" "$removed" "task has no $removed reference"
   assert_absent "$GIT_PR" "$removed" "git-pr has no $removed reference"

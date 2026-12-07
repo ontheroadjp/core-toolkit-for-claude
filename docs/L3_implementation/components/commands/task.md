@@ -50,7 +50,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 - delegated mode でも plan の approval は issue ごとに必須で、`/task-manager` は他 worker の gate と束ねずに relay する。Ready PR の人間承認ゲートはサブエージェントレビューに置き換えられた。
 - worker はレビュー起動、merge、ローカル main 取り込み、parent workspace cleanup、stash restoration を行わない。
-- 判定は6観点の `criteria` 必須で、欠落は形式不正（1回消費）。reviewed_head_sha 不一致の再試行は連続2回まで、3回目 approve 後の head ずれは停止。merge 前は CI check が存在すれば全 success 必須（failure・pending は merge しない。ローカルテスト代替は CI 不在時のみ）。通常モードの `task-merge: auto stash` は `/work` の復元対象外のため最終報告に stash 名と復元方法を必須記載する。
+- 判定は6観点の `criteria` 必須で、欠落は形式不正（1回消費）。reviewed_head_sha 不一致の再試行は連続2回まで、3回目 approve 後の head ずれは停止。merge 前は CI check が存在すれば全 success 必須（failure・pending は merge しない。pending 待機は上限つき、check 0件でもワークフローがあれば再確認して0件なら停止。ローカルテスト代替は CI 不在時のみ）。通常モードの `task-merge: auto stash` は `/work` の復元対象外のため最終報告に stash 名と復元方法を必須記載する。
 - レビューが3回通らない場合は merge せず、理由を最終報告に含めて終了する。merge は `--match-head-commit` でレビュー済み head に固定し、conflict は自動解決しない。
 - work-run events は新しい event/state を追加せず、`awaiting_pr_approval` をレビュー・merge 待ちに、`delivery_result outcome=success|failed|stopped` を merge 結果に再利用する。
 - L3 per-file docs 以外の aggregate docs は `/docs-sync` が diff を事実として更新する。

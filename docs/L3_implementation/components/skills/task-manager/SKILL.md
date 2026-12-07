@@ -9,7 +9,7 @@
 1. command sourceを完全に読む。
 2. `/work` の accepted issue と complete project context がなければ停止する。
 3. 最大3つのreal workerへ delegated `components/commands/task.md` を実行させる。
-4. issueごとのplan/Ready PR approvalを独立させる。
+4. plan approval を独立させ、Ready PR のレビュー・merge は親が入力順に行う。
 5. Ready PR のレビュー・mergeを親としてinput orderで実行する（`task.md` Phase 3）。
 6. completion/failure/worktree stateを `/work`へ返し、cleanup/stashを所有しない。
 
