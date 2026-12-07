@@ -70,7 +70,7 @@ ordinary single issue と delegated worker が共有する docs-aware issue-spec
 
 ordinary modeはユーザーgateを直接扱いReady PRで終了する。delegated modeはplanとReady PR handoffを `/task-manager`へ返し、merge、parent workspace cleanup、stash restorationを行わない。両 mode とも plan 承認後に worker が作業ブランチを作る（delegated mode は payload の `Base SHA` = 共有 working tree の現在 HEAD = latest `origin/main` を根にする。別 worktree は作らない）。全 delegated worker は final Ready PR head 確定後に exact approved full suite を issue につき1回実行し、成功時に SHA-bound evidence（base は latest `origin/main`）を返す。issue creation、session-approved、L3 snapshot、Conventional Commit、PR title/bodyの既存contractは両modeで共有する。
 
-根拠: `components/commands/task.md:1-257`, issue #400, issue #414
+根拠: `components/commands/task.md:1-248`, issue #400, issue #414
 
 ### `/patch` (`components/commands/patch.md`)
 

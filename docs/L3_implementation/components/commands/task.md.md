@@ -28,5 +28,6 @@ helper が manifest を解決できない場合、workspace status は未フィ�
 
 ## 変更履歴（git log より自動生成）
 
+- 4e3b2af fix(#443): remove additional-changes prompt before docs-sync in /task
 - f9a5d08 fix(#441): remove pre-PR implementation approval
 - 6085a27 refactor(#422): separate project and global installation (#423)
