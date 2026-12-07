@@ -37,7 +37,7 @@ accepted issue を入力順に**1件ずつ**処理する。`#k` の全ステッ�
 
 各 issue `#k` について:
 
-1. 共有 working tree を `main` に置き、`git fetch origin` 後に latest `origin/main` へ fast-forward する（`#(k-1)` の squash commit を含む状態）。この SHA を `Base SHA` として payload に載せる。
+1. 共有 working tree を `main` に置き、`git fetch origin` 後に latest `origin/main` へ fast-forward する（`#(k-1)` の squash commit を含む状態）。fast-forward に失敗したら `#k` を起動せず、既存の停止契約（Phase 3 の停止条件）に従い理由を `/work` へ返す。この SHA を `Base SHA` として payload に載せる。
 2. real `task-worker` sub-agent を1つ起動し、下記 payload を渡して `<Command root>/task.md` の delegated worker mode を実行させる。
 3. plan gate を Phase 2 に従って issue 単独で relay する。
 4. Ready PR handoff を受けたら、Phase 3 に従って親として task.md の Phase 3 レビュー・merge ループを実行する。
@@ -157,7 +157,7 @@ remaining_worktrees:
 manual_recovery:
 ```
 
-issue completion comment は投稿できるが、failure は merge failure にしない。parent workspace、stash、force cleanup を操作しない（Phase 3 は作業ツリーの状態を決めず、dirty を理由に停止しない。merge 後の main 取り込み失敗は想定外であり、停止せず「merge 済み・ローカル main 未同期」と実行コマンドを `/work` へ報告するだけで、当該 issue は `completed` のまま）。完了済み merge は rollback しない。
+issue completion comment は投稿できるが、failure は merge failure にしない。parent workspace、stash、force cleanup を操作しない（Phase 3 は作業ツリーの状態を決めず、dirty を理由に停止しない。merge 後の main 取り込み失敗は想定外であり、停止せず「merge 済み・ローカル main 未同期」と実行コマンドを `/work` へ報告するだけで、当該 issue は `completed` のまま。batch は継続し、次 issue 起動前の fast-forward（Phase 1 手順1）が失敗した時点で既存の停止契約に従う）。完了済み merge は rollback しない。
 
 ## 運用制約
 

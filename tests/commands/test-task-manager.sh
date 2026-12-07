@@ -143,6 +143,7 @@ assert_contains "$TASK" '1つでも欠落・空欄の出力は形式不正' 'mis
 assert_contains "$TASK" '「merge 済み・ローカル main 未同期」と実行すべきコマンド' 'final report states unsynced local main with the command to run'
 assert_contains "$TASK" '作業ツリーの状態を決める責務を持たない' 'phase 3 does not own working tree state'
 assert_contains "$TASK" '停止せず「merge 済み・ローカル main 未同期」' 'sync failure is report-only'
+assert_contains "$TASK_MANAGER" '次 issue 起動前の fast-forward（Phase 1 手順1）が失敗した時点で既存の停止契約に従う' 'next-issue fast-forward failure follows existing stop contract'
 assert_contains "$TASK_MANAGER" '当該 issue は `completed` のまま' 'sync failure keeps the issue completed'
 assert_contains "$REVIEW_MERGE" '`git status --porcelain` が空でなければ、変更を加えずに停止' 'review-merge stops without changes on a dirty tree'
 assert_absent "$TASK" 'task-merge: auto stash' 'phase 3 creates no merge stash'
