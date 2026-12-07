@@ -62,6 +62,8 @@ assert_contains "$INIT_DOCS" 'fixed_message="<上記で組み立てたメッセ�
 assert_contains "$TASK" '`/docs-sync` が停止または失敗として返った場合' 'task stops only when docs-sync reports failure or stop'
 assert_contains "$TASK" 'HARD STOP の復旧は `/docs-sync` が所有する' 'docs-sync owns recovery from hard stop'
 assert_contains "$TASK" '`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する' 'task remains unaware of docs-sync internal escalation'
+assert_not_contains "$TASK" '追加の変更はありますか' 'task does not ask for additional changes before docs-sync'
+assert_contains "$TASK" '追加変更の有無などをユーザーに確認せず、`/docs-sync` を自動実行する' 'task runs docs-sync automatically without a confirmation prompt'
 assert_contains "$TASK" '`/rename <作業ブランチ名>` と同じ結果になるよう更新する' 'task renames the thread after switching to a work branch'
 assert_contains "$TASK" 'bash .claude/scripts/rename-thread.sh "$branch_name" || true' 'task invokes the project-local thread-renaming helper'
 assert_contains "$TASK" '<type>(#<issue番号>): <英語 description>' 'task uses issue-scoped Conventional Commit PR titles'
