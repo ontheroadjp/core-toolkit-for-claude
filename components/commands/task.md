@@ -221,7 +221,7 @@ PR 本文・タイトルの準備後、追加変更の有無などをユーザ�
 `/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。
 Phase 3 へ進む。
 
-delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups を implementation handoff として `/task-manager` へ返し、merge せず待機する。
+delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups（Phase 2 で `task-phase2: auto stash` を作成した場合は stash 名と復元方法 `git stash pop` も含む）を implementation handoff として `/task-manager` へ返し、merge せず待機する。
 
 全 delegated worker は handoff 前に remote head と自分の base を再取得する。base は payload の `Base SHA`（latest `origin/main`）であり、handoff 直前に依然として latest `origin/main` と一致することを確認する。remote head がローカルの検証対象 head と一致し、base が期待値と一致し、その head が base を含む場合に限り、approved final validation plan の exact full-suite commands を共有 working tree の作業ブランチ上で **issue につき1回だけ** 実行する。全 command が成功した場合だけ次を handoff に追加する。途中失敗、実行不能、head/base drift、targeted-only validation の場合は evidence を作らず、理由を通常の validation result として返す。
 
@@ -314,5 +314,6 @@ D. issue URL
 E. PR URL（/git-pr により公開済み）
 F. レビュー回数と各回の判定（non-blocking 指摘を含む）
 G. merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合はその理由。ローカル main 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
+H. Phase 2 で `task-phase2: auto stash` を作成した場合のみ: stash 名と復元方法（`git stash pop`）。この stash は `/work` の stash（`work-gate: auto stash`）とは別物で、自動復元されない
 
-delegated worker mode の worker は A〜E を含む handoff を返して終了する。F・G は親エージェント（`/task-manager`）が報告する。
+delegated worker mode の worker は A〜E（該当時は H を含む）を含む handoff を返して終了する。F・G は親エージェント（`/task-manager`）が報告する。

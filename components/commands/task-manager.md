@@ -125,6 +125,8 @@ worker が Ready PR handoff を返したら、remote head と handoff の整合�
 
 worker が `full_validation_evidence` を返した場合は、field の完全性と Ready PR remote head との一致を確認して保持する。evidence の補完・推測・生成は行わない。evidence がない PR も通常どおりレビューと merge の対象にする。
 
+worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復元方法）の報告がある場合は保持し、`/work` への最終報告にそのまま含める。補完・推測・stash 操作は行わない。
+
 PR handoff の到着時と各レビュー判定時に `approval_wait` 系 event は emit しない（ユーザー待ちがないため）。`issue_state_changed state=awaiting_pr_approval` は handoff 受領時の state としてそのまま使い、merge 完了時に `completed` へ遷移する。
 
 ## Phase 3: fixed-order review and delivery
