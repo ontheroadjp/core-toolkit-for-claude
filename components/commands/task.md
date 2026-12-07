@@ -300,7 +300,7 @@ findings:   # changes_requested の場合のみ
 1. `gh pr view <PR> --json state,mergeable,headRefOid` と `gh pr checks <PR>` で、PR が open・mergeable であることを確認する。head が `reviewed_head_sha` と異なる場合は merge せず、レビュー回数が残っていればレビューへ戻し（回数に数える）、残っていなければ停止して報告する。
    - CI check が存在する場合は**全 check が success** であることを必須とする。failure があれば merge せず、修正ループへ戻す（レビュー回数が残っている場合）か、残っていなければ停止して報告する。pending / in_progress の check がある場合は merge せず、完了まで待機して再確認する。待機には上限（数十分程度）を設け、超えたら merge せず停止して報告する。push 直後は check が未登録で `gh pr checks` が0件を返すことがあるため、0件でも `.github/workflows/` にワークフローが存在する場合は数分待って再確認し、それでも0件なら merge せず停止して報告する。ローカルテストでの代替は、ワークフローが存在せず CI check が1つも存在しない場合に限り、repo の test コマンド（`docs/.ai/repo.profile.json`）を実行して全成功を確認する。CI が失敗した PR をローカルテスト成功で merge してはならない。
 2. `gh pr merge <PR> --squash --match-head-commit <reviewed_head_sha>` を実行し、`gh pr view <PR> --json state,mergedAt` で MERGED を確認する。force push・branch protection の回避・最新 main の自動 conflict 解決は行わない。conflict・merge 失敗の場合は merge せず理由を報告して終了する。
-3. ローカル main へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外はワークスペースがクリーンであることを `worktree-status.sh` で確認し（クリーンでなければ、通常モードに限り `git stash push -m "task-merge: auto stash"` で退避する。この stash は `/work` の stash 復元（Phase 1 の `work-gate: auto stash` のみが対象）に含まれないため、最終報告 G に stash 名と復元方法 `git stash pop` を必須記載する。delegated mode（`/task-manager`）ではクリーンでなければ stash せず停止して報告する）、`git checkout main && git pull --ff-only origin main` を実行する。
+3. ローカル main へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外は `git checkout main && git pull --ff-only origin main` を実行する。Phase 3 は stash を作らず、作業ツリーの状態を決める責務を持たない（dirty の扱いは `/work` のゲートが所有する）ため、dirty を理由に停止しない。取り込みの失敗は想定外（フロー上の不具合を示す）であり、その場合も停止せず「merge 済み・ローカル main 未同期」と実行すべきコマンド（`git checkout main && git pull --ff-only origin main`）を報告するだけにする。
 4. 作業ブランチの削除は行わない（破壊的操作禁止）。
 
 ---
@@ -313,6 +313,6 @@ C. テストの実行結果
 D. issue URL
 E. PR URL（/git-pr により公開済み）
 F. レビュー回数と各回の判定（non-blocking 指摘を含む）
-G. merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合はその理由。`task-merge: auto stash` を作成した場合は stash 名と復元方法（`git stash pop`）
+G. merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合はその理由。ローカル main 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
 
 delegated worker mode の worker は A〜E を含む handoff を返して終了する。F・G は親エージェント（`/task-manager`）が報告する。
