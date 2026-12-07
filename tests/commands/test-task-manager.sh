@@ -140,7 +140,16 @@ assert_contains "$TASK" '3回連続で無効なら merge せず停止' 'invalid-
 assert_contains "$TASK" '3回目が `approve` でも、merge 前に head' 'head drift after the final approve stops without merging'
 assert_contains "$TASK" '6観点すべてについて1行ずつ' 'review verdict requires per-criterion results'
 assert_contains "$TASK" '1つでも欠落・空欄の出力は形式不正' 'missing criteria make the verdict malformed'
-assert_contains "$TASK" '`task-merge: auto stash` を作成した場合は stash 名と復元方法' 'final report records the merge stash and how to restore it'
+assert_contains "$TASK" '「merge 済み・ローカル main 未同期」と実行すべきコマンド' 'final report states unsynced local main with the command to run'
+assert_contains "$TASK" '作業ツリーの状態を決める責務を持たない' 'phase 3 does not own working tree state'
+assert_contains "$TASK" '停止せず「merge 済み・ローカル main 未同期」' 'sync failure is report-only'
+assert_contains "$TASK_MANAGER" '当該 issue は `completed` のまま' 'sync failure keeps the issue completed'
+assert_contains "$REVIEW_MERGE" '`git status --porcelain` が空でなければ、変更を加えずに停止' 'review-merge stops without changes on a dirty tree'
+assert_absent "$TASK" 'task-merge: auto stash' 'phase 3 creates no merge stash'
+assert_absent "$TASK" 'dirty なら stash せず停止' 'delegated phase 3 does not stop on dirty'
+assert_absent "$TASK_MANAGER" 'stash せず停止' 'task-manager does not stop on dirty after merge'
+assert_absent "$REVIEW_MERGE" 'auto stash' 'review-merge creates no stash'
+assert_absent "$REVIEW_MERGE" 'git stash' 'review-merge does not touch stash'
 assert_contains "$TASK_MANAGER" '全 check success を必須とし、failure・pending では merge しない' 'task-manager requires green CI before merge'
 assert_contains "$TASK_MANAGER" '`criteria` の6行を必須' 'task-manager requires per-criterion review results'
 assert_contains "$TASK_MANAGER" '連続2回まで' 'task-manager caps invalid-verdict retries'
@@ -151,7 +160,7 @@ assert_absent "$TASK_SKILL" 'merge the Ready PR, or take ownership' 'task skill 
 assert_contains "$TASK_SKILL" 'In ordinary mode, run the Phase 3 review and merge yourself' 'task skill lets ordinary mode run Phase 3'
 assert_contains "$TASK" '数分待って再確認し、それでも0件なら merge せず停止して報告する' 'zero CI checks with workflows wait then stop'
 assert_contains "$TASK" '待機には上限' 'pending CI wait is bounded'
-assert_contains "$TASK_MANAGER" '手動復旧を `/work` へ報告する' 'dirty-workspace stop after merge keeps completed and stops the batch'
+assert_contains "$TASK_MANAGER" '当該 issue は `completed` のまま' 'sync failure after merge keeps the issue completed'
 for removed in git-pr-merge review-resolve codex-review; do
   assert_absent "$TASK" "$removed" "task has no $removed reference"
   assert_absent "$GIT_PR" "$removed" "git-pr has no $removed reference"

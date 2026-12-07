@@ -157,7 +157,7 @@ remaining_worktrees:
 manual_recovery:
 ```
 
-issue completion comment は投稿できるが、failure は merge failure にしない。parent workspace、stash、force cleanup を操作しない（merge 後の main 取り込みでワークスペースがクリーンでなければ stash せず停止して報告する。merge 済みなら当該 issue は `completed` のまま、batch は後続 issue を起動せず停止し、手動復旧を `/work` へ報告する）。完了済み merge は rollback しない。
+issue completion comment は投稿できるが、failure は merge failure にしない。parent workspace、stash、force cleanup を操作しない（Phase 3 は作業ツリーの状態を決めず、dirty を理由に停止しない。merge 後の main 取り込み失敗は想定外であり、停止せず「merge 済み・ローカル main 未同期」と実行コマンドを `/work` へ報告するだけで、当該 issue は `completed` のまま）。完了済み merge は rollback しない。
 
 ## 運用制約
 

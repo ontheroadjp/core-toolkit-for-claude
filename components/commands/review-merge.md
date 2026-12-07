@@ -32,21 +32,19 @@
 6. issue 番号は PR 本文の `Closes` / `Fixes` / `Resolves` から取得する。なければ「issue なし」とし、観点 1 の完了条件と観点 2 の範囲は PR タイトル・本文の記述を基準にする。承認済みプランがない旨をレビュアーに明示する。
 7. docs/L3_implementation が repo に存在しない場合、観点 4 は `ok` で理由に「L3 なし（N/A）」と書く。criteria の6行は常に必須で、task.md の判定フォーマットを変えない。
 8. work-run events は emit しない（work_run_id を持たない standalone のため）。
+9. 作業ツリーは呼び出したユーザーの所有物であり、stash を含め一切変更しない。`git status --porcelain` が空でなければ、変更を加えずに停止し「作業ツリーを clean にしてから再実行する」よう報告する（changes_requested 修正での PR ブランチへの checkout もこの clean を前提とする）。
 
 ## Step 2: レビュー・merge
 
 task.md Phase 3 の「レビュー用サブエージェント」「レビュー観点」「判定フォーマット」「ループ（最大3回）」「merge とローカル main 取り込み」に従って実行する。standalone での差分は次のみ。
 
 - changes_requested の修正は、この command を実行している親が行う。
-  1. 作業ツリーが clean か確認する。clean でなければ `git stash push -m "review-merge: auto stash"` で退避し、stash 名と復元方法（`git stash pop`）を最終報告に必須記載する。
-  2. `gh pr checkout <PR>` で PR ブランチへ移る。
-  3. blocking 指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` → `git push` で同じブランチを更新する。
-  4. 次のレビューへ戻る。
+  1. `gh pr checkout <PR>` で PR ブランチへ移る。
+  2. blocking 指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` → `git push` で同じブランチを更新する。
+  3. 次のレビューへ戻る。
 - PR の作り直し、`/git-pr` の再実行、force push、新規 worktree 作成は行わない。
 - merge 後は task.md の手順でローカル main を取り込む。最終的な状態は次のとおり。
   - 取り込みで checkout する場合（`.claude/worktrees/` 外）、終了ブランチは `main` で、元のブランチへは戻らない。`.claude/worktrees/` 内では checkout せず fetch のみで、PR ブランチに移っていた場合は修正開始前のブランチへ戻る。
-  - `review-merge: auto stash` の `git stash pop` は、元のブランチ（修正開始前にいたブランチ）で行う。main 取り込み時に作業ツリーが clean でなければ task.md 側の `task-merge: auto stash` が作られ得る。その stash は `main` で `git stash pop` する。
-  - 最終報告には、作成した stash の名前を両方とも、それぞれの復元方法と復元する場所とともに記載する。
 - 作業ブランチは削除しない。
 
 ## 最終報告
@@ -57,4 +55,4 @@ task.md の「Phase 3 最終報告」F・G に加え、次を必ず含める。
 - レビュー回数と各回の判定（verdict と blocking 指摘の要約）
 - non-blocking 指摘の一覧（なければ「なし」）
 - merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合は理由と、ユーザーが取れる次の手
-- stash を作成した場合は stash 名と復元方法
+- ローカル main 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
