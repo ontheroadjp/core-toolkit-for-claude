@@ -61,7 +61,13 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## 変更履歴（git log より自動生成）
 
-- f9a5d08 fix(#441): remove pre-PR implementation approval
+- f8b73b9 feat(#463): add plan-deviation safeguards to task workflow
+- 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
+- 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
+- 179997d feat(#449): add standalone /review-merge command and skill (#450)
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
+- 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
+- d221652 fix(#441): remove pre-PR implementation approval (#442)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 
 ## Work-run observability

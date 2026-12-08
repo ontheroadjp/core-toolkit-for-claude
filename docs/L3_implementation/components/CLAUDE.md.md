@@ -12,4 +12,7 @@ workflow と skill が参照する `commands/<name>.md` は、Claude では `.cl
 
 ## 変更履歴（git log より自動生成）
 
-- 7d11243 feat(#420): append agent instructions to the target repo's CLAUDE.md/AGENTS.md in install.sh
+- f8b73b9 feat(#463): add plan-deviation safeguards to task workflow
+- 179997d feat(#449): add standalone /review-merge command and skill (#450)
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
+- 6085a27 refactor(#422): separate project and global installation (#423)
