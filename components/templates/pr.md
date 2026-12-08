@@ -5,6 +5,10 @@
 
 Closes #[issue number]
 
+## Deviations from the approved plan
+<!-- Facts only. List any method/scope/Done Criteria item that was changed, substituted or left unmet, and whether re-approval was obtained. "none" if N/A -->
+- [deviation / unmet item: what was approved, what was done instead, re-approval status; "none" if N/A]
+
 ## Summary
 
 ### Changed Files

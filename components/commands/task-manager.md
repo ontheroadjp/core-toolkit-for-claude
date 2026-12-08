@@ -133,7 +133,8 @@ PR handoff の到着時と各レビュー判定時に `approval_wait` 系 event 
 
 `commands/task.md` の「Phase 3: 親エージェントによる Ready PR レビュー・merge」を完全に Read し、親エージェントとして従う。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。
 
-- レビュー用サブエージェントは issue ごとに毎回新規起動する（worker とは別。最大3回）。
+- レビュー用サブエージェントは issue ごとに毎回新規起動する（worker とは別。最大3回）。レビュアー入力に評価を誘導する注記を加えない（`task.md` のレビュー用サブエージェント節に従う）。
+- worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。
 - `changes_requested` の場合は、同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して同じ PR ブランチへ commit/push させる。worker は PR を作り直さず、新しい head SHA を返す。
 - 3回目でも通らなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
 - レビュー判定は `criteria` の6行を必須とする（欠落は形式不正で1回消費）。reviewed_head_sha 不一致の再試行は連続2回までで、超えたら merge せず停止する。3回目が approve でも merge 前に head がずれたら停止して報告する。

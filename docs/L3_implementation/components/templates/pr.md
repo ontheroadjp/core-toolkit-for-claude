@@ -9,6 +9,7 @@
 ## 動作の概要
 
 - `Closes #[issue number]` で issue と自動リンクする
+- 冒頭の `## Deviations from the approved plan` に、承認済みプランからの逸脱・未達・代替を事実のみで記載する（なければ `none`）。レビュアーは PR 本文と diff の整合を確認する（issue #463）
 - `### Changed Files` / `### Change Type` で変更内容を要約する
 - `### Handoff Notes for /docs-sync` で、git diff から読み取れない設計意図・副作用・注意箇所を `/docs-sync` へ引き継ぐ
 - `### Notes for Reviewers` で人間レビュアー向けの補足を記載する
@@ -40,6 +41,8 @@
 
 ## 変更履歴（git log より自動生成）
 
+- f8b73b9 feat(#463): add plan-deviation safeguards to task workflow
+- 6085a27 refactor(#422): separate project and global installation (#423)
 - 5e9bc3f feat(#307): carry specification_summary.md citations from /task to /docs-sync
 - f0d7bc1 feat(#41): move components/templates/ to repo root, add partials/ symlink, clean up stale symlinks
 - 0fac3e7 [/task:wip] #7 コマンドファイルと components/templates/ を components/commands/ に集約

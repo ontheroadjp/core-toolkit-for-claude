@@ -3,6 +3,7 @@
 このファイルは `commands/work.md` から Read されることを前提とした、docs 変更を伴う issue-specific implementation workflow です。通常の単一 issue と、`/task-manager` が起動する delegated worker は同じ実装契約を使います。ゲート確認・project-wide context・stash 管理は work.md が担います。
 
 - 想像・憶測は一切禁止
+- **承認済みプランからの逸脱は事後報告ではなく、停止して再承認を得る**（Step 3.0）
 - すべての判断は docs/.ai/repo.profile.json および docs の記述に基づく
 - **docs/* の変更は原則行わない** — ドキュメント同期は /docs-sync が担う。ただし L3 per-file doc（`docs/L3_implementation/<source-path>.md`）は実装フローの一部として Step 3.2 で作成・更新する
 - 全ての作業は issue と紐づく（issue がない場合は自動生成する）
@@ -109,6 +110,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
 以下を含む作業プランを確定する:
 
 - 完了条件
+- ユーザー決定事項（ユーザーが対話の中で明示的に選んだ方法・方針・範囲。選択肢と選択結果をそのまま記録する。なければ `none`）
 - 変更前 / 変更後の状態（Before / After）
 - 変更対象（最小単位）
 - 想定される影響とリスク
@@ -149,7 +151,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
         - 新規作成・編集ファイルの絶対パス（例: `file:/abs/path/to/file.md`）
         - Step 3.2 で作成・更新する L3 per-file doc の絶対パス（例: `file:/abs/path/to/docs/L3_implementation/commands/task.md`）
     - 注: `session-approved` はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする。スコープ変更が必要な場合はこの Step に戻り、ユーザーの許可を得てから再書き込みすること。
-    - **issue が元から作成済みだった場合のみ**: 調査結果・作業プランを対象 issue の本文に追記する（`gh issue comment <N>` は上記で書き込んだ `tool:gh_issue_write:<N>` により自動承認される）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
+    - **issue が元から作成済みだった場合のみ**: 調査結果・作業プラン（ユーザー決定事項を含む）を対象 issue の本文に追記する（`gh issue comment <N>` は上記で書き込んだ `tool:gh_issue_write:<N>` により自動承認される）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
     - 通常モードでは approved plan の作業ブランチを作成または切り替える。delegated worker mode でも、plan 承認後に payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成する（別 worktree は作らない）
     - 作業ブランチ切替後、Claude Code だけが Git の返した branch name を使い、`/rename <作業ブランチ名>` と同じ結果になるよう更新する。Codex CLI はスキップし、失敗しても実装を止めない:
       ```bash
@@ -162,10 +164,17 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
     - ユーザーの質問・変更に対応する
 
 #### Step 3: 実行
+3.0 逸脱時の停止規則（実装中は常に有効）:
+    - 承認済みプランの**方法・スコープ・完了条件**のいずれかに従えない、または従わない方が良いと判断した場合は、実装を止めてユーザーに報告し、再承認（必要なら Step 2 に戻って session-approved を再書き込み）を得てから続ける。事後報告で済ませない。
+    - ユーザー決定事項（Step 2）に反する方法への変更も同様に停止対象とする。
+    - 作業の規模・検証の難しさ・リスクの高さは、方法を黙って変更・代替する理由にならない。困難ならそのまま報告して判断を仰ぐ。
+    - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
+
 3.1 作業プランに従って実装を行う
 
 3.2 実装完了後:
-    - 承認済みプランに従って検証し、実装レビューの確認を待たずに以下を実行する。追加修正が必要になった場合は同じ PR にコミットを追加する。
+    - 承認済みプランに従って検証する。PR 作成前に、完了条件を1項目ずつ「達成 / 未達 / 代替」に分類し、各項目の根拠（実行したコマンドと結果、対応する diff 箇所など）を記録する。未達・代替があれば Step 3.0 に従い停止して再承認を得る。生成物を出力するスクリプトを変更した場合は、生成物が最新かも確認する。
+    - 実装レビューの確認を待たずに以下を実行する。追加修正が必要になった場合は同じ PR にコミットを追加する。
         - 変更した各ソースファイルに対応する L3 per-file doc を作成または更新する:
             - パス: `docs/L3_implementation/<変更したファイルのパス>.md`（例: `commands/task.md` → `docs/L3_implementation/commands/task.md`）
             - 内容: **現時点のスナップショット**（changelogや作業履歴ではない）
@@ -205,7 +214,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
 mkdir -p "<上記で得た絶対パス>"
 ```
 
-- `${TEMPLATES_DIR}/pr.md` をもとに PR 本文を作成する
+- `${TEMPLATES_DIR}/pr.md` をもとに PR 本文を作成する。冒頭の `Deviations from the approved plan` には、承認済みプランからの逸脱・未達・代替を事実のみで書く（再承認を得たものも、その旨とともに記載する）。なければ `none`
 - **PR のタイトル・本文は英語で記述する**
 - PR タイトルの Conventional Commit type は PR 全体の主目的に基づき `feat` / `fix` / `refactor` / `chore` / `style` / `test` / `docs` から選び、primary implementation commit と同じ type にする
 - PR タイトルの description は PR 全体の目的を英語で簡潔に表し、primary implementation commit の目的と整合させる
@@ -251,14 +260,15 @@ Ready PR 作成の通知を受けた**親エージェント**が、レビュー�
 #### レビュー用サブエージェント
 
 - 親は毎回**サブエージェントを新規コンテキストで起動**する。実装者の会話履歴・推論は渡さない。resume もしない。model override は指定しない。
-- 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号、承認済みプランの完了条件、本節のレビュー観点と判定フォーマット。
+- 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号、承認済みプラン（完了条件・方法・ユーザー決定事項）、本節のレビュー観点と判定フォーマット。
+- 親は上記以外の評価を誘導し得る情報（「既知の逸脱」「問題ない」「意図的」等の注記、結論や期待する判定の示唆）をレビュアーの入力に加えない。逸脱がある場合は PR 本文の `Deviations from the approved plan` に事実として書き、レビュアーは PR 本文と diff から自分で確認する。
 - レビュアーは read-only とする。`gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コードの Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
 - レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
 
 #### レビュー観点
 
 1. issue の完了条件を満たしているか
-2. 承認済みプランの範囲を超えた変更がないか
+2. 承認済みプランと一致しているか: 範囲を超えた変更がないこと、および承認済みの方法・ユーザー決定事項が置換されておらず、完了条件・プラン項目に未達や代替がないこと。PR 本文の `Deviations from the approved plan` が実際の diff と整合していること。未申告の逸脱は blocking
 3. テスト・検証が十分か
 4. docs / L3 per-file doc の同期が取れているか
 5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）
@@ -306,6 +316,8 @@ findings:   # changes_requested の場合のみ
 ---
 
 ### Phase 3 最終報告
+
+先頭（A の前）に「承認済みプランからの逸脱・未達項目」を置く。なければ `none`。逸脱は完了報告の中で最初に伝える。以下 A〜H は従来どおり。
 
 A. 実装したファイル（テストを除く）
 B. 作成/更新したテスト

@@ -57,9 +57,16 @@
 - 完全直列のため、3 issue バッチの wall time は概ね 1 issue の 3 倍。並行による短縮はしない。
 - cross-session resume、distributed lock、persistent batch state、final batch docs PR は持たない。
 
+- レビュアー入力に評価誘導の注記を加えない。worker の handoff にある承認済みプランからの逸脱・未達は `/work` への報告の先頭に事実のまま含め、逸脱が必要になった worker は停止して対象 issue の再承認を得る（`task.md` Step 3.0）。
+
 ## 変更履歴（git log より自動生成）
 
-- f9a5d08 fix(#441): remove pre-PR implementation approval
+- f8b73b9 feat(#463): add plan-deviation safeguards to task workflow
+- 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
+- e13d654 docs: task-manager の取り込み失敗と fast-forward 失敗の停止契約の関係を明文化 (#453) (#454)
+- 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
+- d221652 fix(#441): remove pre-PR implementation approval (#442)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 
 ## Work-run observability
