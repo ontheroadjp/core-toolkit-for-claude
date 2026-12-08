@@ -9,6 +9,7 @@
 ## 動作の概要
 
 - `Closes #[issue number]` で issue と自動リンクする
+- 冒頭の `## Deviations from the approved plan` に、承認済みプランからの逸脱・未達・代替を事実のみで記載する（なければ `none`）。レビュアーは PR 本文と diff の整合を確認する（issue #463）
 - `### Changed Files` / `### Change Type` で変更内容を要約する
 - `### Handoff Notes for /docs-sync` で、git diff から読み取れない設計意図・副作用・注意箇所を `/docs-sync` へ引き継ぐ
 - `### Notes for Reviewers` で人間レビュアー向けの補足を記載する

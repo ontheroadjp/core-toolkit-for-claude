@@ -33,3 +33,7 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 work-run start/terminal emit、task issue state、git-pr correlationの固定文字列contractを検証し、workflow owner境界からinstrumentationが脱落する回帰を防ぐ。
 
 根拠: `tests/commands/test-workflow-contracts.sh:68-71`
+## Plan-deviation coverage
+
+#463 の逸脱防止契約（停止・再承認、ユーザー決定事項、完了条件照合、評価誘導注記の禁止、観点2、PR テンプレート、共有 CLAUDE.md）の固定文字列を検証する。
+

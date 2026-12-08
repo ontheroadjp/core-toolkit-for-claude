@@ -57,6 +57,8 @@
 - 完全直列のため、3 issue バッチの wall time は概ね 1 issue の 3 倍。並行による短縮はしない。
 - cross-session resume、distributed lock、persistent batch state、final batch docs PR は持たない。
 
+- レビュアー入力に評価誘導の注記を加えない。worker の handoff にある承認済みプランからの逸脱・未達は `/work` への報告の先頭に事実のまま含め、逸脱が必要になった worker は停止して対象 issue の再承認を得る（`task.md` Step 3.0）。
+
 ## 変更履歴（git log より自動生成）
 
 - f9a5d08 fix(#441): remove pre-PR implementation approval
