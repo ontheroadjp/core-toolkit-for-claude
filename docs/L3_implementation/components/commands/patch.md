@@ -138,3 +138,9 @@ issue draft の `${TEMPLATES_DIR}/issue.md` は実行 agent に応じ、Claude C
 共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照。patchは独自telemetry stateを持たず work-run event を自分では emit しない（routingとterminal resultはsession owner `/work` がemit）。logging failureを理由に停止しない。
 
 根拠: `components/commands/patch.md:13-18`
+
+## ミス・停止ログへの自動追記
+
+Step 2 の plan 確認は、固定の最終項目として `log_ai_mistakes.md` / `log_workflow_stops.md` への追記を毎回提示し、承認が追記の承認を兼ねる。追記先 2 ファイルは session-approved に含める。実行中のミス・停止は `patch/<slug>` 上で追記し、通常の commit に含める。契約本体は `components/commands/work.md` の共有契約が正本。
+
+根拠: `components/commands/patch.md:39`, `components/commands/patch.md:79`

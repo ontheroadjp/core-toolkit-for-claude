@@ -74,3 +74,9 @@
 共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照し再記述しない。親 `/work` から `work_run_id` を受け取りworkerへ伝播し、`worker_registered`・issue state・plan/PR approval wait・`approved_head_recorded` を、それぞれの既存state transitionのownerがemitする。telemetry用の別state machineは持たない。
 
 根拠: `components/commands/task-manager.md`（worker lifecycle, approval relay）
+
+## ミス・停止ログへの自動追記
+
+各 worker は自分の plan で承認された追記を自分の作業ブランチ上で行う。`/task-manager` 自身は `main` 上で検知した事象をファイルに追記せず、`/work` への最終報告に事実のまま含める（作業ブランチが無い場面の扱い）。レビューが通らず停止した issue は、同じ worker が PR ブランチへ追記・commit・push してよい（merge しないため reviewed head を損なわない）。契約本体は `components/commands/work.md` の共有契約が正本。
+
+根拠: `components/commands/task-manager.md:33`

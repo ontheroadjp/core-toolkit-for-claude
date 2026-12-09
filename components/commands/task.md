@@ -129,6 +129,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
     - 実行手順（順序付き）
     - テストケースの作成/更新
     - テストの実行
+- **ログ追記（毎回、プランの最終項目として必ず提示する）**: 「ミスが起きたら `docs/L2_development/log_ai_mistakes.md` に、想定外の停止が起きたら `docs/L2_development/log_workflow_stops.md` に追記します」。この項目の承認が追記の承認を兼ねる。契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」で、ここでは複製しない
 
 ※ Step 3 実行前に調査結果・作業プランをユーザーに提示し、明確な許可を得ること（必須）。delegated worker mode は `/task-manager` に plan を返し、同 workflow が issue-specific approval を relay する
 
@@ -151,6 +152,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
         - 利用ツールカテゴリ（例: `tool:git_write`、`tool:gh_issue_write:<N>`、該当する場合は `tool:gh_pr_write:<N>`。N は上記で確定した issue 番号）
         - 新規作成・編集ファイルの絶対パス（例: `file:/abs/path/to/file.md`）
         - Step 3.2 で作成・更新する L3 per-file doc の絶対パス（例: `file:/abs/path/to/docs/L3_implementation/commands/task.md`）
+        - ログ追記先の絶対パス 2 つ（`file:<repo root>/docs/L2_development/log_ai_mistakes.md`、`file:<repo root>/docs/L2_development/log_workflow_stops.md`）
     - 注: `session-approved` はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする。スコープ変更が必要な場合はこの Step に戻り、ユーザーの許可を得てから再書き込みすること。
     - **issue が元から作成済みだった場合のみ**: 調査結果・作業プラン（ユーザー決定事項を含む）を対象 issue の本文に追記する（`gh issue comment <N>` は上記で書き込んだ `tool:gh_issue_write:<N>` により自動承認される）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
     - 通常モードでは approved plan の作業ブランチを作成または切り替える。delegated worker mode でも、plan 承認後に payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成する（別 worktree は作らない）
@@ -170,6 +172,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
     - ユーザー決定事項（Step 2）に反する方法への変更も同様に停止対象とする。
     - 作業の規模・検証の難しさ・リスクの高さは、方法を黙って変更・代替する理由にならない。困難ならそのまま報告して判断を仰ぐ。
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
+    - ログ追記: 実装中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、作業ブランチ上で該当ログへ追記する。Phase 2・Phase 3 でも同じ契約に従う（merge 前の head は変えない）。
 
 3.1 作業プランに従って実装を行う
 
@@ -328,5 +331,7 @@ E. PR URL（/git-pr により公開済み）
 F. レビュー回数と各回の判定（non-blocking 指摘を含む）
 G. merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合はその理由。ローカル main 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
 H. Phase 2 で `task-phase2: auto stash` を作成した場合のみ: stash 名と復元方法（`git stash pop`）。この stash は `/work` の stash（`work-gate: auto stash`）とは別物で、自動復元されない
+
+I. ログ追記: 今回の実行でミス・想定外の停止を `log_ai_mistakes.md` / `log_workflow_stops.md` に追記した場合は件数と見出し、追記できなかった事象（作業ブランチが無い場面など）は事実のまま。なければ `none`
 
 delegated worker mode の worker は A〜E（該当時は H を含む）を含む handoff を返して終了する。F・G は親エージェント（`/task-manager`）が報告する。

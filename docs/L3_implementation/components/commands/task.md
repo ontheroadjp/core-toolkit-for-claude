@@ -77,3 +77,9 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照し再記述しない。`/task` は plan/Ready PR の issue-specific state（および Phase 3 の `delivery_result`） と approval wait だけを emit する。ordinary modeは親session context、delegated modeはworker attach済みcontext（helper パスは payload の `Work-run events helper`）を使う。
 
 根拠: `components/commands/task.md`（Work-run event contract）
+
+## ミス・停止ログへの自動追記
+
+Step 2 の plan は、固定の最終項目として「ミスが起きたら `log_ai_mistakes.md` に、想定外の停止が起きたら `log_workflow_stops.md` に追記します」を毎回提示し、plan 承認がこの追記の承認を兼ねる。session-approved には追記先 2 ファイルの絶対パスを含める。Step 3.0 と Phase 2・3 の停止・ミスは `components/commands/work.md` の共有契約に従って作業ブランチ上で追記する。最終報告には項目 I（追記した件数と、追記できなかった事象）を置く。契約本体は `work.md` が正本。
+
+根拠: `components/commands/task.md:132`, `components/commands/task.md:175`

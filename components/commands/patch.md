@@ -36,6 +36,7 @@ work-run event の共有契約は `commands/work.md` の「Work-run observabilit
 - 利用ツール: `tool:git_write`（git add / commit / stash / checkout 等）
 - 新規作成ファイル（絶対パス）
 - 編集ファイル（絶対パス）
+- **ログ追記（毎回、最終項目として必ず提示する）**: 「ミスが起きたら `docs/L2_development/log_ai_mistakes.md` に、想定外の停止が起きたら `docs/L2_development/log_workflow_stops.md` に追記します」。この項目の承認が追記の承認を兼ねる。契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」
 
 ユーザーから OK が出た場合:
     - 以下の Bash コマンドで session-approved ファイルの正確なパスを解決する（`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す。共有ファイル経由では取得しない — 複数セッション同時実行時の混線を避けるため。brace expansion や代入への command substitution をコマンド自体に含めないことで worktree 隔離セッションでの harness 拒否を避ける、issue #316）:
@@ -46,6 +47,7 @@ work-run event の共有契約は `commands/work.md` の「Work-run observabilit
     - Write ツールで上記で取得したパスに session-approved ファイルを作成する。内容（1行1エントリ）:
         - `tool:git_write`
         - 新規作成・編集ファイルの絶対パス（例: `file:/abs/path/to/file.md`）
+        - ログ追記先の絶対パス 2 つ（`file:<repo root>/docs/L2_development/log_ai_mistakes.md`、`file:<repo root>/docs/L2_development/log_workflow_stops.md`）
     - 注: `session-approved` はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする。スコープ変更が必要な場合はこの Step に戻り、ユーザーの許可を得てから再書き込みすること。
     - Step 3 へ進む
 
@@ -74,6 +76,7 @@ work-run event の共有契約は `commands/work.md` の「Work-run observabilit
     - Shell script (.sh): `commands/coding-sh.md`
     - その他の言語: `commands/coding-general.md`
 - 変更を実施する（ユーザー確認不要）
+- 実行中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、`patch/<slug>` 上で該当ログへ追記し、通常の commit に含める
 - コミットは複数回でも可。各コミットで `/git-commit` を実行する
     - パラメータ: `issue_number=none`, `allowed_types=[fix, refactor, chore, style, test, docs]`
     - 注: patch フローは新機能追加を行わないため `feat` は許可しない
