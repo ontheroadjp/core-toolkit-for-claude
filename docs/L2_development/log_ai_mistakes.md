@@ -68,3 +68,18 @@ impact: hook のスコープ管理を通さずにファイルを編集した。�
 preventable_by: skill_change
 improvement: docs-sync が承認済みプラン外の更新対象を見つけた場合の手順を task.md か docs-sync.md に定める。例: 承認後に session-approved を再書き込みできる手順を示すか、プラン作成時に README と repository_structure を更新候補に含める。
 status: open
+
+### 2026-12-09-02 プランの変更対象に docs-sync の更新対象を含めておらず、実行中に追加承認が必要になった
+date: 2026-12-09
+agent: 親
+workflow: task
+step: task Phase 1 Step 2（プラン策定）
+issue_pr: #471 / PR #472
+category: plan_deviation
+detected_by: self
+what_happened: 新しいテンプレートを追加する変更のプランで、変更対象を command・テンプレート・ログ・L3 doc に限り、README.md と docs/L1_project/repository_structure.md を含めなかった。実行中の docs-sync が Phase 2 で、templates の説明文の更新対象としてこの 2 ファイルを見つけた。どちらも承認済みプランの範囲外で、ユーザーへの追加承認を求める必要が生じた。
+root_cause: 文脈不足
+impact: docs-sync の途中で承認待ちが発生した。session-approved の再書き込みが hook にブロックされ、2026-12-09-01（本ログ）と log_workflow_stops.md の 2026-12-09-01 の事象につながった。
+preventable_by: skill_change
+improvement: task.md の Step 1 または Step 2 で、新規ファイルや新しいテンプレート・command を追加する変更では、README.md、docs/L1_project/repository_structure.md、docs/L2_development/module_guides 配下の索引・一覧を更新候補として調査し、プランの変更対象と session-approved に含める。
+status: open
