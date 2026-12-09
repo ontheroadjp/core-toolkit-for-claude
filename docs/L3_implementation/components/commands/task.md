@@ -53,6 +53,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - worker はレビュー起動、merge、ローカル main 取り込み、parent workspace cleanup、stash restoration を行わない。
 - 判定は6観点の `criteria` 必須で、欠落は形式不正（1回消費）。reviewed_head_sha 不一致の再試行は連続2回まで、3回目 approve 後の head ずれは停止。merge 前は CI check が存在すれば全 success 必須（failure・pending は merge しない。pending 待機は上限つき、check 0件でもワークフローがあれば再確認して0件なら停止。ローカルテスト代替は CI 不在時のみ）。Phase 3 は stash を作らない。Phase 2 のガードが作る `task-phase2: auto stash` は `/work` の復元対象外で自動復元されないため、作成した場合は最終報告（項目 H）または delegated mode の handoff に stash 名と復元方法（`git stash pop`）を記載する。
 - 承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。親はレビュアー入力に評価誘導の注記を加えない。レビュー観点2は範囲超過に加え、方法の置換・未達も検出し（判定フォーマットは6行のまま）、PR 本文冒頭の `Deviations from the approved plan` と diff の整合も確認する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 レビュー観点・最終報告
+- Step 2 のプランには毎回「docs-sync HARD STOP 時の復旧」の注記を含める。Phase 2 の `/docs-sync` が HARD STOP と判定すると `/init-docs` documentation-only mode が広範囲の docs 更新を自動実行するため、プラン承認でこの工程を承認済み範囲に含め、Step 3.0 の逸脱（再承認要）として止まらないようにする。`/init-docs` が部分完了・失敗の場合は従来どおり停止して報告する。根拠: `components/commands/task.md` Step 2
 - レビューが3回通らない場合は merge せず、理由を最終報告に含めて終了する。merge は `--match-head-commit` でレビュー済み head に固定し、conflict は自動解決しない。
 - work-run events は新しい event/state を追加せず、`awaiting_pr_approval` をレビュー・merge 待ちに、`delivery_result outcome=success|failed|stopped` を merge 結果に再利用する。
 - L3 per-file docs 以外の aggregate docs は `/docs-sync` が diff を事実として更新する。

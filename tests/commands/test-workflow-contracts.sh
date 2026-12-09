@@ -123,6 +123,8 @@ assert_contains "$TASK" '「達成 / 未達 / 代替」に分類' 'task checks e
 assert_contains "$TASK" '評価を誘導し得る情報' 'task forbids steering notes in the reviewer input'
 assert_contains "$TASK" '未達や代替がないこと' 'review criterion 2 detects unmet or substituted plan items'
 assert_contains "$TASK" '承認済みプランからの逸脱・未達項目' 'final report lists deviations first'
+assert_contains "$TASK" 'docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）' 'task plan discloses docs-sync HARD STOP recovery'
+assert_contains "$TASK" '発動しても Step 3.0 の逸脱（再承認要）には当たらない' 'HARD STOP recovery is not a Step 3.0 deviation'
 assert_contains "$TASK_MANAGER" '評価を誘導する注記を加えない' 'task-manager forbids steering notes in the reviewer input'
 assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR template has a deviations section'
 assert_contains "$SHARED_CLAUDE" '承認済みプランからの逸脱' 'shared CLAUDE.md carries the deviation principle'
