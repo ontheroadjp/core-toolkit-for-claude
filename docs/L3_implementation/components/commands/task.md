@@ -62,7 +62,8 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## 変更履歴（git log より自動生成）
 
-- f8b73b9 feat(#463): add plan-deviation safeguards to task workflow
+- e5d3bee feat(#467): disclose docs-sync HARD STOP recovery in /task plan
+- 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
 - 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
 - 179997d feat(#449): add standalone /review-merge command and skill (#450)
