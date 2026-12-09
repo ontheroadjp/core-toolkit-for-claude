@@ -206,7 +206,7 @@ components/                   installable toolkit assets
   hooks/                      agent hooks and shared helpers
   scripts/                    project workflow shell scripts
 components_global/            global assets (currently status lines)
-  templates/                  issue, PR, and README templates
+  templates/                  issue, PR, README, and AI log templates
 scripts/                      Python scripts used by this repository
 docs/                         /init-docs generated L0-L3 design docs
 site/                         VitePress documentation site

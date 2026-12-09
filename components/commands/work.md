@@ -39,6 +39,19 @@ helper が返す `work_run_id` は logical run の相関 ID として保持し�
 
 preflight stop でも `gate_result` と `run_finished` を可能な範囲で emit するが、logging のために preflight mutation を行ったとは扱わない。
 
+## ミス・停止ログへの自動追記（共有契約）
+
+`/work` 配下で動く全 command（`/task`・`/patch`・`/task-manager`・`/review-merge`）は、次の契約に従って AI 自身がログへ追記する。各 command は自分がこの節を参照していることと、自分に固有の発生ポイントだけを持ち、以下を再記述しない。
+
+1. **対象ファイル。** 実行中の repository の `docs/L2_development/log_ai_mistakes.md`（AI のミス）と `docs/L2_development/log_workflow_stops.md`（完了せず停止した場所と理由）。各 repository が自分のログを持つ。人間は読むだけで書かない。AI が `/work` の実行中に自動で追記する。
+2. **承認。** `/task`・`/patch` は plan の固定の最終項目として「ミスが起きたら `log_ai_mistakes.md` に、想定外の停止が起きたら `log_workflow_stops.md` に追記します」を毎回提示する。plan 承認がこの追記の承認を兼ねる。追記のたびの再確認はしない。2 ファイルの絶対パスを session-approved に `file:` として含める。
+3. **トリガー。** ミス: AI のミスで、自己検知・ユーザー指摘・レビュアー指摘・CI や hook の指摘で発覚したもの。停止: 想定外の停止、失敗による停止、不要だった確認・承認要求。設計どおりの承認待ち、正常な完了、ユーザーの方針変更は記録しない。
+4. **書き方。** 各ログ冒頭の運用ルール・固定キー・語彙に従う。事実のみ書き、憶測は書かない。個人情報・秘密情報・ユーザー固有の絶対パスを書かない。同じ事象を重複して記録しない。ミスが停止の原因なら両方に記録し、互いの見出しを参照する。
+5. **追記のしかた。** ファイルが無ければ `${TEMPLATES_DIR}/log_ai_mistakes.md`・`${TEMPLATES_DIR}/log_workflow_stops.md` から `docs/L2_development/` に作る。`## エントリ` の末尾に追記する。既存エントリは編集・削除しない。最初の追記時に限り、雛形の「（まだありません…）」行は削除してよい。
+6. **commit。** 追記は作業ブランチ上で行い、次の通常 commit に含める。PR 作成後は、追記が必要になっても merge 前に head を変えない（`--match-head-commit` と reviewed head を保つため）。merge 前（Phase 3）に発生した事象は、merge 完了または停止の確定後に扱う。
+7. **記録できない場面。** 作業ブランチが無い場面（Phase 0 の preflight 停止、plan 承認前、`main` 上、merge 済みの後）では、ファイルに追記せず、最終報告に事実を明記して、追記用の `/work` 実行をユーザーへ提案する。停止して commit できない場合は、追記を未 commit のまま残し、その旨を最終報告に明記する。Phase 3 でレビューが通らず停止した場合は、PR ブランチに追記して commit・push してよい（merge しないため reviewed head を損なわない）。
+8. **best-effort。** 追記の失敗・空振りは gate・routing・approval・validation・merge・completion・停止判断を一切変更せず、追加の確認も求めない。
+
 ## Phase 0: atomic read-only preflight（必須）
 
 この Phase が完了するまで、project-wide investigation、checkout、stash、branch/worktree 作成、file 編集、commit、push、issue/PR 書き込みを行わない。

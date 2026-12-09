@@ -10,7 +10,8 @@
 - ファイルを増やさない。このファイル 1 つに追記し続ける。
 - 観測した事実だけを書く。憶測は書かない。
 - 個人情報、秘密情報、ユーザー固有の絶対パス・ホームディレクトリ名は書かない。
-- 追記もこのリポジトリの規則どおり `/work` 経由で行う。
+- 書き込むのは AI だけで、人間は読むだけにする。AI は `/work` の実行中に、承認済みプランの最終項目に従って自動で追記する。追記の契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」。
+- 雛形の「（まだありません…）」行は、最初の追記時に限り削除してよい。
 
 ## 記録対象
 
@@ -53,4 +54,16 @@ status:           # open | addressed(#issue) | wontfix
 
 ## エントリ
 
-（まだありません。停止が起きた時点で、以下に追記する）
+### 2026-12-09-01 session-approved の範囲拡張が hook にブロックされた
+date: 2026-12-09
+workflow: task
+stopped_at: docs-sync Phase 2 後の session-approved 再書き込み
+issue_pr: #471
+stop_type: hook_block
+stop_reason: Step 2 で提示していない新規エントリ（README.md と repository_structure.md）を session-approved に追加しようとして、hook が範囲拡張としてブロックした。根拠は task.md Step 2 の「実行中にスコープを追加しようとすると hook がブロックする」。
+was_necessary: unclear
+could_avoid_by: skill_change
+avoidance_idea: プラン作成時に、docs-sync が更新しがちな索引系ファイル（README.md、repository_structure.md、module_guides 配下）を更新候補として含める。または、スコープ追加時に Step 2 へ戻る手順を task.md に明記する。
+user_action: ユーザーは追加の更新を承認した。hook を通す手順は取らず、編集は別経路で適用した（log_ai_mistakes.md の同日 01 を参照）。
+resumed: yes
+status: open

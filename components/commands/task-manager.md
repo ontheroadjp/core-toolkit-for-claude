@@ -30,6 +30,7 @@ work_run_id: <logical /work run id, if logging start succeeded>
 - source/test/docs の調査・plan・実装・validation・PR 作成契約を親で複製しない。
 - delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。手順の正本は `commands/task.md` の「Phase 3: 親エージェントによる Ready PR レビュー・merge」であり、ここでは複製しない。worker は Ready PR handoff を返すだけで、レビュー・merge は行わない。
 - parent workspace と stash の cleanup owner は常に `/work`。
+- ミス・想定外の停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従う。各 worker は自分の plan（`task.md` Step 2）で承認された追記を自分の作業ブランチ上で行い、`/task-manager` は自分が `main` 上で検知した事象を、ファイルに追記せず `/work` への最終報告に事実のまま含める（作業ブランチが無い場面の扱い。共有契約 7）。Phase 3 でレビューが通らず停止した issue は、PR ブランチへの追記・commit・push を共有契約 7 に従って同じ worker に行わせてよい。
 
 ## Phase 1: serial worker lifecycle
 
