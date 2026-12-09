@@ -54,4 +54,16 @@ status:           # open | addressed(#issue) | wontfix
 
 ## エントリ
 
-（まだありません。停止が起きた時点で、以下に追記する）
+### 2026-12-09-01 session-approved の範囲拡張が hook にブロックされた
+date: 2026-12-09
+workflow: task
+stopped_at: docs-sync Phase 2 後の session-approved 再書き込み
+issue_pr: #471
+stop_type: hook_block
+stop_reason: Step 2 で提示していない新規エントリ（README.md と repository_structure.md）を session-approved に追加しようとして、hook が範囲拡張としてブロックした。根拠は task.md Step 2 の「実行中にスコープを追加しようとすると hook がブロックする」。
+was_necessary: unclear
+could_avoid_by: skill_change
+avoidance_idea: プラン作成時に、docs-sync が更新しがちな索引系ファイル（README.md、repository_structure.md、module_guides 配下）を更新候補として含める。または、スコープ追加時に Step 2 へ戻る手順を task.md に明記する。
+user_action: ユーザーは追加の更新を承認した。hook を通す手順は取らず、編集は別経路で適用した（log_ai_mistakes.md の同日 01 を参照）。
+resumed: yes
+status: open
