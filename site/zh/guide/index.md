@@ -8,7 +8,7 @@
 |---|---|
 | `/work` | 所有开发任务的**主入口**。门控检查 → 调查 → 自动路由到 patch 或 task 流程。 |
 | `/triage-issues` | 独立工作流，用于审查 open issue、分类 stale/unclear/ready 等状态，并整理到可通过 `/work #N` 开始的状态。 |
-| `/new-issue` | 可选的 `/work` 前置步骤。将模糊的想法转化为规范的 GitHub issue。不执行实现。 |
+| `/new-issue` | 可选的 `/work` 前置步骤。将模糊的想法转化为规范的 GitHub issue；多个 issue 时可将技术上的先后顺序设置为原生 `blocked_by` 依赖。不执行实现。 |
 | `/review-merge` | 独立入口。按 `/task` Phase 3 的规则，由全新上下文的子代理审查现有 PR（最多 3 轮），approve 后 squash merge。不由 `/work` 路由。 |
 | `/close-issue` | 关闭 issue；当其父 issue 的所有 sub-issue 都已关闭时，一并关闭父链（仅依据 GitHub sub-issue 状态判定）。在 `/review-merge` 与 `/task` Phase 3 合并后调用。不经由 `/work` 路由。 |
 | `/patch` | *（由 /work 委托）* 无文档变更的轻量修复。分支 + 提交 → 用户 ff-merge。 |

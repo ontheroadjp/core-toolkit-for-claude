@@ -348,6 +348,7 @@ run_parallel_group "NO_OUTPUT" \
     'gh api repos/octocat/hello-world -fkey=value' \
     'gh api repos/octocat/hello-world -Fkey=value' \
     'gh api repos/octocat/hello-world --input body.json' \
+    'gh api -X POST repos/octocat/hello-world/issues/42/dependencies/blocked_by -F issue_id=1' \
     'gnome-extensions disable example-extension-uuid' \
     'gnome-extensions enable example-extension-uuid' \
     'dpkg -i package.deb' \
@@ -769,6 +770,13 @@ output=$(run_auto 'gh issue edit 99 --add-label bug')
 assert_json_decision "$output" "approve"
 
 output=$(run_auto 'gh issue edit 43 --add-label bug')
+assert_no_output "$output"
+
+# blocked_by writes via gh issue edit stay within the existing per-issue gh_issue_write scope (issue #492)
+output=$(run_auto 'gh issue edit 42 --add-blocked-by 7')
+assert_json_decision "$output" "approve"
+
+output=$(run_auto 'gh issue edit 43 --add-blocked-by 7')
 assert_no_output "$output"
 
 output=$(run_auto 'gh issue comment 42 --body "done"')

@@ -14,6 +14,7 @@ tests/
 │   ├── test-workflow-contracts.sh ← docs-sync/init-docs/task/git-pr 間の契約
 │   ├── test-work-multi.sh         ← work-multi contract（issue #296）
 │   ├── test-close-issue.sh        ← close-issue decision table and caller contract
+│   ├── test-new-issue.sh          ← new-issue blocked_by contract（issue #492）
 │   └── test-task-manager.sh       ← task-manager orchestration contract
 ├── install/
 │   └── test-install.sh          ← installer symlink contract の自動テストスクリプト
@@ -62,6 +63,7 @@ bash tests/commands/test-workflow-contracts.sh
 bash tests/commands/test-work-multi.sh
 bash tests/commands/test-task-manager.sh
 bash tests/commands/test-close-issue.sh
+bash tests/commands/test-new-issue.sh
 ```
 
 ## test-link-worktree-untracked.sh
