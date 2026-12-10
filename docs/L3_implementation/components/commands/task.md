@@ -68,7 +68,9 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## 変更履歴（git log より自動生成）
 
-- e5d3bee feat(#467): disclose docs-sync HARD STOP recovery in /task plan
+- 9f38b0d feat(#477): approve GitHub and push scope with work plans
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
 - 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
@@ -76,7 +78,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
 - d221652 fix(#441): remove pre-PR implementation approval (#442)
-- 6085a27 refactor(#422): separate project and global installation (#423)
+
 
 ## Work-run observability
 

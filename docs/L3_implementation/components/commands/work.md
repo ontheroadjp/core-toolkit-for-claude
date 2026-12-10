@@ -55,16 +55,11 @@ G-2 で GitHub の操作先と予定ブランチ、全 push URL と設定元、�
 
 ## 変更履歴（git log より自動生成）
 
-- 3aff0cc feat(#410): consolidate the shared work-run event contract into work.md
-- 9fc5b9a feat(#401): add structured work run observability (#403)
-- 72a11b5 feat(#400): unify work entry point (#402)
-- bf1692f feat(#363): add narrowed-read verification principle and track offset/limit usage (#364)
-- cf6fcba #360 Align /work heading wording and (A)/(B) investigation references (#361)
-- e501904 #358 Prohibit web write/download during /work investigation phase (#359)
-- 4ddff6e #356 Prohibit edits during /work investigation phase (#357)
-- f484a2d Route parent issues to their next ready child (#351)
-- 446c4d3 #343 Replace report review with human-led mtg agendas (#345)
-- ea565ac #326 Automate worktree symlink status filtering (#327)
+- 9f38b0d feat(#477): approve GitHub and push scope with work plans
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+
 
 ## Work-run observability
 
