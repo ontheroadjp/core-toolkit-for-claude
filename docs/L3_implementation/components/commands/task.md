@@ -68,7 +68,9 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## 変更履歴（git log より自動生成）
 
-- 57f6c25 feat(#491): add close-issue command that closes issues and parent chains
+- 7dc3f5f fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
@@ -76,8 +78,6 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
 - 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
 - 179997d feat(#449): add standalone /review-merge command and skill (#450)
-- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
-- 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
 
 ## ミス・停止ログへの自動追記
 

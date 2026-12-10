@@ -118,14 +118,13 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ## 変更履歴（git log より自動生成）
 
-- 102bae9 refactor(#362): reuse shared narrowed-read verification principle
-- 2a361fe fix(#354): avoid redundant docs-sync confirmation
-- e7d5698 fix(#316): resolve session paths via components/hooks/lib/session-paths.sh to survive worktree-isolated harness guard
+- 7dc3f5f fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 4e52078 feat: install agent assets per project (#417)
+- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
+- 9fc5b9a feat(#401): add structured work run observability (#403)
+- 3aca4ca refactor(#362): reuse shared narrowed-read verification principle (#396)
+- ed9fa91 #354 Avoid redundant docs-sync confirmation (#355)
+- e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard
 - 58cded5 fix: validate specification_summary.md citations before reuse, fall back on stale ones
-- 5e9bc3f feat(#307): carry specification_summary.md citations from /task to /docs-sync
-- 65a9329 feat(#302): resume task after docs-sync hard stop
-- e6845d7 feat(#273): introduce L0 promotion queue and /concept-maker; make L0 write-once by /init-docs
-- 5722f08 feat(#271): add deterministic docs-sync CI rule, wire approval hook tests into CI, dedupe work.md investigation text
-- 4b3c0e1 feat(#229): make /docs-sync Phase 2 skip confirmation for mechanical updates, focus on interpretation
-- db6d6c3 fix(#210): resolve session id from env instead of a shared pointer file
-
