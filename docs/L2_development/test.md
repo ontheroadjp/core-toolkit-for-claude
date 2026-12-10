@@ -70,12 +70,15 @@ bash tests/commands/test-work-multi.sh
 
 ```bash
 bash tests/commands/test-task-manager.sh
+bash tests/commands/test-close-issue.sh
 bash tests/commands/test-hazard-workflows.sh
 ```
 
 `test-task-manager.sh` は `/work` のatomic multi-input contract、shared delegated `/task`、task-managerからpreflight/implementation/PR creation重複が除かれていること、independent plan approvals、Ready PR handoff、親エージェントのサブエージェントレビュー・merge（task.md Phase 3）、input-order delivery、cleanup ownershipを検証する。`test-hazard-workflows.sh` は auto-approve/access の source 固有分析、legacy 名の排除、hazard-candidate から triage-approved への gate を検証する。
 
-根拠: `tests/commands/test-task-manager.sh:1-103`, `tests/commands/test-hazard-workflows.sh:1-39`
+`test-close-issue.sh` は `close-issue.md` の判定スクリプトを抽出し、mock `gh` の fixture で決定表の各行（子で兄弟 closed / open、親で open sub-issue あり / なし、親子なし open / closed、not planned、親 chain の上方継続）と、task.md・review-merge.md・task-manager.md からの呼び出し契約を検証する。
+
+根拠: `tests/commands/test-close-issue.sh:1-end`, `tests/commands/test-task-manager.sh:1-103`, `tests/commands/test-hazard-workflows.sh:1-39`
 
 ## Installer contract test
 

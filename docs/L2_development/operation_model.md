@@ -131,6 +131,7 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 | `bash tests/commands/test-workflow-contracts.sh` | docs/workflow responsibility boundary contract | `tests/commands/test-workflow-contracts.sh` |
 | `bash tests/commands/test-work-multi.sh` | isolated worktree workflow contract | `tests/commands/test-work-multi.sh` |
 | `bash tests/commands/test-task-manager.sh` | task-manager batch orchestration contract | `tests/commands/test-task-manager.sh` |
+| `bash tests/commands/test-close-issue.sh` | close-issue 判定ロジックと呼び出し契約 | `tests/commands/test-close-issue.sh` |
 | `bash tests/commands/test-hazard-workflows.sh` | hazard scan / triage / work routing contract | `tests/commands/test-hazard-workflows.sh` |
 | `bash tests/install/test-install.sh` | local installer test entry | `tests/install/test-install.sh` |
 | `bash tests/install/test-global-install.sh` | global installer と local との独立性 | `tests/install/test-global-install.sh` |

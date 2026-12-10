@@ -10,6 +10,7 @@
 | `/triage-issues` | Standalone workflow for reviewing open issues, classifying stale or unclear work, and preparing issues for `/work #N`. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more well-formed GitHub issues. Does not implement. |
 | `/review-merge` | Standalone entry point. Reviews an existing PR with a fresh-context sub-agent (max 3 rounds) using the `/task` Phase 3 rules and squash merges on approve. Not routed by `/work`. |
+| `/close-issue` | Closes an issue and, when all sub-issues of its parent are closed, the parent chain (decided by GitHub sub-issue state). Called after the merge by `/review-merge` and `/task` Phase 3. Not routed by `/work`. |
 | `/patch` | *(delegated by /work)* Lightweight fixes without documentation changes. Branch + commit → user ff-merges. |
 | `/task` | *(delegated by /work)* Implementation with docs changes. Issue → implement → draft PR → `/docs-sync`. |
 | `/docs-sync` | Syncs `docs/*` to match implementation changes using `git diff` as truth, then publishes the draft PR. |

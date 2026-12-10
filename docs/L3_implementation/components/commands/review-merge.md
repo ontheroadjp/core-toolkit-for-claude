@@ -23,6 +23,10 @@
 
 根拠: `components/commands/review-merge.md:18-64`
 
+- 親 chain の事前承認: 開始時に PR の issue 番号から親・祖先を read のみで解決し、宣言に含める。明示呼び出しが承認で、各番号を `tool:gh_issue_write:<番号>` として session-approved に含める。squash merge 成功後に `commands/close-issue.md` を実行し、結果を最終報告に含める（失敗は merge 結果に影響しない）（issue #491）。
+
+根拠: `components/commands/review-merge.md:30-31,60-68`
+
 ## 重要な設計判断
 
 - 手順の正本は task.md Phase 3 のまま保ち、この command には差分だけを置く（二重管理の回避）。判定フォーマットは複製せず、契約テストが複製の不在を検査する。
