@@ -36,7 +36,7 @@ standalone mode の Phase 7-3 では、変更ファイルを個別に `git add` 
 
 根拠: `components/commands/init-docs.md:369-403`, issue #300
 
-Phase 7 の承認は、既存 commit を含む PR 全体の差分とローカル main への取り込みまでを対象とする。GitHub の操作先は `origin` と同じ repository に固定する。Ready PR の作成後は GitHub の必須チェックを確認し、作業ブランチから push した SHA を `--match-head-commit` に指定して merge 対象を固定する。GitHub 上の merge とローカル main の取り込みをそれぞれ検証し、部分完了時は停止箇所を報告する。
+Phase 7 の承認は、PR 全体の差分、公開する既存 commit とその差分、およびローカル main への取り込みまでを対象とする。GitHub の操作先は `origin` と同じ repository に固定する。Ready PR の作成後は GitHub の必須チェックを確認し、作業ブランチから push した SHA を `--match-head-commit` に指定して merge 対象を固定する。GitHub 上の merge とローカル main の取り込みをそれぞれ検証し、部分完了時は停止箇所を報告する。
 
 根拠: `components/commands/init-docs.md:352-367`, `components/commands/init-docs.md:405-437`, issue #475
 
@@ -56,5 +56,13 @@ Phase 7 の承認は、既存 commit を含む PR 全体の差分とローカル
 
 ## 変更履歴（git log より自動生成）
 
+- a3d70dc fix(#475): bind init-docs approval to the full outgoing diff
 - 4194d79 feat(#475): complete standalone init-docs through merge and local sync
 - 6085a27 refactor(#422): separate project and global installation (#423)
+- 4e52078 feat: install agent assets per project (#417)
+- 5815389 refactor(#300): delegate init-docs commit to the shared commit workflow
+- 65a9329 feat(#302): resume task after docs-sync hard stop
+- e6845d7 feat(#273): introduce L0 promotion queue and /concept-maker; make L0 write-once by /init-docs
+- 27f1861 feat(#76): install templates for claude and codex
+- 019a6b6 docs(#140): start init-docs work on branch
+- b6b91f1 feat(#138): update init-docs local tooling guidance
