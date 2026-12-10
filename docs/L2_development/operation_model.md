@@ -54,7 +54,7 @@ issue 番号がある場合は state、exact label、native dependency、managem
 
 ## init-docs flow
 
-`init-docs.md` は repo 再観測、local tooling 観測、repo profile 生成、L0-L3 docs 生成、整合性検証、README scaffold 確認、CLAUDE.md / AGENTS.md 更新を行い、最後にユーザー確認後だけ commit と draft PR 作成へ進む。`docs/L0_concept/`（concept.md, policy.md）は既に存在する場合、再実行時も一切変更しない（存在しない場合のみ新規作成する）。
+`init-docs.md` は repo 再観測、local tooling 観測、repo profile 生成、L0-L3 docs 生成、整合性検証、README scaffold 確認、CLAUDE.md / AGENTS.md 更新を行い、standalone mode ではユーザー確認後に commit・push、Ready PR 作成、GitHub の必須チェック確認、squash merge、ローカル main への取り込みを行う。documentation-only mode は Phase 6 で呼び出し元へ戻る。`docs/L0_concept/`（concept.md, policy.md）は既に存在する場合、再実行時も一切変更しない（存在しない場合のみ新規作成する）。
 
 local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints を確認し、環境依存の注意を `CLAUDE.md` に出力する。`AGENTS.md` は原則として `CLAUDE.md` への symlink として作成する。
 

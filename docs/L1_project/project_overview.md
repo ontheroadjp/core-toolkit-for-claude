@@ -17,7 +17,7 @@
 | docs あり実装 | `components/commands/task.md` | ordinary/delegated 共通の issue-specific 調査、plan、実装、L3、`/docs-sync`・Ready PR | `components/commands/task.md:1-229` |
 | 軽微修正 | `components/commands/patch.md` | docs 変更不要な修正を branch + commit で完了し、必要時 task へエスカレーション | `components/commands/patch.md:1-111` |
 | docs 同期 | `components/commands/docs-sync.md` | `git diff main...HEAD` を事実として docs/README を最小更新・commit し、結果を session temp へ記録 | `components/commands/docs-sync.md:1-173` |
-| docs 初期化 | `components/commands/init-docs.md` | repo 再観測、repo profile 生成、L0-L3 docs 生成（L0 は存在しない場合のみ）、整合性検証、ユーザー確認後の draft PR | `components/commands/init-docs.md:1-423` |
+| docs 初期化 | `components/commands/init-docs.md` | repo 再観測、repo profile 生成、L0-L3 docs 生成（L0 は存在しない場合のみ）、整合性検証、ユーザー確認後の Ready PR 作成・squash merge・ローカル main 取り込み | `components/commands/init-docs.md:1-436` |
 | L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示的承認を経て `docs/L0_concept/` へ追記する唯一の経路。branch + commit → ユーザーが ff-merge | `components/commands/concept-maker.md:1-92` |
 | batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した2〜3 issueを入力順に完全直列で実装する delegated task workers と per-issue の plan 承認を管理し、親として `task.md` Phase 3 のサブエージェントレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-177` |
 | ハザード候補起票 | `components/commands/analyze-hazard-scan.md` | auto-approve と access のログを分析し、source 固有の診断とハザードチェックリストにより、既知ハザードなしの候補のみユーザー一括承認後に `hazard-candidate` issue を起票するスタンドアロン入口。hook自体は変更しない | `components/commands/analyze-hazard-scan.md:1-171` |

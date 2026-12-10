@@ -56,13 +56,5 @@ Phase 7 の承認はローカル main への取り込みまでを対象とする
 
 ## 変更履歴（git log より自動生成）
 
-- 5815389 refactor(#300): delegate init-docs commit to the shared commit workflow
-- 65a9329 feat(#302): resume task after docs-sync hard stop
-- e6845d7 feat(#273): introduce L0 promotion queue and /concept-maker; make L0 write-once by /init-docs
-- 27f1861 feat(#76): install templates for claude and codex
-- 2137bed Merge origin/main into docs/init-docs-branch-before-editing
-- 019a6b6 docs(#140): start init-docs work on branch
-- b6b91f1 feat(#138): update init-docs local tooling guidance
-- ad364de docs(init-docs): add Phase 7 commit & PR creation workflow
-- 3b990cf fix(#50): remove primary_docs from Phase 2 schema example to prevent premature writing
-- 5497931 fix(#50): set primary_docs after Phase 3 generation, not as planned paths in Phase 2
+- 4194d79 feat(#475): complete standalone init-docs through merge and local sync
+- 6085a27 refactor(#422): separate project and global installation (#423)
