@@ -69,7 +69,7 @@ Step 7 の結果報告（PR URL）でこのコマンドの責務は完結する�
 
 ## GitHub・push の確認結果
 
-`/task` から呼ばれた場合は承認済みの remote、送信先 ref、GitHub repository、PR base・head を明示して publish する。対象を確認できない場合や範囲に変更がある場合は、書き込み前に呼び出し元へ戻す。
+`/task` から呼ばれた場合は承認済みの GitHub・push 確認結果全体と照合して、remote、送信先 ref、GitHub repository、PR base・head を明示する。対象を確認できない場合や範囲に変更がある場合は、書き込み前に呼び出し元へ戻す。
 
 根拠: `components/commands/git-pr.md:14-18`, `components/commands/git-pr.md:47-61`
 

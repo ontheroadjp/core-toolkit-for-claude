@@ -117,7 +117,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 - 変更対象（最小単位）
 - 想定される影響とリスク
 - 検証方法（成功条件）
-- GitHub・push の確認結果: `/work` G-2 の `git_delivery_context` を引き継ぎ、予定する issue・PR 操作と push の対象を補ってこのプランに含める。対象変更時の再確認・再承認は同節に従う。
+- GitHub・push の確認結果: `/work` G-2 の `git_delivery_context` を引き継ぎ、予定する issue・label・PR 操作と push の対象を補ってこのプランに含める。対象変更時の再確認・再承認と、公開物への転記禁止は同節に従う。
 - ロールバック方針
 - docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）: Phase 2 の `/docs-sync` が HARD STOP と判定した場合、`/init-docs` documentation-only mode が自動実行され、広範囲の docs 更新が発生し得る。このプランの承認はこの復旧工程を承認済みの範囲に含み、発動しても Step 3.0 の逸脱（再承認要）には当たらない。`/init-docs` が部分完了または失敗した場合は従来どおり停止して報告する
 - 利用ツール:
@@ -139,7 +139,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 ユーザーから OK が出た場合、`tool:gh_issue_write:<N>` に使う N（対象 issue 番号）を session-approved 書き込み前に確定させる必要があるため（issue #297: 番号スコープ化に伴い、書き込みより後に番号が判明する順序は成立しない）、以下の順序で進める:
     - **issue が未作成の場合**（Step 0 で issue 番号がなかった場合）:
         - `commands/new-issue.md` を Read し、**Step 4〜Step 5 のみ**実行して issue を作成する
-            - 承認済みの GitHub repository を委譲先に渡す。`gh label list/create` と `gh issue create` はすべて `--repo <承認済み repository>` を明示する。既存ラベルの選定は通常どおり行い、新規ラベル作成がプランの承認範囲になければラベルなしで issue を作成する
+            - 承認済みの GitHub repository と新規ラベル作成の承認範囲を委譲先に渡す。issue の本文を作る際は `/work` G-2 の「GitHub・push の確認結果」とその根拠を除く
             - Step 1〜3（アイデア捕捉・明確化・スコープ判定）はスキップする（確定済みプランの内容で代替）
             - Step 4 のドラフトは作業プランの内容（完了条件・背景・変更対象・検証方法）を `${TEMPLATES_DIR}/issue.md` の各セクションに英語で埋めて作成する
             - Step 6（引き継ぎ案内）はスキップする
@@ -158,7 +158,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
         - Step 3.2 で作成・更新する L3 per-file doc の絶対パス（例: `file:/abs/path/to/docs/L3_implementation/commands/task.md`）
         - ログ追記先の絶対パス 2 つ（`file:<repo root>/docs/L2_development/log_ai_mistakes.md`、`file:<repo root>/docs/L2_development/log_workflow_stops.md`）
     - 注: `session-approved` はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする。スコープ変更が必要な場合はこの Step に戻り、ユーザーの許可を得てから再書き込みすること。
-    - **issue が元から作成済みだった場合のみ**: 調査結果・作業プラン（ユーザー決定事項を含む）を対象 issue にコメントする（`gh issue comment <N> --repo <承認済み repository>`）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
+    - **issue が元から作成済みだった場合のみ**: `/work` G-2 の「GitHub・push の確認結果」とその根拠を除いた調査結果・作業プランを対象 issue にコメントする（`gh issue comment <N> --repo <承認済み repository>`）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
     - 通常モードでは approved plan の作業ブランチを作成または切り替える。delegated worker mode でも、plan 承認後に payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成する（別 worktree は作らない）
     - 作業ブランチ切替後、Claude Code だけが Git の返した branch name を使い、`/rename <作業ブランチ名>` と同じ結果になるよう更新する。Codex CLI はスキップし、失敗しても実装を止めない:
       ```bash
@@ -235,7 +235,7 @@ mkdir -p "<上記で得た絶対パス>"
 PR 本文・タイトルの準備後、追加変更の有無などをユーザーに確認せず、`/docs-sync` を自動実行する。完了後はユーザー確認なしで即座に `/git-pr` を自動実行する。
 
 `/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP の復旧は `/docs-sync` が所有する。
-承認の範囲内なら、`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。承認済みの GitHub repository・remote・作業ブランチ・PR base を渡す。
+承認の範囲内なら、`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。PR の head repository を含め、承認済みの「GitHub・push の確認結果」全体を非公開の引き継ぎとして渡す。
 Phase 3 へ進む。
 
 delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups（Phase 2 で `task-phase2: auto stash` を作成した場合は stash 名と復元方法 `git stash pop` も含む）を implementation handoff として `/task-manager` へ返し、merge せず待機する。

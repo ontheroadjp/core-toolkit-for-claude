@@ -140,6 +140,8 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル（既存採用 or 新規提案）をまとめて一度に提示し、単一承認で「ドラフト内容」「ラベル（採用/新規作成）」「`gh issue create` の実行」を一括認可する（issue #301）。standalone 起動時は承認後に session-approved へ `tool:gh_issue_write`（新規ラベルが必要な場合は `tool:gh_label_write` も）を書き込み、以降のハーネス許可プロンプトを不要にする。`components/commands/task.md` が Step 4〜5 のみを呼び出す issue 自動生成経路では、task.md 自身のプラン承認・session-approved 書き込みと二重にならないよう、この単一承認・session-approved 書き込みをスキップする。
 
+委譲時の issue・label 操作は承認済みの repository に限定する。新規ラベルはプランで承認された場合に作成する。
+
 根拠: `components/commands/new-issue.md:1-172`, issue #301
 
 ### `/coding-*` (`components/commands/coding-*.md`)

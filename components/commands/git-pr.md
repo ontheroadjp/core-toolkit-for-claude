@@ -12,7 +12,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 - main ブランチ以外にいること
 - `git log main..HEAD --oneline` の出力が 1 件以上あること（push するコミットが存在すること）
-- `/task` から呼ばれた場合は、渡された承認済み操作先と push の範囲について `commands/work.md` G-2 の実行直前確認に従う。未確認または範囲変更なら書き込み前に呼び出し元へ返し、対象 issue のプラン承認を待つ。
+- `/task` から呼ばれた場合は、渡された承認済みの「GitHub・push の確認結果」全体と該当操作を照合し、`commands/work.md` G-2 の実行直前確認に従う。未確認または範囲変更なら書き込み前に呼び出し元へ返し、対象 issue のプラン承認を待つ。
 
 ## ワークフロー
 
@@ -55,7 +55,7 @@ git push -u origin HEAD
 ### Step 6: PR 作成
 
 - PR タイトル・本文は英語で記述する
-- `/task` から呼ばれた場合は、承認済みの repository・base・head をそれぞれ `--repo`・`--base`・`--head` に明示する。
+- `/task` から呼ばれた場合は、承認済みの repository・base・head をそれぞれ `--repo`・`--base`・`--head` に明示する。head が fork にある場合は承認済みの所有者を含む `owner:branch` を指定する。
 - `gh pr create` で PR を ready for review として作成する:
 
 ```bash
