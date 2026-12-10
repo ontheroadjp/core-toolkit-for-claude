@@ -18,6 +18,7 @@
     "analyze:access": "python3 scripts/analyze_access.py --all",
     "analyze:auto-approve": "python3 scripts/analyze_auto_approve.py --all",
     "analyze:token-usage": "python3 scripts/analyze_token_usage.py --all",
+    "aggregate:native-weekly": "python3 scripts/aggregate_native_logs.py",
     "analyze:work-runs": "python3 scripts/analyze_work_runs.py logs/work-runs",
     "lint:shellcheck": "shellcheck -x $(find . -not -path \"./node_modules/*\" -not -path \"./site/node_modules/*\" -not -path \"./.git/*\" -iname \"*.sh\")",
     "test:approval-hooks": "bash tests/hooks/test-approval-hooks.sh",
