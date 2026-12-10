@@ -29,13 +29,13 @@ static Markdown contract testであり、real workersやGitHub PRを起動しな
 
 ## 変更履歴（git log より自動生成）
 
-- f9a5d08 fix(#441): remove pre-PR implementation approval
+- 94935f2 feat(#484): remove the work-run observability feature
+- 71616ca test(#457): strengthen task-manager stash report asserts (#458)
+- 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
+- e13d654 docs: task-manager の取り込み失敗と fast-forward 失敗の停止契約の関係を明文化 (#453) (#454)
+- 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
+- 179997d feat(#449): add standalone /review-merge command and skill (#450)
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
+- d221652 fix(#441): remove pre-PR implementation approval (#442)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 2d48015 refactor(#414): replace the task-manager approved-head chain with fully-serial, worktree-free implementation (#415)
-- 118ab35 feat(#412): chain delegated task-manager workers on the predecessor approved PR head (#413)
-- ff0872c feat(#408): carry resolved command and helper paths in worker payload (#409)
-- 3a2f223 feat(#406): forbid batching approval gates across task-manager issues (#407)
-- 29b88f2 feat(#404): reuse SHA-bound full-suite validation (#405)
-- 72a11b5 feat(#400): unify work entry point (#402)
-- b3d7d3b feat(#398): stream task-manager issue pipelines (#399)
-

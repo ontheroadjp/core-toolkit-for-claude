@@ -28,6 +28,13 @@ helper が manifest を解決できない場合、workspace status は未フィ�
 
 ## 変更履歴（git log より自動生成）
 
-- 4e3b2af fix(#443): remove additional-changes prompt before docs-sync in /task
-- f9a5d08 fix(#441): remove pre-PR implementation approval
-- 6085a27 refactor(#422): separate project and global installation (#423)
+- 94935f2 feat(#484): remove the work-run observability feature
+- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
+- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
+- 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
+- 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
+- 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
+- 179997d feat(#449): add standalone /review-merge command and skill (#450)
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
