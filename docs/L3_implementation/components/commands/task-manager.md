@@ -76,7 +76,7 @@
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - d221652 fix(#441): remove pre-PR implementation approval (#442)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-
+- 4e52078 feat: install agent assets per project (#417)
 
 ## Work-run observability
 

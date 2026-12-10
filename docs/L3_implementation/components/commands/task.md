@@ -79,7 +79,6 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
 - d221652 fix(#441): remove pre-PR implementation approval (#442)
 
-
 ## Work-run observability
 
 共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照し再記述しない。`/task` は plan/Ready PR の issue-specific state（および Phase 3 の `delivery_result`） と approval wait だけを emit する。ordinary modeは親session context、delegated modeはworker attach済みcontext（helper パスは payload の `Work-run events helper`）を使う。
