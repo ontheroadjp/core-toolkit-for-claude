@@ -47,4 +47,11 @@ ok200=$(printf 'x%.0s' {1..200})
 run "/work/$ok200" >/dev/null
 check 'repo kept for 200 chars' "$(jq -e '.repo|length==200' "$TMP_DIR/out" >/dev/null && echo ok)"
 
+run "/work/unknown" >/dev/null
+check 'repo omitted for unknown dir' "$(jq -e 'has("repo")|not' "$TMP_DIR/out" >/dev/null && echo ok)"
+
+rc=$(run "/work/   ")
+check 'exit 0 with whitespace-only dir' "$([ "$rc" = 0 ] && echo ok)"
+check 'repo omitted for whitespace-only dir' "$(jq -e 'has("repo")|not' "$TMP_DIR/out" >/dev/null && echo ok)"
+
 [ "$failures" -eq 0 ]

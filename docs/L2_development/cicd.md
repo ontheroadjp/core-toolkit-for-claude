@@ -6,15 +6,15 @@
 
 - `.github/workflows/deploy.yml`（`Deploy VitePress site to GitHub Pages`）: `main` への push と手動実行 (`workflow_dispatch`) で起動し、VitePress site を GitHub Pages へ deploy する。
 - `.github/workflows/shellcheck.yml`（`ShellCheck`）: `main` への push と `pull_request` で起動し、`node_modules`・`.git` を除く全 `*.sh` に `shellcheck -x` を実行する。
-- `.github/workflows/test.yml`（`Approval Hooks Test`）: `main` への push と `pull_request` で起動し、`tests/hooks/test-approval-hooks.sh`（PreToolUse hook の安全性を検証する最重要テスト）を実行する。`timeout-minutes: 10`（ローカル実測で約4分）。
+- `.github/workflows/test.yml`（`Approval Hooks Test`）: `main` への push と `pull_request` で起動し、`tests/hooks/test-approval-hooks.sh`（PreToolUse hook の安全性を検証する最重要テスト）を実行し、続けて `tests/hooks/test-notify-slack.sh`（notify-slack hook の `repo` 送信契約）を実行する。`timeout-minutes: 10`（ローカル実測で約4分）。
 
-根拠: `.github/workflows/deploy.yml:1-7`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/test.yml:1-18`
+根拠: `.github/workflows/deploy.yml:1-7`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/test.yml:1-22`
 
 ## 権限と同時実行制御
 
 `deploy.yml` は GitHub Pages へ公開するため `contents: read`、`pages: write`、`id-token: write` を要求する。concurrency group は `pages` で、進行中の deploy を中断しない設定である。`shellcheck.yml`・`test.yml` は追加の権限宣言を持たない（デフォルトの `contents: read` のみ）。
 
-根拠: `.github/workflows/deploy.yml:8-15`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/test.yml:1-18`
+根拠: `.github/workflows/deploy.yml:8-15`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/test.yml:1-22`
 
 ## build job
 
@@ -38,9 +38,9 @@
 
 ## approval-hooks job
 
-`approval-hooks` job（`test.yml`）は `ubuntu-latest` で `timeout-minutes: 10` の制限付きで実行される。手順は checkout の後 `bash tests/hooks/test-approval-hooks.sh` を実行するのみである。このテストは `components/hooks/auto-approve-readonly.sh`・`components/hooks/guard-destructive-cmd.sh`・`components/hooks/cleanup-session.sh` の安全性契約を検証する（詳細: `docs/L2_development/test.md`）。ローカル実測では約4分で完了する。
+`approval-hooks` job（`test.yml`）は `ubuntu-latest` で `timeout-minutes: 10` の制限付きで実行される。手順は checkout の後 `bash tests/hooks/test-approval-hooks.sh` を実行し、続けて `bash tests/hooks/test-notify-slack.sh` を実行する。前者のテストは `components/hooks/auto-approve-readonly.sh`・`components/hooks/guard-destructive-cmd.sh`・`components/hooks/cleanup-session.sh` の安全性契約を検証する（詳細: `docs/L2_development/test.md`）。ローカル実測では前者が約4分で完了する。
 
-根拠: `.github/workflows/test.yml:8-18`, `tests/hooks/test-approval-hooks.sh:1-1163`
+根拠: `.github/workflows/test.yml:8-22`, `tests/hooks/test-approval-hooks.sh:1-1163`
 
 ## ローカルでの同等確認
 
@@ -56,6 +56,7 @@ cd site && npm run docs:build
 ```bash
 find . -not -path "./node_modules/*" -not -path "./site/node_modules/*" -not -path "./.git/*" -iname "*.sh" -print0 | xargs -0 shellcheck -x
 bash tests/hooks/test-approval-hooks.sh
+bash tests/hooks/test-notify-slack.sh
 ```
 
 根拠: `.github/workflows/deploy.yml:31-37`, `site/package.json:4-8`, `.github/workflows/shellcheck.yml:15-18`, `.github/workflows/test.yml:15-18`
@@ -64,4 +65,4 @@ bash tests/hooks/test-approval-hooks.sh
 
 `tests/hooks/test-approval-hooks.sh` は CI（`approval-hooks` job）で実行されるが、`tests/commands/test-mtg.sh`・`tests/install/test-install.sh`・`tests/scripts/`（pytest）は依然として CI に登録されておらずローカル検証のみである。ローカル test 手順は `docs/L2_development/test.md` に分離する。
 
-根拠: `tests/` 実体一覧、`.github/workflows/test.yml:1-18`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/deploy.yml:1-53`
+根拠: `tests/` 実体一覧、`.github/workflows/test.yml:1-22`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/deploy.yml:1-53`
