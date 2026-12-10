@@ -106,6 +106,12 @@ issue draft の `${TEMPLATES_DIR}/issue.md` は実行 agent に応じ、Claude C
 
 根拠: `components/commands/patch.md:9-11`, `components/commands/patch.md:84-108`
 
+## GitHub・push の確認結果
+
+通常の patch のプランにはリモート書き込み予定なしと記載する。task への移行時に issue を起票する場合は、ドラフトと作成先 repository を一緒に承認してもらう。
+
+根拠: `components/commands/patch.md:36`, `components/commands/patch.md:120-124`
+
 ## 統合ポイント
 
 - 呼び出し元: `components/commands/work.md`（ルーティング判定後）
@@ -122,16 +128,16 @@ issue draft の `${TEMPLATES_DIR}/issue.md` は実行 agent に応じ、Claude C
 
 ## 変更履歴（git log より自動生成）
 
-- 3aff0cc feat(#410): consolidate the shared work-run event contract into work.md
+- 9f38b0d feat(#477): approve GitHub and push scope with work plans
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 4e52078 feat: install agent assets per project (#417)
+- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
 - 9fc5b9a feat(#401): add structured work run observability (#403)
 - 0bc7683 #344 Add a thread-renaming helper (#346)
 - f32ec17 #336 Rename thread on work branch switch (#337)
-- e7d5698 fix(#316): resolve session paths via components/hooks/lib/session-paths.sh to survive worktree-isolated harness guard
+- e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard
 - 1146f95 feat(#286): add generic React and Next.js guidelines
-- d4bd418 feat(#267): add /coding-sh command and enforce shellcheck across all shell scripts
-- db6d6c3 fix(#210): resolve session id from env instead of a shared pointer file
-- 27f1861 feat(#76): install templates for claude and codex
-- 17c844b feat(#163): introduce L3 per-file docs and enforce reading them in task/patch flows
 
 ## Work-run observability
 

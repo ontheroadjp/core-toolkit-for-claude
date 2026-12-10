@@ -82,7 +82,7 @@ Step 1 で得た情報をもとに、以下のうち未確定の項目を 1 件�
 
 各 issue に付与するラベルを、ドラフトを提示する前に決定する:
 
-1. `gh label list` で既存ラベルを取得する
+1. `gh label list` で既存ラベルを取得する。`/task` からの委譲時は `--repo <承認済み repository>` を明示する
 2. issue の内容（タイトル・Overview・Scope）に基づいて最も適切なラベルを選定する
 
 **適切なラベルが存在しない場合:** 推奨する新規ラベルを以下の形式で用意する（この時点ではまだ `gh label create` を実行しない）:
@@ -92,7 +92,7 @@ Step 1 で得た情報をもとに、以下のうち未確定の項目を 1 件�
 
 #### 提示・単一承認
 
-**`/task` から Step 4〜Step 5 のみを実行する場合（issue 番号未確定時の自動生成経路）は、この「提示・単一承認」を丸ごとスキップし、直接 Step 5 へ進む。** `commands/task.md` 側で作業プラン承認（Phase 1 Step 2）が既に完了しており、`task.md` 自身が `tool:gh_issue_write:<N>` を含む session-approved を書き込むため、ここで新たに承認や session-approved 書き込みを行うと二重承認・二重書き込み（hook のブロック対象）になる。新規ラベルが必要な場合も、この経路では task.md 側のプラン承認を根拠に追加確認なしで作成する（`gh label create` 自体は task.md の session-approved に `tool:gh_label_write` が含まれない限り通常の確認プロンプトに従う）。
+**`/task` から Step 4〜Step 5 のみを実行する場合（issue 番号未確定時の自動生成経路）は、この「提示・単一承認」を丸ごとスキップし、直接 Step 5 へ進む。** `commands/task.md` 側のプラン承認と session-approved の管理を再利用する。受け取った repository の scope を `/work` G-2 に従って書き込み直前に確認する。新規ラベルはプランで承認済みの場合に限り `gh label create --repo <承認済み repository>` で作成する。適切な既存ラベルがなく新規作成が承認されていない場合は、ラベルを付けずに issue を作成する。
 
 standalone 起動（`/new-issue` を直接呼んだ場合）はここで以下を**まとめて一度に**提示する:
 
@@ -126,6 +126,8 @@ gh label create --name "<name>" --description "<description>" --color "<color>"
 ### Step 5: issue 作成
 
 各 issue を作成する。ラベルが決定している場合は `--label` を付与する:
+
+`/task` からの委譲時は下記の `gh issue create` に `--repo <承認済み repository>` を必ず付ける。変更・未確認事項があれば、書き込み前に呼び出し元へ返す。
 
 ```bash
 # ラベルあり

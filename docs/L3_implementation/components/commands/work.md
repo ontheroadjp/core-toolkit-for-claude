@@ -33,6 +33,12 @@
 - 単一 issue の `/task` は Ready PR 作成後に親が `task.md` Phase 3（新規サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）を行い、複数 issue は `/task-manager` が同 Phase 3 を親として入力順に行う。`/work` は plan approval wait の relay のみを仲介する（Ready PR の承認ゲートはない）。
 - single agenda routing、parent-child selection、worktree prefix classification は既存の安全境界を維持する。
 
+## GitHub・push の確認結果
+
+G-2 で GitHub の操作先と予定ブランチ、全 push URL と設定元、送信され得るタグやサブモジュールを読み取りで調べる。委譲先は `git_delivery_context` を作業プランに含め、対象が承認範囲から外れた場合は書き込み前に差分を再承認する。観測結果とその根拠は非公開の承認・引き継ぎに限る。
+
+根拠: `components/commands/work.md:118-136`
+
 ## 統合ポイント
 
 - 単一 implementation: `components/commands/task.md`
@@ -49,16 +55,16 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 3aff0cc feat(#410): consolidate the shared work-run event contract into work.md
+- 9f38b0d feat(#477): approve GitHub and push scope with work plans
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 4e52078 feat: install agent assets per project (#417)
+- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
 - 9fc5b9a feat(#401): add structured work run observability (#403)
 - 72a11b5 feat(#400): unify work entry point (#402)
 - bf1692f feat(#363): add narrowed-read verification principle and track offset/limit usage (#364)
 - cf6fcba #360 Align /work heading wording and (A)/(B) investigation references (#361)
-- e501904 #358 Prohibit web write/download during /work investigation phase (#359)
-- 4ddff6e #356 Prohibit edits during /work investigation phase (#357)
-- f484a2d Route parent issues to their next ready child (#351)
-- 446c4d3 #343 Replace report review with human-led mtg agendas (#345)
-- ea565ac #326 Automate worktree symlink status filtering (#327)
 
 ## Work-run observability
 

@@ -22,6 +22,8 @@
 
 preflight 通過後だけ main/worktree branch と dirty workspace を扱い、profile、README、primary investigation doc から project-wide context を一度だけ取得する。単一 work は ordinary `/task` または `/patch`、2〜3 issue は complete context と workspace/stash ownership を internal `/task-manager` へ渡す。委譲後の owned worktree cleanup と、自ら作成した stash の復元は `/work` が行う。multi-issue `/patch`、queue、自動 issue 選定は扱わない。
 
+G-2 は GitHub の操作先、全 push URL と設定元、タグ・サブモジュールの送信範囲を観測し、`git_delivery_context` を委譲する。作業プランと一緒に承認し、リモート書き込み前の再確認で範囲に変更があれば該当操作の前に再承認する。
+
 根拠: `components/commands/work.md:1-153`, issue #400
 
 ### `/work-multi` (`components/commands/work-multi.md`)
@@ -37,6 +39,8 @@ preflight 通過後だけ main/worktree branch と dirty workspace を扱い、p
 親の `work_run_id` をworkerへ伝播し、worker registration、issue state、approval wait、approved headを既存lifecycle ownerからbest-effort記録する。telemetry用の別state machineは持たない。
 
 issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS = 1`）。各 `#k` の起動前に共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し、その SHA を `Base SHA` として、解決済みの command root・work-run helper パスとともに payload で渡し、delegated `components/commands/task.md` を完全に実行させる。per-issue worktree は作らず、worker は plan 承認後に共有 working tree 上で作業ブランチ `feat/<issue-number>-<slug>` を作る（別 worktree なし、branch の付け替えなし）。investigation・planning・実装がすべて直列で、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。plan approval は issue 単独で relay し（Ready PR の人間承認ゲートはなく、サブエージェントレビューが代替）、複数 issue の gate を1プロンプトに束ねず、まとめ承認も求めない。cross-issue の待ちは「`#(k+1)` 起動 = `#k` の merge 完了」の1つだけ。全 worker が返す SHA-bound full-suite evidence（結合状態を issue につき1回検証、base は latest `origin/main`）は補完・推測をせず保持し、head/base の SHA が完全一致する場合にだけ merge 前検証に再利用する。Ready PR handoff 後は親として `task.md` Phase 3（新規サブエージェントレビュー最大3回 → 同 worker の resume で同 PR へ push 修正 → `--match-head-commit` squash merge → ローカル main 取り込み）を実行し、completion/failure/head/PR/worktree state を `/work` へ返す。直列化による短縮は目的でなく、batch のコストは逐次 `/work` 以下に保つ（3 issue の wall time は概ね 3×）。#412 の approved-head chain は実測の squash divergence conflict を受けて issue #414 で撤回した。final batch docs PR、Draft-only pipeline、persistent batch state は持たない。
+
+GitHub・push の承認範囲が変わった場合も、対象 issue 単独の承認ゲートで差分を提示する。
 
 根拠: `components/commands/task-manager.md:1-177`, issue #400, issue #406, issue #408, issue #414
 
@@ -70,11 +74,15 @@ ordinary single issue と delegated worker が共有する docs-aware issue-spec
 
 ordinary modeはユーザーgateを直接扱い、Ready PR作成後にトップレベル agent が Phase 3（毎回新規のレビュー用サブエージェント、最大3回、観点にセキュリティ/個人情報・秘密情報の検出を含み検出は常に blocking、判定 `approve | changes_requested` と6観点の `criteria` 必須（欠落は形式不正）、無効判定の再試行は連続2回まで、修正は同じ PR への push のみ、approve でも CI check が存在する場合は全 check success が必須（failure・pending は merge せず、pending 待機は上限つき。check 0件でもワークフローがあれば再確認し、ローカルテストは CI 不在時のみ代替）、merge 前に head がずれたら停止、通れば `gh pr merge --squash --match-head-commit` とローカル main の `pull --ff-only`（stash は作らず作業ツリー状態は `/work` ゲートが所有。取り込み失敗は想定外で、停止せず「merge 済み・ローカル main 未同期」と実行コマンドを報告）、3回不通過なら merge せず理由報告）を実行して終了する。delegated modeはplanとReady PR handoff（Phase 2 で `task-phase2: auto stash` を作成した場合はその stash 名と復元方法を含む）を `/task-manager`へ返し、レビュー・merge・parent workspace cleanup、stash restorationを行わない（これらは親の `/task-manager` が行う）。両 mode とも plan 承認後に worker が作業ブランチを作る（delegated mode は payload の `Base SHA` = 共有 working tree の現在 HEAD = latest `origin/main` を根にする。別 worktree は作らない）。全 delegated worker は final Ready PR head 確定後に exact approved full suite を issue につき1回実行し、成功時に SHA-bound evidence（base は latest `origin/main`）を返す。Step 2 のプランには毎回「docs-sync HARD STOP 時の復旧」の注記（`/init-docs` documentation-only mode による広範囲 docs 更新が発生し得ること、プラン承認で承認済み範囲に含まれ Step 3.0 の逸脱に当たらないこと）を含める（issue #467）。issue creation、session-approved、L3 snapshot、Conventional Commit、PR title/bodyの既存contractは両modeで共有する。
 
+通常・委譲モードとも GitHub・push の確認結果を承認済みプランに含め、リモート書き込みを担う呼び出し先・親へ引き継ぐ。
+
 根拠: `components/commands/task.md:1-248`, issue #400, issue #414
 
 ### `/patch` (`components/commands/patch.md`)
 
 `/work` から呼ばれる docs 変更不要の軽微修正 flow。Step 1 では変更対象ファイルが確定した後に対応する L3 per-file doc（`docs/L3_implementation/<source-path>.md`）が存在する場合は Read する（L3 per-file doc は作成しない — docs 変更が必要になった場合は task フローへエスカレーションする）。プラン確認後に `patch/<slug>` branch で変更・commit し、ブランチ切替直後に Claude Code でのみ Git が返すブランチ名を `.claude/scripts/rename-thread.sh` に渡して会話スレッドを更新する。Codex CLI はこの操作をスキップし、更新失敗は実装を中断させない。ユーザーへ fast-forward merge 手順を報告する。前提が崩れた場合は issue draft を作り task flow へ移行する。
+
+プランにリモート書き込み予定なしと記載する。task への移行で issue を起票する場合はドラフトと GitHub の作成先を一緒に承認してもらう。
 
 根拠: `components/commands/patch.md:1-90`, `components/commands/patch.md:15-26`
 
@@ -132,6 +140,8 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル（既存採用 or 新規提案）をまとめて一度に提示し、単一承認で「ドラフト内容」「ラベル（採用/新規作成）」「`gh issue create` の実行」を一括認可する（issue #301）。standalone 起動時は承認後に session-approved へ `tool:gh_issue_write`（新規ラベルが必要な場合は `tool:gh_label_write` も）を書き込み、以降のハーネス許可プロンプトを不要にする。`components/commands/task.md` が Step 4〜5 のみを呼び出す issue 自動生成経路では、task.md 自身のプラン承認・session-approved 書き込みと二重にならないよう、この単一承認・session-approved 書き込みをスキップする。
 
+委譲時の issue・label 操作は承認済みの repository に限定する。新規ラベルはプランで承認された場合に作成する。
+
 根拠: `components/commands/new-issue.md:1-172`, issue #301
 
 ### `/coding-*` (`components/commands/coding-*.md`)
@@ -149,6 +159,8 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 ### `/git-pr` (`components/commands/git-pr.md`)
 
 `git push` と `gh pr create` を担うスラッシュコマンド。`/task` Phase 2 から `/docs-sync` 完了後に自動呼び出しされる。SESSION_TMP_DIR（`/tmp/claude-code-kit/<session-id>/`）の `pr-title.txt`（タイトル）・`pr-body.md`（本文）・`pr-docs-sync-result.md`（docs sync 結果）を参照し、存在しない場合は git diff / テンプレートから生成する。PR は ready for review として直接作成し、Step 7 の URL 報告でフローは完結する（作成後の自動 review・merge は行わない）。
+
+`/task` が呼び出した場合は、プランで承認された push 先・ref と GitHub repository・PR base/head を指定する。
 
 根拠: `components/commands/git-pr.md:1-66`
 

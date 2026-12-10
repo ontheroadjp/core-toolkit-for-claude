@@ -43,6 +43,12 @@
 - parent workspace と stash は session owner `/work` に残し、orchestrator は cleanup candidate の報告だけを行う。
 - レビューと merge は親エージェントだけが行う（worker はサブエージェントを起動できない前提）。手順の正本は `task.md` Phase 3 で、task-manager は複製しない。
 
+## GitHub・push の確認結果
+
+承認対象の GitHub・push 範囲を含むプランを issue ごとに提示する。worker または親の書き込み範囲に変更がある場合も、同じ issue の承認ゲートを使う。
+
+根拠: `components/commands/task-manager.md:115-123`
+
 ## 統合ポイント
 
 - caller/session owner: `components/commands/work.md`
@@ -61,13 +67,16 @@
 
 ## 変更履歴（git log より自動生成）
 
-- f8b73b9 feat(#463): add plan-deviation safeguards to task workflow
+- 9f38b0d feat(#477): approve GitHub and push scope with work plans
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
 - e13d654 docs: task-manager の取り込み失敗と fast-forward 失敗の停止契約の関係を明文化 (#453) (#454)
 - 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - d221652 fix(#441): remove pre-PR implementation approval (#442)
 - 6085a27 refactor(#422): separate project and global installation (#423)
+- 4e52078 feat: install agent assets per project (#417)
 
 ## Work-run observability
 

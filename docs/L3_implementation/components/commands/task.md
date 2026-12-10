@@ -39,6 +39,12 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - delegated worker は `#(k-1)` が squash 済みの latest `origin/main` から分岐して実装する（#412 の approved-head chain を撤回、issue #414）。base が本物の latest `origin/main` なので、full-suite を issue につき1回だけ結合状態に対して回せば足り、親エージェントは厳密な head/base SHA 一致でのみ evidence を merge 前検証に再利用する。
 - full-suite evidence は final Ready PR head の確定後にだけ生成し、pre-commit validation や後から docs commit が加わる途中 head を再利用可能として扱わない。
 
+## GitHub・push の確認結果
+
+通常・委譲モードのプランに、`/work` の観測結果と issue ごとの GitHub・push の予定操作を含める。書き込み担当が直前に再確認し、承認済みの操作先を issue 起票の委譲先・`/git-pr`・Phase 3 に引き継ぐ。再レビュー時の push にも初回と同じ承認範囲を適用する。
+
+根拠: `components/commands/task.md:73`, `components/commands/task.md:120`, `components/commands/task.md:141-146`, `components/commands/task.md:237-238`, `components/commands/task.md:258-265`, `components/commands/task.md:313-316`
+
 ## 統合ポイント
 
 - caller: `components/commands/work.md`、`components/commands/task-manager.md`
@@ -62,7 +68,9 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## 変更履歴（git log より自動生成）
 
-- e5d3bee feat(#467): disclose docs-sync HARD STOP recovery in /task plan
+- 9f38b0d feat(#477): approve GitHub and push scope with work plans
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
 - 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
@@ -70,7 +78,6 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
 - d221652 fix(#441): remove pre-PR implementation approval (#442)
-- 6085a27 refactor(#422): separate project and global installation (#423)
 
 ## Work-run observability
 
