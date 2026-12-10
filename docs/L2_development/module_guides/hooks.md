@@ -37,7 +37,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 
 ## Slack 通知の設定
 
-同じマシンで notify-server を起動し、サーバーセットアップで用意した共有トークンを `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` に置く。各プロジェクトのフックはこのファイルを直接読む。既定の送信先は `http://127.0.0.1:8787/notify`。サーバーの公開ポートを変えた場合は、CLI を起動する環境でも `NOTIFY_PORT` に同じポートを設定する。
+同じマシンで notify-server を起動し、サーバーセットアップで用意した共有トークンを `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` に置く。各プロジェクトのフックはこのファイルを直接読む。既定の送信先は `http://127.0.0.1:8787/notify`。送信 JSON には対象リポジトリとして `cwd` のディレクトリ名を `repo` で含める（空・`unknown`・200文字超の場合は省略）。サーバーの公開ポートを変えた場合は、CLI を起動する環境でも `NOTIFY_PORT` に同じポートを設定する。
 
 既存のフック登録とシンボリックリンクは引き続き使用できる。Slack Webhook URL は notify-server 側で設定する。旧フック用の `CLAUDE_CODE_KIT_WAIT_NOTIFY_SLACK_WEBHOOK_URL` は削除できる。
 

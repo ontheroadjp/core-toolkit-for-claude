@@ -37,6 +37,12 @@ message=$(printf '%s' "$payload" | jq -r '.message // ""')
 project=$(printf '%s' "$cwd" | awk -F/ '{ for (i=NF; i>0; i--) if ($i != "") { print $i; exit } }')
 [ -z "$project" ] && project="unknown"
 
+# repo is optional; omit it when unusable so the server does not reject the request (400).
+repo=$project
+if [[ "$repo" == "unknown" || -z "${repo//[[:space:]]/}" || ${#repo} -gt 200 ]]; then
+  repo=
+fi
+
 branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null || printf '%s' "unknown")
 session_short=$(printf '%s' "$session" | cut -c1-8)
 
@@ -58,7 +64,8 @@ esac
 text=$(printf '%s\n%s\n%s @ %s (session %s)' \
   "$title" "$body" "$project" "$branch" "$session_short")
 
-json=$(jq -nc --arg service "$service" --arg text "$text" '{service: $service, text: $text}')
+json=$(jq -nc --arg service "$service" --arg text "$text" --arg repo "$repo" \
+  '{service: $service, text: $text} + (if $repo != "" then {repo: $repo} else {} end)')
 
 # Pass the credential through a file descriptor to keep it out of curl's arguments.
 # A relay outage must not block the agent session beyond the request timeout.
