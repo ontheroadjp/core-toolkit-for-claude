@@ -9,7 +9,7 @@ Claude Code と Codex の通知をローカルの notify-server に送る。Slac
 ## 動作の概要
 
 1. `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` から小文字の16進数64桁の共有トークンを1行で読み取る。末尾の改行1つを許容し、NUL を含むファイルや形式不正、読み取り失敗では通知をスキップする。
-2. stdin の単一の JSON オブジェクトから `hook_event_name`、`cwd`、`session_id`、`message` を取り出し、リポジトリ名、Git ブランチ、短縮セッション ID とイベントの説明を平文に整形する。空入力、オブジェクト以外の値、複数の JSON 値を受け取った場合は通知をスキップする。
+2. stdin の単一の JSON オブジェクトから `hook_event_name`、`cwd`、`session_id`、`message` を取り出す。`hook_event_name` は空でない文字列を必須とし、ほかの3項目は文字列、null、省略を許容する。入力がこの形式に合わない場合は通知をスキップする。リポジトリ名、Git ブランチ、短縮セッション ID とイベントの説明を平文に整形する。
 3. インストール先のパスから `service` を `Claude Code` または `Codex` とし、整形した `text` と一緒に JSON で送る。
 4. `127.0.0.1` の `/notify` に Bearer トークン付きで POST する。ポートは `NOTIFY_PORT` で指定でき、既定値は `8787`。
 
