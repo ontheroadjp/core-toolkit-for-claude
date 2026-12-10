@@ -116,6 +116,8 @@ worker message の待機中は、状態遷移のない進捗ナレーション�
 
 delegated `/task` が返した issue-specific plan を到着後すぐユーザーへ提示する。提示・承認は常に1 issue ずつ行い、修正・拒否・approval reset は対象 issue だけに適用する。
 
+`/work` G-2 の「GitHub・push の確認結果」を含むプランを relay する。worker または親のリモート書き込み前に再承認が必要になった場合も、対象 issue だけの差分を同じ gate で提示する。
+
 - plan 承認で即 `implementing` に進め、同じ worker に approval を返す。worker は承認済み plan の base（`Base SHA` = latest `origin/main`）から作業ブランチを作成して実装する。
 
 待機開始・回答確定時は `approval_wait_started issue_number=<N> approval_kind=plan` と `approval_wait_finished issue_number=<N> approval_kind=plan outcome=<approved|rejected>` を best-effort emit する。

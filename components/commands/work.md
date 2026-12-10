@@ -113,7 +113,19 @@ stash の有無と識別情報は `/work` が completion まで保持し、委�
 
 `docs/.ai/repo.profile.json` を Read し、README の Features・Design Principles・Usage を確認する。`primary_docs.investigation` があれば、CLAUDE.md の「絞り込み読み（citation-based narrowed read）の検証」に従い対象 section を narrowed read する。
 
-この調査では Read・Grep・Glob・WebFetch・WebSearch・`gh` の read-only 呼び出しだけを使う。web download/write を行わず、session temp / session-approved 以外の Edit・Write を plan approval 前に行わない。
+この調査では Read・Grep・Glob・WebFetch・WebSearch、read-only の Git・GitHub 操作だけを使う。web download/write を行わず、session temp / session-approved 以外の Edit・Write を plan approval 前に行わない。
+
+#### GitHub・push の確認結果（作業プランの承認対象）
+
+対象 repository の観測結果を下記の `git_delivery_context` にまとめる。各 `/task`・`/patch` は予定する操作と実際に使うブランチ・送信先・ref を補い、プラン本文の「GitHub・push の確認結果」に次を記載して、既存のプラン承認でまとめて確認する。リモート書き込みの予定がない場合もその旨を記載する。
+
+- **GitHub の操作先:** `gh repo view --json nameWithOwner,defaultBranchRef` などで repository を確認し、予定する issue・PR 操作と対象の repository、PR の base・head を記載する。まだ採番されていない issue に依存するブランチ名は、命名規則と確定済みの slug を示す。
+- **push の送信先と設定元:** 予定する remote ごとに `git remote get-url --all <remote>` と `git remote get-url --push --all <remote>` で解決後の fetch/push URL を全件確認する。push URL の明示設定・URL 書き換え、remote と ref の選択、mirror、タグ追随、再帰 push に関係する設定を必要なキーに絞り、`git config --show-origin --show-scope` で有効値と設定元を確認する。未設定の値はその旨を記録し、明示 refspec・オプションを含む予定操作の実際の送信範囲を記載する。
+- **タグ・サブモジュール:** ローカルタグの有無、予定操作で送られ得るタグ、サブモジュールの有無と再帰 push の有効値を記載する。タグが送られ得る場合は、種類・到達可能性と各送信先の ref（`git ls-remote --tags` など）を照合する。再帰 push が有効な場合は、送信され得るサブモジュールとその送信先も確認する。識別できない項目は「未確認」と理由を明記する。
+
+URL の資格情報・クエリに含まれる秘密情報や設定元のユーザー固有パスは伏せる。生の設定出力をプラン・issue・PR・ログへ転記しない。
+
+リモート書き込みを行う担当は実行直前に該当操作の対象を再確認し、GitHub の書き込み先は `--repo` または対象を特定できる完全な URL で固定する。承認済みの操作先・送信先・ref・タグ・サブモジュールの送信範囲から外れる場合、または対象を確認できない場合は、該当操作の前に止め、差分を示して同じ issue のプランを再承認してもらう。プランで予定したブランチへの通常のコミット追加や採番は範囲変更に含めない。
 
 issue または単一作業ごとに、project-wide な重複しない context を整理する。
 
@@ -121,6 +133,7 @@ issue または単一作業ごとに、project-wide な重複しない context �
 repository_root:
 base_sha:
 repo_profile:
+git_delivery_context:
 readme_sections_read:
 primary_doc_ranges_read:
 established_project_facts:

@@ -33,6 +33,7 @@ work-run event の共有契約は `commands/work.md` の「Work-run observabilit
 以下を提示してユーザーの明確な許可を得る:
 
 - 変更内容サマリ
+- GitHub・push の確認結果: `/work` G-2 の共有契約に従う。通常の patch はリモート書き込み予定なしと明記し、task へ移行した場合はそのプランに予定操作を含める。
 - 利用ツール: `tool:git_write`（git add / commit / stash / checkout 等）
 - 新規作成ファイル（絶対パス）
 - 編集ファイル（絶対パス）
@@ -119,7 +120,7 @@ Phase 2 の実行中に **この前提が崩れた** と判断した場合、tas
 3. `${TEMPLATES_DIR}/issue.md` をもとに issue のドラフトを作成する
     - 「/patch で実施済みの変更」と「追加スコープ（エスカレーション理由）」を必ず記載する
     - **issue のタイトル・本文は英語で記述する**
-    - ユーザーに確認を取り、`gh issue create` で作成する
+    - `/work` G-2 に従い、ドラフトと作成先の GitHub repository を一緒に承認してもらう。直前に対象を再確認してから `gh issue create --repo <承認済み repository>` で作成する
 4. `commands/task.md` を Read し、Phase 1 Step 2（プラン策定）から継続する
     - ブランチは再利用する（`patch/<slug>` のまま進む）
     - ゲートは通過済みとして扱う

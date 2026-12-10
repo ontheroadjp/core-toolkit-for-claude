@@ -70,6 +70,8 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
 
 ## ワークフロー
 
+issue・PR の書き込みと push は、通常モード・delegated mode ともに `commands/work.md` G-2 の「GitHub・push の確認結果」に従う。操作する担当が、issue 自動作成・コメント、`/git-pr` 呼び出し、同じ PR への修正 push、PR コメント・merge の直前に該当範囲を確認する。Phase 3 の担当には承認済みプランを引き継ぐ。
+
 ### Phase 1: 実装
 
 #### Step 0: issue の確認（必須）
@@ -115,6 +117,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
 - 変更対象（最小単位）
 - 想定される影響とリスク
 - 検証方法（成功条件）
+- GitHub・push の確認結果: `/work` G-2 の `git_delivery_context` を引き継ぎ、予定する issue・PR 操作と push の対象を補ってこのプランに含める。対象変更時の再確認・再承認は同節に従う。
 - ロールバック方針
 - docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）: Phase 2 の `/docs-sync` が HARD STOP と判定した場合、`/init-docs` documentation-only mode が自動実行され、広範囲の docs 更新が発生し得る。このプランの承認はこの復旧工程を承認済みの範囲に含み、発動しても Step 3.0 の逸脱（再承認要）には当たらない。`/init-docs` が部分完了または失敗した場合は従来どおり停止して報告する
 - 利用ツール:
@@ -231,7 +234,7 @@ mkdir -p "<上記で得た絶対パス>"
 PR 本文・タイトルの準備後、追加変更の有無などをユーザーに確認せず、`/docs-sync` を自動実行する。完了後はユーザー確認なしで即座に `/git-pr` を自動実行する。
 
 `/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP の復旧は `/docs-sync` が所有する。
-`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。
+承認の範囲内なら、`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。承認済みの GitHub repository・remote・作業ブランチ・PR base を渡す。
 Phase 3 へ進む。
 
 delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups（Phase 2 で `task-phase2: auto stash` を作成した場合は stash 名と復元方法 `git stash pop` も含む）を implementation handoff として `/task-manager` へ返し、merge せず待機する。

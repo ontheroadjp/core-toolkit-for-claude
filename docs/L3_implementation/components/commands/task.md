@@ -39,6 +39,12 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - delegated worker は `#(k-1)` が squash 済みの latest `origin/main` から分岐して実装する（#412 の approved-head chain を撤回、issue #414）。base が本物の latest `origin/main` なので、full-suite を issue につき1回だけ結合状態に対して回せば足り、親エージェントは厳密な head/base SHA 一致でのみ evidence を merge 前検証に再利用する。
 - full-suite evidence は final Ready PR head の確定後にだけ生成し、pre-commit validation や後から docs commit が加わる途中 head を再利用可能として扱わない。
 
+## GitHub・push の確認結果
+
+通常・委譲モードのプランに、`/work` の観測結果と issue ごとの GitHub・push の予定操作を含める。書き込み担当が直前に再確認し、承認済みの操作先を `/git-pr` と Phase 3 に引き継ぐ。
+
+根拠: `components/commands/task.md:73`, `components/commands/task.md:120`, `components/commands/task.md:236-237`
+
 ## 統合ポイント
 
 - caller: `components/commands/work.md`、`components/commands/task-manager.md`

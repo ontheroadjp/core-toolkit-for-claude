@@ -43,6 +43,12 @@
 - parent workspace と stash は session owner `/work` に残し、orchestrator は cleanup candidate の報告だけを行う。
 - レビューと merge は親エージェントだけが行う（worker はサブエージェントを起動できない前提）。手順の正本は `task.md` Phase 3 で、task-manager は複製しない。
 
+## GitHub・push の確認結果
+
+承認対象の GitHub・push 範囲を含むプランを issue ごとに提示する。worker または親の書き込み範囲に変更がある場合も、同じ issue の承認ゲートを使う。
+
+根拠: `components/commands/task-manager.md:115-123`
+
 ## 統合ポイント
 
 - caller/session owner: `components/commands/work.md`

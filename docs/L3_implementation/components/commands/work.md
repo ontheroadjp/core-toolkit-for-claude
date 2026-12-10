@@ -33,6 +33,12 @@
 - 単一 issue の `/task` は Ready PR 作成後に親が `task.md` Phase 3（新規サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）を行い、複数 issue は `/task-manager` が同 Phase 3 を親として入力順に行う。`/work` は plan approval wait の relay のみを仲介する（Ready PR の承認ゲートはない）。
 - single agenda routing、parent-child selection、worktree prefix classification は既存の安全境界を維持する。
 
+## GitHub・push の確認結果
+
+G-2 で GitHub の操作先と予定ブランチ、全 push URL と設定元、送信され得るタグやサブモジュールを読み取りで調べる。委譲先は `git_delivery_context` を作業プランに含め、対象が承認範囲から外れた場合は書き込み前に差分を再承認する。
+
+根拠: `components/commands/work.md:118-136`
+
 ## 統合ポイント
 
 - 単一 implementation: `components/commands/task.md`

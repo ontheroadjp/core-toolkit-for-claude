@@ -67,6 +67,12 @@ Step 7 の結果報告（PR URL）でこのコマンドの責務は完結する�
 
 根拠: 設計経緯は issue #167 参照
 
+## GitHub・push の確認結果
+
+`/task` から呼ばれた場合は承認済みの remote、送信先 ref、GitHub repository、PR base・head を明示して publish する。対象を確認できない場合や範囲に変更がある場合は、書き込み前に呼び出し元へ戻す。
+
+根拠: `components/commands/git-pr.md:14-18`, `components/commands/git-pr.md:47-61`
+
 ## 統合ポイント
 
 - 呼び出し元: `components/commands/task.md`（Phase 2 Step 1 から `/docs-sync` 完了後に自動呼び出し）、ユーザーの手動呼び出し
