@@ -4,8 +4,13 @@ set -euo pipefail
 token_file="${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token"
 # Notifications are optional. Skip them if the local relay is not configured.
 [[ -f "$token_file" && -r "$token_file" ]] || exit 0
-token=$(<"$token_file") || exit 0
-[[ -n "$token" && "$token" != *[![:graph:]]* ]] || exit 0
+# A successful read with this delimiter means the file contained a NUL.
+token=
+if IFS= read -r -d '' token 2>/dev/null < "$token_file" ||
+   [[ ! "${token%$'\n'}" =~ ^[0123456789abcdef]{64}$ ]]; then
+  exit 0
+fi
+token=${token%$'\n'}
 
 port=${NOTIFY_PORT:-8787}
 [[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port > 0 && 10#$port <= 65535 )) || exit 0
