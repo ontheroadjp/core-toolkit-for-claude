@@ -19,7 +19,6 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 issue 番号がある場合は state、exact label、native dependency、management child、conflicting work を入力全体で atomic に判定する。
 
 - `agenda` label の issue: `components/commands/mtg.md` を Read し、人間主導の対話を進める。`/new-issue` はユーザー明示指示でのみ実行する。
-- `agenda` に該当せず `hazard-candidate` label の issue: `/triage-issues-for-hazard` の実行を促し、`/work` を終了する。
 - どちらの label にも該当せず全 issue が ready: 次の実装 routing を行う。
 
 - issue 起点、または docs 変更が必要な場合: `components/commands/task.md` を Read し task flow を実行する。
@@ -95,18 +94,6 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 
 根拠: `components/commands/analyze-access.md:16-87`, `components/commands/analyze-token-usage.md:16-92`, `scripts/lib/analyze_common.py:30-77`
 
-## analyze-hazard-scan flow
-
-`analyze-hazard-scan.md` は auto-approve と access のログを分析する。auto-approve 候補は `python3 scripts/analyze_auto_approve.py --all` の `routine_ops.patterns_needing_approval` から抽出し、cold-session の `components/hooks/auto-approve-readonly.sh --explain` と安全性チェックリストで診断する。access 候補は `python3 scripts/analyze_access.py --all` の重複 path・phase 内訳・推定損失を根拠に抽出し、コマンド承認ログではないため `--explain` を実行しない。いずれも source と候補 command/path により既存 issue と重複除外し、`no-known-hazard` の候補だけをユーザー一括承認後に `hazard-candidate` issue として起票する。hook自体は変更しない。
-
-根拠: `components/commands/analyze-hazard-scan.md:1-171`
-
-## triage-issues-for-hazard flow
-
-`triage-issues-for-hazard.md` は `gh issue list --label hazard-candidate --state open` で候補を取得し、issue 本文の source 固有の Diagnostic Output と Hazard Checklist を開示する。候補が1件以上あれば session-approved に候補 issue 番号ごとの `tool:gh_issue_write:<N>` を書き込む。issue ごとに「実装に進みますか？（yes/no）」を確認し、yes の場合は `hazard-candidate` → `triage-approved` へ label を swap してから（未存在なら確認の上 `gh label create`）、`/work` を自身で起動せず「`/work #N` を実行してください」と案内する。no の場合、および `gh issue` 本文編集・close・comment は行わない。
-
-根拠: `components/commands/triage-issues-for-hazard.md:1-115`
-
 ## ローカル・CI コマンド
 
 | コマンド | 用途 | 根拠 |
@@ -130,7 +117,6 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 | `bash tests/commands/test-work-multi.sh` | isolated worktree workflow contract | `tests/commands/test-work-multi.sh` |
 | `bash tests/commands/test-task-manager.sh` | task-manager batch orchestration contract | `tests/commands/test-task-manager.sh` |
 | `bash tests/commands/test-close-issue.sh` | close-issue 判定ロジックと呼び出し契約 | `tests/commands/test-close-issue.sh` |
-| `bash tests/commands/test-hazard-workflows.sh` | hazard scan / triage / work routing contract | `tests/commands/test-hazard-workflows.sh` |
 | `bash tests/install/test-install.sh` | local installer test entry | `tests/install/test-install.sh` |
 | `bash tests/install/test-global-install.sh` | global installer と local との独立性 | `tests/install/test-global-install.sh` |
 | `bash tests/install/test-local-install.sh` | repository-root gate、local assets、旧 symlink 更新と global 非干渉の contract | `tests/install/test-local-install.sh` |

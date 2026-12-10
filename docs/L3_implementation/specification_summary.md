@@ -18,7 +18,7 @@
 
 ### `/work` (`components/commands/work.md`)
 
-単一 issue と2〜3 issue の唯一の implementation entry。Phase 0 は token、repository/auth/profile、全 issue の state・exact label・native dependency・management child・conflicting work を read-only で検証し、1件でも invalid なら project-wide investigation や mutation より前に invocation 全体を停止する。parent issue、単一 agenda、hazard routing の既存安全境界もここで扱う。
+単一 issue と2〜3 issue の唯一の implementation entry。Phase 0 は token、repository/auth/profile、全 issue の state・exact label・native dependency・management child・conflicting work を read-only で検証し、1件でも invalid なら project-wide investigation や mutation より前に invocation 全体を停止する。parent issue、単一 agenda の既存安全境界もここで扱う。
 
 preflight 通過後だけ main/worktree branch と dirty workspace を扱い、profile、README、primary investigation doc から project-wide context を一度だけ取得する。単一 work は ordinary `/task` または `/patch`、2〜3 issue は complete context と workspace/stash ownership を internal `/task-manager` へ渡す。委譲後の owned worktree cleanup と、自ら作成した stash の復元は `/work` が行う。multi-issue `/patch`、queue、自動 issue 選定は扱わない。
 
@@ -101,18 +101,6 @@ local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints
 `/docs-sync` が `docs/.ai/l0_candidates.md` に積んだ L0 昇格候補を処理するスタンドアロン入口。候補ごとにソース文脈を確認し、`concept.md`/`policy.md` のどちらに追記すべきかを提示した上で、ドラフト提示 → ユーザー修正 → 再提示を繰り返し、明示的な承認を得てから追記する（機械的な一括生成はしない）。承認された候補は `concept/<YYYYMMDD>` branch 上で commit され、issue・PR は作らずユーザーが ff-merge する（`/patch` と同じ完結パターン）。`docs/L0_concept/` への AI 書き込みは `/init-docs` の初回新規作成とこの経路のみに限定される。
 
 根拠: `components/commands/concept-maker.md:1-92`
-
-### `/analyze-hazard-scan` (`components/commands/analyze-hazard-scan.md`)
-
-`logs/auto-approve/*.log` と `logs/access/*.log` を集計し、source 固有のハザード候補を作るスタンドアロン入口。auto-approve 候補は cold-session の `--explain` と安全性チェックを根拠にし、access 候補は重複 path・phase 内訳・推定損失を根拠にする。既知ハザードのない候補だけを一括承認後に `hazard-candidate` issue として起票する。hook は変更しない。
-
-根拠: `components/commands/analyze-hazard-scan.md`
-
-### `/triage-issues-for-hazard` (`components/commands/triage-issues-for-hazard.md`)
-
-`hazard-candidate` label 付き open issue を source 固有の Diagnostic Output と Hazard Checklist を保ったまま開示し、issue ごとに実装可否を確認する。yes の場合は `hazard-candidate` → `triage-approved` へ label を swap し、`/work #N` を案内する。`/work` 自動起動や本文編集は行わない。
-
-根拠: `components/commands/triage-issues-for-hazard.md`
 
 ### `/triage-issues` (`components/commands/triage-issues.md`)
 
@@ -200,7 +188,7 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 ### `components/hooks/lib/session-paths.sh`
 
-`components/commands/task.md`・`patch.md`・`docs-sync.md`・`git-pr.md`・`triage-issues-for-hazard.md` が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-tmp-dir>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
+`components/commands/task.md`・`patch.md`・`docs-sync.md`・`git-pr.md`が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-tmp-dir>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
 
 根拠: `components/hooks/lib/session-paths.sh:1-37`, `docs/L3_implementation/components/hooks/lib/session-paths.sh.md`, issue #316
 
@@ -261,10 +249,6 @@ Notification と Stop で Claude Code と Codex の hook 設定から呼ばれ�
 `tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/patch`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。
 
 根拠: `tests/commands/test-workflow-contracts.sh:26-31`
-
-`tests/commands/test-hazard-workflows.sh` は `/analyze-hazard-scan`・`/triage-issues-for-hazard`・`/work` の source 固有診断と label gate を静的検証し、旧 auto-approve 専用名称が戻らないことも確認する。
-
-根拠: `tests/commands/test-hazard-workflows.sh:1-39`
 
 `tests/install/test-install.sh` は project-local installer の symlink 更新・hook 設定・既存指示保持・冪等性を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 

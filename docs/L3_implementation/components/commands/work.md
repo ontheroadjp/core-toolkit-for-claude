@@ -9,7 +9,7 @@
 ## 動作の概要
 
 1. Phase 0 は入力形式、repository/auth/profile、workspace、全 issue の state・label・dependency・既存作業を read-only で検証する。1件でも不正なら mutation 前に invocation 全体を止める。
-2. parent issue は runnable child を報告して終了し、単一 agenda は `/mtg`、hazard candidate は hazard triage へ案内する。
+2. parent issue は runnable child を報告して終了し、単一 agenda は `/mtg` へ案内する。
 3. Phase 1 は main/worktree branch と dirty workspace を扱い、profile・README・primary investigation doc から project context を一度だけ作る。
 4. 単一 work は通常 `/task` または `/patch`、2〜3件は complete handoff とともに internal `/task-manager` へ委譲する。
 5. 委譲終了後は `/work` が owned worktree cleanup と、自ら作成した stash の復元を行う。
@@ -19,7 +19,7 @@
 ## 主要な判定ロジック
 
 - issue token は `^#[1-9][0-9]*$`、重複なし、最大3件。
-- agenda、hazard-candidate、open blocker、management child、conflicting work は atomic failure。native dependency が取得できない場合は推測しない。
+- agenda、open blocker、management child、conflicting work は atomic failure。native dependency が取得できない場合は推測しない。
 - `main` と `worktree-` branch は新規作業、それ以外は単一 issue の再開。複数 issue は既存 work branch 上で開始しない。
 - multi-issue `/patch` は扱わず、accepted issue はすべて delegated `/task` worker へ進む。
 

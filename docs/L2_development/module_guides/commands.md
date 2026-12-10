@@ -21,7 +21,7 @@ Claude Code では `/コマンド名` で、Codex CLI では対応 skill を通�
 
 ```
 /work #x [#y] [#z]
-├─ agenda / hazard / blocked / conflicting issue → invocation 全体を停止して案内
+├─ agenda / blocked / conflicting issue → invocation 全体を停止して案内
 ├─ single issue or work → /task または /patch
 └─ two or three issues → /task-manager → delegated /task workers
 ```
@@ -42,8 +42,6 @@ Claude Code では `/コマンド名` で、Codex CLI では対応 skill を通�
 | `close-issue.md` | `/close-issue` | issue と、sub-issue が全て closed になった親 chain を close する。review-merge / task Phase 3 の merge 後に呼ばれる |
 | `new-issue.md` | `/new-issue` | 漠然としたアイデアから issue を生成する任意 pre-/work ステップ |
 | `triage-issues.md` | `/triage-issues` | open issue をドキュメントと照合して分類するスタンドアロン入口 |
-| `analyze-hazard-scan.md` | `/analyze-hazard-scan` | auto-approve と access のログから Issue 化候補を分析する |
-| `triage-issues-for-hazard.md` | `/triage-issues-for-hazard` | hazard-candidate issue を人間審査するスタンドアロン入口 |
 | `analyze-access.md` | `/analyze-access` | access log を集計し、重複 read の evidence と proposals を報告 |
 | `analyze-token-usage.md` | `/analyze-token-usage` | token-usage log を集計し、cache efficiency の evidence と proposals を報告 |
 | `git-commit.md` | `/git-commit` | コミット作成手順（WIP 正規化・Conventional Commits 形式） |

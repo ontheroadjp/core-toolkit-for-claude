@@ -48,7 +48,6 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 
 - missing / `CLOSED`
 - exact `agenda` label
-- exact `hazard-candidate` label（`triage-approved` へ移行済みなら該当しない）
 - open `blockedBy`
 - open sub-issue または本文の未完了 task list child を持つ management issue
 - conflicting branch/worktree/open PR、または他の実装作業が進行中
@@ -57,7 +56,7 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 
 単一 issue で label に `agenda` が完全一致で含まれる場合は `commands/mtg.md` を Read してその workflow に従い、implementation routing は行わない。複数 issue の1件に agenda があれば batch 全体を停止し、個別の `/mtg #N` 実行を案内する。
 
-label に `agenda` はないが `hazard-candidate` が完全一致で含まれる場合は、単一・複数とも `/triage-issues-for-hazard` を案内して implementation routing を停止する。全 issue が implementation-ready の場合だけ Phase 1 へ進む。
+`agenda` を含まない全 issue が implementation-ready の場合だけ Phase 1 へ進む。
 
 ## Phase 1: session gate と project-wide investigation
 
