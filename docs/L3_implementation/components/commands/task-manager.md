@@ -67,7 +67,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 9f38b0d feat(#477): approve GitHub and push scope with work plans
+- 57f6c25 feat(#491): add close-issue command that closes issues and parent chains
+- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
@@ -76,7 +77,6 @@
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - d221652 fix(#441): remove pre-PR implementation approval (#442)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 4e52078 feat: install agent assets per project (#417)
 
 ## Work-run observability
 
