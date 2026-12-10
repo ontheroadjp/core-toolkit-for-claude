@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""Aggregate native agent logs (Claude Code transcripts, Codex sessions) by ISO week.
+
+Reads ``~/.claude/projects/*/*.jsonl`` and ``~/.codex/sessions/**/rollout-*.jsonl``
+(read-only) and appends one summary row per ``(week, agent, model, repo)`` to
+``logs/native-weekly/summary.jsonl``. The summary is append-only and idempotent:
+a key that already exists is never rewritten. Native logs are retained only
+briefly, so ``--check`` detects weeks that are missing from the summary and
+``--backfill`` fills them while the native logs still exist.
+
+Metric support:
+- tokens, cache ratio, sessions, turns: Claude Code and Codex.
+- duplicate_reads, steps_to_first_read: Claude Code only. Codex session files have
+  no structured file-read events (reads are buried in shell commands), so these
+  fields are null for Codex rather than guessed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import sys
+from collections import defaultdict
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lib.analyze_common import emit_json, repo_root  # noqa: E402
+
+SCHEMA_VERSION = 1
+AGENT_CLAUDE = "claude"
+AGENT_CODEX = "codex"
+INVALID_MODELS = {"", "unknown", "<synthetic>"}
+WORKTREE_MARKER = "/.claude/worktrees/"
+
+WeekKey = tuple[int, int]
+RowKey = tuple[str, str, str, str]
+
+
+@dataclass
+class Turn:
+    ts: datetime
+    model: str
+    cwd: str
+    input: int
+    cache_read: int
+    cache_write: int
+    output: int
+    reads: list[str] | None  # None = not supported by this agent
+    tool_calls: int
+
+
+@dataclass
+class Session:
+    agent: str
+    session_id: str
+    turns: list[Turn] = field(default_factory=list)
+    bad_lines: int = 0
+    unreadable: bool = False
+
+
+def week_label(week: WeekKey) -> str:
+    return f"{week[0]}-W{week[1]:02d}"
+
+
+def parse_week_label(label: str) -> WeekKey:
+    try:
+        year_part, week_part = label.split("-W")
+        week = (int(year_part), int(week_part))
+        date.fromisocalendar(week[0], week[1], 1)
+    except ValueError as exc:
+        raise SystemExit(f"invalid --week value: {label!r} (expected YYYY-Www)") from exc
+    return week
+
+
+def week_of(ts: datetime) -> WeekKey:
+    iso = ts.astimezone(UTC).isocalendar()
+    return (iso.year, iso.week)
+
+
+def week_start(week: WeekKey) -> date:
+    return date.fromisocalendar(week[0], week[1], 1)
+
+
+def week_end(week: WeekKey) -> date:
+    return week_start(week) + timedelta(days=6)
+
+
+def last_completed_week(today: date) -> WeekKey:
+    iso = (today - timedelta(days=today.isoweekday())).isocalendar()
+    return (iso.year, iso.week)
+
+
+def weeks_between(first: WeekKey, last: WeekKey) -> list[WeekKey]:
+    weeks: list[WeekKey] = []
+    current = week_start(first)
+    while current <= week_start(last):
+        iso = current.isocalendar()
+        weeks.append((iso.year, iso.week))
+        current += timedelta(days=7)
+    return weeks
+
+
+def parse_ts(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def as_int(value: object) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def repo_name(cwd: str) -> str:
+    if WORKTREE_MARKER in cwd:
+        cwd = cwd.split(WORKTREE_MARKER, 1)[0]
+    return Path(cwd.rstrip("/")).name
+
+
+def iter_json_lines(path: Path, session: Session) -> Iterator[dict[str, object]]:
+    try:
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    data = json.loads(line)
+                except json.JSONDecodeError:
+                    session.bad_lines += 1
+                    continue
+                if isinstance(data, dict):
+                    yield data
+                else:
+                    session.bad_lines += 1
+    except OSError:
+        session.unreadable = True
+
+
+def parse_claude_session(path: Path) -> Session:
+    session = Session(AGENT_CLAUDE, path.stem)
+    by_message: dict[str, Turn] = {}
+    seen_tool_ids: set[str] = set()
+    for data in iter_json_lines(path, session):
+        if data.get("type") != "assistant":
+            continue
+        message = data.get("message")
+        ts = parse_ts(data.get("timestamp"))
+        if not isinstance(message, dict) or ts is None:
+            continue
+        usage = message.get("usage")
+        message_id = message.get("id")
+        if not isinstance(usage, dict) or not isinstance(message_id, str):
+            continue
+        model = message.get("model")
+        cwd = data.get("cwd")
+        turn = by_message.get(message_id)
+        if turn is None:
+            turn = Turn(
+                ts=ts,
+                model=model if isinstance(model, str) else "",
+                cwd=cwd if isinstance(cwd, str) else "",
+                input=as_int(usage.get("input_tokens")),
+                cache_read=as_int(usage.get("cache_read_input_tokens")),
+                cache_write=as_int(usage.get("cache_creation_input_tokens")),
+                output=as_int(usage.get("output_tokens")),
+                reads=[],
+                tool_calls=0,
+            )
+            by_message[message_id] = turn
+            session.turns.append(turn)
+        content = message.get("content")
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if not isinstance(block, dict) or block.get("type") != "tool_use":
+                continue
+            tool_id = block.get("id")
+            if isinstance(tool_id, str):
+                if tool_id in seen_tool_ids:
+                    continue
+                seen_tool_ids.add(tool_id)
+            turn.tool_calls += 1
+            tool_input = block.get("input")
+            if block.get("name") == "Read" and isinstance(tool_input, dict):
+                file_path = tool_input.get("file_path")
+                if isinstance(file_path, str) and turn.reads is not None:
+                    turn.reads.append(file_path)
+    session.turns.sort(key=lambda t: t.ts)
+    return session
+
+
+def parse_codex_session(path: Path) -> Session:
+    session = Session(AGENT_CODEX, path.stem)
+    cwd = ""
+    model = ""
+    last_total = -1
+    for data in iter_json_lines(path, session):
+        payload = data.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        kind = data.get("type")
+        if kind == "session_meta":
+            meta_cwd = payload.get("cwd")
+            if isinstance(meta_cwd, str) and not cwd:
+                cwd = meta_cwd
+            meta_id = payload.get("id")
+            if isinstance(meta_id, str):
+                session.session_id = meta_id
+        elif kind == "turn_context":
+            ctx_model = payload.get("model")
+            if isinstance(ctx_model, str):
+                model = ctx_model
+            ctx_cwd = payload.get("cwd")
+            if isinstance(ctx_cwd, str) and not cwd:
+                cwd = ctx_cwd
+        elif kind == "event_msg" and payload.get("type") == "token_count":
+            info = payload.get("info")
+            ts = parse_ts(data.get("timestamp"))
+            if not isinstance(info, dict) or ts is None:
+                continue
+            total = info.get("total_token_usage")
+            last = info.get("last_token_usage")
+            if not isinstance(total, dict) or not isinstance(last, dict):
+                continue
+            # token_count is re-emitted with an unchanged cumulative total; count a turn once.
+            total_tokens = as_int(total.get("total_tokens"))
+            if total_tokens == last_total:
+                continue
+            last_total = total_tokens
+            cached = as_int(last.get("cached_input_tokens"))
+            session.turns.append(
+                Turn(
+                    ts=ts,
+                    model=model,
+                    cwd=cwd,
+                    input=max(as_int(last.get("input_tokens")) - cached, 0),
+                    cache_read=cached,
+                    cache_write=as_int(last.get("cache_write_input_tokens")),
+                    output=as_int(last.get("output_tokens")),
+                    reads=None,
+                    tool_calls=0,
+                )
+            )
+    # session_meta may appear after the first turn_context; backfill the session cwd.
+    for turn in session.turns:
+        if not turn.cwd:
+            turn.cwd = cwd
+    return session
+
+
+def discover_sessions(claude_dir: Path, codex_dir: Path) -> Iterator[Session]:
+    if claude_dir.is_dir():
+        for path in sorted(claude_dir.glob("*/*.jsonl")):
+            yield parse_claude_session(path)
+    if codex_dir.is_dir():
+        for path in sorted(codex_dir.glob("**/rollout-*.jsonl")):
+            yield parse_codex_session(path)
+
+
+@dataclass
+class Group:
+    sessions: set[str] = field(default_factory=set)
+    turns: int = 0
+    input: int = 0
+    cache_read: int = 0
+    cache_write: int = 0
+    output: int = 0
+    duplicate_reads: int = 0
+    first_read_steps: list[int] = field(default_factory=list)
+    reads_supported: bool = False
+
+
+@dataclass
+class Collected:
+    groups: dict[tuple[WeekKey, str, str, str], Group] = field(default_factory=dict)
+    skipped: list[dict[str, str]] = field(default_factory=list)
+    bad_lines: int = 0
+    data_weeks: set[WeekKey] = field(default_factory=set)
+
+
+def skip_reason(session: Session) -> str | None:
+    if session.unreadable:
+        return "parse_error"
+    if not session.turns:
+        return "parse_error" if session.bad_lines else "zero_turns"
+    if not any(t.cwd for t in session.turns):
+        return "no_cwd"
+    if all(t.model in INVALID_MODELS for t in session.turns):
+        return "no_model"
+    return None
+
+
+def collect(sessions: Iterator[Session]) -> Collected:
+    result = Collected()
+    for session in sessions:
+        result.bad_lines += session.bad_lines
+        reason = skip_reason(session)
+        if reason is not None:
+            if session.turns or session.bad_lines or session.unreadable:
+                result.skipped.append({"agent": session.agent, "session": session.session_id, "reason": reason})
+            continue
+        # per (week, session) read state: seen paths, tool-call counter, first-read step
+        read_state: dict[WeekKey, tuple[set[str], list[int]]] = {}
+        for turn in session.turns:
+            if turn.model in INVALID_MODELS or not turn.cwd:
+                continue
+            week = week_of(turn.ts)
+            result.data_weeks.add(week)
+            group = result.groups.setdefault((week, session.agent, turn.model, repo_name(turn.cwd)), Group())
+            group.sessions.add(session.session_id)
+            group.turns += 1
+            group.input += turn.input
+            group.cache_read += turn.cache_read
+            group.cache_write += turn.cache_write
+            group.output += turn.output
+            if turn.reads is None:
+                continue
+            group.reads_supported = True
+            seen, counter = read_state.setdefault(week, (set(), [0, -1]))
+            for path in turn.reads:
+                counter[0] += 1
+                if counter[1] < 0:
+                    counter[1] = counter[0]
+                    group.first_read_steps.append(counter[1])
+                if path in seen:
+                    group.duplicate_reads += 1
+                seen.add(path)
+            # tool calls that were not reads still count as steps before the first read
+            other_calls = turn.tool_calls - len(turn.reads)
+            if other_calls > 0 and counter[1] < 0:
+                counter[0] += other_calls
+    return result
+
+
+def build_row(key: tuple[WeekKey, str, str, str], group: Group, generated_at: str) -> dict[str, object]:
+    week, agent, model, repo = key
+    denominator = group.input + group.cache_read + group.cache_write
+    steps = round(statistics.median(group.first_read_steps), 1) if group.first_read_steps else None
+    return {
+        "schema": SCHEMA_VERSION,
+        "week": week_label(week),
+        "week_start": week_start(week).isoformat(),
+        "week_end": week_end(week).isoformat(),
+        "agent": agent,
+        "model": model,
+        "repo": repo,
+        "sessions": len(group.sessions),
+        "turns": group.turns,
+        "input_tokens": group.input,
+        "cache_read_tokens": group.cache_read,
+        "cache_write_tokens": group.cache_write,
+        "output_tokens": group.output,
+        "cache_ratio": round(group.cache_read / denominator * 100, 1) if denominator else 0.0,
+        "duplicate_reads": group.duplicate_reads if group.reads_supported else None,
+        "steps_to_first_read": steps if group.reads_supported else None,
+        "generated_at": generated_at,
+    }
+
+
+def load_summary(path: Path) -> tuple[set[RowKey], set[str]]:
+    keys: set[RowKey] = set()
+    weeks: set[str] = set()
+    if not path.is_file():
+        return keys, weeks
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(row, dict) and all(isinstance(row.get(k), str) for k in ("week", "agent", "model", "repo")):
+                keys.add((row["week"], row["agent"], row["model"], row["repo"]))
+                weeks.add(row["week"])
+    return keys, weeks
+
+
+def append_rows(path: Path, rows: list[dict[str, object]]) -> None:
+    if not rows:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--week", metavar="YYYY-Www", help="aggregate this completed ISO week (default: last completed)")
+    mode.add_argument("--backfill", action="store_true", help="aggregate every completed week missing from the summary")
+    mode.add_argument("--check", action="store_true", help="list missing weeks without writing; exit 1 if any")
+    parser.add_argument("--claude-dir", type=Path, default=Path.home() / ".claude" / "projects")
+    parser.add_argument("--codex-dir", type=Path, default=Path.home() / ".codex" / "sessions")
+    parser.add_argument("--summary", type=Path, default=repo_root() / "logs" / "native-weekly" / "summary.jsonl")
+    return parser
+
+
+def run(args: argparse.Namespace, now: datetime | None = None) -> tuple[dict[str, object], int]:
+    now = now or datetime.now(UTC)
+    last_week = last_completed_week(now.date())
+    collected = collect(discover_sessions(args.claude_dir, args.codex_dir))
+    existing_keys, summary_weeks = load_summary(args.summary)
+
+    completed_data_weeks = {w for w in collected.data_weeks if w <= last_week}
+    missing = sorted(w for w in completed_data_weeks if week_label(w) not in summary_weeks)
+    gaps: list[str] = []
+    if summary_weeks:
+        first_summary = min(parse_week_label(label) for label in summary_weeks)
+        gaps = [
+            week_label(w)
+            for w in weeks_between(first_summary, last_week)
+            if week_label(w) not in summary_weeks and w not in completed_data_weeks
+        ]
+
+    report: dict[str, object] = {
+        "last_completed_week": week_label(last_week),
+        "missing_weeks": [week_label(w) for w in missing],
+        "gaps_without_native_data": gaps,
+        "skipped_sessions": collected.skipped,
+        "bad_lines": collected.bad_lines,
+    }
+    if args.check:
+        return report, 1 if missing else 0
+
+    if args.backfill:
+        targets = set(missing)
+    else:
+        target = parse_week_label(args.week) if args.week else last_week
+        if target > last_week:
+            raise SystemExit(f"week {week_label(target)} is not completed yet (last completed: {week_label(last_week)})")
+        targets = {target}
+
+    generated_at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows: list[dict[str, object]] = []
+    skipped_existing = 0
+    for key in sorted(collected.groups, key=lambda k: (k[0], k[1], k[2], k[3])):
+        if key[0] not in targets:
+            continue
+        if (week_label(key[0]), key[1], key[2], key[3]) in existing_keys:
+            skipped_existing += 1
+            continue
+        rows.append(build_row(key, collected.groups[key], generated_at))
+    append_rows(args.summary, rows)
+    report["weeks_aggregated"] = [week_label(w) for w in sorted(targets)]
+    report["rows_appended"] = len(rows)
+    report["rows_already_present"] = skipped_existing
+    return report, 0
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    report, code = run(args)
+    emit_json(report)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
