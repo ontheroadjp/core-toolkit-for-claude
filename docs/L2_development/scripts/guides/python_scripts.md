@@ -7,18 +7,16 @@
 | ファイル | 用途 |
 |---|---|
 | `analyze_access.py` | `logs/access/*.log` を集計し JSON を出力する |
-| `analyze_auto_approve.py` | `logs/auto-approve/*.log` を集計し JSON を出力する |
 | `analyze_token_usage.py` | `logs/token-usage/*.log` を集計し JSON を出力する |
 | `aggregate_native_logs.py` | Claude Code / Codex の native log を ISO 週で集計し `logs/native-weekly/summary.jsonl` に追記する |
-| `lib/analyze_common.py` | 月次ログを集計する3スクリプトの共通処理 |
+| `lib/analyze_common.py` | 月次ログを集計する2スクリプトの共通処理 |
 
 ## 月次ログの分析
 
-3つの `analyze_<type>.py` は toolkit リポジトリの `logs/` 配下を読み、集計結果を JSON で標準出力する。HTML レポートと分析文は `/analyze-access`・`/analyze-auto-approve`・`/analyze-token-usage` が担当する。
+2つの `analyze_<type>.py` は toolkit リポジトリの `logs/` 配下を読み、集計結果を JSON で標準出力する。HTML レポートと分析文は `/analyze-access`・`/analyze-token-usage` が担当する。
 
 ```bash
 python3 scripts/analyze_access.py
-python3 scripts/analyze_auto_approve.py --month 2026-08
 python3 scripts/analyze_token_usage.py --all
 ```
 

@@ -19,7 +19,7 @@
 
 `redundant_access_waste()` は、`duplicates` と `token_usage` の両方を持つセッションについて「セッション内の1アクセスあたりの平均トークン/コスト（`token_usage.total または cost_usd` ÷ `total_accesses`）」を近似単価とし、これに無駄な再読み込み回数を掛けて損失トークン数・損失コストを推定する。この関数だけが `duplicates`（頻度）と実際の損失（インパクト）を直接結びつける — 他の Fact はすべて頻度のみを報告する。
 
-`duration_ms_stats()` は全セッションの `hook_durations_ms`（各セッション内での `components/hooks/log-access-stop.sh` 呼び出しごとの実行時間）をフラットに1つのリストへプールし、`"NA"` や非数値トークンを除外した上で `sample_count` / `excluded_count` / `avg_ms` / `median_ms` / `p95_ms`（`lib.analyze_common.percentile()` を使用） / `max_ms` を計算する。他の Fact がセッション単位（1セッション=1値）で集計されるのに対し、これは呼び出し単位（1セッションに複数値がありうる）でプールする点が異なる。`(tool, detail)` のような分類軸を持たないため、`scripts/analyze_auto_approve.py` の `duration_ms_stats` と異なり `top_slow_patterns` は持たない。
+`duration_ms_stats()` は全セッションの `hook_durations_ms`（各セッション内での `components/hooks/log-access-stop.sh` 呼び出しごとの実行時間）をフラットに1つのリストへプールし、`"NA"` や非数値トークンを除外した上で `sample_count` / `excluded_count` / `avg_ms` / `median_ms` / `p95_ms`（`lib.analyze_common.percentile()` を使用） / `max_ms` を計算する。他の Fact がセッション単位（1セッション=1値）で集計されるのに対し、これは呼び出し単位（1セッションに複数値がありうる）でプールする点が異なる。`(tool, detail)` のような分類軸を持たないため、廃止済みの auto-approve 分析スクリプトの `duration_ms_stats` と異なり `top_slow_patterns` は持たない。
 
 根拠: `scripts/analyze_access.py:93-148`, `scripts/analyze_access.py:180-215`, `scripts/analyze_access.py:284-328`, issue #308, issue #363
 

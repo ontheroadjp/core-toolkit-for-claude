@@ -45,7 +45,6 @@ Claude Code では `/コマンド名` で、Codex CLI では対応 skill を通�
 | `analyze-hazard-scan.md` | `/analyze-hazard-scan` | auto-approve と access のログから Issue 化候補を分析する |
 | `triage-issues-for-hazard.md` | `/triage-issues-for-hazard` | hazard-candidate issue を人間審査するスタンドアロン入口 |
 | `analyze-access.md` | `/analyze-access` | access log を集計し、重複 read の evidence と proposals を報告 |
-| `analyze-auto-approve.md` | `/analyze-auto-approve` | auto-approve log を集計し、承認摩擦の evidence と proposals を報告 |
 | `analyze-token-usage.md` | `/analyze-token-usage` | token-usage log を集計し、cache efficiency の evidence と proposals を報告 |
 | `git-commit.md` | `/git-commit` | コミット作成手順（WIP 正規化・Conventional Commits 形式） |
 | `git-pr.md` | `/git-pr` | `git push` と `gh pr create` を担う単一責任コマンド |

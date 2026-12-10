@@ -45,7 +45,6 @@ skills/
 | `analyze-hazard-scan/` | `components/commands/analyze-hazard-scan.md` | auto-approve と access のハザード候補を分析 |
 | `triage-issues-for-hazard/` | `components/commands/triage-issues-for-hazard.md` | hazard-candidate issue の人間審査 |
 | `analyze-access/` | `components/commands/analyze-access.md` | access log の evidence-driven analysis |
-| `analyze-auto-approve/` | `components/commands/analyze-auto-approve.md` | auto-approve log の evidence-driven analysis |
 | `analyze-token-usage/` | `components/commands/analyze-token-usage.md` | token-usage log の evidence-driven analysis |
 | `git-commit/` | `components/commands/git-commit.md` | コミット作成 |
 | `git-pr/` | `components/commands/git-pr.md` | push と PR 作成 |
