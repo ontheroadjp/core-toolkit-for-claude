@@ -19,6 +19,7 @@
 - Step 5 では親issueを先に作成し、次に子issueを全件作成して、各子issueを親issueの native sub-issue として紐付ける。親子関係は native sub-issue を source of truth とするため、子issueへの親参照コメントは投稿しない。
 - Step 4（issue #301）: ラベル選定（既存ラベル選定 or 新規ラベル案の準備）はドラフト提示より前に行う。standalone 起動時は、全ドラフト（タイトル・本文）と選定・提案ラベルをまとめて一度に提示し、単一の承認で「ドラフト内容」「ラベル（採用/新規作成）」「`gh issue create` の実行」をまとめて認可する。承認後、session-approved に `tool:gh_issue_write:0`（`create` は N を検査しないためプレースホルダで機能する）、新規ラベルが必要な場合は `tool:gh_label_write` も書き込み、以降の `gh issue create`/`gh label create` の実行確認を不要にする。
 - `components/commands/task.md` が Step 4〜5 のみを呼び出す経路（issue 自動生成）では、task.md 自身のプラン承認・session-approved 書き込みと二重にならないよう、この「提示・単一承認」を丸ごとスキップする。委譲時の issue・label 操作はプランの承認済み repository を明示する。新規ラベルはプランで承認済みの場合に作成し、未承認で適切な既存ラベルもない場合はラベルを付けない。
+- 依存関係（issue #492）: 複数 issue のバッチ（親子・単体分割とも）では、Step 4 で各ドラフトが技術的依存のみを `blocked by`（理由つき）として宣言し、ドラフト・ラベルと同じ単一承認で提示・認可する。Step 5 では全 issue 作成と native sub-issue 紐付けの後に `gh issue edit <blocked> --add-blocked-by <blocker>` で native `blocked_by` を設定する。設定失敗時は作成済み issue を rollback せず、残りの設定を続行して失敗した関係を Step 6 で報告する。本文・コメントへのフォールバックはしない。
 
 根拠: `components/commands/new-issue.md:12-14`, `components/commands/new-issue.md:45-65`, `components/commands/new-issue.md:67-126`, `components/commands/new-issue.md:146-152`, issue #301
 
@@ -34,7 +35,7 @@
 - optional predecessor: `/work`
 - optional caller: `components/commands/task.md`（Step 4〜5 のみを呼び出す issue 自動生成経路）
 - template: `${TEMPLATES_DIR}/issue.md`
-- GitHub: `gh label list`, `gh label create`, `gh issue create`、native sub-issue の親子紐付け
+- GitHub: `gh label list`, `gh label create`, `gh issue create`、native sub-issue の親子紐付け、`gh issue edit --add-blocked-by`
 - session-approved: `components/hooks/lib/session-paths.sh session-approved` で解決したパスへ `tool:gh_issue_write:<N>`（および必要な場合 `tool:gh_label_write`）を書き込み、`components/hooks/auto-approve-readonly.sh` の `check_session_approved` が参照する
 
 ## 注意事項・既知の制限
@@ -42,15 +43,18 @@
 - scope 分割はユーザー決定が必須
 - issue title/body は英語
 - `/work` を自動実行しない
+- 依存関係の書き込みは既存の `gh issue edit` / `gh api` 書き込みと同じ経路・既存の承認挙動に乗せ、新しい session-approved category や hook の許可リストを追加しない（`gh issue edit <N>` は既存の `tool:gh_issue_write:<N>` スコープ内。バッチ内の新規 issue 番号は承認時点で未確定のため、通常は確認プロンプトに従う）
 - native sub-issue を作成できない GitHub 環境では、親子issue化を完了させずエラーを報告する。Markdown task list や子issueコメントへフォールバックしてはならない
 
 ## 変更履歴（git log より自動生成）
 
-- e1354ac feat(#338): use native sub-issues for tracking
+- 9c1d5ba feat(#492): set blocked_by dependencies in new-issue batches
+- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 4e52078 feat: install agent assets per project (#417)
+- 9fd304f #338 Use native sub-issues for tracking (#339)
 - 880ee07 feat(#301): consolidate /new-issue draft/label/creation approval into Step 4
 - ff477c0 feat(#310): add parent/child issue split option to /new-issue
 - 27f1861 feat(#76): install templates for claude and codex
 - aeb0dc4 docs: remove environment-specific cli notes
 - 25a1e8d feat(#77): add label selection step to /new-issue workflow
-- 03e70dc feat(#72): simplify Step 3 options and add Claude recommendation in /new-issue
-- bc2900f feat(#63): add /new-issue skill for idea-to-issue workflow

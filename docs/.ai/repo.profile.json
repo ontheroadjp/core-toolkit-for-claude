@@ -29,6 +29,7 @@
     "test:work-multi": "bash tests/commands/test-work-multi.sh",
     "test:task-manager": "bash tests/commands/test-task-manager.sh",
     "test:close-issue": "bash tests/commands/test-close-issue.sh",
+    "test:new-issue": "bash tests/commands/test-new-issue.sh",
     "test:hazard-workflows": "bash tests/commands/test-hazard-workflows.sh",
     "test:install": "bash tests/install/test-install.sh",
     "test:local-install": "bash tests/install/test-local-install.sh",

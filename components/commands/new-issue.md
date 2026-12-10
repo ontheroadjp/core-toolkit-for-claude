@@ -78,6 +78,15 @@ Step 1 で得た情報をもとに、以下のうち未確定の項目を 1 件�
 - 子issue（N 件）は通常のドラフトのまま作成する（内容の変更なし）
 - 親issue 1 件は `${TEMPLATES_DIR}/issue.md` の構成に従い、親としての目的・全体の完了条件・子issueに共通する制約を記載する。子issue一覧、Markdown task list、子issue番号のプレースホルダは記載しない
 
+#### 依存関係（blocked by）の宣言（複数 issue のバッチのみ）
+
+親子issue化・単体分割いずれの複数 issue バッチでも、各ドラフトは `blocked by`（先に完了すべき issue と、その技術的理由）を宣言できる。
+
+- 含めるのは技術的依存のみ（先行 issue が merge されないと着手・検証できない等）。単なる順序の好みは含めない
+- 宣言は「どの issue（ドラフト）が、どの issue（ドラフト）に blocked されるか」と理由を、ドラフト提示時に明示する。依存がなければ `blocked by: none`
+- 循環する依存は宣言しない
+- 依存関係はドラフト・ラベルと同じ単一承認に含めて提示する（別の承認は設けない）
+
 #### ラベル選定（提示より先に行う）
 
 各 issue に付与するラベルを、ドラフトを提示する前に決定する:
@@ -97,6 +106,7 @@ Step 1 で得た情報をもとに、以下のうち未確定の項目を 1 件�
 standalone 起動（`/new-issue` を直接呼んだ場合）はここで以下を**まとめて一度に**提示する:
 
 - 全件のドラフト（タイトル・本文）
+- 複数 issue のバッチでは、各 issue の `blocked by` 依存関係と理由
 - 各 issue に選定した既存ラベル、または提案する新規ラベル（name/description/color）
 
 「この内容で issue を作成します。ドラフト内容・ラベル・作成実行をまとめて承認しますか？」と確認する。
@@ -105,6 +115,7 @@ standalone 起動（`/new-issue` を直接呼んだ場合）はここで以下�
 - 拒否された場合: 作成を中止し、Step 1 に戻るか終了するかをユーザーに確認する
 - 承認された場合: この 1 回の承認を以下の一括認可として扱い、以降は個別に再確認しない:
     - 各 issue のタイトル・本文
+    - 宣言した `blocked by` 依存関係
     - 選定した既存ラベル、または新規ラベルの作成
     - `gh issue create` の実行
 
@@ -148,6 +159,19 @@ EOF
 2. 子issue（N 件）を全件作成する
 3. 各子issueを親issueの native sub-issue として紐付ける。親子関係はこの native sub-issue のみを source of truth とし、親issue本文の Markdown task list や子issueへの親参照コメントは作成しない
 
+**`blocked by` 依存関係の設定（承認済みの依存がある場合のみ）:**
+
+全 issue の作成と、親子issue化した場合の native sub-issue 紐付けが完了した後に、承認済みの依存関係を GitHub の native dependency（`blocked_by`）として設定する。親子issue化したバッチ・単体分割のバッチの両方が対象。ブロックされる側の issue に対して、ブロックする側の issue を指定する:
+
+```bash
+gh issue edit <blocked issue number> --add-blocked-by <blocker issue number>
+```
+
+- 依存関係の source of truth は native `blocked_by` のみ。issue 本文の散文やコメントへ重複記録しない
+- 依存の設定は既存の `gh issue edit` / `gh api` 書き込みと同じ経路・既存の承認挙動で行う。新しい承認や許可リストの追加は必要としない
+- 設定に失敗しても、作成済みの issue は rollback しない（close・削除しない）。残りの関係の設定は続行し、失敗した関係（blocked issue・blocker・エラー内容）を Step 6 で報告する
+- native dependency を設定できない環境では、本文・コメントへフォールバックしない。失敗した関係として報告する
+
 ### Step 6: 引き継ぎ案内
 
 作成した issue を一覧で報告する:
@@ -155,6 +179,7 @@ EOF
 - 件数（1 件 or 複数件）
 - 各 issue の番号・タイトル・URL
 - 親子issue化した場合は、親issueの番号・URLと、子issueが native sub-issue として紐付いている旨を明記する
+- 設定した `blocked_by` 依存関係（blocked issue → blocker）を一覧し、設定に失敗した関係があれば失敗として明記する（rollback していない旨を含む）
 - 次のステップとして「実装に進む場合は `/work` を呼んでください。issue 番号を渡すと該当 issue を起点に作業を開始できます」と案内する
 - **`/work` を自動呼び出ししない**。ユーザー任意で次の操作を選択させる
 
@@ -164,6 +189,6 @@ EOF
 
 - 実装・コード変更・ブランチ作成
 - PR 作成・ドキュメント同期
-- 既存 issue の編集・クローズ
+- 既存 issue の編集・クローズ（今回のバッチで作成した issue 間の `blocked_by` 設定を除く）
 
 これらは `/work` および委譲先のコマンドが担う。`/new-issue` は issue 作成のみで完結する。

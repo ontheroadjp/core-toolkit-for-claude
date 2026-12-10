@@ -16,6 +16,7 @@
 - `git add`/`git commit -m`/`git fetch`/`git checkout main`・`git switch main` の narrow allow-shape（session-approved 不要で無条件承認されるパターン）の positive / negative ペア（`-A`/`--all`/`.`/`*`、`--amend`/`--no-verify`/`-a`、refspec/`+`強制指定、`main` 以外のブランチ名・`--`・`-b`/`-c`・追加トークン 等は negative。`--force`/`checkout .` は destructive guard により session 状態に関わらず block されることも固定。issue #289）
 - variable expansion 除外（unquoted / double-quoted `$VAR` の smuggling）の negative case と、flag-invariant なコマンドでの positive case（`git add`/`git commit`/`git fetch` の allow-shape に対する smuggling も含む）
 - `$(...)` command substitution の read-only 検証（`_extract_subshell_contents` / `_strip_subshells` / `_subshells_are_safe` 経由）
+- `blocked_by` 書き込み（issue #492）: `gh issue edit <N> --add-blocked-by <M>` は session-approved の `tool:gh_issue_write:<N>` スコープ内でのみ承認され（別番号は非承認）、`gh api -X POST .../dependencies/blocked_by` は自動承認されない。承認範囲を広げないことを固定する
 - session-approved fast path、destructive guard、working repo dynamic defense（WIP commit）
 - `main` と detached HEAD の Write / Edit / apply_patch / rm / rm -rf では、HEAD・index・working tree が変わらず承認されること。名前付きの非 `main` branch では従来どおり WIP commit が作成されること
 - `rm [-f] <literal-path>` の自動承認（issue #248）: working repo 内パスへの literal（変数・グロブ・複数トークンなし）な `rm`/`rm -f` の positive case（WIP commit 作成も検証）と、variable 参照・repo root 自体・`.git` 配下・複数トークン・グロブ・`-rf`（recursive、対象外）・保護対象パスを negative case として固定。現在セッションの session-approved ファイル自身への literal `rm`/`rm -f` は `is_rm_protected_path` により保護対象であり、常に negative case（issue #250。issue #248 時点では positive case だった）
@@ -46,7 +47,8 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 
 ## 変更履歴（git log より自動生成）
 
-- 60687b5 fix(#439): avoid WIP commits on main
+- 9c1d5ba feat(#492): set blocked_by dependencies in new-issue batches
+- 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 9fc5b9a feat(#401): add structured work run observability (#403)
 - c42aae6 #352 Auto-approve WIP squash resets (#353)
@@ -55,7 +57,6 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 - 880ee07 feat(#301): consolidate /new-issue draft/label/creation approval into Step 4
 - a38d7ad feat(#290): accept a single branch token in git fetch <remote> allow-shape
 - 16babcc feat(#289): allow bare 'git checkout main' / 'git switch main' unconditionally
-- c5776f2 feat(#297): scope tool:gh_issue_write/tool:gh_pr_write session grants to issue/PR number
 
 ## Work-run helper coverage
 
