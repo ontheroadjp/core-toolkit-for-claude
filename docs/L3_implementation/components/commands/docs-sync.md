@@ -93,7 +93,7 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ### HARD STOP（/init-docs が必要なケース）
 
-以下の場合は docs-sync の前提（局所更新）が崩れているため `/init-docs` の documentation-only mode へ自動委譲する:
+以下の場合は docs-sync の前提（局所更新）が崩れているため `/init-docs` の documentation-only mode へ必ず自動委譲する。判定基準の読み替え、該当の取り下げ、差分更新などによる代替は AI の判断で行わない（issue #498）:
 - 新しい主要レイヤ/トップレベル構造の追加疑い
 - 起動経路・エントリポイントの変更疑い
 - 変更ファイルが 10 件以上かつ 3 領域以上
@@ -113,19 +113,18 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 - `docs/L3_implementation/` 配下のファイルは Phase 3 Step 2 の L3 変更履歴更新の対象外（自己参照ループを防ぐ）
 - push・PR 作成は行わない（`/git-pr` が担う）
-- HARD STOP 時は `/init-docs` の documentation-only mode を自動実行し、完了後は commit・結果書き出しへ復帰する
+- HARD STOP 時は `/init-docs` の documentation-only mode を必ず自動実行し（スキップ・代替は禁止。停止してよいのは部分完了・失敗時のみ）、完了後は commit・結果書き出しへ復帰する
 - セッション temp ディレクトリの特定（Phase 1 Step 2、Phase 3 Step 3）は `${STATE_ROOT}/current-session-approved-path`（共有ポインタファイル）を経由せず、`components/hooks/lib/session-paths.sh session-tmp-dir` から直接導出する（issue #210。複数セッション同時実行時の混線を防ぐため。issue #316 で inline スニペットから `session-paths.sh` 呼び出しへ変更）
 
 ## 変更履歴（git log より自動生成）
 
-- 102bae9 refactor(#362): reuse shared narrowed-read verification principle
-- 2a361fe fix(#354): avoid redundant docs-sync confirmation
-- e7d5698 fix(#316): resolve session paths via components/hooks/lib/session-paths.sh to survive worktree-isolated harness guard
+- 7dc3f5f fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 4e52078 feat: install agent assets per project (#417)
+- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
+- 9fc5b9a feat(#401): add structured work run observability (#403)
+- 3aca4ca refactor(#362): reuse shared narrowed-read verification principle (#396)
+- ed9fa91 #354 Avoid redundant docs-sync confirmation (#355)
+- e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard
 - 58cded5 fix: validate specification_summary.md citations before reuse, fall back on stale ones
-- 5e9bc3f feat(#307): carry specification_summary.md citations from /task to /docs-sync
-- 65a9329 feat(#302): resume task after docs-sync hard stop
-- e6845d7 feat(#273): introduce L0 promotion queue and /concept-maker; make L0 write-once by /init-docs
-- 5722f08 feat(#271): add deterministic docs-sync CI rule, wire approval hook tests into CI, dedupe work.md investigation text
-- 4b3c0e1 feat(#229): make /docs-sync Phase 2 skip confirmation for mechanical updates, focus on interpretation
-- db6d6c3 fix(#210): resolve session id from env instead of a shared pointer file
-

@@ -22,7 +22,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- 94935f2 feat(#484): remove the work-run observability feature
+- 7dc3f5f fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
@@ -31,10 +32,9 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - 4e52078 feat: install agent assets per project (#417)
 - abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
 - 9fc5b9a feat(#401): add structured work run observability (#403)
-- 72a11b5 feat(#400): unify work entry point (#402)
 
 ## Plan-deviation coverage
 
-#463 の逸脱防止契約（停止・再承認、ユーザー決定事項、完了条件照合、評価誘導注記の禁止、観点2、PR テンプレート、共有 CLAUDE.md）の固定文字列を検証する。あわせて #467 の、task.md Step 2 の docs-sync HARD STOP 復旧注記（承認で範囲に含まれ Step 3.0 の逸脱に当たらない）の存在も検証する。
+#463 の逸脱防止契約（停止・再承認、ユーザー決定事項、完了条件照合、評価誘導注記の禁止、観点2、PR テンプレート、共有 CLAUDE.md）の固定文字列を検証する。あわせて #467 の、task.md Step 2 の docs-sync HARD STOP 復旧注記（承認で範囲に含まれ Step 3.0 の逸脱に当たらない）の存在も検証する。#498 では、HARD STOP 復旧が必須でありスキップ・代替が禁止されること（docs-sync.md と task.md）の固定文字列も検証する。
 
 根拠: `tests/commands/test-workflow-contracts.sh:118-130`
