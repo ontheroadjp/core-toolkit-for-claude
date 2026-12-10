@@ -28,16 +28,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 4e52078 feat: install agent assets per project (#417)
-- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
 - 72a11b5 feat(#400): unify work entry point (#402)
 - 3aca4ca refactor(#362): reuse shared narrowed-read verification principle (#396)
-
-## Work-run coverage
-
-work-run start/terminal emit、task issue state、git-pr correlationの固定文字列contractを検証し、workflow owner境界からinstrumentationが脱落する回帰を防ぐ。
-
-根拠: `tests/commands/test-workflow-contracts.sh:68-71`
 
 ## Plan-deviation coverage
 

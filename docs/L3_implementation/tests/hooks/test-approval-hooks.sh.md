@@ -50,7 +50,6 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 - 9c1d5ba feat(#492): set blocked_by dependencies in new-issue batches
 - 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
 - c42aae6 #352 Auto-approve WIP squash resets (#353)
 - d5359f7 #340 Approve Codex permission requests (#341)
 - a46be53 feat(#321): unify operational hazard workflows
@@ -58,8 +57,3 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 - a38d7ad feat(#290): accept a single branch token in git fetch <remote> allow-shape
 - 16babcc feat(#289): allow bare 'git checkout main' / 'git switch main' unconditionally
 
-## Work-run helper coverage
-
-Claude/Codex installed pathとliteral schema tokenをpositive case、alternate path・`--strict`・変数・未知subcommand・空白値・shell injectionをnegative caseとして固定する。
-
-根拠: `tests/hooks/test-approval-hooks.sh`（work-run logger section）

@@ -11,7 +11,6 @@
 | 領域 | 実装 | 役割 | 根拠 |
 |---|---|---|---|
 | 実装入口 | `components/commands/work.md` | 1〜3 issue の atomic preflight、workspace/context ownership、single task/patch・multi task-manager routing、final cleanup | `components/commands/work.md:1-153` |
-| work-run observability | `components/scripts/work-run-events.sh`, `scripts/analyze_work_runs.py` | 1 logical `/work` の固定schema lifecycle eventをper-run JSONLへfail-open記録し、status・時間・並列worker・issue/session相関を集計 | `components/scripts/work-run-events.sh`, `scripts/analyze_work_runs.py` |
 | agenda 対話 | `components/commands/mtg.md` | `agenda` label の issue を人間主導で検討し、明示指示時のみ起案へ進む | `components/commands/mtg.md:1-77` |
 | ログ分析 | `components/commands/analyze-access.md`, `analyze-auto-approve.md`, `analyze-token-usage.md` | `logs/access`・`logs/auto-approve`・`logs/token-usage` を `scripts/analyze_*.py` で集計し、KPIダッシュボード→Key Findings & Proposals→Evidence の順で構成したレポートと HTML を `logs/reports/` へ出力する read-only workflow | `components/commands/analyze-access.md:1-85`, `scripts/analyze_access.py:1-6` |
 | docs あり実装 | `components/commands/task.md` | ordinary/delegated 共通の issue-specific 調査、plan、実装、L3、`/docs-sync`・Ready PR | `components/commands/task.md:1-229` |
@@ -28,7 +27,7 @@
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layerを合成する汎用実装規約 | `components/commands/coding-general.md:1-52`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
 | Codex skills | `components/skills/*/SKILL.md` | 26個の wrapper が対応する command markdown を Source of Truth として実行する | `components/skills/*/SKILL.md` 実体一覧 |
 | hooks | `components/hooks/*.sh` | 自動承認、破壊的操作 guard、ログ、セッション cleanup | `components/hooks/auto-approve-readonly.sh`, `components/hooks/guard-destructive-cmd.sh`, `components/hooks/cleanup-session.sh` |
-| tests | `tests/hooks/*.sh`, `tests/commands/*.sh`, `tests/install/*.sh`, `tests/scripts/*` | hook safety、declarative workflow、installer symlink、work-run writerをshellで、ログ解析をpytestで検証 | `docs/L2_development/module_guides/tests.md`, `tests/scripts/test-work-run-events.sh`, `tests/scripts/test_analyze_work_runs.py` |
+| tests | `tests/hooks/*.sh`, `tests/commands/*.sh`, `tests/install/*.sh`, `tests/scripts/*` | hook safety、declarative workflow、installer symlinkをshellで、ログ解析をpytestで検証 | `docs/L2_development/module_guides/tests.md` |
 | site | `site/` | VitePress による公開ドキュメントサイト | `site/package.json:1-14`, `site/.vitepress/config.mts:1-183` |
 
 ## 技術スタック

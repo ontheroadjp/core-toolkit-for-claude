@@ -7,10 +7,9 @@
 | `link-worktree-untracked.sh` | `/work-multi` の worktree に必要な untracked・ignored path を準備する |
 | `worktree-status.sh` | 現在セッションが記録したリンク等を除外して status を取得する |
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
-| `work-run-events.sh` | `/work` の構造化イベントを best-effort で記録する |
 | `show-token-usage.sh` | ローカルの token usage ログを集計・表示する |
 
-worktree の準備や書き込み境界は `components/commands/work-multi.md`、work-run event の契約は `components/commands/work.md` を参照する。各スクリプトの実装仕様は `docs/L3_implementation/components/scripts/` にある。
+worktree の準備や書き込み境界は `components/commands/work-multi.md` を参照する。各スクリプトの実装仕様は `docs/L3_implementation/components/scripts/` にある。
 
 ## 利用例
 

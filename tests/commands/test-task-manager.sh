@@ -60,7 +60,7 @@ assert_absent "$TASK" 'merge position k≥2' 'the merge-position special-casing 
 assert_absent "$TASK" '後続 worker は PR preparation では targeted validation に留める' 'the merge-position-1-only full-suite restriction is gone'
 assert_contains "$TASK" 'parent cleanup・stash restoration' 'delegated task does not own parent cleanup'
 assert_absent "$TASK" 'gh pr create --draft' 'delegated task does not introduce Draft-only delivery'
-assert_contains "$TASK" 'payload の絶対パス（`Command root`・`Work-run events helper`）から直接読む' 'delegated task reads command/helper files from payload paths'
+assert_contains "$TASK" 'payload の絶対パス（`Command root`）から直接読む' 'delegated task reads command/helper files from payload paths'
 assert_contains "$TASK" 'ファイルシステム探索はしない' 'delegated task does not search the filesystem for command/helper files'
 
 # task-manager contains orchestration, not duplicated work/task logic.
@@ -75,8 +75,6 @@ done
 assert_contains "$TASK_MANAGER" 'worker message を到着順に処理' 'approval results are streamed'
 assert_contains "$TASK_MANAGER" 'ユーザー承認ゲートなし' 'Ready PR human gate is replaced by sub-agent review'
 assert_contains "$TASK_MANAGER" 'Command root: <absolute project-local commands dir for the executing agent' 'worker payload carries the resolved command root'
-assert_contains "$TASK_MANAGER" 'Work-run events helper: <absolute project-local work-run-events.sh path' 'worker payload carries the resolved work-run helper path'
-assert_contains "$TASK_MANAGER" 'filesystem-searching for task.md, coding-*.md, or work-run-events.sh instead of using the payload paths' 'worker must not search the filesystem for command/helper files'
 assert_contains "$TASK_MANAGER" 'Read <Command root>/task.md completely' 'worker reads task.md from the payload command root'
 assert_contains "$TASK_MANAGER" '複数 issue の plan gate を1つのプロンプトに束ねて提示すること' 'task-manager forbids batching gates across issues'
 assert_contains "$TASK_MANAGER" '複数 issue をまとめて承認・却下させること' 'task-manager forbids one approval covering multiple issues'
@@ -102,9 +100,6 @@ assert_contains "$TASK_SKILL" 'Ready PR creation' 'task skill preserves Ready PR
 assert_contains "$TASK_MANAGER_SKILL" 'only when commands/work.md routes' 'task-manager skill is internal'
 assert_contains "$TASK_MANAGER_SKILL" 'Without a valid `/work` handoff' 'direct task-manager invocation stops'
 assert_contains "$TASK_MANAGER_SKILL" 'never own parent workspace cleanup or stash restoration' 'task-manager skill returns cleanup to work'
-assert_contains "$TASK_MANAGER" 'work_run_id: <logical /work run id' 'task-manager receives the parent work run id'
-assert_contains "$TASK_MANAGER" 'approval_wait_started issue_number=<N>' 'task-manager records issue-specific approval waits'
-assert_contains "$TASK_MANAGER" 'delivery_result issue_number=<N>' 'task-manager emits the merge result'
 assert_contains "$TASK_MANAGER" 'full_validation_evidence' 'task-manager keeps the per-issue full validation evidence'
 
 # Serial model (issue #414): fully-serial, worktree-free implementation from post-squash latest main.
@@ -183,7 +178,6 @@ assert_contains "$REVIEW_MERGE" 'isCrossRepository が true' 'review-merge stops
 assert_contains "$REVIEW_MERGE" 'baseRefName が `main` でない' 'review-merge stops on non-main base'
 assert_contains "$REVIEW_MERGE" 'headRefOid' 'review-merge fixes the head SHA'
 assert_contains "$REVIEW_MERGE" '明示的に呼ぶこと自体が「approve なら squash merge してよい」という承認' 'review-merge invocation is the merge approval'
-assert_contains "$REVIEW_MERGE" 'work-run events は emit しない' 'review-merge does not emit work-run events'
 assert_contains "$REVIEW_MERGE" 'non-blocking 指摘の一覧' 'review-merge final report lists non-blocking findings'
 assert_contains "$REVIEW_MERGE" 'レビュー回数と各回の判定' 'review-merge final report lists review rounds'
 assert_contains "$TASK" '`/review-merge` で行う' 'task.md hands off to /review-merge when sub-agents cannot be launched'

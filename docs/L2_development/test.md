@@ -107,7 +107,6 @@ bash tests/install/test-setup-statusline-for-codex.sh
 bash tests/scripts/test-link-worktree-untracked.sh
 bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-rename-thread.sh
-bash tests/scripts/test-work-run-events.sh
 ```
 
 トップレベル untracked ファイル/ディレクトリの symlink、tracked ディレクトリ配下にネストした untracked ディレクトリの symlink、`.git`/`.claude` の除外、再実行時の冪等性、および `components/hooks/lib/session-paths.sh` が解決可能な場合の manifest（`worktree-untracked-symlinks.txt`）書き出しを確認する（issue #318）。`test-worktree-status.sh` は manifest 記録済み symlink のみを status から除外し、実変更を残すことを検証する。`test-rename-thread.sh` は session transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。
@@ -116,14 +115,14 @@ bash tests/scripts/test-work-run-events.sh
 
 ## Log analysis script tests
 
-`pyproject.toml` と `uv.lock` は開発用 pytest の依存関係を固定し、`uv sync --locked` は ignore 対象の `.venv/` を作成する。`tests/scripts/` はaccess/auto-approve/token-usage/work-run analyzerのパース・集計ロジックをprivacy-safeな合成log fixtureで検証するpytestテストである。work-run testsはsuccess、gate stop、partial failure、interruption、invalid JSON、timing/concurrency metricsを固定する。
+`pyproject.toml` と `uv.lock` は開発用 pytest の依存関係を固定し、`uv sync --locked` は ignore 対象の `.venv/` を作成する。`tests/scripts/` はaccess/auto-approve/token-usage analyzerのパース・集計ロジックをprivacy-safeな合成log fixtureで検証するpytestテストである。
 
 ```bash
 uv sync --locked
 uv run --locked pytest tests/scripts/
 ```
 
-根拠: `tests/scripts/test_analyze_access.py`, `tests/scripts/test_analyze_auto_approve.py`, `tests/scripts/test_analyze_token_usage.py`, `tests/scripts/test_analyze_work_runs.py`, `tests/scripts/conftest.py`
+根拠: `tests/scripts/test_analyze_access.py`, `tests/scripts/test_analyze_auto_approve.py`, `tests/scripts/test_analyze_token_usage.py`, `tests/scripts/conftest.py`
 
 ## Site build verification
 

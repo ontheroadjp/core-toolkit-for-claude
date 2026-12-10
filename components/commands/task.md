@@ -23,19 +23,6 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 
 ## 実行モード
 
-## Work-run event contract
-
-共有契約は `commands/work.md` の「Work-run observability › 共有契約（work-run events を emit する全 command 共通）」に従う。helper のパスは delegated mode では payload の `Work-run events helper`、ordinary mode では実行 agent の installed path。
-
-`/task` が emit する event:
-
-- plan 提示時: `issue_state_changed issue_number=<N> state=awaiting_plan_approval`
-- plan 承認後: `issue_state_changed issue_number=<N> state=implementing`
-- Ready PR 作成後: `issue_state_changed issue_number=<N> state=awaiting_pr_approval`（この state は Phase 3 のレビュー・merge 待ちも表す。helper に新しい state は追加しない）
-- 通常モードの Phase 3 終了時（親エージェントとして）: merge 成功は `delivery_result issue_number=<N> pr_number=<PR> outcome=success head_sha=<full-sha>`、merge 失敗・conflict は `outcome=failed`、レビュー3回未通過は `outcome=stopped`。delegated mode では `/task-manager` が同じ event を emit する
-
-ordinary mode では親 `/work` と同じ session context を読む。delegated mode では worker lifecycle の `attach` 済み context を読む。
-
 ### 通常モード
 
 `/work` が単一 issue / 単一作業として委譲する。既存のユーザー gate をこの会話で直接扱い、Ready PR 作成後に Phase 3 のレビュー・merge ループを自分で実行してから終了する。この場合 `/task` を実行しているトップレベル agent が「親エージェント」である。
@@ -45,7 +32,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
 `/work` → `/task-manager` が起動した issue worker として実行する。payload には accepted issue metadata、base SHA（起動時点の latest `origin/main`）、input position、complete project-wide context が必要。作業ブランチは事前作成されておらず、plan 承認後に worker 自身が共有 working tree 上で作成する。
 
 - `/work` の preflight、repository profile、README、primary investigation doc、workspace/stash gate を再実行しない。
-- `task.md`・`coding-*.md`・`work-run-events.sh` は payload の絶対パス（`Command root`・`Work-run events helper`）から直接読む。cwd 相対の解決やファイルシステム探索はしない。
+- `task.md`・`coding-*.md` は payload の絶対パス（`Command root`）から直接読む。cwd 相対の解決やファイルシステム探索はしない。
 - handed-off evidence は routine reread しない。`missing evidence`、`stale evidence`、`base drift` を path・範囲・理由つきで記録した場合だけ shortest-path supplemental investigation を行う。
 - Step 2 の plan を `/task-manager` へ返し `awaiting_plan_approval` で待つ。approval は対象 issue だけに適用する。
 - plan 承認後、payload の `Base SHA`（= 共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成し、そのまま Step 3 へ進む。別 worktree は作らない（batch は1 issue ずつ直列に実装されるため共有 working tree で足りる）。

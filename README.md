@@ -57,7 +57,6 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 | Command | Purpose |
 |---|---|
 | `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, includes GitHub destinations and push scope in plan approval, routes single work to task/patch and accepted batches to task-manager, and owns final cleanup. |
-| Work-run observability | Records privacy-preserving lifecycle events for one logical `/work` run and delegated workers under `logs/work-runs/`; `scripts/analyze_work_runs.py` summarizes status, timing, concurrency, and session correlation without reading full agent transcripts. |
 | `/work-multi` | Explicit opt-in entry point that runs the exact same `/work` workflow inside a dedicated `EnterWorktree`-isolated worktree, for deliberate concurrent-session use. Records the original working tree and links only explicitly needed untracked/ignored paths; its self-created links are automatically excluded from status checks. |
 | `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue; implementation issues are created only when the user explicitly runs `/new-issue`. |
@@ -160,9 +159,7 @@ bash tests/install/test-setup-statusline-for-codex.sh
 bash tests/scripts/test-link-worktree-untracked.sh
 bash tests/scripts/test-rename-thread.sh
 bash tests/scripts/test-worktree-status.sh
-bash tests/scripts/test-work-run-events.sh
 uv run --locked pytest tests/scripts/
-python3 scripts/analyze_work_runs.py logs/work-runs
 shellcheck -x $(find . -not -path "./node_modules/*" -not -path "./site/node_modules/*" -not -path "./.git/*" -iname "*.sh")
 ```
 

@@ -41,12 +41,6 @@ Claude Code は hook イベント発生時に登録された script を実行し
 
 既存のフック登録とシンボリックリンクは引き続き使用できる。Slack Webhook URL は notify-server 側で設定する。旧フック用の `CLAUDE_CODE_KIT_WAIT_NOTIFY_SLACK_WEBHOOK_URL` は削除できる。
 
-## Work-run correlation
-
-`components/scripts/work-run-events.sh` が `logs/work-runs/<YYYY-MM>/<work_run_id>.jsonl` に privacy-preserving な semantic lifecycle event を記録する。各 event の `agent_session_id` は access、auto-approval、token-usage logs の session ID と同じ resolver に基づく join key であり、既存ログの内容を work-run JSONL へ複製しない。delegated worker は親から渡された `work_run_id` に attach するため、agent session が異なっても同じ logical run に関連付けられる。
-
-work-run event は固定 schema の識別子・状態・結果だけを許可し、full prompt、agent response、source/diff body、tool input/output を拒否する。writer と各 workflow call は fail-open であり、logging failure は implementation workflow を停止・変更しない。
-
 ## 承認フローの概要（auto-approve-readonly.sh）
 
 ```

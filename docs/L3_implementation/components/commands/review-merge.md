@@ -18,7 +18,6 @@
 - issue は PR 本文の `Closes` / `Fixes` / `Resolves` から取得し、なければ PR 本文を完了条件の基準にする。L3 が存在しない repo では観点 4 を N/A の `ok` とし、criteria の6行は維持する。
 - changes_requested の修正は実行中の親が `gh pr checkout` で PR ブランチへ移って行う。作業ツリーはユーザー所有のため、開始時に clean でなければ変更せず停止して「clean にして再実行」を促す（stash しない）。
 - merge 後の終了状態: 通常は `main`（`.claude/worktrees/` 内では fetch のみで修正開始前のブランチ）。stash は一切作らない。取り込み失敗は想定外のため停止せず、最終報告に「merge 済み・ローカル main 未同期」と実行コマンドを記載する。
-- work-run events は emit しない。
 - 明示呼び出し自体が approve 後 merge の承認で、approve 後の確認は挟まない。停止条件は task.md と同じ。
 
 根拠: `components/commands/review-merge.md:18-64`

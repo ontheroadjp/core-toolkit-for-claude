@@ -36,9 +36,7 @@ G-2 は GitHub の操作先、全 push URL と設定元、タグ・サブモジ�
 
 `/work` から validation 済み2〜3 issue、complete project context、base SHA、workspace/stash ownership を受け取った場合だけ動作する internal orchestrator。preflight、project-wide investigation、task implementation contract、parent cleanup を再実行しない。
 
-親の `work_run_id` をworkerへ伝播し、worker registration、issue state、approval wait、approved headを既存lifecycle ownerからbest-effort記録する。telemetry用の別state machineは持たない。
-
-issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS = 1`）。各 `#k` の起動前に共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し、その SHA を `Base SHA` として、解決済みの command root・work-run helper パスとともに payload で渡し、delegated `components/commands/task.md` を完全に実行させる。per-issue worktree は作らず、worker は plan 承認後に共有 working tree 上で作業ブランチ `feat/<issue-number>-<slug>` を作る（別 worktree なし、branch の付け替えなし）。investigation・planning・実装がすべて直列で、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。plan approval は issue 単独で relay し（Ready PR の人間承認ゲートはなく、サブエージェントレビューが代替）、複数 issue の gate を1プロンプトに束ねず、まとめ承認も求めない。cross-issue の待ちは「`#(k+1)` 起動 = `#k` の merge 完了」の1つだけ。全 worker が返す SHA-bound full-suite evidence（結合状態を issue につき1回検証、base は latest `origin/main`）は補完・推測をせず保持し、head/base の SHA が完全一致する場合にだけ merge 前検証に再利用する。Ready PR handoff 後は親として `task.md` Phase 3（新規サブエージェントレビュー最大3回 → 同 worker の resume で同 PR へ push 修正 → `--match-head-commit` squash merge → ローカル main 取り込み）を実行し、completion/failure/head/PR/worktree state を `/work` へ返す。直列化による短縮は目的でなく、batch のコストは逐次 `/work` 以下に保つ（3 issue の wall time は概ね 3×）。#412 の approved-head chain は実測の squash divergence conflict を受けて issue #414 で撤回した。final batch docs PR、Draft-only pipeline、persistent batch state は持たない。
+issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS = 1`）。各 `#k` の起動前に共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し、その SHA を `Base SHA` として、解決済みの command root パスとともに payload で渡し、delegated `components/commands/task.md` を完全に実行させる。per-issue worktree は作らず、worker は plan 承認後に共有 working tree 上で作業ブランチ `feat/<issue-number>-<slug>` を作る（別 worktree なし、branch の付け替えなし）。investigation・planning・実装がすべて直列で、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。plan approval は issue 単独で relay し（Ready PR の人間承認ゲートはなく、サブエージェントレビューが代替）、複数 issue の gate を1プロンプトに束ねず、まとめ承認も求めない。cross-issue の待ちは「`#(k+1)` 起動 = `#k` の merge 完了」の1つだけ。全 worker が返す SHA-bound full-suite evidence（結合状態を issue につき1回検証、base は latest `origin/main`）は補完・推測をせず保持し、head/base の SHA が完全一致する場合にだけ merge 前検証に再利用する。Ready PR handoff 後は親として `task.md` Phase 3（新規サブエージェントレビュー最大3回 → 同 worker の resume で同 PR へ push 修正 → `--match-head-commit` squash merge → ローカル main 取り込み）を実行し、completion/failure/head/PR/worktree state を `/work` へ返す。直列化による短縮は目的でなく、batch のコストは逐次 `/work` 以下に保つ（3 issue の wall time は概ね 3×）。#412 の approved-head chain は実測の squash divergence conflict を受けて issue #414 で撤回した。final batch docs PR、Draft-only pipeline、persistent batch state は持たない。
 
 GitHub・push の承認範囲が変わった場合も、対象 issue 単独の承認ゲートで差分を提示する。
 
@@ -130,7 +128,7 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 ### `/review-merge` (`components/commands/review-merge.md`)
 
-任意の既存 PR を `task.md` Phase 3 と同じルールでレビューし、approve なら squash merge するスタンドアロン入口（issue #449）。レビュー手順の正本は `task.md` Phase 3 のままで、この command はそれを完全に Read して従い、standalone 固有の前提（PR が open・Ready、base が main、fork 停止、head SHA 固定、修正は親が `gh pr checkout` で行う、work-run events は emit しない）だけを持つ。明示呼び出し自体が merge 承認で、approve 後の確認は挟まない。`/work` のルーティングには組み込まない。
+任意の既存 PR を `task.md` Phase 3 と同じルールでレビューし、approve なら squash merge するスタンドアロン入口（issue #449）。レビュー手順の正本は `task.md` Phase 3 のままで、この command はそれを完全に Read して従い、standalone 固有の前提（PR が open・Ready、base が main、fork 停止、head SHA 固定、修正は親が `gh pr checkout` で行う）だけを持つ。明示呼び出し自体が merge 承認で、approve 後の確認は挟まない。`/work` のルーティングには組み込まない。
 
 根拠: `components/commands/review-merge.md:1-60`, `components/commands/task.md:241-316`
 
@@ -185,8 +183,6 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 Claude Code では PreToolUse、Codex CLI では PermissionRequest で動く共有 auto-approve hook。Read、session temp / session-listed file、read-only Bash、`git add`/`git commit -m`/`git fetch`/`git checkout main`・`git switch main` の narrow な allow-shape、履歴照合済みの WIP squash `git reset --soft <literal hash>`、session-approved tool category を自動承認する。WIP squash reset は、HEAD の連続 WIP range と first-parent 上の直前 non-WIP commit が target hash と完全一致した場合だけ許可する。Codex の安全な操作には PermissionRequest 専用の `hookSpecificOutput.decision.behavior: allow` を返し、古い PreToolUse invocation には neutral fallback を返す。Claude の PreToolUse response は従来どおり `decision: approve` である。Write / Edit / apply_patch は working repo（Claude/Codex 起動時の PWD が属する git リポジトリ）内であれば条件付き WIP commit 後に承認する動的防御を持つ。WIP commit は名前付き非 `main` branch に限定し、`main`・detached HEAD・branch 名取得失敗時はステージもコミットも行わない。Bash は quoted-delimiter heredoc body をプレースホルダーに置換した上で、session-approved fast path → repo 内 rm -rf 動的防御 → `rm [-f] <literal-path>`（保護対象パス`is_rm_protected_path`を除く repo 内のみ。session-approved ファイル自身は保護対象のため対象外、issue #250）の自動承認 → destructive guard → write redirect → quote-aware segment 分割 → read-only 判定の順で評価し、分類不能な構文や write mode は通常許可フローへ戻す。`$()` は中身を再帰的に `is_safe_segment` で検証し、全て read-only であれば承認する（backtick と `<()` は常時ブロック）。詳細な許可順序・対象・除外条件は[auto-approve-readonly hook specification](https://github.com/ontheroadjp/core-toolkit-for-claude/blob/main/docs/L3_implementation/components/hooks/auto_approve_readonly.md)を参照する。decision log は `agent=claude|codex` と `session=<id|n/a>`、および hook 自身の実行時間 `duration_ms=<ms|NA>`（`$EPOCHREALTIME` 計測。bash 5.0 未満では `NA`）を含む。デバッグ専用の `--explain "<command>"` エントリポイント（issue #283）があり、通常の hook 判定パスとは独立して stdin を読まずに動作し、実際の判定関数（`is_safe_<name>_command` 群、`check_session_approved` 等）を再利用しながらコマンドがどのセグメントに分割されどう判定されるかを報告する（副作用なし）。
 
 `sed` の `e` / `w`、external command を pipe する `awk getline`、`awk` の `print`/`printf` 出力リダイレクト、file output 等を含む curl short-option cluster は read-only とみなさない。Git write category は shared predicate により `+refspec` push、forced checkout/switch、forced branch deletion を除外する。write redirect 検出は quote-aware（シングルクォート内の比較演算子としての `>` を誤検知しない）で、`>&<数値fd|->` は fd 複製として background operator 扱いしない。
-
-installed `work-run-events.sh` は公開subcommandとliteral schema tokenだけのnarrow allow-shapeで追加promptなしに実行できる。alternate path、`--strict`、変数、未知subcommand、shell syntaxは通常許可フローへ戻す。
 
 セッション ID 解決は `components/hooks/lib/session-id.sh` を source して行う（`components/hooks/cleanup-session.sh` と共有）。優先順位は `CLAUDE_CODE_KIT_SESSION_ID` → `CLAUDE_CODE_SESSION_ID`（Claude Code のセッション ID env var） → payload の `session_id` → payload の `transcript_path` hash → `CODEX_THREAD_ID` hash → `process-<PPID>` fallback。承認ファイルの解決結果を通知するグローバル共有ポインタファイル（旧 `current-session-approved-path`）は issue #210 で廃止済み。
 
@@ -245,16 +241,6 @@ Notification と Stop で Claude Code と Codex の hook 設定から呼ばれ�
 `log-access-prompt.sh`、`log-access-tool.sh`、`log-access-stop.sh` はユーザー指示、tool access、modified files を session file / pending file / monthly log に記録する。`log-token-usage.sh` は transcript usage を集計して token usage log に追記する。`log-access-stop.sh` と `log-token-usage.sh` は `components/hooks/lib/hook-timing.sh` を使って自身の実行時間も計測し、それぞれ `[Hook処理時間]` セクション（累積、カンマ区切り）と `duration_ms=<ms|NA>` フィールド（行単位）としてログへ記録する。`log-access-stop.sh` の重複アクセス検出は `.accesses[].phase`（`log-access-tool.sh` が付与）も集計軸に加え、`重複アクセス:` の各行に `[phase:count, ...]` の内訳を付与する（issue #308）。`log-access-tool.sh` は Read の `offset`/`limit` 使用有無も `.accesses[].narrowed` として付与し、`log-access-stop.sh` はこれを集計して `総アクセス数:` 行と `重複アクセス:` の各行に絞り込み読み件数のサフィックスを追加する（issue #363）。
 
 根拠: `components/hooks/log-access-prompt.sh`, `components/hooks/log-access-tool.sh`, `components/hooks/log-access-stop.sh`, `components/hooks/log-token-usage.sh`, `components/hooks/lib/hook-timing.sh`
-
-## Work-run observability
-
-`components/scripts/work-run-events.sh` は1 logical `/work` に24桁hex `work_run_id` を割り当て、parent/delegated workerの固定schema lifecycle eventを `logs/work-runs/<YYYY-MM>/<work_run_id>.jsonl` へlock付きで追記する。通常modeはfail-openで、test専用 `--strict` のみerrorを非ゼロで返す。prompt、response、source/diff body、tool input/output、任意keyを拒否する。event名とkeyの正準は `allowed_event()` / `allowed_key()`。
-
-caller側の契約（いつ・どのeventをemitするか、best-effortの6不変条件）は `components/commands/work.md`「Work-run observability › 共有契約（work-run eventsをemitする全command共通）」に一元化され、`/task`・`/task-manager`・`/patch`・`/git-pr`・`/docs-sync` はこの見出しを参照して自分のemit event一覧だけを持つ。
-
-`scripts/analyze_work_runs.py` はterminal/gate/issue stateからsuccessful、gate-stopped、partial failure、interrupted、cleanup-incompleteを分類し、elapsed、approval wait、PR preparation、delivery time（`delivering` があれば旧契約、なければ `awaiting_pr_approval` 起点）、parallel worker peakを集計する。既存access/approval/token metricsは複製せず、eventの `agent_session_id` をjoin keyとして返す。
-
-根拠: `components/scripts/work-run-events.sh`, `scripts/analyze_work_runs.py`, `components/commands/work.md`（Work-run observability › 共有契約）, `tests/scripts/test-work-run-events.sh`, `tests/scripts/test_analyze_work_runs.py`, issue #401, issue #410
 
 ## Templates
 

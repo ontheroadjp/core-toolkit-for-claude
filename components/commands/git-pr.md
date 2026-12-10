@@ -64,12 +64,6 @@ gh pr create --title "<title>" --body-file - <<'EOF'
 EOF
 ```
 
-work-run event の共有契約は `commands/work.md` の「Work-run observability › 共有契約（work-run events を emit する全 command 共通）」に従う。`/git-pr` が emit する event:
-
-- PR 作成後、issue number・PR number・PR URL・full head SHA を取得できた場合: `pr_created issue_number=<N> pr_number=<PR> pr_url=<URL> head_sha=<full-sha>`
-
-いずれかが取得不能なら emit を省略する。
-
 ### Step 7: 結果報告
 
 - PR URL を報告する

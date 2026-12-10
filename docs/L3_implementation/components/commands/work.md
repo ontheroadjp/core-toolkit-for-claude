@@ -60,17 +60,9 @@ G-2 で GitHub の操作先と予定ブランチ、全 push URL と設定元、�
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 4e52078 feat: install agent assets per project (#417)
-- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
 - 72a11b5 feat(#400): unify work entry point (#402)
 - bf1692f feat(#363): add narrowed-read verification principle and track offset/limit usage (#364)
 - cf6fcba #360 Align /work heading wording and (A)/(B) investigation references (#361)
-
-## Work-run observability
-
-§Work-run observability は2部構成。`### 共有契約（work-run events を emit する全 command 共通）` が best-effort・no-content・context がある時だけ emit・helper パスは受け取った literal・schema は helper 所有・自分の遷移だけ emit の6不変条件を一度だけ定義し、`/task`・`/task-manager`・`/patch`・`/git-pr`・`/docs-sync` はこの見出しを参照するだけで再記述しない。`### /work が emit する event` が `/work` 固有分（start 呼び出し・`work_run_id` handoff・gate_result・routing_result・cleanup_result・run_finished）を定義する。event 名と key の正準は `components/scripts/work-run-events.sh` の `allowed_event()` / `allowed_key()`。
-
-根拠: `components/commands/work.md`（Work-run observability › 共有契約 / /work が emit する event）, `components/scripts/work-run-events.sh`
 
 ## ミス・停止ログへの自動追記（共有契約）
 
@@ -79,7 +71,7 @@ AI が `/work` の実行中に、ミスと想定外の停止を各 repository �
 - 承認: `/task`・`/patch` の plan の固定の最終項目として開示し、plan 承認が追記の承認を兼ねる。追記先 2 ファイルは session-approved に含める。
 - 書き込み場所: 作業ブランチ上で追記し、通常の commit に含める。PR 作成後の merge 前は head を変えない（`--match-head-commit` と reviewed head を保つため）。
 - 記録しない場面: 作業ブランチが無い場面（Phase 0 の停止、plan 承認前、`main` 上、merge 済みの後）は、ファイルに追記せず最終報告に事実を明記して追記用の `/work` 実行を提案する。mutation 前に何も変更しない Phase 0 の不変条件を損なわないため。
-- best-effort: 追記の失敗は gate・routing・approval・merge・停止判断を変えない。work-run events と同じ fail-open の方針。
+- best-effort: 追記の失敗は gate・routing・approval・merge・停止判断を変えない。fail-open の方針。
 - 他の command は契約を参照するだけで、再記述しない。
 
 根拠: `components/commands/work.md:42-53`

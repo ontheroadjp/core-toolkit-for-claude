@@ -22,5 +22,4 @@
 - 2d48015 refactor(#414): replace the task-manager approved-head chain with fully-serial, worktree-free implementation (#415)
 - 118ab35 feat(#412): chain delegated task-manager workers on the predecessor approved PR head (#413)
 - 29b88f2 feat(#404): reuse SHA-bound full-suite validation (#405)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
 - 72a11b5 feat(#400): unify work entry point (#402)

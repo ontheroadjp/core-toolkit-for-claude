@@ -9,7 +9,6 @@
 | `analyze_access.py` | `logs/access/*.log` を集計し JSON を出力する |
 | `analyze_auto_approve.py` | `logs/auto-approve/*.log` を集計し JSON を出力する |
 | `analyze_token_usage.py` | `logs/token-usage/*.log` を集計し JSON を出力する |
-| `analyze_work_runs.py` | work-run の JSONL を集計し、状態・時間・issue/session の関連を JSON で出力する |
 | `aggregate_native_logs.py` | Claude Code / Codex の native log を ISO 週で集計し `logs/native-weekly/summary.jsonl` に追記する |
 | `lib/analyze_common.py` | 月次ログを集計する3スクリプトの共通処理 |
 
@@ -24,14 +23,6 @@ python3 scripts/analyze_token_usage.py --all
 ```
 
 `--month YYYY-MM` は指定月、`--all` は全月を対象とし、省略時は利用可能な最新月を対象とする。token usage はセッションごとの累積行を最終行で重複排除する。
-
-## work-run の分析
-
-```bash
-python3 scripts/analyze_work_runs.py logs/work-runs
-```
-
-JSONL を記録する `work-run-events.sh` は `components/scripts/` にある。イベントの schema と best-effort 契約は `components/commands/work.md` を参照する。
 
 ## 配布用スクリプト
 
