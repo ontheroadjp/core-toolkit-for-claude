@@ -8,9 +8,9 @@
 
 ## 動作の概要
 
-standalone mode では専用 branch 上で repository/tooling を観測し、docs と README の整合性を検証した後、ユーザー承認を得て commit と draft PR を作成する。documentation-only mode では現在ブランチを維持して Phase 1〜6 の再観測・再構築だけを実行し、commit・push・PR 作成を行わず呼び出し元へ返る。
+standalone mode では専用 branch 上で repository/tooling を観測し、docs と README の整合性を検証する。ユーザー承認後に commit・push し、`main` 宛ての Ready PR を作成する。GitHub の必須チェックとブランチ保護に従って squash merge し、ローカル main を fast-forward する。documentation-only mode では現在ブランチを維持して Phase 1〜6 の再観測・再構築だけを実行し、呼び出し元へ返る。
 
-根拠: `components/commands/init-docs.md:13-20`, `components/commands/init-docs.md:38-60`, `components/commands/init-docs.md:349-429`
+根拠: `components/commands/init-docs.md:13-20`, `components/commands/init-docs.md:28-44`, `components/commands/init-docs.md:352-437`
 
 ## 主要な判定ロジック
 
@@ -32,9 +32,13 @@ template 実体を repository に保持し、agent 固有 installed path の sym
 
 根拠: `components/commands/init-docs.md:23`, `components/commands/init-docs.md:153-168`, `components/commands/init-docs.md:214`, issue #273
 
-standalone mode の Phase 7-3（commit）は、変更ファイルを個別に `git add` した後、直接 `git commit` はせず `/git-commit` を `fixed_message`（固定の init-docs commit message）で呼び出す（issue #300）。ステージングは従来どおり `/init-docs` 自身が担い、`/git-commit` はコミット実行のみを担う。これにより `docs/init-docs-<YYYYMMDD>` ブランチを再開した際に HEAD から連続する `wip:` commit があれば `/git-commit` Step 2 の WIP 正規化で自動的に squash されてからこの固定メッセージで commit される。`/git-commit` Step 1（ブランチが main なら切替）は Phase 7-2 で既に non-main ブランチであることを確認済みのため実質 no-op であり、既存の branch verification gate と衝突しない。Phase 7-4（`gh pr create --draft`）は変更していない。
+standalone mode の Phase 7-3 では、変更ファイルを個別に `git add` し、`/git-commit` を `fixed_message` 付きで呼び出す。既存ブランチの HEAD から連続する `wip:` commit は `/git-commit` の WIP 正規化で squash される。作業ブランチの確認は Phase 7-2 で行う。
 
-根拠: `components/commands/init-docs.md:377-401`, issue #300
+根拠: `components/commands/init-docs.md:369-403`, issue #300
+
+Phase 7 の承認は、PR 全体の差分、公開する既存 commit とその差分、およびローカル main への取り込みまでを対象とする。GitHub の操作先は `origin` と同じ repository に固定する。Ready PR の作成後は GitHub の必須チェックを確認し、作業ブランチから push した SHA を `--match-head-commit` に指定して merge 対象を固定する。GitHub 上の merge とローカル main の取り込みをそれぞれ検証し、部分完了時は停止箇所を報告する。
+
+根拠: `components/commands/init-docs.md:352-367`, `components/commands/init-docs.md:405-437`, issue #475
 
 ## 統合ポイント
 
@@ -47,18 +51,18 @@ standalone mode の Phase 7-3（commit）は、変更ファイルを個別に `g
 ## 注意事項・既知の制限
 
 - 通常の局所 docs 更新には使用しない
-- standalone mode の commit/PR 前にユーザー確認が必須。documentation-only mode は commit/PR を行わない
+- standalone mode の公開前にユーザー確認が必須。documentation-only mode は Phase 7 全体をスキップする
 - 既存 L0 の内容を更新・修正したい場合でも、このコマンドでは行えない。`/concept-maker` を使うこと
 
 ## 変更履歴（git log より自動生成）
 
+- a3d70dc fix(#475): bind init-docs approval to the full outgoing diff
+- 4194d79 feat(#475): complete standalone init-docs through merge and local sync
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 4e52078 feat: install agent assets per project (#417)
 - 5815389 refactor(#300): delegate init-docs commit to the shared commit workflow
 - 65a9329 feat(#302): resume task after docs-sync hard stop
 - e6845d7 feat(#273): introduce L0 promotion queue and /concept-maker; make L0 write-once by /init-docs
 - 27f1861 feat(#76): install templates for claude and codex
-- 2137bed Merge origin/main into docs/init-docs-branch-before-editing
 - 019a6b6 docs(#140): start init-docs work on branch
 - b6b91f1 feat(#138): update init-docs local tooling guidance
-- ad364de docs(init-docs): add Phase 7 commit & PR creation workflow
-- 3b990cf fix(#50): remove primary_docs from Phase 2 schema example to prevent premature writing
-- 5497931 fix(#50): set primary_docs after Phase 3 generation, not as planned paths in Phase 2
