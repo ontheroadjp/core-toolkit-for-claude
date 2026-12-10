@@ -312,6 +312,10 @@ caller側の契約（いつ・どのeventをemitするか、best-effortの6不�
 
 根拠: `scripts/analyze_access.py:1-6`, `scripts/analyze_auto_approve.py:1-6`, `scripts/analyze_token_usage.py:1-9`, `scripts/lib/analyze_common.py:1`
 
+`scripts/aggregate_native_logs.py` は Claude Code の transcript（`~/.claude/projects`）と Codex のセッション（`~/.codex/sessions`）を読み取り専用で ISO 週（UTC）ごとに集計し、`(week, agent, model, repo)` 単位の行を `logs/native-weekly/summary.jsonl` へ追記専用で保存する。同じキーは再実行しても追記されず、`--check` は欠週を表示して終了コード1、`--backfill` は native log の保持期間内の欠週を追記する。model・cwd・turn が解決できないセッションは行にせず理由つきで報告する。`duplicate_reads` / `steps_to_first_read` は Claude Code のみで、Codex は構造化された read イベントが無いため `null`。
+
+根拠: `scripts/aggregate_native_logs.py:1-17`, `docs/L3_implementation/scripts/aggregate_native_logs.py.md`
+
 `components/scripts/link-worktree-untracked.sh` は `components/commands/work-multi.md` から呼ばれる lazy linker である。`prepare <source>` は source worktree と空 manifest を session tmp directory に記録する。`link <relative-path>` は `.git`・`.claude`・absolute path・parent traversal を拒否し、source 側が `??`/`!!` として報告する path だけを current worktree に link する。同じ source target は冪等に扱い、成功した path は manifest に一度だけ記録する。`components/scripts/worktree-status.sh` はこの manifest を使い、`??`/`!!` の完全一致または親 directory の entry だけを除外して残りの porcelain status を返す。manifest が空または不在なら通常の status を返す。
 
 根拠: `components/scripts/link-worktree-untracked.sh:1-59`

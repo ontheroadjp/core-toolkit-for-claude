@@ -46,3 +46,7 @@
 
 - Codex の保持が短いため、過去週の Codex データは存在する範囲だけ集計できる
 - 同じ週を再実行して native log が増えていても、既存キーは更新されない
+
+## 変更履歴（git log より自動生成）
+
+- fb361aa feat(#487): add weekly aggregation of native agent logs
