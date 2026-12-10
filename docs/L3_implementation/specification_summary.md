@@ -134,6 +134,12 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 根拠: `components/commands/review-merge.md:1-60`, `components/commands/task.md:241-316`
 
+### `/close-issue` (`components/commands/close-issue.md`)
+
+issue を close し、native sub-issue の親の sub-issue が全て closed なら親 chain も close するスタンドアロン command（issue #491）。判定は `gh api` の sub-issue 状態のみ（親・sub_issues の GET）で行い、LLM 判断は入れない。open な sub-issue を持つ親は close せず列挙して停止し、兄弟に open がある子は親を保留する。not planned の closed は closed と数え、reason を報告する。`/review-merge` と `/task` Phase 3 の squash merge 後（task-manager は各 issue の merge 後）に呼ばれ、`/work` のルーティングには含まれない。親 chain の番号は呼び出し元の plan で解決・明記され `tool:gh_issue_write:<親番号>` として事前承認される。hook は変更せず、plan に明記されない番号は close しない。
+
+根拠: `components/commands/close-issue.md:1-end`, `tests/commands/test-close-issue.sh:1-end`
+
 ### `/new-issue` (`components/commands/new-issue.md`)
 
 実装を伴わず、rough idea から issue draft を作成して `gh issue create` する任意 pre-`/work` flow。scope 分割方針（分割しない／Phase分割／親子issue分割／単体分割）はユーザー選択必須で、親子issue分割を選んだ場合は親issueを先に作成してから子issueを作成し、各子issueを GitHub の native sub-issue として紐付ける。親子関係は native sub-issue を唯一の source of truth とし、親本文の Markdown task list や子issueへの親参照コメントは使用しない。issue 本文は実行 agent に応じて `.claude/templates/issue.md` または `.codex/templates/issue.md` を使う。

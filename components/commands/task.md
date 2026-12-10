@@ -117,12 +117,13 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 - 変更対象（最小単位）
 - 想定される影響とリスク
 - 検証方法（成功条件）
+- 親 chain（`commands/close-issue.md` の事前承認）: 対象 issue の親・祖先 issue の番号を、`gh api repos/:owner/:repo/issues/<N>/parent` を親がなくなるまで辿って解決し（read のみ）、「親 chain: #P1, #P2」と明記する（なければ `none`）。Phase 3 の merge 後に `close-issue` が親を close するため、解決した各番号を後述の `tool:gh_issue_write:<親番号>` として plan に列挙し、plan 承認で親の close も承認される。plan に書かれていない番号は承認されない
 - GitHub・push の確認結果: `/work` G-2 の `git_delivery_context` を引き継ぎ、予定する issue・label・PR 操作と push の対象を補ってこのプランに含める。対象変更時の再確認・再承認と、公開物への転記禁止は同節に従う。
 - ロールバック方針
 - docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）: Phase 2 の `/docs-sync` が HARD STOP と判定した場合、`/init-docs` documentation-only mode が自動実行され、広範囲の docs 更新が発生し得る。このプランの承認はこの復旧工程を承認済みの範囲に含み、発動しても Step 3.0 の逸脱（再承認要）には当たらない。`/init-docs` が部分完了または失敗した場合は従来どおり停止して報告する
 - 利用ツール:
     - `tool:git_write`（git add / commit / push / stash / checkout / switch / branch / merge） — 該当する場合のみ列挙
-    - `tool:gh_issue_write:<N>`（gh issue create / edit / close / comment / reopen。`create` は対象番号を持たないため N に関わらず常に承認され、それ以外の verb は対象 issue 番号が N と一致する場合のみ承認される） — **`/task` フローでは常に列挙する（条件判定不要）**。Step 3.2 で issue が新規・既存いずれの場合も完了コメントを投稿するため、issue の有無に関わらず必ず必要になる。N は対象 issue 番号（後述の順序に従い確定させる）
+    - `tool:gh_issue_write:<N>`（gh issue create / edit / close / comment / reopen。`create` は対象番号を持たないため N に関わらず常に承認され、それ以外の verb は対象 issue 番号が N と一致する場合のみ承認される） — **`/task` フローでは常に列挙する（条件判定不要）**。Step 3.2 で issue が新規・既存いずれの場合も完了コメントを投稿するため、issue の有無に関わらず必ず必要になる。N は対象 issue 番号（後述の順序に従い確定させる）。親 chain がある場合は各親・祖先番号についても同形式で列挙する
     - `tool:gh_pr_write:<N>`（gh pr create / edit / merge / close / ready。`create` は対象番号を持たないため N に関わらず常に承認される） — 該当する場合のみ列挙。Phase 2 で `/git-pr` が `gh pr create` を呼ぶため実質的に毎回該当する。この時点では PR はまだ存在せず対象 PR 番号もないため、N には対象 issue 番号をそのまま流用する（`create` は N を検査しないため形式的な値で構わない）
 - 新規作成ファイル（絶対パス）— プラン本文で言及した実装ファイル・テストファイルを漏れなく転記する
 - 編集ファイル（絶対パス）— 同上
@@ -153,7 +154,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 
       出力された1行の絶対パスを以降 `SESSION_APPROVED_FILE` として扱う。コマンドが失敗した場合（hook が未実行でセッション ID が解決できないケース）はスキップして Step 3 へ進む。
     - Write ツールで上記で取得したパスに session-approved ファイルを作成する。内容（1行1エントリ）:
-        - 利用ツールカテゴリ（例: `tool:git_write`、`tool:gh_issue_write:<N>`、該当する場合は `tool:gh_pr_write:<N>`。N は上記で確定した issue 番号）
+        - 利用ツールカテゴリ（例: `tool:git_write`、`tool:gh_issue_write:<N>`、該当する場合は `tool:gh_pr_write:<N>`。N は上記で確定した issue 番号）。plan に明記した親 chain の各番号は `tool:gh_issue_write:<親番号>` として追加する
         - 新規作成・編集ファイルの絶対パス（例: `file:/abs/path/to/file.md`）
         - Step 3.2 で作成・更新する L3 per-file doc の絶対パス（例: `file:/abs/path/to/docs/L3_implementation/commands/task.md`）
         - ログ追記先の絶対パス 2 つ（`file:<repo root>/docs/L2_development/log_ai_mistakes.md`、`file:<repo root>/docs/L2_development/log_workflow_stops.md`）
@@ -322,6 +323,7 @@ findings:   # changes_requested の場合のみ
 2. `gh pr merge <PR> --squash --match-head-commit <reviewed_head_sha>` を実行し、`gh pr view <PR> --json state,mergedAt` で MERGED を確認する。force push・branch protection の回避・最新 main の自動 conflict 解決は行わない。conflict・merge 失敗の場合は merge せず理由を報告して終了する。
 3. ローカル main へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外は `git checkout main && git pull --ff-only origin main` を実行する。Phase 3 は stash を作らず、作業ツリーの状態を決める責務を持たない（dirty の扱いは `/work` のゲートが所有する）ため、dirty を理由に停止しない。取り込みの失敗は想定外（フロー上の不具合を示す）であり、その場合も停止せず「merge 済み・ローカル main 未同期」と実行すべきコマンド（`git checkout main && git pull --ff-only origin main`）を報告するだけにする。
 4. 作業ブランチの削除は行わない（破壊的操作禁止）。
+5. merge 成功後、`commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。plan で承認済みの親 chain の番号だけを close し、確認は挟まない。delegated mode では `/task-manager` が各 issue の merge 後に呼ぶ。close-issue の失敗・未 close は merge 結果に影響せず、最終報告 G に事実のまま含める。merge していない場合は呼ばない。
 
 ---
 
@@ -335,7 +337,7 @@ C. テストの実行結果
 D. issue URL
 E. PR URL（/git-pr により公開済み）
 F. レビュー回数と各回の判定（non-blocking 指摘を含む）
-G. merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合はその理由。ローカル main 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
+G. merge 結果（merge commit SHA とローカル main 取り込み結果）と close-issue の結果（close した issue（親を含む）、保留した親と open な兄弟、未 close とその理由）。未 merge の場合はその理由。ローカル main 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
 H. Phase 2 で `task-phase2: auto stash` を作成した場合のみ: stash 名と復元方法（`git stash pop`）。この stash は `/work` の stash（`work-gate: auto stash`）とは別物で、自動復元されない
 
 I. ログ追記: 今回の実行でミス・想定外の停止を `log_ai_mistakes.md` / `log_workflow_stops.md` に追記した場合は件数と見出し、追記できなかった事象（作業ブランチが無い場面など）は事実のまま。なければ `none`

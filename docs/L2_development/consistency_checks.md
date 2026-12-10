@@ -43,6 +43,7 @@ Repo Profile の commands はすべて実体に対応する。
 | shell test | `bash tests/commands/test-workflow-contracts.sh` | workflow responsibility boundary contract |
 | shell test | `bash tests/commands/test-work-multi.sh` | isolated worktree contract |
 | shell test | `bash tests/commands/test-task-manager.sh` | batch orchestration and delegated delivery contract |
+| shell test | `bash tests/commands/test-close-issue.sh` | close-issue decision table and caller contract |
 | shell test | `bash tests/commands/test-hazard-workflows.sh` | hazard workflow routing contract |
 | shell test | `bash tests/install/test-install.sh` | installer contract |
 | shell test | `bash tests/install/test-setup-statusline-for-codex.sh` | Codex status line config contract |

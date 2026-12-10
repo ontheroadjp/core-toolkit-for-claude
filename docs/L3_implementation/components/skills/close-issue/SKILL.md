@@ -1,0 +1,24 @@
+# `components/skills/close-issue/SKILL.md`
+
+## 目的・役割
+
+`/close-issue` を skill として利用可能にする薄い wrapper。workflow 定義は `components/commands/close-issue.md` を唯一の source of truth とする。
+
+根拠: `components/skills/close-issue/SKILL.md:1-28`
+
+## 動作概要
+
+command specification を読み、再解釈せずに実行する。
+
+## 重要な設計判断
+
+command と skill に別々の workflow を持たせず仕様差分を防ぐ。確認を挟まず、plan で承認済みの番号以外は close せず報告する。
+
+## 統合ポイント
+
+- source of truth: `components/commands/close-issue.md`
+- 配布: `install.sh` が `components/skills/*/` を symlink する
+
+## 注意事項・既知の制限
+
+`/work` 経由では起動されない。

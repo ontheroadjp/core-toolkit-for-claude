@@ -142,7 +142,7 @@ PR handoff の到着時と各レビュー判定時に `approval_wait` 系 event 
 - 3回目でも通らなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
 - レビュー判定は `criteria` の6行を必須とする（欠落は形式不正で1回消費）。reviewed_head_sha 不一致の再試行は連続2回までで、超えたら merge せず停止する。3回目が approve でも merge 前に head がずれたら停止して報告する。
 - merge 前は CI check が存在する場合に全 check success を必須とし、failure・pending では merge しない（failure は回数が残っていれば修正ループ、pending は上限つき待機で超過したら停止して報告）。check が0件でも `.github/workflows/` があれば数分待って再確認し、それでも0件なら停止して報告する。ローカルテストでの代替は CI が存在しない場合のみ。
-- `approve` なら task.md の merge 手順（`--match-head-commit`）に従う。merge 後は task.md の手順で共有 working tree のローカル main を取り込む。worker が handoff に `full_validation_evidence` を含めている場合、current head と current latest `origin/main` が `validated_head_sha`・`validated_base_sha` と完全一致するときだけ merge 前の validation として再利用する。
+- `approve` なら task.md の merge 手順（`--match-head-commit`）に従う。merge 後は task.md の手順で共有 working tree のローカル main を取り込む。各 issue の merge 後は task.md の手順 5 に従い `commands/close-issue.md` を実行する（worker の plan で承認済みの親・祖先 issue 番号のみ。失敗は merge 結果に影響せず `/work` への報告に含める）。worker が handoff に `full_validation_evidence` を含めている場合、current head と current latest `origin/main` が `validated_head_sha`・`validated_base_sha` と完全一致するときだけ merge 前の validation として再利用する。
 - `#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐しているため、通常は latest-main refresh は no-op か clean fast-forward である。conflict は task.md に従い merge せず報告する。
 
 merge 成功時は `delivery_result issue_number=<N> pr_number=<PR> outcome=success head_sha=<full-sha>`、失敗・3回未通過は `outcome=failed`・`outcome=stopped` を best-effort emit し、`completed` / `failed` へ遷移させる。

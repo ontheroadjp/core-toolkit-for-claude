@@ -39,6 +39,7 @@ skills/
 | `docs-sync/` | `components/commands/docs-sync.md` | docs 最小更新 |
 | `init-docs/` | `components/commands/init-docs.md` | docs 再構築 |
 | `review-merge/` | `components/commands/review-merge.md` | 既存 PR のレビュー・merge |
+| `close-issue/` | `components/commands/close-issue.md` | issue と親 chain の close |
 | `new-issue/` | `components/commands/new-issue.md` | issue 生成 |
 | `triage-issues/` | `components/commands/triage-issues.md` | issue トリアージ |
 | `analyze-hazard-scan/` | `components/commands/analyze-hazard-scan.md` | auto-approve と access のハザード候補を分析 |
