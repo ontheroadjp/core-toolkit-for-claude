@@ -70,7 +70,7 @@ ordinary mode では親 `/work` と同じ session context を読む。delegated 
 
 ## ワークフロー
 
-issue・PR の書き込みと push は、通常モード・delegated mode ともに `commands/work.md` G-2 の「GitHub・push の確認結果」に従う。操作する担当が、issue 自動作成・コメント、`/git-pr` 呼び出し、同じ PR への修正 push、PR コメント・merge の直前に該当範囲を確認する。Phase 3 の担当には承認済みプランを引き継ぐ。
+issue・label・PR の書き込みと push は、通常モード・delegated mode ともに `commands/work.md` G-2 の「GitHub・push の確認結果」に従う。操作する担当が、各書き込みの直前に該当範囲を確認する。Phase 3 の担当には承認済みプランを引き継ぐ。
 
 ### Phase 1: 実装
 
@@ -139,6 +139,7 @@ issue・PR の書き込みと push は、通常モード・delegated mode とも
 ユーザーから OK が出た場合、`tool:gh_issue_write:<N>` に使う N（対象 issue 番号）を session-approved 書き込み前に確定させる必要があるため（issue #297: 番号スコープ化に伴い、書き込みより後に番号が判明する順序は成立しない）、以下の順序で進める:
     - **issue が未作成の場合**（Step 0 で issue 番号がなかった場合）:
         - `commands/new-issue.md` を Read し、**Step 4〜Step 5 のみ**実行して issue を作成する
+            - 承認済みの GitHub repository を委譲先に渡す。`gh label list/create` と `gh issue create` はすべて `--repo <承認済み repository>` を明示する。既存ラベルの選定は通常どおり行い、新規ラベル作成がプランの承認範囲になければラベルなしで issue を作成する
             - Step 1〜3（アイデア捕捉・明確化・スコープ判定）はスキップする（確定済みプランの内容で代替）
             - Step 4 のドラフトは作業プランの内容（完了条件・背景・変更対象・検証方法）を `${TEMPLATES_DIR}/issue.md` の各セクションに英語で埋めて作成する
             - Step 6（引き継ぎ案内）はスキップする
@@ -157,7 +158,7 @@ issue・PR の書き込みと push は、通常モード・delegated mode とも
         - Step 3.2 で作成・更新する L3 per-file doc の絶対パス（例: `file:/abs/path/to/docs/L3_implementation/commands/task.md`）
         - ログ追記先の絶対パス 2 つ（`file:<repo root>/docs/L2_development/log_ai_mistakes.md`、`file:<repo root>/docs/L2_development/log_workflow_stops.md`）
     - 注: `session-approved` はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする。スコープ変更が必要な場合はこの Step に戻り、ユーザーの許可を得てから再書き込みすること。
-    - **issue が元から作成済みだった場合のみ**: 調査結果・作業プラン（ユーザー決定事項を含む）を対象 issue の本文に追記する（`gh issue comment <N>` は上記で書き込んだ `tool:gh_issue_write:<N>` により自動承認される）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
+    - **issue が元から作成済みだった場合のみ**: 調査結果・作業プラン（ユーザー決定事項を含む）を対象 issue にコメントする（`gh issue comment <N> --repo <承認済み repository>`）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
     - 通常モードでは approved plan の作業ブランチを作成または切り替える。delegated worker mode でも、plan 承認後に payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成する（別 worktree は作らない）
     - 作業ブランチ切替後、Claude Code だけが Git の返した branch name を使い、`/rename <作業ブランチ名>` と同じ結果になるよう更新する。Codex CLI はスキップし、失敗しても実装を止めない:
       ```bash
@@ -258,6 +259,8 @@ full_validation_evidence:
 
 Ready PR 作成の通知を受けた**親エージェント**が、レビュー起動・修正・merge・ローカル main 取り込みを行う。
 
+`/work` に由来する実行では、以下の `<PR>` に、承認済み repository と base・head を照合した完全な PR URL を使う。
+
 - 通常モード: `/task` を実行しているトップレベル agent
   - サブエージェントを起動できない場合、またはそれ自身がサブエージェントとして起動された場合は、Phase 3 を実行せず Ready PR の handoff（PR URL、head SHA、issue、検証結果）を返して終了する。レビューと merge は、サブエージェントを起動できる親が `/review-merge` で行う。
 - standalone: 既存 PR に対しては `/review-merge`（`commands/review-merge.md`）がこの Phase を親として実行する
@@ -309,7 +312,7 @@ findings:   # changes_requested の場合のみ
 
 1. `gh pr view <PR> --json headRefOid` で head SHA を取得し、レビューを起動する（1〜3回目）。
 2. `approve` → merge へ進む。
-3. `changes_requested` → blocking の指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` → `git push` で同じ PR ブランチを更新して、次回のレビューへ戻る。
+3. `changes_requested` → blocking の指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` → 同じ PR ブランチへの push を行い、次回のレビューへ戻る。`/work` に由来する実行では、承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いを `/git-pr` Step 5 と同様に明示する。
 4. 3回目でも `approve` にならなければ、**merge せず**終了する。3回目が `approve` でも、merge 前に head が `reviewed_head_sha` からずれていた場合は、追加レビューを行わず merge せずに停止して報告する。通らなかった理由（最終回の blocking 指摘と各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を最終報告に明示する。
 
 #### merge とローカル main 取り込み（approve 時のみ）

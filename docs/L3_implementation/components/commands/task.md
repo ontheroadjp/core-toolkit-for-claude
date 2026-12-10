@@ -41,9 +41,9 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## GitHub・push の確認結果
 
-通常・委譲モードのプランに、`/work` の観測結果と issue ごとの GitHub・push の予定操作を含める。書き込み担当が直前に再確認し、承認済みの操作先を `/git-pr` と Phase 3 に引き継ぐ。
+通常・委譲モードのプランに、`/work` の観測結果と issue ごとの GitHub・push の予定操作を含める。書き込み担当が直前に再確認し、承認済みの操作先を issue 起票の委譲先・`/git-pr`・Phase 3 に引き継ぐ。再レビュー時の push にも初回と同じ承認範囲を適用する。
 
-根拠: `components/commands/task.md:73`, `components/commands/task.md:120`, `components/commands/task.md:236-237`
+根拠: `components/commands/task.md:73`, `components/commands/task.md:120`, `components/commands/task.md:141-146`, `components/commands/task.md:237-238`, `components/commands/task.md:258-265`, `components/commands/task.md:313-316`
 
 ## 統合ポイント
 
