@@ -228,7 +228,7 @@ Semantic mapping: `UserPromptSubmit` / `PreToolUse` / `PostToolUse` → 🔵 (ex
 
 ### `components/hooks/notify-slack.sh`
 
-Notification と Stop で Claude/Codex の hook 設定から呼ばれる Slack 通知 script。installer は top-level hooks の symlink と event registration を両環境へ追加する。
+Notification と Stop で Claude Code と Codex の hook 設定から呼ばれる。installer は両環境に symlink と event registration を追加する。フックはユーザーの設定ディレクトリの共有トークンで、ループバックの notify-server に認証付き JSON を送る。Slack への転送はサーバーが担当する。
 
 根拠: `components/hooks/notify-slack.sh`, `install.sh:61-110`
 
