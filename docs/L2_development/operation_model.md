@@ -91,9 +91,9 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 
 ## analyze flows
 
-`analyze-access.md`、`analyze-auto-approve.md`、`analyze-token-usage.md` は、それぞれ repository-local な月次ログを Python 集計 script で読み、KPI / Evidence / Key Findings / Proposals / Opinions / Risks and Unknowns と HTML report を生成する。対象月は `--month YYYY-MM`、全期間は `--all`、省略時は最新月である。
+`analyze-access.md`、`analyze-token-usage.md` は、それぞれ repository-local な月次ログを Python 集計 script で読み、KPI / Evidence / Key Findings / Proposals / Opinions / Risks and Unknowns と HTML report を生成する。対象月は `--month YYYY-MM`、全期間は `--all`、省略時は最新月である。
 
-根拠: `components/commands/analyze-access.md:16-87`, `components/commands/analyze-auto-approve.md:17-92`, `components/commands/analyze-token-usage.md:16-92`, `scripts/lib/analyze_common.py:30-77`
+根拠: `components/commands/analyze-access.md:16-87`, `components/commands/analyze-token-usage.md:16-92`, `scripts/lib/analyze_common.py:30-77`
 
 ## analyze-hazard-scan flow
 
@@ -120,7 +120,6 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 | `cd site && npm run docs:build` | VitePress build。CI でも実行 | `site/package.json:4-8`, `.github/workflows/deploy.yml:35-37` |
 | `cd site && npm run docs:preview` | built site preview | `site/package.json:4-8` |
 | `python3 scripts/analyze_access.py --all` | access logs の全期間集計 | `components/commands/analyze-access.md:27-35` |
-| `python3 scripts/analyze_auto_approve.py --all` | auto-approve logs の全期間集計 | `components/commands/analyze-auto-approve.md:28-36` |
 | `python3 scripts/analyze_token_usage.py --all` | token-usage logs の全期間集計 | `components/commands/analyze-token-usage.md:27-35` |
 | `shellcheck -x $(find ...)` | CI と同じ除外条件で全 shell script を lint | `.github/workflows/shellcheck.yml:8-18` |
 | `bash tests/hooks/test-approval-hooks.sh` | hook safety contract | `tests/hooks/test-approval-hooks.sh` |

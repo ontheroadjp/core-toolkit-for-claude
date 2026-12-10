@@ -388,13 +388,13 @@ ANSI-C クォート（`$'...'`）はこの再設計で新たに追加した認�
 
 根拠: `components/hooks/auto-approve-readonly.sh`（`emit_fallback`）, issue #265
 
-decision log は `logs/auto-approve/YYYY-MM.log` に次の形式で追記する。process fallback の session は `n/a` とする。
+decision log は `logs/auto-approve/YYYY-MM.log` に **blocked の判定だけ**を次の形式で追記する（issue #485）。approved と user_prompt は `log_decision()` の先頭で `return 0` し、記録しない（auto mode 下では承認摩擦の分析価値がほぼ失われ、native ログでは得られない block 判定だけが残る情報であるため）。blocked 行は `detail` にコマンドと block 理由（Bash は `<command> (<reason>)`、Write は `<path> (scope expansion: ...)`）を含み、レビューに足るコンテキストを持つ。判定ロジックは変更しない。process fallback の session は `n/a` とする。
 
 ```text
 [timestamp] agent=claude|codex session=<id|n/a> result=<result> tool=<tool> duration_ms=<ms|NA> <detail>
 ```
 
-`duration_ms` はスクリプト冒頭（`payload=$(cat)` の前）で取得した `$EPOCHREALTIME`（bash 5.0+ のビルトイン変数、サブプロセスなし）を起点に、`log_decision()` 呼び出し時点までの経過ミリ秒を純粋な bash 整数演算（`10#` prefix で usec の leading zero を octal 誤解釈しないようにする）で計算したものである。`$EPOCHREALTIME` が使えない bash（5.0未満。例: macOS デフォルトの `/bin/bash` 3.2）では `duration_ms=NA` とし、計測不能を正直に記録する（サブプロセスベースの代替計測は行わない）。`scripts/analyze_auto_approve.py` の `LINE_RE` はこのフィールドを任意グループとして扱うため、`duration_ms` を持たない旧フォーマットのログ行も引き続き解析できる。集計・レポートへの反映は issue #218 のスコープ。
+`duration_ms` はスクリプト冒頭（`payload=$(cat)` の前）で取得した `$EPOCHREALTIME`（bash 5.0+ のビルトイン変数、サブプロセスなし）を起点に、`log_decision()` 呼び出し時点までの経過ミリ秒を純粋な bash 整数演算（`10#` prefix で usec の leading zero を octal 誤解釈しないようにする）で計算したものである。`$EPOCHREALTIME` が使えない bash（5.0未満。例: macOS デフォルトの `/bin/bash` 3.2）では `duration_ms=NA` とし、計測不能を正直に記録する（サブプロセスベースの代替計測は行わない）。
 
 `detail` は改行をスペースに正規化するのみで、以前あった120文字への切り詰め（`cut -c1-120` + `truncate_utf8_safe()` によるマルチバイト境界の UTF-8 安全化）は撤廃した（issue #280）。`log_decision` はマスキング前の元 `$command` を全文記録する。
 
@@ -404,7 +404,7 @@ decision log は `logs/auto-approve/YYYY-MM.log` に次の形式で追記する�
 
 ### 目的
 
-`components/hooks/auto-approve-readonly.sh --explain "<command>"` は、あるコマンドが自動承認されない理由（またはされる理由）を、ログを手で読まずに調べるためのデバッグ専用エントリポイントである。`logs/auto-approve/*.log` に蓄積される `user_prompt` 行を allowlist 拡張の判断材料にする一連の取り組み（issue #278, #280, #282）の一部で、これまでは `is_safe_segment` の約25分岐のソースを直接読む以外に手段がなかった。
+`components/hooks/auto-approve-readonly.sh --explain "<command>"` は、あるコマンドが自動承認されない理由（またはされる理由）を、ログを手で読まずに調べるためのデバッグ専用エントリポイントである。allowlist 拡張の判断材料を得る一連の取り組み（issue #278, #280, #282）の一部で、これまでは `is_safe_segment` の約25分岐のソースを直接読む以外に手段がなかった。
 
 ### 到達経路と安全性
 

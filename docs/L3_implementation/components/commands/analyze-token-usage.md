@@ -33,9 +33,9 @@ Step 5: 標準出力へレポートパスと KPI・上位の発見/提案を提�
 
 累積値ログをそのまま合算すると同一セッションの値を毎ターン重複計上してしまう（既存の `components/scripts/show-token-usage.sh --sum` はこの重複排除を行っていない）。この command 系列では正しい月次コストを示すため、セッションIDごとの最終値のみを合算する方式を採用した。
 
-以前は Facts（統計テーブル）がレポートの主役で、分析は付け足しだった。目的は「トークン利用を最適化する」というチューニングであり、統計はそのためのエビデンスに過ぎないため、KPIダッシュボード → Key Findings & Proposals をメインコンテンツとし、Facts は Evidence として補助セクションに格下げした（issue #216）。3コマンド（`/analyze-access` / `/analyze-auto-approve` / `/analyze-token-usage`）で同一のレポート構成（KPIダッシュボード → Key Findings & Proposals → Evidence → Risks and Unknowns）に統一している。
+以前は Facts（統計テーブル）がレポートの主役で、分析は付け足しだった。目的は「トークン利用を最適化する」というチューニングであり、統計はそのためのエビデンスに過ぎないため、KPIダッシュボード → Key Findings & Proposals をメインコンテンツとし、Facts は Evidence として補助セクションに格下げした（issue #216）。2コマンド（`/analyze-access` / `/analyze-token-usage`）で同一のレポート構成（KPIダッシュボード → Key Findings & Proposals → Evidence → Risks and Unknowns）に統一している。
 
-`duration_ms_stats` は `/analyze-auto-approve` が既に持つ「hook 自体の実行時間が体感レイテンシに寄与しているか」という診断軸を、`components/hooks/log-token-usage.sh` にも揃えるために追加した（issue #252）。ただし `duration_ms` はコスト・トークンと違い累積値ではなく Stop hook 呼び出し単位の値であるため、`scripts/analyze_token_usage.py` 側の集計はセッション単位に重複排除する前の生ログ行を対象にする（詳細は `docs/L3_implementation/scripts/analyze_token_usage.py.md`）。
+`duration_ms_stats` は （廃止済みの）auto-approve 分析が持っていた「hook 自体の実行時間が体感レイテンシに寄与しているか」という診断軸を、`components/hooks/log-token-usage.sh` にも揃えるために追加した（issue #252）。ただし `duration_ms` はコスト・トークンと違い累積値ではなく Stop hook 呼び出し単位の値であるため、`scripts/analyze_token_usage.py` 側の集計はセッション単位に重複排除する前の生ログ行を対象にする（詳細は `docs/L3_implementation/scripts/analyze_token_usage.py.md`）。
 
 ## 統合ポイント
 

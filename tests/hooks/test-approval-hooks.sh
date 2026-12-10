@@ -658,23 +658,49 @@ assert_no_output "$output"
 
 mkdir -p "$(dirname "$SESSION_FILE")"
 printf '%s\n' 'tool:git_write' > "$SESSION_FILE"
+# Log contract (issue #485): only blocked decisions are appended to the log.
+# approved and user_prompt decisions must not write anything.
+log_line_count() {
+    if [ -f "$LOG_FILE" ]; then wc -l < "$LOG_FILE" | tr -d ' '; else printf '0'; fi
+}
+assert_log_unchanged() {
+    local before="$1" after
+    after=$(log_line_count)
+    if [ "$before" != "$after" ]; then
+        printf 'Log changed (%s -> %s lines) for a non-blocked decision\n' "$before" "$after" >&2
+        exit 1
+    fi
+}
+
 output=$(run_auto 'git reset --hard')
 assert_json_decision "$output" "block"
+assert_log_matches '] agent=claude session=test-session-fixed result=blocked[[:space:]]+tool=Bash[[:space:]]+duration_ms=(NA|[0-9]+)[[:space:]]+git reset --hard \(.+\)$'
 
+log_before=$(log_line_count)
 output=$(run_auto 'git status --porcelain')
 assert_json_decision "$output" "approve"
-assert_log_matches '] agent=claude session=test-session-fixed result=approved[[:space:]]+tool=Bash[[:space:]]+duration_ms=(NA|[0-9]+)[[:space:]]+git status --porcelain$'
+assert_log_unchanged "$log_before"
 
 output=$(run_auto_codex_symlink 'git status --porcelain')
 assert_codex_permission_allow "$output"
-assert_log_matches '] agent=codex session=test-session-fixed result=approved[[:space:]]+tool=Bash[[:space:]]+duration_ms=(NA|[0-9]+)[[:space:]]+git status --porcelain$'
+assert_log_unchanged "$log_before"
 
 output=$(run_auto_codex_legacy_pre_tool_use 'git status --porcelain')
 assert_codex_fallback "$output"
 
 output=$(run_auto_without_session 'git status --porcelain')
 assert_json_decision "$output" "approve"
-assert_log_matches '] agent=claude session=n/a result=approved[[:space:]]+tool=Bash[[:space:]]+duration_ms=(NA|[0-9]+)[[:space:]]+git status --porcelain$'
+assert_log_unchanged "$log_before"
+
+# user_prompt (fallback to the normal confirmation) must not be logged either.
+output=$(run_auto 'sed -i s/a/b/ somefile')
+assert_no_output "$output"
+assert_log_unchanged "$log_before"
+
+# blocked without a resolvable session is logged with session=n/a.
+output=$(run_auto_without_session 'git reset --hard')
+assert_json_decision "$output" "block"
+assert_log_matches '] agent=claude session=n/a result=blocked[[:space:]]+tool=Bash'
 
 output=$(run_auto 'git add hooks/auto-approve-readonly.sh')
 assert_json_decision "$output" "approve"
@@ -1107,7 +1133,7 @@ fi
 # --- Multibyte log line regression test ---
 # log_decision() no longer truncates (issue #280): a multibyte Bash command
 # must still produce a valid UTF-8, grep-matchable log line end to end.
-multibyte_command="echo AB$(printf 'あ%.0s' $(seq 1 5))"
+multibyte_command="git reset --hard AB$(printf 'あ%.0s' $(seq 1 5))"
 output=$(jq -cn --arg command "$multibyte_command" '{tool_name:"Bash",tool_input:{command:$command}}' \
     | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
         CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
@@ -1115,10 +1141,10 @@ output=$(jq -cn --arg command "$multibyte_command" '{tool_name:"Bash",tool_input
         CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="$SESSION_FILE" \
         CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
         bash "$AUTO_HOOK")
-assert_json_decision "$output" "approve"
+assert_json_decision "$output" "block"
 
 multibyte_log_line=$(tail -n 1 "$LOG_FILE")
-if ! printf '%s' "$multibyte_log_line" | grep -qE 'result=approved[[:space:]]+tool=Bash'; then
+if ! printf '%s' "$multibyte_log_line" | grep -qE 'result=blocked[[:space:]]+tool=Bash'; then
     printf 'Multibyte log line not grep-matchable: %s\n' "$multibyte_log_line" >&2
     exit 1
 fi

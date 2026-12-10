@@ -12,7 +12,7 @@
 |---|---|---|---|
 | 実装入口 | `components/commands/work.md` | 1〜3 issue の atomic preflight、workspace/context ownership、single task/patch・multi task-manager routing、final cleanup | `components/commands/work.md:1-153` |
 | agenda 対話 | `components/commands/mtg.md` | `agenda` label の issue を人間主導で検討し、明示指示時のみ起案へ進む | `components/commands/mtg.md:1-77` |
-| ログ分析 | `components/commands/analyze-access.md`, `analyze-auto-approve.md`, `analyze-token-usage.md` | `logs/access`・`logs/auto-approve`・`logs/token-usage` を `scripts/analyze_*.py` で集計し、KPIダッシュボード→Key Findings & Proposals→Evidence の順で構成したレポートと HTML を `logs/reports/` へ出力する read-only workflow | `components/commands/analyze-access.md:1-85`, `scripts/analyze_access.py:1-6` |
+| ログ分析 | `components/commands/analyze-access.md`, `analyze-token-usage.md` | `logs/access`・`logs/token-usage` を `scripts/analyze_*.py` で集計し、KPIダッシュボード→Key Findings & Proposals→Evidence の順で構成したレポートと HTML を `logs/reports/` へ出力する read-only workflow | `components/commands/analyze-access.md:1-85`, `scripts/analyze_access.py:1-6` |
 | docs あり実装 | `components/commands/task.md` | ordinary/delegated 共通の issue-specific 調査、plan、実装、L3、`/docs-sync`・Ready PR | `components/commands/task.md:1-229` |
 | 軽微修正 | `components/commands/patch.md` | docs 変更不要な修正を branch + commit で完了し、必要時 task へエスカレーション | `components/commands/patch.md:1-111` |
 | docs 同期 | `components/commands/docs-sync.md` | `git diff main...HEAD` を事実として docs/README を最小更新・commit し、結果を session temp へ記録 | `components/commands/docs-sync.md:1-173` |

@@ -35,7 +35,7 @@ P95_PERCENTILE = 95
 
 # `duration_ms` is absent on log lines written before this field existed;
 # LINE_RE treats it as optional so both formats parse identically (same
-# backward-compat approach as scripts/analyze_auto_approve.py's LINE_RE).
+# backward-compat approach as scripts/analyze_access.py's duration parsing).
 LINE_RE = re.compile(
     r"^\[(?P<timestamp>[^\]]+)\]\s+"
     r"session=(?P<session>\S+)\s+"
