@@ -14,7 +14,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 このコマンドには以下の2モードがある:
 
-- **standalone mode（デフォルト）**: 特にモードの指示がない場合。G-2 で専用ブランチへ切り替え、Phase 1〜7 をすべて実行して draft PR を作成する
+- **standalone mode（デフォルト）**: 特にモードの指示がない場合。G-2 で専用ブランチへ切り替え、Phase 1〜7 を実行する。Ready PR を作成して squash merge し、ローカル main へ取り込む
 - **documentation-only mode**: このモードが明示された場合。現在ブランチを維持して Phase 1〜6 を実行し、commit・push・PR 作成を行わず呼び出し元へ制御を返す
 
 ---
@@ -335,7 +335,7 @@ AGENTS.md の扱い:
     - `AGENTS.md` を `CLAUDE.md` と同内容のコピーとして生成する
     - ファイル先頭に「`CLAUDE.md` が source of truth であり、このファイルは同期コピーである」旨を明記する
 
-Phase 6 完了後、以下の形式で最終報告を行う。standalone mode は Phase 7 へ進み、documentation-only mode は Phase 7 をスキップして呼び出し元へ制御を返す。
+Phase 6 完了後、以下の形式でドキュメント生成の結果を報告する。standalone mode は Phase 7 へ進み、documentation-only mode は Phase 7 をスキップして呼び出し元へ制御を返す。
 
 ---
 
@@ -349,19 +349,18 @@ Phase 6 完了後、以下の形式で最終報告を行う。standalone mode �
 
 ---
 
-### Phase 7: ユーザー確認 → commit & PR 作成
+### Phase 7: ユーザー確認 → commit → Ready PR → squash merge → ローカル main 取り込み
 
 このフェーズは standalone mode でのみ実行する。documentation-only mode ではフェーズ全体をスキップし、commit・push・PR 作成を行わない。
 
-最終報告を出力した後、**必ずユーザーの明示的な確認を取ってから**以下を実行する。
-確認なしに commit・push・PR 作成を行ってはならない。
+Phase 6 の報告を出力した後、**必ずユーザーの明示的な確認を取ってから**以下を実行する。この確認で commit・push・Ready PR 作成・squash merge・ローカル main 取り込みをまとめて承認する。
 
 #### 7-1. ユーザー確認（必須・STOP）
 
 以下の文言でユーザーに確認する:
 
 ```
-上記の変更内容で commit & PR を作成してよいですか？
+上記の変更内容を commit・push し、Ready PR の作成、squash merge、ローカル main への取り込みまで進めてよいですか？
 （作業ブランチ: docs/init-docs-<YYYYMMDD>）
 ```
 
@@ -403,13 +402,14 @@ docs: initialize project documentation (init-docs)
 
 これにより、既存の `docs/init-docs-<YYYYMMDD>` ブランチを再開した際に HEAD から連続する `wip:` commit があれば `/git-commit` の WIP 正規化（Step 2）で自動的に squash されてから、この固定メッセージで commit される。non-WIP commit には一切触れない。
 
-#### 7-4. PR 作成
+#### 7-4. Ready PR 作成
 
 ```bash
+git push -u origin HEAD
 gh pr create \
+  --base main \
   --title "docs: initialize project documentation (init-docs)" \
-  --body "..." \
-  --draft
+  --body-file "<PR body のファイル>"
 ```
 
 PR body には以下を含める:
@@ -417,11 +417,23 @@ PR body には以下を含める:
 - 作成 / 更新ファイル一覧（Phase 6 報告と同じ内容）
 - 未確認事項一覧
 
-PR は必ず **draft** で作成する。
+push が成功してから PR を作成する。作成した PR の番号・URL と、push した commit の full SHA を記録する。
 
-#### 7-5. 完了通知
+#### 7-5. Squash merge
 
-PR URL をユーザーに提示して終了する。
+追加のレビュー工程やユーザー確認を挟まずに進む。
+
+1. `gh pr view <PR> --json state,isDraft,baseRefName,headRefOid,mergeable` で OPEN の Ready PR であること、base が `main` であること、head が push した SHA と一致することを確認する。
+2. `gh pr checks <PR> --required` で必須チェックを確認する。実行中のチェックは上限を設けて待機し、失敗・タイムアウト・取得エラーの場合は停止する。必須チェックが設定されていない場合は GitHub の merge 判定に従う。
+3. conflict がなければ `gh pr merge <PR> --squash --match-head-commit <push した full SHA>` を実行する。ブランチ保護を回避せず、head の不一致や merge 失敗時は停止する。`gh pr view <PR> --json state,mergeCommit` で `MERGED` と merge commit SHA を確認してから次へ進む。
+
+#### 7-6. ローカル main 取り込み
+
+`git checkout main && git pull --ff-only origin main` を実行し、`git merge-base --is-ancestor <merge commit SHA> main` が成功することを確認する。
+
+#### 7-7. 結果報告
+
+PR URL、merge commit SHA、ローカル main の取り込み結果を報告する。失敗した場合は、完了した操作と停止した手順、その理由を示す。merge 済みで取り込みに失敗した場合は「merge 済み・ローカル main 未同期」と報告する。
 
 ---
 
