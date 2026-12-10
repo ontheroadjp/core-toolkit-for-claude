@@ -1,10 +1,22 @@
 #!/bin/bash
 set -euo pipefail
 
-webhook_url="${CLAUDE_CODE_KIT_WAIT_NOTIFY_SLACK_WEBHOOK_URL:-}"
-[ -z "$webhook_url" ] && exit 0
+token_file="${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token"
+# Notifications are optional. Skip them if the local relay is not configured.
+[[ -f "$token_file" && -r "$token_file" ]] || exit 0
+token=$(<"$token_file") || exit 0
+[[ -n "$token" && "$token" != *[![:graph:]]* ]] || exit 0
 
-payload=$(cat)
+port=${NOTIFY_PORT:-8787}
+[[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port > 0 && 10#$port <= 65535 )) || exit 0
+
+# Invalid input should not interfere with the agent session.
+payload=$(jq -ce 'objects' 2>/dev/null) || exit 0
+
+case "$0" in
+  .codex/hooks/*|*/.codex/hooks/*) service="Codex" ;;
+  *) service="Claude Code" ;;
+esac
 
 event=$(printf '%s' "$payload" | jq -r '.hook_event_name // "Unknown"')
 cwd=$(printf '%s'   "$payload" | jq -r '.cwd // ""')
@@ -19,28 +31,31 @@ session_short=$(printf '%s' "$session" | cut -c1-8)
 
 case "$event" in
   Notification)
-    title=":bell: Claude Code: permission/input needed"
+    title="🔔 Permission/input needed"
     body="${message:-Waiting for user input}"
     ;;
   Stop)
-    title=":white_check_mark: Claude Code: response finished"
+    title="✅ Response finished"
     body="Waiting for next instruction"
     ;;
   *)
-    title=":information_source: Claude Code: $event"
+    title="ℹ️ $event"
     body="${message:-(no message)}"
     ;;
 esac
 
-# shellcheck disable=SC2016  # printf format string; $ must stay literal
-text=$(printf '*%s*\n%s\n`%s` @ `%s` (session %s)' \
+text=$(printf '%s\n%s\n%s @ %s (session %s)' \
   "$title" "$body" "$project" "$branch" "$session_short")
 
-json=$(jq -nc --arg t "$text" '{text: $t}')
+json=$(jq -nc --arg service "$service" --arg text "$text" '{service: $service, text: $text}')
 
-curl -sS --max-time 5 -X POST \
+# Pass the credential through a file descriptor to keep it out of curl's arguments.
+# A relay outage must not block the agent session beyond the request timeout.
+curl --disable --noproxy '*' --silent --max-time 10 --fail -X POST \
   -H 'Content-Type: application/json' \
+  -H @/dev/fd/3 \
   --data "$json" \
-  "$webhook_url" >/dev/null 2>&1 || true
+  "http://127.0.0.1:$((10#$port))/notify" \
+  3<<<"Authorization: Bearer $token" >/dev/null 2>&1 || true
 
 exit 0
