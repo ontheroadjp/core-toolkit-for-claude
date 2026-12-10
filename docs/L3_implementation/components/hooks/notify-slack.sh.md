@@ -27,5 +27,6 @@ Claude Code と Codex の通知をローカルの notify-server に送る。Slac
 
 ## 変更履歴（git log より自動生成）
 
+- 826c4da fix(#479): validate the shared token file format
 - 5700cb6 feat(#479): relay notification hooks through notify-server
 - 6085a27 refactor(#422): separate project and global installation (#423)
