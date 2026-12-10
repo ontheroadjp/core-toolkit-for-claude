@@ -17,8 +17,8 @@ Claude Code は hook イベント発生時に登録された script を実行し
 | `PreToolUse` | `auto-approve-readonly.sh`, `guard-destructive-cmd.sh` | ツール呼び出し前の承認・ブロック判定 |
 | `PostToolUse` | `log-access-tool.sh`, `tmux-agent-status.sh` | ツール実行後のログ記録・ステータス更新 |
 | `UserPromptSubmit` | `log-access-prompt.sh`, `tmux-agent-status.sh` | ユーザー入力受信時のログ記録 |
-| `Notification` | `tmux-agent-status.sh` | 権限要求・通知発生時のステータス更新 |
-| `Stop` | `cleanup-session.sh`, `log-access-stop.sh`, `log-token-usage.sh`, `tmux-agent-status.sh` | セッション終了時のクリーンアップとログ集計 |
+| `Notification` | `notify-slack.sh`, `tmux-agent-status.sh` | 権限要求・通知発生時の Slack 通知とステータス更新 |
+| `Stop` | `cleanup-session.sh`, `log-access-stop.sh`, `log-token-usage.sh`, `notify-slack.sh`, `tmux-agent-status.sh` | 応答完了時のクリーンアップ、ログ集計、Slack 通知、ステータス更新 |
 
 ## ファイル一覧
 
@@ -31,10 +31,15 @@ Claude Code は hook イベント発生時に登録された script を実行し
 | `log-access-tool.sh` | PostToolUse hook。tool アクセスと変更ファイルを記録 |
 | `log-access-stop.sh` | Stop hook。セッション終了を月次ログに記録 |
 | `log-token-usage.sh` | Stop hook。transcript の token 使用量を集計してログに追記 |
-
-| `notify-slack.sh` | 任意用途の Slack 通知 helper（hook から呼び出して使う） |
+| `notify-slack.sh` | Claude Code と Codex の `Notification` / `Stop` をローカルの notify-server 経由で Slack に通知 |
 | `tmux-agent-status.sh` | tmux ウィンドウタイトルに AI エージェントの状態を表示 |
 | `lib/` | hook 間で共有する helper 関数ライブラリ |
+
+## Slack 通知の設定
+
+同じマシンで notify-server を起動し、サーバーセットアップで用意した共有トークンを `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` に置く。各プロジェクトのフックはこのファイルを直接読む。既定の送信先は `http://127.0.0.1:8787/notify`。サーバーの公開ポートを変えた場合は、CLI を起動する環境でも `NOTIFY_PORT` に同じポートを設定する。
+
+既存のフック登録とシンボリックリンクは引き続き使用できる。Slack Webhook URL は notify-server 側で設定する。旧フック用の `CLAUDE_CODE_KIT_WAIT_NOTIFY_SLACK_WEBHOOK_URL` は削除できる。
 
 ## Work-run correlation
 
