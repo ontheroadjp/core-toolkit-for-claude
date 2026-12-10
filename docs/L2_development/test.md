@@ -2,9 +2,9 @@
 
 ## 対象
 
-このリポジトリには Bash で直接実行する shell tests が17本、pytest で実行する Python tests が `tests/scripts/` にある。`tests/hooks/test-approval-hooks.sh` と全shell scriptへのShellCheckはCI実行されるが、command contract tests・installer tests・pytestは現状ローカル検証のみである。
+このリポジトリには Bash で直接実行する shell tests が17本、pytest で実行する Python tests が `tests/scripts/` にある。`tests/hooks/test-approval-hooks.sh`・`tests/hooks/test-notify-slack.sh` と全shell scriptへのShellCheckはCI実行されるが、command contract tests・installer tests・pytestは現状ローカル検証のみである。
 
-根拠: `tests/commands/*.sh`（7本）, `tests/hooks/*.sh`（2本）, `tests/install/*.sh`（2本）, `tests/scripts/*.sh`（4本）, `tests/scripts/test_*.py`（4本）, `site/package.json:4-8`, `.github/workflows/deploy.yml:17-52`, `.github/workflows/test.yml:1-18`
+根拠: `tests/commands/*.sh`（7本）, `tests/hooks/*.sh`（2本）, `tests/install/*.sh`（2本）, `tests/scripts/*.sh`（4本）, `tests/scripts/test_*.py`（4本）, `site/package.json:4-8`, `.github/workflows/deploy.yml:17-52`, `.github/workflows/test.yml:1-22`
 
 ## Hook safety test
 
@@ -14,7 +14,15 @@
 bash tests/hooks/test-approval-hooks.sh
 ```
 
-根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `docs/L2_development/module_guides/tests.md`, `.github/workflows/test.yml:1-18`
+根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `docs/L2_development/module_guides/tests.md`, `.github/workflows/test.yml:1-22`
+
+`tests/hooks/test-notify-slack.sh` は notify-slack hook が送る `repo`（cwd 末尾のディレクトリ名）を検証する。通常名は送信され、空 cwd・`unknown`・空白のみ・201文字以上は `repo` キーが省略され、200文字は送信されることを確認する。CI の `test.yml` で `approval-hooks` job の 2 つ目のステップとして実行される。
+
+```bash
+bash tests/hooks/test-notify-slack.sh
+```
+
+根拠: `tests/hooks/test-notify-slack.sh`, `.github/workflows/test.yml:19-21`
 
 `tests/hooks/test-session-paths.sh` は session-approved / session temp path の既定値、環境変数 override、symlink 経由の helper 解決、不正引数の拒否を検証する。
 
@@ -129,6 +137,6 @@ CI は Node.js 24 と `site/package-lock.json` を使う。
 ## Coverage と未確認事項
 
 - coverage collection と threshold の定義は存在しない。
-- `tests/hooks/test-approval-hooks.sh` は CI に登録されている。他の16本の shell tests と pytest は CI に登録されていない。ただし全shell testsはShellCheck対象である。
+- `tests/hooks/test-approval-hooks.sh` と `tests/hooks/test-notify-slack.sh` は CI に登録されている。他の15本の shell tests と pytest は CI に登録されていない。ただし全shell testsはShellCheck対象である。
 - 2026-08-21 の `/init-docs` 実行では `tests/commands/test-workflow-contracts.sh` の2 assertion が失敗した。`components/commands/task.md` から `/rename` 手順を削除した実装（commit `4f0953a`）に対し、同 test が `/rename` と installed helper の呼び出しを引き続き要求しているためである。確認・修正対象: `tests/commands/test-workflow-contracts.sh:43-46`, `components/commands/task.md`。
 - 上記を変更する場合は `site/package.json` または `.github/workflows/` の実体を更新し、この文書も再観測する。
