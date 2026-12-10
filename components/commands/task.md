@@ -107,7 +107,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 - 親 chain（`commands/close-issue.md` の事前承認）: 対象 issue の親・祖先 issue の番号を、`gh api repos/:owner/:repo/issues/<N>/parent` を親がなくなるまで辿って解決し（read のみ）、「親 chain: #P1, #P2」と明記する（なければ `none`）。Phase 3 の merge 後に `close-issue` が親を close するため、解決した各番号を後述の `tool:gh_issue_write:<親番号>` として plan に列挙し、plan 承認で親の close も承認される。plan に書かれていない番号は承認されない
 - GitHub・push の確認結果: `/work` G-2 の `git_delivery_context` を引き継ぎ、予定する issue・label・PR 操作と push の対象を補ってこのプランに含める。対象変更時の再確認・再承認と、公開物への転記禁止は同節に従う。
 - ロールバック方針
-- docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）: Phase 2 の `/docs-sync` が HARD STOP と判定した場合、`/init-docs` documentation-only mode が自動実行され、広範囲の docs 更新が発生し得る。このプランの承認はこの復旧工程を承認済みの範囲に含み、発動しても Step 3.0 の逸脱（再承認要）には当たらない。`/init-docs` が部分完了または失敗した場合は従来どおり停止して報告する
+- docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）: Phase 2 の `/docs-sync` は必ず実行する。`/docs-sync` が HARD STOP と判定した場合、`/init-docs` documentation-only mode が**必ず**自動実行され（AI 判断で省略・代替しない）、広範囲の docs 更新が発生し得る。このプランの承認はこの復旧工程を承認済みの範囲に含み、発動しても Step 3.0 の逸脱（再承認要）には当たらない。`/init-docs` が部分完了または失敗した場合は従来どおり停止して報告する
 - 利用ツール:
     - `tool:git_write`（git add / commit / push / stash / checkout / switch / branch / merge） — 該当する場合のみ列挙
     - `tool:gh_issue_write:<N>`（gh issue create / edit / close / comment / reopen。`create` は対象番号を持たないため N に関わらず常に承認され、それ以外の verb は対象 issue 番号が N と一致する場合のみ承認される） — **`/task` フローでは常に列挙する（条件判定不要）**。Step 3.2 で issue が新規・既存いずれの場合も完了コメントを投稿するため、issue の有無に関わらず必ず必要になる。N は対象 issue 番号（後述の順序に従い確定させる）。親 chain がある場合は各親・祖先番号についても同形式で列挙する
@@ -220,9 +220,9 @@ mkdir -p "<上記で得た絶対パス>"
     - `${SESSION_TMP_DIR}/pr-title.txt`: PR タイトル（形式: `<type>(#<issue番号>): <英語 description>`）
     - `${SESSION_TMP_DIR}/pr-body.md`: PR 本文（テンプレートを実際の値で埋めたもの）
 
-PR 本文・タイトルの準備後、追加変更の有無などをユーザーに確認せず、`/docs-sync` を自動実行する。完了後はユーザー確認なしで即座に `/git-pr` を自動実行する。
+PR 本文・タイトルの準備後、追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）。完了後はユーザー確認なしで即座に `/git-pr` を自動実行する。
 
-`/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP の復旧は `/docs-sync` が所有する。
+`/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP の復旧（`/init-docs` documentation-only mode の実行）は `/docs-sync` が所有し、必ず実行される。
 承認の範囲内なら、`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。PR の head repository を含め、承認済みの「GitHub・push の確認結果」全体を非公開の引き継ぎとして渡す。
 Phase 3 へ進む。
 

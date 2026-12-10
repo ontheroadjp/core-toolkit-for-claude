@@ -93,7 +93,7 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ### HARD STOP（/init-docs が必要なケース）
 
-以下の場合は docs-sync の前提（局所更新）が崩れているため `/init-docs` の documentation-only mode へ自動委譲する:
+以下の場合は docs-sync の前提（局所更新）が崩れているため `/init-docs` の documentation-only mode へ必ず自動委譲する。判定基準の読み替え、該当の取り下げ、差分更新などによる代替は AI の判断で行わない（issue #498）:
 - 新しい主要レイヤ/トップレベル構造の追加疑い
 - 起動経路・エントリポイントの変更疑い
 - 変更ファイルが 10 件以上かつ 3 領域以上
@@ -113,7 +113,7 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 - `docs/L3_implementation/` 配下のファイルは Phase 3 Step 2 の L3 変更履歴更新の対象外（自己参照ループを防ぐ）
 - push・PR 作成は行わない（`/git-pr` が担う）
-- HARD STOP 時は `/init-docs` の documentation-only mode を自動実行し、完了後は commit・結果書き出しへ復帰する
+- HARD STOP 時は `/init-docs` の documentation-only mode を必ず自動実行し（スキップ・代替は禁止。停止してよいのは部分完了・失敗時のみ）、完了後は commit・結果書き出しへ復帰する
 - セッション temp ディレクトリの特定（Phase 1 Step 2、Phase 3 Step 3）は `${STATE_ROOT}/current-session-approved-path`（共有ポインタファイル）を経由せず、`components/hooks/lib/session-paths.sh session-tmp-dir` から直接導出する（issue #210。複数セッション同時実行時の混線を防ぐため。issue #316 で inline スニペットから `session-paths.sh` 呼び出しへ変更）
 
 ## 変更履歴（git log より自動生成）

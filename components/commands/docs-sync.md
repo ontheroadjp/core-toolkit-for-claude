@@ -66,7 +66,7 @@
 - HARD STOP 判定はファイル名パターンで行う（差分を読まずに判断できる）
 
 ##### HARD STOP（/init-docs が必要）:
-以下のいずれかに該当する場合、懸念を報告し、下記「HARD STOP からの自動復旧」を実行する:
+以下のいずれかに該当する場合、懸念を報告し、下記「HARD STOP からの自動復旧」を**必ず**実行する。判定基準を AI の判断で読み替えたり、該当を取り下げたり、`/init-docs` を省略して差分更新などで代替したりしてはならない:
 - (A) 新しい主要レイヤ/トップレベル構造が追加された疑い
       判定基準: `apps/` `packages/` `infra/` `services/` 等がファイル一覧のトップに新出している
 - (B) 起動経路・エントリポイントが変わった疑い
@@ -77,7 +77,7 @@
 ##### HARD STOP からの自動復旧
 
 1. HARD STOP の判定理由をユーザーへ報告する
-2. `/init-docs` を **documentation-only mode** で自動実行する
+2. `/init-docs` を **documentation-only mode** で自動実行する（例外なく必ず実行する。ユーザーへの確認は不要）
     - 現在の作業ブランチを維持する
     - `/init-docs` Phase 1〜6 の包括的な再観測・ドキュメント再構築を実行する
     - `/init-docs` Phase 7 は実行しない（commit・push・PR 作成を行わない）
@@ -151,7 +151,7 @@
 - (A) 根拠が辿れず、更新対象 docs を特定できない
 - (B) citation の検証に失敗した（stale citation）、または citation がなく、かつ独自探索でも specification_summary.md の「該当箇所」が特定できない（全体書換えしか手がない状態）
 
-該当した場合は Phase 1 Step 4 の「HARD STOP からの自動復旧」と同じ手順を実行する。
+該当した場合は Phase 1 Step 4 の「HARD STOP からの自動復旧」と同じ手順を必ず実行する（省略・代替しない）。
 
 ---
 
@@ -227,5 +227,5 @@ C. 次のステップ: `/git-pr` が自動実行される（または手動で `
 
 ## 注意事項
 - git diff を「事実」、`pr-body.md` を「補助」として扱う。矛盾時は git diff を優先する
-- HARD STOP 時は /init-docs の documentation-only mode を自動実行し、完了後は Phase 3 Step 3 へ合流して呼び出し元へ通常完了として制御を返す
+- HARD STOP 時は /init-docs の documentation-only mode を必ず自動実行し（AI 判断でのスキップ・代替は禁止。停止してよいのは `/init-docs` が部分完了または失敗した場合のみ）、完了後は Phase 3 Step 3 へ合流して呼び出し元へ通常完了として制御を返す
 - push・PR 作成は行わない（`/git-pr` が担う）
