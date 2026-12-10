@@ -1058,6 +1058,9 @@ _hook_duration_ms() {
 
 log_decision() {
     local result="$1" tool="$2" detail="${3:-}"
+    # Only blocked decisions are logged (issue #485); approved / user_prompt
+    # are not recorded.
+    [ "$result" = "blocked" ] || return 0
     mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || return 0
     local single_line
     single_line=$(printf '%s' "$detail" | tr '\n' ' ')

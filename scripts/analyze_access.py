@@ -121,7 +121,7 @@ def parse_hook_durations(text: str) -> list[str]:
     """Split the comma-separated `[Hook処理時間]` section into raw tokens.
 
     Tokens are kept as strings ("NA" included) so callers decide how to treat
-    non-numeric samples, mirroring analyze_auto_approve.py's duration_ms handling.
+    non-numeric samples, so a malformed sample never aborts aggregation.
     """
     stripped = text.strip()
     return [token.strip() for token in stripped.split(",")] if stripped else []
