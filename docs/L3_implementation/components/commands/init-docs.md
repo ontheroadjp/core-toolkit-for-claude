@@ -10,7 +10,7 @@
 
 standalone mode では専用 branch 上で repository/tooling を観測し、docs と README の整合性を検証する。ユーザー承認後に commit・push し、`main` 宛ての Ready PR を作成する。GitHub の必須チェックとブランチ保護に従って squash merge し、ローカル main を fast-forward する。documentation-only mode では現在ブランチを維持して Phase 1〜6 の再観測・再構築だけを実行し、呼び出し元へ返る。
 
-根拠: `components/commands/init-docs.md:13-20`, `components/commands/init-docs.md:28-44`, `components/commands/init-docs.md:352-436`
+根拠: `components/commands/init-docs.md:13-20`, `components/commands/init-docs.md:28-44`, `components/commands/init-docs.md:352-437`
 
 ## 主要な判定ロジック
 
@@ -36,9 +36,9 @@ standalone mode の Phase 7-3 では、変更ファイルを個別に `git add` 
 
 根拠: `components/commands/init-docs.md:369-403`, issue #300
 
-Phase 7 の承認はローカル main への取り込みまでを対象とする。Ready PR の作成後は GitHub の必須チェックを確認し、作業ブランチから push した SHA を `--match-head-commit` に指定して merge 対象を固定する。GitHub 上の merge とローカル main の取り込みをそれぞれ検証し、部分完了時は停止箇所を報告する。
+Phase 7 の承認は、既存 commit を含む PR 全体の差分とローカル main への取り込みまでを対象とする。GitHub の操作先は `origin` と同じ repository に固定する。Ready PR の作成後は GitHub の必須チェックを確認し、作業ブランチから push した SHA を `--match-head-commit` に指定して merge 対象を固定する。GitHub 上の merge とローカル main の取り込みをそれぞれ検証し、部分完了時は停止箇所を報告する。
 
-根拠: `components/commands/init-docs.md:352-367`, `components/commands/init-docs.md:405-436`, issue #475
+根拠: `components/commands/init-docs.md:352-367`, `components/commands/init-docs.md:405-437`, issue #475
 
 ## 統合ポイント
 

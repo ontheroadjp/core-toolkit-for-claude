@@ -353,7 +353,7 @@ Phase 6 完了後、以下の形式でドキュメント生成の結果を報告
 
 このフェーズは standalone mode でのみ実行する。documentation-only mode ではフェーズ全体をスキップし、commit・push・PR 作成を行わない。
 
-Phase 6 の報告を出力した後、**必ずユーザーの明示的な確認を取ってから**以下を実行する。この確認で commit・push・Ready PR 作成・squash merge・ローカル main 取り込みをまとめて承認する。
+Phase 6 の報告後、`origin` の fetch URL と push URL が同じ GitHub repository を指すことを確認し、以降の全 `gh pr` 操作にその owner/repo を `--repo` で指定する。`git fetch origin main` で取得した base SHA と、作業ブランチの既存 commit・今回の変更を合わせた PR 全体の差分を確認する。今回の変更に含めるべきでない差分があれば公開前に停止する。ユーザーには PR 全体の差分を提示し、**必ず明示的な確認を取ってから**以下を実行する。この確認で commit・push・Ready PR 作成・squash merge・ローカル main 取り込みをまとめて承認する。
 
 #### 7-1. ユーザー確認（必須・STOP）
 
@@ -407,6 +407,7 @@ docs: initialize project documentation (init-docs)
 ```bash
 git push -u origin HEAD
 gh pr create \
+  --repo "<origin の owner/repo>" \
   --base main \
   --title "docs: initialize project documentation (init-docs)" \
   --body-file "<PR body のファイル>"
@@ -417,7 +418,7 @@ PR body には以下を含める:
 - 作成 / 更新ファイル一覧（Phase 6 報告と同じ内容）
 - 未確認事項一覧
 
-push が成功してから PR を作成する。作成した PR の番号・URL と、push した commit の full SHA を記録する。
+push 前に `origin/main` を再取得し、base SHA と commit 後の PR 差分が承認時と一致することを確認する。一致しなければ 7-1 に戻る。push が成功してから PR を作成し、PR の番号・URL と、push した commit の full SHA を記録する。
 
 #### 7-5. Squash merge
 

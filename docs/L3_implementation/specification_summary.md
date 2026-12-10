@@ -94,7 +94,7 @@ Phase 1 Step 2 で pr-body.md の `Specific docs sections to update` から spec
 
 local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints を確認し、環境依存の注意を command workflow ではなく `CLAUDE.md` の `Local Tooling Environment` に出力する。`AGENTS.md` は原則として `CLAUDE.md` への symlink とし、Codex CLI も同じ AI 運用情報を読む。
 
-根拠: `components/commands/init-docs.md:33-47`, `components/commands/init-docs.md:153-168`, `components/commands/init-docs.md:306-322`, `components/commands/init-docs.md:352-436`
+根拠: `components/commands/init-docs.md:33-47`, `components/commands/init-docs.md:153-168`, `components/commands/init-docs.md:306-322`, `components/commands/init-docs.md:352-437`
 
 ### `/concept-maker` (`components/commands/concept-maker.md`)
 
