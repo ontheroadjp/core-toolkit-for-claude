@@ -16,7 +16,7 @@ port=${NOTIFY_PORT:-8787}
 [[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port > 0 && 10#$port <= 65535 )) || exit 0
 
 # Invalid input should not interfere with the agent session.
-payload=$(jq -ce 'objects' 2>/dev/null) || exit 0
+payload=$(jq -ces 'select(length == 1) | .[0] | objects' 2>/dev/null) || exit 0
 
 case "$0" in
   .codex/hooks/*|*/.codex/hooks/*) service="Codex" ;;
