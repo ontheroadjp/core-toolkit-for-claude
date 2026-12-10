@@ -48,11 +48,13 @@
 
 ## 変更履歴（git log より自動生成）
 
-- e1354ac feat(#338): use native sub-issues for tracking
+- 9c1d5ba feat(#492): set blocked_by dependencies in new-issue batches
+- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 4e52078 feat: install agent assets per project (#417)
+- 9fd304f #338 Use native sub-issues for tracking (#339)
 - 880ee07 feat(#301): consolidate /new-issue draft/label/creation approval into Step 4
 - ff477c0 feat(#310): add parent/child issue split option to /new-issue
 - 27f1861 feat(#76): install templates for claude and codex
 - aeb0dc4 docs: remove environment-specific cli notes
 - 25a1e8d feat(#77): add label selection step to /new-issue workflow
-- 03e70dc feat(#72): simplify Step 3 options and add Claude recommendation in /new-issue
-- bc2900f feat(#63): add /new-issue skill for idea-to-issue workflow

@@ -47,7 +47,8 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 
 ## 変更履歴（git log より自動生成）
 
-- 60687b5 fix(#439): avoid WIP commits on main
+- 9c1d5ba feat(#492): set blocked_by dependencies in new-issue batches
+- 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 9fc5b9a feat(#401): add structured work run observability (#403)
 - c42aae6 #352 Auto-approve WIP squash resets (#353)
@@ -56,7 +57,6 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 - 880ee07 feat(#301): consolidate /new-issue draft/label/creation approval into Step 4
 - a38d7ad feat(#290): accept a single branch token in git fetch <remote> allow-shape
 - 16babcc feat(#289): allow bare 'git checkout main' / 'git switch main' unconditionally
-- c5776f2 feat(#297): scope tool:gh_issue_write/tool:gh_pr_write session grants to issue/PR number
 
 ## Work-run helper coverage
 
