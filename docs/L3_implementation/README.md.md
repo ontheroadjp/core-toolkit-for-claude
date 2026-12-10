@@ -14,13 +14,13 @@
 
 ## 変更履歴（git log より自動生成）
 
-- f9dfcb3 refactor(#422): separate project and global installation
-- f478d8f fix(#422): resolve installed workflow command paths
-- 599b670 feat(#420): append agent instructions to the target repo CLAUDE.md/AGENTS.md in install.sh (#421)
-- 752a0e5 docs: sync documentation
-- 4e52078 feat: install agent assets per project (#417)
-- 2d48015 refactor(#414): replace the task-manager approved-head chain with fully-serial, worktree-free implementation (#415)
-- 118ab35 feat(#412): chain delegated task-manager workers on the predecessor approved PR head (#413)
-- 29b88f2 feat(#404): reuse SHA-bound full-suite validation (#405)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
-- 72a11b5 feat(#400): unify work entry point (#402)
+- 94935f2 feat(#484): remove the work-run observability feature
+- a972576 feat(#492): set blocked_by dependencies in new-issue batches (#495)
+- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
+- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
+- 85d9414 feat(#475): complete standalone init-docs through merge and local sync (#476)
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 42bb4eb feat(#461): report agent instructions result at end of install (#462)
+- 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
+- 179997d feat(#449): add standalone /review-merge command and skill (#450)
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)

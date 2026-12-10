@@ -12,7 +12,6 @@ project_context: <complete Phase 1 structured project-wide evidence>
 base_sha: <validated base — 各 worker は起動時点の latest origin/main から branch を作る>
 workspace_owner: /work
 stash_state: <owned by /work>
-work_run_id: <logical /work run id, if logging start succeeded>
 ```
 
 - input validation、issue readiness、project-wide investigation を再実行しない。
@@ -58,9 +57,7 @@ Issue: <complete accepted issue metadata>
 Base SHA: <full latest origin/main SHA at this worker's launch — worker の branch の根であり、up-front full suite の base>
 Input position: <k>/<batch size>
 Project-wide context: <complete /work handoff>
-Work run ID: <work_run_id or unavailable>
 Command root: <absolute project-local commands dir for the executing agent: .claude/commands or .codex/commands>
-Work-run events helper: <absolute project-local work-run-events.sh path for the executing agent: .claude/scripts/work-run-events.sh or .codex/scripts/work-run-events.sh, or unavailable>
 L3 doc root: <Repository root>/docs/L3_implementation
 
 Required:
@@ -75,23 +72,10 @@ Forbidden:
 - routine reread of handed-off evidence
 - edit before issue-specific plan approval
 - invoking /work or duplicating /task
-- filesystem-searching for task.md, coding-*.md, or work-run-events.sh instead of using the payload paths
+- filesystem-searching for task.md or coding-*.md instead of using the payload paths
 - creating a separate worktree — implementation happens in the shared working tree, one issue at a time
 - Draft-only delivery, merging or delivering its own PR, force push, history rewrite, destructive cleanup
 ```
-
-worker は logging が利用可能な場合、作業ブランチ作成後・編集前に payload の `Work-run events helper` literal パスで `attach` を best-effort 実行する。パスの探索はしない。`Work-run events helper` が `unavailable` の場合は attach を省略する。`worker_registered` の共通 `agent_session_id` が既存 access / approval / token log との join key になる。
-
-```text
-bash <Work-run events helper> attach <work_run_id> issue_number=<N> worker_id=<stable-worker-id> branch=<branch> worktree=<Repository root> || true
-```
-
-work-run event の共有契約は `commands/work.md` の「Work-run observability › 共有契約（work-run events を emit する全 command 共通）」に従う。`/task-manager` と各 worker は、それぞれが所有する遷移だけを emit する:
-
-- `worker_registered`（上記 `attach` による worker 起動時）
-- `issue_state_changed issue_number=<N> state=<state>`（所有する issue state 遷移時）
-- `approval_wait_started` / `approval_wait_finished`（plan gate のみ。`approval_kind=plan`）
-- `delivery_result`（Phase 3 の merge 結果）
 
 replacement worker には branch、project context、supplemental findings、approved plan、current state、failure evidence をすべて渡し、承認済み調査をやり直さない。
 
@@ -120,8 +104,6 @@ delegated `/task` が返した issue-specific plan を到着後すぐユーザ�
 
 - plan 承認で即 `implementing` に進め、同じ worker に approval を返す。worker は承認済み plan の base（`Base SHA` = latest `origin/main`）から作業ブランチを作成して実装する。
 
-待機開始・回答確定時は `approval_wait_started issue_number=<N> approval_kind=plan` と `approval_wait_finished issue_number=<N> approval_kind=plan outcome=<approved|rejected>` を best-effort emit する。
-
 ### PR handoff（ユーザー承認ゲートなし）
 
 worker が Ready PR handoff を返したら、remote head と handoff の整合（head SHA、PR 番号、validation）を確認し、ユーザー承認を待たずに Phase 3 のサブエージェントレビューへ進む。Ready PR の人間レビューゲートはサブエージェントレビューに置き換えられている（plan gate は維持）。`#k` の Ready PR の diff は `#k` の変更だけを含む（`#(k-1)` は既に `origin/main` にある）。
@@ -129,8 +111,6 @@ worker が Ready PR handoff を返したら、remote head と handoff の整合�
 worker が `full_validation_evidence` を返した場合は、field の完全性と Ready PR remote head との一致を確認して保持する。evidence の補完・推測・生成は行わない。evidence がない PR も通常どおりレビューと merge の対象にする。
 
 worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復元方法）の報告がある場合は保持し、`/work` への最終報告にそのまま含める。補完・推測・stash 操作は行わない。
-
-PR handoff の到着時と各レビュー判定時に `approval_wait` 系 event は emit しない（ユーザー待ちがないため）。`issue_state_changed state=awaiting_pr_approval` は handoff 受領時の state としてそのまま使い、merge 完了時に `completed` へ遷移する。
 
 ## Phase 3: fixed-order review and delivery
 
@@ -145,7 +125,7 @@ PR handoff の到着時と各レビュー判定時に `approval_wait` 系 event 
 - `approve` なら task.md の merge 手順（`--match-head-commit`）に従う。merge 後は task.md の手順で共有 working tree のローカル main を取り込む。各 issue の merge 後は task.md の手順 5 に従い `commands/close-issue.md` を実行する（worker の plan で承認済みの親・祖先 issue 番号のみ。失敗は merge 結果に影響せず `/work` への報告に含める）。worker が handoff に `full_validation_evidence` を含めている場合、current head と current latest `origin/main` が `validated_head_sha`・`validated_base_sha` と完全一致するときだけ merge 前の validation として再利用する。
 - `#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐しているため、通常は latest-main refresh は no-op か clean fast-forward である。conflict は task.md に従い merge せず報告する。
 
-merge 成功時は `delivery_result issue_number=<N> pr_number=<PR> outcome=success head_sha=<full-sha>`、失敗・3回未通過は `outcome=failed`・`outcome=stopped` を best-effort emit し、`completed` / `failed` へ遷移させる。
+merge 成功時は `completed`、merge 失敗・3回未通過は `failed` へ遷移させる。
 
 ## Phase 4: return to /work
 

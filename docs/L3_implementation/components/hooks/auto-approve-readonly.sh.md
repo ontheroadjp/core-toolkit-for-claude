@@ -14,5 +14,6 @@ working repo 内の Write、Edit、apply_patch、対象の rm 操作では `do_w
 
 ## 変更履歴（git log より自動生成）
 
-- 60687b5 fix(#439): avoid WIP commits on main
+- 94935f2 feat(#484): remove the work-run observability feature
+- 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)

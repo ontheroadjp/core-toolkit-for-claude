@@ -81,7 +81,7 @@ VitePress の公開サイトを置く。`site/package.json` に npm scripts と�
 
 ### `logs/`
 
-access、auto-approval、token usage の月次ログと、`logs/work-runs/<YYYY-MM>/<work_run_id>.jsonl` のlogical run eventを置く。既存metricsはwork-run JSONLへ複製せず、共通session IDで関連付ける。
+access、auto-approval、token usage の月次ログを置く。
 
 根拠: `logs/` 実体一覧、`components/hooks/log-access-stop.sh`、`components/hooks/log-token-usage.sh`
 

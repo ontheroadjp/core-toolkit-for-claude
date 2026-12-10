@@ -58,8 +58,6 @@ Phase 4: 最終報告（L0 候補ありの案内を含む）
 - 各ファイルに対応する `docs/L3_implementation/<path>.md` が存在する場合のみ処理する
 - `git log --oneline -10 -- <file>` を実行し、`## 変更履歴（git log より自動生成）
 
-- 3aff0cc feat(#410): consolidate the shared work-run event contract into work.md
-- 9fc5b9a feat(#401): add structured work run observability (#403)
 - 3aca4ca refactor(#362): reuse shared narrowed-read verification principle (#396)
 - ed9fa91 #354 Avoid redundant docs-sync confirmation (#355)
 - e7d5698 fix(#316): resolve session paths via components/hooks/lib/session-paths.sh to survive worktree-isolated harness guard
@@ -120,7 +118,6 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ## 変更履歴（git log より自動生成）
 
-- 5f3aacf feat(#401): add structured work run observability
 - 102bae9 refactor(#362): reuse shared narrowed-read verification principle
 - 2a361fe fix(#354): avoid redundant docs-sync confirmation
 - e7d5698 fix(#316): resolve session paths via components/hooks/lib/session-paths.sh to survive worktree-isolated harness guard
@@ -132,8 +129,3 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 - 4b3c0e1 feat(#229): make /docs-sync Phase 2 skip confirmation for mechanical updates, focus on interpretation
 - db6d6c3 fix(#210): resolve session id from env instead of a shared pointer file
 
-## Work-run observability
-
-共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照。呼び出し元からissue番号とwork-run contextが渡された場合のみ、完了・停止時に `docs_sync_result` を emit する。HARD STOP判定やdocs更新結果はlogging failureから独立する。
-
-根拠: `components/commands/docs-sync.md:1-11`

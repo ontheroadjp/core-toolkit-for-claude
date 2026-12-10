@@ -34,7 +34,6 @@ Repo Profile の commands はすべて実体に対応する。
 | analyze | `python3 scripts/analyze_access.py --all` | access log aggregator |
 | analyze | `python3 scripts/analyze_auto_approve.py --all` | auto-approve log aggregator |
 | analyze | `python3 scripts/analyze_token_usage.py --all` | token-usage log aggregator |
-| analyze | `python3 scripts/analyze_work_runs.py logs/work-runs` | logical work-run aggregator |
 | shell lint | `shellcheck -x $(find ...)` | all shell scripts with CI exclusions |
 | shell test | `bash tests/hooks/test-approval-hooks.sh` | hook safety contract |
 | shell test | `bash tests/hooks/test-session-paths.sh` | session path resolution contract |
@@ -51,7 +50,6 @@ Repo Profile の commands はすべて実体に対応する。
 | shell test | `bash tests/scripts/test-link-worktree-untracked.sh` | worktree lazy linker contract |
 | shell test | `bash tests/scripts/test-rename-thread.sh` | transcript title update contract |
 | shell test | `bash tests/scripts/test-worktree-status.sh` | worktree status filtering contract |
-| shell test | `bash tests/scripts/test-work-run-events.sh` | work-run writer contract |
 | Python test | `uv run --locked pytest tests/scripts/` | analysis-script contract |
 
 根拠: `docs/.ai/repo.profile.json:commands`, `site/package.json:4-8`, `.github/workflows/deploy.yml:31-37`, `components/commands/analyze-access.md:27-35`, `components/commands/analyze-auto-approve.md:28-36`, `components/commands/analyze-token-usage.md:27-35`, `tests/` 実体一覧

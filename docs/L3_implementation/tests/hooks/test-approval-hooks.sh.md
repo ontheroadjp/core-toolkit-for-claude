@@ -47,7 +47,8 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 
 ## 変更履歴（git log より自動生成）
 
-- 9c1d5ba feat(#492): set blocked_by dependencies in new-issue batches
+- 94935f2 feat(#484): remove the work-run observability feature
+- a972576 feat(#492): set blocked_by dependencies in new-issue batches (#495)
 - 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 9fc5b9a feat(#401): add structured work run observability (#403)
@@ -56,10 +57,3 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 - a46be53 feat(#321): unify operational hazard workflows
 - 880ee07 feat(#301): consolidate /new-issue draft/label/creation approval into Step 4
 - a38d7ad feat(#290): accept a single branch token in git fetch <remote> allow-shape
-- 16babcc feat(#289): allow bare 'git checkout main' / 'git switch main' unconditionally
-
-## Work-run helper coverage
-
-Claude/Codex installed pathとliteral schema tokenをpositive case、alternate path・`--strict`・変数・未知subcommand・空白値・shell injectionをnegative caseとして固定する。
-
-根拠: `tests/hooks/test-approval-hooks.sh`（work-run logger section）

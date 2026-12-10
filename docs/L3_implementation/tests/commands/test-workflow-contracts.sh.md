@@ -22,7 +22,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- e5d3bee feat(#467): disclose docs-sync HARD STOP recovery in /task plan
+- 94935f2 feat(#484): remove the work-run observability feature
+- 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
@@ -31,13 +32,6 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
 - 9fc5b9a feat(#401): add structured work run observability (#403)
 - 72a11b5 feat(#400): unify work entry point (#402)
-- 3aca4ca refactor(#362): reuse shared narrowed-read verification principle (#396)
-
-## Work-run coverage
-
-work-run start/terminal emit、task issue state、git-pr correlationの固定文字列contractを検証し、workflow owner境界からinstrumentationが脱落する回帰を防ぐ。
-
-根拠: `tests/commands/test-workflow-contracts.sh:68-71`
 
 ## Plan-deviation coverage
 

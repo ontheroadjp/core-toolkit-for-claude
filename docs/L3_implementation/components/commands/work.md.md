@@ -31,4 +31,8 @@ manifest に記録されない untracked path は、worktree 内でも実際の�
 
 ## 変更履歴（git log より自動生成）
 
-- 4d60291 feat(#350): route parent issues to ready children
+- 94935f2 feat(#484): remove the work-run observability feature
+- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
+- 6085a27 refactor(#422): separate project and global installation (#423)

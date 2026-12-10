@@ -21,10 +21,10 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 ## 主要な判定ロジック
 
 - handed-off evidence の再読は `missing evidence`、`stale evidence`、`base drift` の path/range/reason を記録した場合だけ許可する。
+- delegated mode は `task.md`・`coding-*.md` を payload の絶対パス（`Command root`）から読み、ファイルシステム探索をしない。
 - plan approval 前に file edit を行わず、session-approved へ tool/file/L3 scope を一度だけ書く。
 - delegated worker は `/task-manager` 経由で issue-specific plan approval を受け、同じ worker が Ready PR まで継続し、以降のレビュー・merge は親が行う。
 - 通常モードも delegated mode も、plan 承認後に worker が作業ブランチを作る。通常モードは approved plan の slug、delegated mode は payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）を根にする。別 worktree は作らず、branch の付け替えもしない。
-- delegated mode は `task.md`・`coding-*.md`・`work-run-events.sh` を payload の絶対パス（`Command root`・`Work-run events helper`）から読み、ファイルシステム探索をしない。helper が `unavailable` なら event emit を省略する。
 - reusable evidence は `validated_head_sha`、`validated_base_sha`（latest `origin/main`）、exact `full` scope、exact validation plan、`success` outcome をすべて持つ場合だけ生成する。head/base drift、失敗、targeted-only result は evidence に昇格しない。
 
 根拠: `components/commands/task.md:43-57`, `components/commands/task.md:132-159`, `components/commands/task.md:232-245`
@@ -62,7 +62,6 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - 承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。親はレビュアー入力に評価誘導の注記を加えない。レビュー観点2は範囲超過に加え、方法の置換・未達も検出し（判定フォーマットは6行のまま）、PR 本文冒頭の `Deviations from the approved plan` と diff の整合も確認する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 レビュー観点・最終報告
 - Step 2 のプランには毎回「docs-sync HARD STOP 時の復旧」の注記を含める。Phase 2 の `/docs-sync` が HARD STOP と判定すると `/init-docs` documentation-only mode が広範囲の docs 更新を自動実行するため、プラン承認でこの工程を承認済み範囲に含め、Step 3.0 の逸脱（再承認要）として止まらないようにする。`/init-docs` が部分完了・失敗の場合は従来どおり停止して報告する。根拠: `components/commands/task.md` Step 2
 - レビューが3回通らない場合は merge せず、理由を最終報告に含めて終了する。merge は `--match-head-commit` でレビュー済み head に固定し、conflict は自動解決しない。
-- work-run events は新しい event/state を追加せず、`awaiting_pr_approval` をレビュー・merge 待ちに、`delivery_result outcome=success|failed|stopped` を merge 結果に再利用する。
 - L3 per-file docs 以外の aggregate docs は `/docs-sync` が diff を事実として更新する。
 - batch は入力順に1 issue ずつ完全直列で処理され、`#(k+1)` の worker は `#k` の merge 完了後に起動する。実装 wall time は直列（3 issue で概ね 3×）。
 - 全 delegated worker が PR preparation で結合状態に対する authoritative full-suite を1回実行し、親エージェントは厳密な head/base SHA 一致でのみその evidence を merge 前検証に再利用する。
@@ -79,12 +78,6 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - 179997d feat(#449): add standalone /review-merge command and skill (#450)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
-
-## Work-run observability
-
-共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照し再記述しない。`/task` は plan/Ready PR の issue-specific state（および Phase 3 の `delivery_result`） と approval wait だけを emit する。ordinary modeは親session context、delegated modeはworker attach済みcontext（helper パスは payload の `Work-run events helper`）を使う。
-
-根拠: `components/commands/task.md`（Work-run event contract）
 
 ## ミス・停止ログへの自動追記
 

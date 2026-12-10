@@ -132,18 +132,10 @@ issue draft の `${TEMPLATES_DIR}/issue.md` は実行 agent に応じ、Claude C
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 4e52078 feat: install agent assets per project (#417)
-- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
 - 0bc7683 #344 Add a thread-renaming helper (#346)
 - f32ec17 #336 Rename thread on work branch switch (#337)
 - e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard
 - 1146f95 feat(#286): add generic React and Next.js guidelines
-
-## Work-run observability
-
-共有契約は `components/commands/work.md`「Work-run observability › 共有契約」を参照。patchは独自telemetry stateを持たず work-run event を自分では emit しない（routingとterminal resultはsession owner `/work` がemit）。logging failureを理由に停止しない。
-
-根拠: `components/commands/patch.md:13-18`
 
 ## ミス・停止ログへの自動追記
 
