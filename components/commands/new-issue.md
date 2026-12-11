@@ -123,6 +123,7 @@ standalone 起動（`/new-issue` を直接呼んだ場合）はここで以下�
 承認を得た場合、以下の Bash コマンドで session-approved ファイルの正確なパスを解決する（`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す）:
 - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-approved`
 - Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-approved`
+- 注: session-approved / session tmp は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved / session tmp を使う処理はスキップする（issue #515）
 
 出力された1行の絶対パスに、Write ツールで以下を書き込む（1行1エントリ）:
 - `tool:gh_issue_write:0`（N は `gh issue create` を承認させるためのプレースホルダ。`create` は対象番号を持たず N の値を検査しないため、issue 番号が未確定なこの時点でも機能する）

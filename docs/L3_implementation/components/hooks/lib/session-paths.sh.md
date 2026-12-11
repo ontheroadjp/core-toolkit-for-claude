@@ -45,6 +45,13 @@
 - `session_id_resolve` に payload を渡さない（`components/commands/*.md` の Bash コンテキストには PreToolUse/Stop hook のペイロードが存在しないため、優先順位の 3・4 番目は常にスキップされる）
 - セッション ID が解決できない場合でも `process-<PPID>` フォールバックにより何らかの値は返る点は `session-id.sh` と同じ。呼び出し側（`components/commands/*.md`）はコマンドの失敗（非ゼロ終了）のみを「未解決」として扱う設計になっている
 
+## repository 別パス（issue #515）
+
+`session-approved` は `sessions/<sid>/<repo-key>/session-approved`、`session-tmp-dir` は `<tmp root>/<sid>/<repo-key>` を返す。repo-key は `repo_key_resolve "$PWD"`。repository を解決できない場合は stderr にメッセージを出して exit 1（呼び出し側 command は該当処理をスキップする）。`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` 指定時は最優先でそのまま返す。
+
+根拠: `components/hooks/lib/session-paths.sh:21-50`
+
 ## 変更履歴（git log より自動生成）
 
-- e7d5698 fix(#316): resolve session paths via components/hooks/lib/session-paths.sh to survive worktree-isolated harness guard
+- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 6085a27 refactor(#422): separate project and global installation (#423)

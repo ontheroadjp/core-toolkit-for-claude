@@ -24,7 +24,7 @@ bash tests/hooks/test-notify-slack.sh
 
 根拠: `tests/hooks/test-notify-slack.sh`, `.github/workflows/test.yml:19-21`
 
-`tests/hooks/test-session-paths.sh` は session-approved / session temp path の既定値、環境変数 override、symlink 経由の helper 解決、不正引数の拒否を検証する。
+`tests/hooks/test-session-paths.sh` は session-approved / session temp path の既定値（repository 別 `<repo-key>`、repository 外は exit 1）、環境変数 override、symlink 経由の helper 解決、不正引数の拒否を検証する。
 
 ```bash
 bash tests/hooks/test-session-paths.sh

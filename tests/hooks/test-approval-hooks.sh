@@ -19,11 +19,20 @@ LOG_FILE="${TEST_REPO_DIR}/logs/auto-approve/$(date '+%Y-%m').log"
 SESSION_FILE="${TMP_DIR}/session-approved"
 SESSION_ID="test-session-fixed"
 TMP_ROOT="${TMP_DIR}/tmp-root"
-SESSION_TMP_DIR="${TMP_ROOT}/${SESSION_ID}"
+# Session state is per repository (issue #515): payloads carry a cwd inside this
+# throwaway git repo so the hook resolves a repo-key.
+WORK_REPO="${TMP_DIR}/work-repo"
+mkdir -p "$WORK_REPO"
+git -C "$WORK_REPO" init -q
+# shellcheck source=components/hooks/lib/session-id.sh
+. "${REPO_DIR}/components/hooks/lib/session-id.sh"
+REPO_KEY="$(repo_key_resolve "$WORK_REPO")"
+export TEST_PAYLOAD_CWD="$WORK_REPO"
+SESSION_TMP_DIR="${TMP_ROOT}/${SESSION_ID}/${REPO_KEY}"
 
 run_auto() {
     local command="$1"
-    jq -cn --arg command "$command" '{tool_name:"Bash",tool_input:{command:$command}}' \
+    jq -cn --arg command "$command" '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Bash",tool_input:{command:$command}}' \
         | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
             CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
             CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
@@ -35,7 +44,7 @@ run_auto() {
 run_auto_file_tool() {
     local tool_name="$1" file_path="$2"
     jq -cn --arg tool_name "$tool_name" --arg file_path "$file_path" \
-        '{tool_name:$tool_name,hook_event_name:"PermissionRequest",tool_input:{file_path:$file_path}}' \
+        '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:$tool_name,hook_event_name:"PermissionRequest",tool_input:{file_path:$file_path}}' \
         | CODEX_CI=1 \
             CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
             CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
@@ -51,7 +60,7 @@ run_auto_codex_symlink() {
     mkdir -p "$codex_hook_dir"
     ln -sf "$AUTO_HOOK" "$codex_hook"
     jq -cn --arg command "$command" --arg hook_event_name "PermissionRequest" \
-        '{tool_name:"Bash",hook_event_name:$hook_event_name,tool_input:{command:$command}}' \
+        '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Bash",hook_event_name:$hook_event_name,tool_input:{command:$command}}' \
         | CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
             CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
             CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="$SESSION_FILE" \
@@ -66,7 +75,7 @@ run_auto_codex_legacy_pre_tool_use() {
     mkdir -p "$codex_hook_dir"
     ln -sf "$AUTO_HOOK" "$codex_hook"
     jq -cn --arg command "$command" --arg hook_event_name "PreToolUse" \
-        '{tool_name:"Bash",hook_event_name:$hook_event_name,tool_input:{command:$command}}' \
+        '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Bash",hook_event_name:$hook_event_name,tool_input:{command:$command}}' \
         | CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
             CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
             CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="$SESSION_FILE" \
@@ -86,7 +95,7 @@ run_cleanup() {
 
 run_auto_without_session() {
     local command="$1"
-    jq -cn --arg command "$command" '{tool_name:"Bash",tool_input:{command:$command}}' \
+    jq -cn --arg command "$command" '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Bash",tool_input:{command:$command}}' \
         | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID \
             -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
             CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
@@ -95,7 +104,7 @@ run_auto_without_session() {
 
 run_guard() {
     local command="$1"
-    jq -cn --arg command "$command" '{tool_name:"Bash",tool_input:{command:$command}}' \
+    jq -cn --arg command "$command" '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Bash",tool_input:{command:$command}}' \
         | bash "$GUARD_HOOK"
 }
 
@@ -900,7 +909,7 @@ git -C "$TEST_GIT_REPO" commit --allow-empty --no-verify -q -m "wip: test WIP sq
 
 run_auto_in_repo() {
     local command="$1"
-    jq -cn --arg command "$command" '{tool_name:"Bash",tool_input:{command:$command}}' \
+    TEST_PAYLOAD_CWD="$TEST_GIT_REPO" jq -cn --arg command "$command" '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Bash",tool_input:{command:$command}}' \
         | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
             CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
             CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
@@ -911,8 +920,8 @@ run_auto_in_repo() {
 
 run_file_tool_in_repo() {
     local tool_name="$1" file_path="$2"
-    jq -cn --arg tool_name "$tool_name" --arg file_path "$file_path" \
-        '{tool_name:$tool_name,tool_input:{file_path:$file_path}}' \
+    TEST_PAYLOAD_CWD="$TEST_GIT_REPO" jq -cn --arg tool_name "$tool_name" --arg file_path "$file_path" \
+        '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:$tool_name,tool_input:{file_path:$file_path}}' \
         | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
             CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
             CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
@@ -922,7 +931,7 @@ run_file_tool_in_repo() {
 }
 
 run_apply_patch_in_repo() {
-    jq -cn '{tool_name:"apply_patch",tool_input:{patch:"dummy"}}' \
+    jq -cn '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"apply_patch",tool_input:{patch:"dummy"}}' \
         | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
             CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
             CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
@@ -997,7 +1006,7 @@ output=$(run_apply_patch_in_repo)
 assert_json_decision "$output" "approve"
 
 # apply_patch outside any repo → user_prompt
-output=$(jq -cn '{tool_name:"apply_patch",tool_input:{patch:"dummy"}}' \
+output=$(jq -cn '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"apply_patch",tool_input:{patch:"dummy"}}' \
     | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
         CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
         CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
@@ -1134,7 +1143,7 @@ fi
 # log_decision() no longer truncates (issue #280): a multibyte Bash command
 # must still produce a valid UTF-8, grep-matchable log line end to end.
 multibyte_command="git reset --hard AB$(printf 'あ%.0s' $(seq 1 5))"
-output=$(jq -cn --arg command "$multibyte_command" '{tool_name:"Bash",tool_input:{command:$command}}' \
+output=$(jq -cn --arg command "$multibyte_command" '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Bash",tool_input:{command:$command}}' \
     | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
         CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
         CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
@@ -1168,13 +1177,13 @@ fi
 CONCURRENT_STATE_ROOT="${TMP_DIR}/state-concurrent"
 SESSION_A_ID="session-A-fixed"
 SESSION_B_ID="session-B-fixed"
-SESSION_A_APPROVED="${CONCURRENT_STATE_ROOT}/sessions/${SESSION_A_ID}/session-approved"
-SESSION_B_APPROVED="${CONCURRENT_STATE_ROOT}/sessions/${SESSION_B_ID}/session-approved"
+SESSION_A_APPROVED="${CONCURRENT_STATE_ROOT}/sessions/${SESSION_A_ID}/${REPO_KEY}/session-approved"
+SESSION_B_APPROVED="${CONCURRENT_STATE_ROOT}/sessions/${SESSION_B_ID}/${REPO_KEY}/session-approved"
 
 run_auto_write_as() {
     local id="$1" file_path="$2" content="$3"
     jq -cn --arg file_path "$file_path" --arg content "$content" \
-        '{tool_name:"Write",tool_input:{file_path:$file_path,content:$content}}' \
+        '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Write",tool_input:{file_path:$file_path,content:$content}}' \
         | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
             -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE \
             CLAUDE_CODE_SESSION_ID="$id" \
@@ -1324,12 +1333,12 @@ assert_no_output "$output"
 # that fix now relies on (and the states it deliberately still blocks).
 SESSION_262_STATE_ROOT="${TMP_DIR}/state-262"
 SESSION_262_ID="session-262-fixed"
-SESSION_262_APPROVED="${SESSION_262_STATE_ROOT}/sessions/${SESSION_262_ID}/session-approved"
+SESSION_262_APPROVED="${SESSION_262_STATE_ROOT}/sessions/${SESSION_262_ID}/${REPO_KEY}/session-approved"
 
 run_auto_write_262() {
     local content="$1"
     jq -cn --arg file_path "$SESSION_262_APPROVED" --arg content "$content" \
-        '{tool_name:"Write",tool_input:{file_path:$file_path,content:$content}}' \
+        '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Write",tool_input:{file_path:$file_path,content:$content}}' \
         | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
             -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE \
             CLAUDE_CODE_SESSION_ID="$SESSION_262_ID" \
@@ -1349,11 +1358,11 @@ assert_json_decision "$output" "approve"
 # This is not exercised by commands/*.md anymore, but the hook itself is
 # intentionally unchanged (see issue #261 assessment), so pin the behavior.
 SESSION_262B_ID="session-262b-fixed"
-SESSION_262B_APPROVED="${SESSION_262_STATE_ROOT}/sessions/${SESSION_262B_ID}/session-approved"
+SESSION_262B_APPROVED="${SESSION_262_STATE_ROOT}/sessions/${SESSION_262B_ID}/${REPO_KEY}/session-approved"
 run_auto_write_262b() {
     local content="$1"
     jq -cn --arg file_path "$SESSION_262B_APPROVED" --arg content "$content" \
-        '{tool_name:"Write",tool_input:{file_path:$file_path,content:$content}}' \
+        '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Write",tool_input:{file_path:$file_path,content:$content}}' \
         | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
             -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE \
             CLAUDE_CODE_SESSION_ID="$SESSION_262B_ID" \
@@ -1446,5 +1455,104 @@ assert_contains "$output" 'matched: check_session_approved'
 assert_contains "$output" 'verdict: approve (every segment matched'
 
 rm -f "$EXPLAIN_SESSION_FILE"
+
+# --- Per-repository session state (issue #515) ---
+# session-approved lives at sessions/<sid>/<repo-key>/session-approved. The hook
+# resolves the repo from the payload cwd; outside a repo it must not consult
+# any session state and falls back to the confirmation prompt.
+REPO_STATE_ROOT="${TMP_DIR}/state-515"
+REPO_SID="session-515-fixed"
+OTHER_REPO="${TMP_DIR}/other-work-repo"
+NOT_A_REPO="${TMP_DIR}/not-a-repo"
+mkdir -p "$OTHER_REPO" "$NOT_A_REPO"
+git -C "$OTHER_REPO" init -q
+OTHER_REPO_KEY="$(repo_key_resolve "$OTHER_REPO")"
+if [ "$OTHER_REPO_KEY" = "$REPO_KEY" ]; then
+    printf 'Expected distinct repo keys for two repositories\n' >&2
+    exit 1
+fi
+REPO_SESSION_FILE="${REPO_STATE_ROOT}/sessions/${REPO_SID}/${REPO_KEY}/session-approved"
+mkdir -p "$(dirname "$REPO_SESSION_FILE")"
+printf '%s\n' 'tool:git_write' > "$REPO_SESSION_FILE"
+
+run_auto_repo_state() {
+    local cwd="$1" command="$2"
+    jq -cn --arg command "$command" --arg cwd "$cwd" '{cwd:$cwd,tool_name:"Bash",tool_input:{command:$command}}' \
+        | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
+            -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE -u CLAUDE_CODE_KIT_SESSION_DIR \
+            CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" \
+            CLAUDE_CODE_KIT_SESSION_ID="$REPO_SID" \
+            CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
+            bash "$AUTO_HOOK"
+}
+
+output=$(run_auto_repo_state "$WORK_REPO" 'git checkout -b feat/session-scoped')
+assert_json_decision "$output" "approve"
+
+# same session, different repository -> its own (absent) session-approved
+output=$(run_auto_repo_state "$OTHER_REPO" 'git checkout -b feat/session-scoped')
+assert_no_output "$output"
+
+# cwd outside any repository -> fallback prompt, session state not consulted
+output=$(run_auto_repo_state "$NOT_A_REPO" 'git checkout -b feat/session-scoped')
+assert_no_output "$output"
+
+# missing cwd in the payload -> fallback prompt
+output=$(jq -cn '{tool_name:"Bash",tool_input:{command:"git checkout -b feat/session-scoped"}}' \
+    | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
+        -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE -u CLAUDE_CODE_KIT_SESSION_DIR \
+        CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" \
+        CLAUDE_CODE_KIT_SESSION_ID="$REPO_SID" \
+        bash "$AUTO_HOOK")
+assert_no_output "$output"
+
+# session tmp dir is per repo too: approved under the repo's own key only
+output=$(jq -cn --arg p "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}/x.txt" --arg cwd "$WORK_REPO" \
+    '{cwd:$cwd,tool_name:"Write",tool_input:{file_path:$p,content:"x"}}' \
+    | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
+        -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE -u CLAUDE_CODE_KIT_SESSION_DIR \
+        CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" CLAUDE_CODE_KIT_SESSION_ID="$REPO_SID" \
+        CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" bash "$AUTO_HOOK")
+assert_json_decision "$output" "approve"
+output=$(jq -cn --arg p "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}/x.txt" --arg cwd "$OTHER_REPO" \
+    '{cwd:$cwd,tool_name:"Write",tool_input:{file_path:$p,content:"x"}}' \
+    | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
+        -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE -u CLAUDE_CODE_KIT_SESSION_DIR \
+        CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" CLAUDE_CODE_KIT_SESSION_ID="$REPO_SID" \
+        CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" bash "$AUTO_HOOK")
+assert_no_output "$output"
+output=$(jq -cn --arg p "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}/x.txt" --arg cwd "$NOT_A_REPO" \
+    '{cwd:$cwd,tool_name:"Write",tool_input:{file_path:$p,content:"x"}}' \
+    | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
+        -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE -u CLAUDE_CODE_KIT_SESSION_DIR \
+        CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" CLAUDE_CODE_KIT_SESSION_ID="$REPO_SID" \
+        CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" bash "$AUTO_HOOK")
+assert_no_output "$output"
+
+# cleanup removes the whole session state (all repos); tmp is left alone (#169), leaving other sessions alone
+mkdir -p "${REPO_STATE_ROOT}/sessions/${REPO_SID}/${OTHER_REPO_KEY}" \
+    "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}" \
+    "${REPO_STATE_ROOT}/sessions/keep-session/${REPO_KEY}"
+printf 'x' > "${REPO_STATE_ROOT}/sessions/${REPO_SID}/${OTHER_REPO_KEY}/session-approved"
+printf 'x' > "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}/pr-body.md"
+jq -cn --arg session_id "$REPO_SID" '{session_id:$session_id}' \
+    | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID \
+        -u CLAUDE_CODE_KIT_SESSION_DIR -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE \
+        CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
+        bash "$CLEANUP_HOOK"
+if [ ! -f "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}/pr-body.md" ]; then
+    printf "Cleanup must not delete tmp handoff files\n" >&2
+    exit 1
+fi
+gone="${REPO_STATE_ROOT}/sessions/${REPO_SID}"
+if [ -e "$gone" ]; then
+    printf 'Expected cleanup to remove %s\n' "$gone" >&2
+    exit 1
+fi
+kept="${REPO_STATE_ROOT}/sessions/keep-session"
+if [ ! -d "$kept" ]; then
+    printf 'Expected cleanup to keep %s\n' "$kept" >&2
+    exit 1
+fi
 
 printf 'approval hook tests passed\n'

@@ -14,9 +14,16 @@ Codex の `PermissionRequest` で自動承認せず通常の許可フローに�
 
 `install.sh` がエージェントごとに hook を登録し、`tests/hooks/test-approval-hooks.sh` が判定と WIP 作成を検証する。`main` 等では削除操作が承認されても WIP による退避はない。
 
+## repository 別 session state（issue #515）
+
+payload の `.cwd`（`--explain` は `$PWD`）から `repo_key_resolve` で repo-key を解決し、session-approved は `sessions/<sid>/<repo-key>/`、session tmp は `<tmp root>/<sid>/<repo-key>/` を参照する。repository を解決できない場合は session-approved も session tmp も参照せず、通常の確認プロンプトへ fall back する（`SESSION_ID_IS_FALLBACK` と同じ扱い）。`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` は従来どおり最優先の override。
+
+根拠: `components/hooks/auto-approve-readonly.sh:54-73`
+
 ## 変更履歴（git log より自動生成）
 
-- cd2fe5f feat(#505): report workflow state in Slack notifications
+- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - f5538de feat(#485): log only blocked auto-approve decisions and retire the analyzer (#497)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 471b3a6 fix(#439): avoid WIP commits on main (#440)

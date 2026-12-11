@@ -11,10 +11,10 @@ Stop hook は Claude が出力を返すたびに（ターン終了ごとに）�
 ## 動作の概要
 
 1. 共有 helper の `session_id_resolve()` でセッション ID を導出する
-2. 対応する `session-approved` ファイルを削除する
-3. 空になった session ディレクトリを `rmdir`（内容があれば何もしない）
+2. `sessions/<SESSION_ID>/`（repository 別サブディレクトリ `<repo-key>/session-approved` を含む state 全体）を再帰削除する。削除対象は `STATE_ROOT/sessions/` 配下に限定し、SESSION_ID が空なら何もせず、symlink は辿らず unlink のみ行う（issue #515）。他セッションの state は削除しない
+3. `CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` 明示指定時はそのファイルも削除する
 
-SESSION_TMP_DIR（`/tmp/claude-code-kit/<SESSION_ID>/`）は削除しない。保持期間と削除時期は host OS の `/tmp` policy に委ねる。
+SESSION_TMP_DIR（`/tmp/claude-code-kit/<SESSION_ID>/<repo-key>/`）は削除しない。保持期間と削除時期は host OS の `/tmp` policy に委ねる。
 
 根拠: `components/hooks/cleanup-session.sh:15-24`
 
@@ -63,8 +63,5 @@ Stop hook はターン終了ごとに発火するため、`/task` → `/docs-syn
 
 ## 変更履歴（git log より自動生成）
 
-- 780f8c3 fix(#169): remove SESSION_TMP_DIR cleanup from Stop hook
-- 4e96f9c feat(#142): add session-scoped temp hook access
-- 677e75b fix: use CODEX_THREAD_ID for session identity and disable session-approved in PPID fallback
-- dd29feb feat(#129): store session approvals per session
-- 83374dc feat(#108): add session-based approval to eliminate double-confirmation prompts
+- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 6085a27 refactor(#422): separate project and global installation (#423)

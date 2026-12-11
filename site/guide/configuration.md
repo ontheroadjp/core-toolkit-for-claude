@@ -105,7 +105,7 @@ The access-logging hooks (`log-access-prompt.sh`, `log-access-tool.sh`, `log-acc
 
 ### cleanup-session.sh
 
-Deletes the current session's approval file under `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/session-approved` so approvals do not carry over or mix across concurrent sessions.
+Deletes the current session's approval state (all repositories) under `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/<repo-key>/session-approved` so approvals do not carry over or mix across concurrent sessions.
 
 ### tmux-agent-status.sh
 

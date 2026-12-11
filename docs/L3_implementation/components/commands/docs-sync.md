@@ -56,18 +56,7 @@ Phase 4: 最終報告（L0 候補ありの案内を含む）
 **Step 2**: L3 per-file doc の変更履歴セクション更新
 - Phase 1 で取得したファイル一覧から `docs/` 配下を除くソースファイルを対象とする
 - 各ファイルに対応する `docs/L3_implementation/<path>.md` が存在する場合のみ処理する
-- `git log --oneline -10 -- <file>` を実行し、`## 変更履歴（git log より自動生成）
-
-- 3aca4ca refactor(#362): reuse shared narrowed-read verification principle (#396)
-- ed9fa91 #354 Avoid redundant docs-sync confirmation (#355)
-- e7d5698 fix(#316): resolve session paths via components/hooks/lib/session-paths.sh to survive worktree-isolated harness guard
-- 58cded5 fix: validate specification_summary.md citations before reuse, fall back on stale ones
-- 5e9bc3f feat(#307): carry specification_summary.md citations from /task to /docs-sync
-- 65a9329 feat(#302): resume task after docs-sync hard stop
-- e6845d7 feat(#273): introduce L0 promotion queue and /concept-maker; make L0 write-once by /init-docs
-- 5722f08 feat(#271): add deterministic docs-sync CI rule, wire approval hook tests into CI, dedupe work.md investigation text
-
-対象 repository が `docs/` への集約と root README のみを明示している場合は、変更領域の docs と root README を照合し、方針違反の既存ディレクトリ README を報告する。方針のない repository には強制しない。 根拠: `components/commands/docs-sync.md:99`。
+- `git log --oneline -10 -- <file>` を実行し、`
 
 ## 重要な設計判断
 
@@ -128,3 +117,10 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 - ed9fa91 #354 Avoid redundant docs-sync confirmation (#355)
 - e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard
 - 58cded5 fix: validate specification_summary.md citations before reuse, fall back on stale ones
+
+## 変更履歴（git log より自動生成）
+
+- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- 6085a27 refactor(#422): separate project and global installation (#423)

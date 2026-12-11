@@ -46,6 +46,13 @@
 - `payload` 引数を省略した場合、hook 専用の優先順位（3・4）はスキップされる
 - `process-<PPID>` フォールバックは hook プロセスとコマンド実行シェルで PPID が異なるため、両者で一致しない。呼び出し側はこのケースを「未解決」として扱い、`session-approved`/`SESSION_TMP_DIR` の読み書きをスキップする設計になっている
 
+## repo_key_resolve（issue #515）
+
+`repo_key_resolve <cwd>` は `git -C <cwd> rev-parse --show-toplevel` の絶対パスから `<basename>-<hash8>`（basename は `session_id_sanitize`、hash8 は `session_id_hash_key` の先頭8文字）を標準出力へ返す。cwd が空・非ディレクトリ・git repository 外の場合は何も出力せず非0で終了する。hook と `session-paths.sh` が共有し、session-approved と session tmp を repository 別に分離する。
+
+根拠: `components/hooks/lib/session-id.sh:48-62`
+
 ## 変更履歴（git log より自動生成）
 
-- db6d6c3 fix(#210): resolve session id from env instead of a shared pointer file
+- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 6085a27 refactor(#422): separate project and global installation (#423)

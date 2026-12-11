@@ -18,17 +18,34 @@ SCRIPT_DIR="$(cd "$(dirname "$_SCRIPT")" && pwd)"
 # shellcheck source=components/hooks/lib/session-id.sh
 . "${SCRIPT_DIR}/session-id.sh"
 
+# Session state is per repository (issue #515): the repo is resolved from the
+# current directory. Outside a git repository there is no state path, so the
+# script exits 1 and callers skip the session-approved / tmp-dir step.
+resolve_repo_key() {
+    REPO_KEY="$(repo_key_resolve "$PWD" || true)"
+    if [ -z "$REPO_KEY" ]; then
+        echo "session-paths.sh: current directory is not inside a git repository" >&2
+        exit 1
+    fi
+}
+
 case "${1:-}" in
     session-approved)
-        SESSION_ID="$(session_id_resolve "")"
-        STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state}/claude-code-kit}"
-        SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-${STATE_ROOT}/sessions/${SESSION_ID}}"
-        printf '%s\n' "${CLAUDE_CODE_KIT_SESSION_APPROVED_FILE:-${SESSION_DIR}/session-approved}"
+        if [ -n "${CLAUDE_CODE_KIT_SESSION_APPROVED_FILE:-}" ]; then
+            printf '%s\n' "$CLAUDE_CODE_KIT_SESSION_APPROVED_FILE"
+        else
+            resolve_repo_key
+            SESSION_ID="$(session_id_resolve "")"
+            STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state}/claude-code-kit}"
+            SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-${STATE_ROOT}/sessions/${SESSION_ID}/${REPO_KEY}}"
+            printf '%s\n' "${SESSION_DIR}/session-approved"
+        fi
         ;;
     session-tmp-dir)
+        resolve_repo_key
         SESSION_ID="$(session_id_resolve "")"
         SESSION_TMP_ROOT="${CLAUDE_CODE_KIT_TMP_ROOT:-/tmp/claude-code-kit}"
-        printf '%s\n' "${SESSION_TMP_ROOT}/${SESSION_ID}"
+        printf '%s\n' "${SESSION_TMP_ROOT}/${SESSION_ID}/${REPO_KEY}"
         ;;
     *)
         echo "usage: session-paths.sh <session-approved|session-tmp-dir>" >&2

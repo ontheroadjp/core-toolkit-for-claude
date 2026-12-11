@@ -92,12 +92,8 @@ Step 7 の結果報告（PR URL）でこのコマンドの責務は完結する�
 
 ## 変更履歴（git log より自動生成）
 
-- 9f38b0d feat(#477): approve GitHub and push scope with work plans
+- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 4e52078 feat: install agent assets per project (#417)
-- e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard
-- db6d6c3 fix(#210): resolve session id from env instead of a shared pointer file
-- 5a4ecc6 chore(#205): remove /pr-review; /work and /task now end at PR creation
-- 27f1861 feat(#76): install templates for claude and codex
-

@@ -126,19 +126,16 @@ issue draft の `${TEMPLATES_DIR}/issue.md` は実行 agent に応じ、Claude C
 - patch フローに issue・PR は不要。ユーザーが手動で ff-merge する設計（軽量さを保つため）
 - session ID は `${STATE_ROOT}/current-session-approved-path`（共有ポインタファイル）を経由せず、`components/hooks/lib/session-paths.sh session-approved` から直接導出する（issue #210。複数セッション同時実行時の混線を防ぐため。issue #316 で inline スニペットから `session-paths.sh` 呼び出しへ変更）
 
-## 変更履歴（git log より自動生成）
-
-- 9f38b0d feat(#477): approve GitHub and push scope with work plans
-- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
-- 6085a27 refactor(#422): separate project and global installation (#423)
-- 4e52078 feat: install agent assets per project (#417)
-- 0bc7683 #344 Add a thread-renaming helper (#346)
-- f32ec17 #336 Rename thread on work branch switch (#337)
-- e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard
-- 1146f95 feat(#286): add generic React and Next.js guidelines
-
 ## ミス・停止ログへの自動追記
 
 Step 2 の plan 確認は、固定の最終項目として `log_ai_mistakes.md` / `log_workflow_stops.md` への追記を毎回提示し、承認が追記の承認を兼ねる。追記先 2 ファイルは session-approved に含める。実行中のミス・停止は `patch/<slug>` 上で追記し、通常の commit に含める。契約本体は `components/commands/work.md` の共有契約が正本。
 
 根拠: `components/commands/patch.md:39`, `components/commands/patch.md:79`
+
+## 変更履歴（git log より自動生成）
+
+- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 6085a27 refactor(#422): separate project and global installation (#423)

@@ -105,7 +105,7 @@ Codex CLI では、同じイベント構造を `~/.codex/hooks.json` に登録�
 
 ### cleanup-session.sh
 
-セッション終了時に `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/session-approved` 配下の現在セッションの承認ファイルを削除し、承認が次のセッションへ持ち越されたり、同時セッション間で混線したりしないようにします。
+セッション終了時に `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/` 配下（repository 別の `<repo-key>/session-approved` を含む）の現在セッションの承認 state を削除し、承認が次のセッションへ持ち越されたり、同時セッション間で混線したりしないようにします。
 
 ### tmux-agent-status.sh
 
