@@ -7,6 +7,7 @@
 ## 動作の概要
 
 - `/work` の multi-input、atomic preflight、one-time context、single/multi routing、cleanup ownershipを検証する。
+- `/work` の blockedBy 判定（入力順内で解決される blocker は停止せず、集合外・順序矛盾・循環は停止）と、`/task-manager` の起動前 blocker 再確認を検証する（issue #519）。
 - `/task` の shared delegated mode、supplemental investigation、same-worker continuity、実装レビュー待ちなしの Ready PR handoff、先頭 worker の SHA-bound full-suite evidenceを検証する。
 - `/task-manager` が preflight/project investigation/PR creation/reuse policyを複製せず、optional evidence forwarding、independent state、fixed-order deliveryだけを持つことを検証する。
 - skill adapters が同じ ownership boundaryを保持することを検証する。

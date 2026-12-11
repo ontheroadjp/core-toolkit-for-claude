@@ -63,9 +63,21 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 
 - missing / `CLOSED`
 - exact `agenda` label
-- open `blockedBy`
+- 入力順の中で解決できない open `blockedBy`（下記「blockedBy の判定」）
 - open sub-issue または本文の未完了 task list child を持つ management issue
 - conflicting branch/worktree/open PR、または他の実装作業が進行中
+
+#### blockedBy の判定
+
+各 issue の `blockedBy.nodes` を、入力順の位置（先頭が1）と照合して判定する。判定は native field だけで行い、本文から依存関係を推測しない。
+
+- blocker が `CLOSED`: 解決済み。
+- blocker が open かつ入力に含まれ、blocked issue より前の位置にある: 入力集合の中で解決される。`/task-manager` が入力順に直列実行し、blocker を merge してから blocked issue を起動するため、停止しない。
+- blocker が open で入力に含まれない: 停止する。
+- blocker が open かつ入力に含まれるが、blocked issue と同じか後ろの位置にある（順序の矛盾）: 停止する。
+- 循環（#A が #B を、#B が #A を blocker とする等）: 必ず上記の順序の矛盾を含むため停止する。
+
+停止する場合は、issue ごとに blocker 番号と理由（集合外 / 順序矛盾 / 循環）を報告する。単一 issue の invocation では集合内に blocker を持てないため、open な blocker があれば従来どおり停止する。入力集合内で解決される blocker を持つ issue は、実行時に blocker が merge されるまで `/task-manager` が起動しない。
 
 単一の親 issue に runnable child がある場合も親を暗黙に置換しない。open child の `blockedBy.nodes` の全 issue が `CLOSED` の場合だけ runnable とする。各 child の state と未完了 blocker を報告し、入力順で最初の runnable child に対して「次は `/work #<子issue番号>` を実行してください」と案内して終了する。選んだ子 issue の実装、`/task`・`/patch` へのルーティング、ブランチ作成は行わない。子 issue が 0 件の場合に限り、以下の label 判定へ進む。
 

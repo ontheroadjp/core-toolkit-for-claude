@@ -4,11 +4,11 @@
 
 `/work` の共通入口として、workspace の安全な開始状態を確認し、親 issue であれば次に実行すべき子 issue を報告して終了し、それ以外を `/task` または `/patch` へルーティングする。`/work-multi` の worktree 内でも同じ仕様を実行する。
 
-根拠: `components/commands/work.md:1-214`
+根拠: `components/commands/work.md:1-185`
 
 ## 動作の概要
 
-G-0 で通常 worktree と `EnterWorktree` 作成 worktree を区別して main checkout を安全に扱い、G-1 で repository profile を確認する。G-2 では agent 別に配布された `worktree-status.sh` を実行して workspace 状態を判定する。このヘルパーは通常実行では `git status --porcelain` と同じ結果を返し、隔離 worktree の current session manifest が存在するときだけ、linker が作成した symlink を除外する。issue 番号が指定された場合は、label 判定より先に native `subIssues` と未完了 task list から子 issue を収集し、open かつ native `blockedBy` が全て closed の最初の子 issue を報告して終了する。子 issue は自動実装しない。
+G-0 で通常 worktree と `EnterWorktree` 作成 worktree を区別して main checkout を安全に扱い、G-1 で repository profile を確認する。G-2 では agent 別に配布された `worktree-status.sh` を実行して workspace 状態を判定する。このヘルパーは通常実行では `git status --porcelain` と同じ結果を返し、隔離 worktree の current session manifest が存在するときだけ、linker が作成した symlink を除外する。issue 番号が指定された場合は、label 判定より先に native `subIssues` と未完了 task list から子 issue を収集し、open かつ native `blockedBy` が全て closed の最初の子 issue を報告して終了する。子 issue は自動実装しない。複数 issue の入力では、open な native `blockedBy` を入力順の位置と照合する。blocker が `CLOSED`、または入力内で blocked issue より前にあれば停止せず（`/task-manager` が直列で先に merge する）、集合外の open blocker・同位置以降の blocker（順序矛盾、循環を含む）は mutation 前に停止して issue ごとに理由を報告する。
 
 根拠: `components/commands/work.md:9-60`
 
