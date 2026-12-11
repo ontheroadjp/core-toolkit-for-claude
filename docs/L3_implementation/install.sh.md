@@ -7,7 +7,7 @@
 ## 動作と統合
 
 - `components/commands/`・`hooks/`・指定された workflow scripts・`skills/`・`templates/` を選択 agent の `.claude/` または `.codex/` に symlink する。旧パスを指す symlink も再実行時に更新される。根拠: `install.sh:13-29`, `install.sh:189-215`。
-- 廃止済みの README を指す旧 symlink は、toolkit 配下の旧配置または現配置へのリンクに限って削除する。利用者が所有する別のファイル・リンクは保持する。根拠: `install.sh:31-52`。
+- agent ごとの install 先（`commands`・`hooks`・`hooks/lib`・`scripts`・`skills`・`templates` の直下のみ）で、リンク切れかつリンク先が toolkit root 配下の symlink を、リンク作成の前に削除して `Removed broken symlink:` と表示する。toolkit 外を指す symlink、有効な symlink、通常ファイルは削除しない。toolkit を別の場所へ移動した場合の旧パスのリンク切れは対象外。廃止済み README の旧 symlink もこの規則で削除される。根拠: `install.sh:31-52`, `install.sh:182-205`。
 - `components/CLAUDE.md` を `CLAUDE.md` または `AGENTS.md` の管理ブロックに書き、既存内容と symlink を保持する。BEGIN/END マーカーは CR・行末空白を許容して検出し、状態で分岐する。根拠: `install.sh:127-187`。
   - マーカーなし（未 install）: ファイル末尾に追記する（ファイルが無ければ新規作成）。
   - ちょうど1組の BEGIN→END（install 済み）: ブロック内だけを書き換える。内容が変わらなければファイルを書き換えない。
@@ -23,7 +23,9 @@
 
 ## 変更履歴（git log より自動生成）
 
-- b6c2de9 feat(#488): remove the token-usage log, hook, and analyzer
+- dec4089 feat(#508): remove broken toolkit symlinks on install and drop README-specific cleanup
+- 526573e feat(#489): remove the access log hooks and analyzer (#502)
+- 324d1c8 feat(#488): remove the token-usage log, hook, and analyzer (#501)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 42bb4eb feat(#461): report agent instructions result at end of install (#462)
 - 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
@@ -31,5 +33,3 @@
 - 599b670 feat(#420): append agent instructions to the target repo CLAUDE.md/AGENTS.md in install.sh (#421)
 - ee19232 feat(#418): ignore installed toolkit assets in the project .gitignore
 - 4e52078 feat: install agent assets per project (#417)
-- 0bfdaf3 #372 Move status line setup scripts into scripts directory (#373)
-- 3fa2055 #370 Add idempotent Codex status line setup (#371)

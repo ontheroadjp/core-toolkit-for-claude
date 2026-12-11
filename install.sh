@@ -28,26 +28,27 @@ install_project_scripts() {
   done
 }
 
-is_obsolete_readme_link() {
-  local link=$1 kind=$2 target
-  [ -L "$link" ] || return 1
-  target=$(readlink "$link")
-  case "$target" in
-    "$TOOLKIT_ROOT/$kind/README.md"|"$TOOLKIT_ROOT/components/$kind/README.md") return 0 ;;
-    *) return 1 ;;
-  esac
+# Remove dangling symlinks that point into this toolkit. Symlinks to anywhere else,
+# valid symlinks and regular files are never touched. Only direct children are scanned.
+remove_broken_toolkit_links() {
+  local dir=$1 link target
+  [ -d "$dir" ] || return 0
+  while IFS= read -r -d '' link; do
+    [ -e "$link" ] && continue
+    target=$(readlink "$link")
+    case "$target" in
+      "$TOOLKIT_ROOT"/*)
+        rm -f "$link"
+        printf '  Removed broken symlink: %s -> %s\n' "$link" "$target" ;;
+    esac
+  done < <(find "$dir" -mindepth 1 -maxdepth 1 -type l -print0)
 }
 
-remove_claude_obsolete_readmes() {
-  if is_obsolete_readme_link .claude/commands/README.md commands; then rm -f .claude/commands/README.md; fi
-  if is_obsolete_readme_link .claude/skills/README.md skills; then rm -f .claude/skills/README.md; fi
-  if is_obsolete_readme_link .claude/templates/README.md templates; then rm -f .claude/templates/README.md; fi
-}
-
-remove_codex_obsolete_readmes() {
-  if is_obsolete_readme_link .codex/commands/README.md commands; then rm -f .codex/commands/README.md; fi
-  if is_obsolete_readme_link .codex/skills/README.md skills; then rm -f .codex/skills/README.md; fi
-  if is_obsolete_readme_link .codex/templates/README.md templates; then rm -f .codex/templates/README.md; fi
+remove_broken_toolkit_links_in() {
+  local agent_dir=$1 name
+  for name in commands hooks hooks/lib scripts skills templates; do
+    remove_broken_toolkit_links "$agent_dir/$name"
+  done
 }
 
 remove_hook_registrations() {
@@ -180,7 +181,7 @@ ensure_agent_instructions() {
 
 install_claude() {
   local target="$PROJECT_ROOT/.claude"
-  remove_claude_obsolete_readmes
+  remove_broken_toolkit_links_in "$target"
   link_directory "$TOOLKIT_ROOT/components/commands" "$target/commands" '*.md'
   link_directory "$TOOLKIT_ROOT/components/hooks" "$target/hooks" '*.sh'
   link_directory "$TOOLKIT_ROOT/components/hooks/lib" "$target/hooks/lib" '*.sh'
@@ -194,7 +195,7 @@ install_claude() {
 
 install_codex() {
   local target="$PROJECT_ROOT/.codex"
-  remove_codex_obsolete_readmes
+  remove_broken_toolkit_links_in "$target"
   link_directory "$TOOLKIT_ROOT/components/commands" "$target/commands" '*.md'
   link_directory "$TOOLKIT_ROOT/components/hooks" "$target/hooks" '*.sh'
   link_directory "$TOOLKIT_ROOT/components/hooks/lib" "$target/hooks/lib" '*.sh'
