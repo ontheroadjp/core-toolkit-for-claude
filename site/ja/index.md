@@ -31,6 +31,6 @@ features:
     link: /ja/developer/
   - icon: <i class="fa-solid fa-shield-halved"></i>
     title: Hooks
-    details: 読み取り専用コマンドの自動承認、破壊的操作のガード、アクセスログ、トークン使用量の記録。
+    details: 読み取り専用コマンドの自動承認、破壊的操作のガード、Slack へのワークフロー状態の通知。
     link: /ja/guide/configuration
 ---

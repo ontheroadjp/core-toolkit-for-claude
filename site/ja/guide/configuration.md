@@ -99,6 +99,10 @@ Codex CLI では、同じイベント構造を `~/.codex/hooks.json` に登録�
 
 アクセスログ hook（`log-access-prompt.sh`、`log-access-tool.sh`、`log-access-stop.sh`）と `/analyze-access` は廃止されました。以前のインストールでこれらを `.claude/settings.local.json`（または `.codex/hooks.json`）に登録している場合、UserPromptSubmit・PostToolUse・Stop のエントリを手動で削除してください。`install.sh` を再実行しても削除されません。
 
+### `logs/` 配下の既存ファイル
+
+`logs/` は gitignore 済みの machine-local ディレクトリです。ログ system の退役後も既存ファイルはそのまま保持されます。`logs/access/`、`logs/token-usage/`、`logs/work-runs/`、`logs/reports/` は書き込み元がなくなった履歴データで、`logs/auto-approve/` の過去月は旧形式を含む場合があります。どのツールも削除・移動しません。不要なら手動で削除してください。現行の出力は `logs/auto-approve/YYYY-MM.log`（blocked 判定のみ）と `logs/native-weekly/summary.jsonl` です。
+
 ### cleanup-session.sh
 
 セッション終了時に `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/session-approved` 配下の現在セッションの承認ファイルを削除し、承認が次のセッションへ持ち越されたり、同時セッション間で混線したりしないようにします。

@@ -16,7 +16,7 @@ core-toolkit-for-claude/
 ├── components/commands/         # Claude/Codex が読む Markdown command 仕様
 ├── docs/                        # /init-docs が管理する L0-L3 設計 docs
 ├── components/hooks/            # Claude Code / Codex hook scripts
-├── logs/                        # access / auto-approval の月次ログ
+├── logs/                        # auto-approve の blocked 判定ログ、native log の週次集計
 ├── components/scripts/          # 配布する shell scripts
 ├── scripts/                     # repository で使用する Python scripts
 ├── site/                        # VitePress documentation site
@@ -81,7 +81,12 @@ VitePress の公開サイトを置く。`site/package.json` に npm scripts と�
 
 ### `logs/`
 
-native log の週次集計（`logs/native-weekly/summary.jsonl`）などを置く。
+gitignore 済みの machine-local ディレクトリ。現行の出力は `logs/auto-approve/YYYY-MM.log`（blocked 判定のみ）と `logs/native-weekly/summary.jsonl`（native log の週次集計）の2つ。
+
+ログ system 退役後に残る既存ファイルの扱い（issue #490）:
+
+- 退役した機能の出力（`logs/access/`、`logs/token-usage/`、`logs/work-runs/`、`logs/reports/`）は履歴データとしてそのまま保持する。新規追記はされず、AI は削除・移動しない。不要なら利用者が手動で削除する。
+- `logs/auto-approve/` の過去月ファイルは旧形式（approved・user_prompt を含む）を含み得る。同様に保持する。
 
 根拠: `logs/` 実体一覧、`scripts/aggregate_native_logs.py`
 

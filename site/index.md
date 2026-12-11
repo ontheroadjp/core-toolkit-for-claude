@@ -31,6 +31,6 @@ features:
     link: /developer/
   - icon: <i class="fa-solid fa-shield-halved"></i>
     title: Hooks
-    details: Auto-approve readonly commands, guard destructive operations, and log access.
+    details: Auto-approve readonly commands, guard destructive operations, and notify Slack of workflow state.
     link: /guide/configuration
 ---
