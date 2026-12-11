@@ -120,7 +120,7 @@ Phase 2 の実行中に **この前提が崩れた** と判断した場合、tas
     - 「/patch で実施済みの変更」と「追加スコープ（エスカレーション理由）」を必ず記載する
     - **issue のタイトル・本文は英語で記述する**
     - `/work` G-2 に従い、ドラフトと作成先の GitHub repository を一緒に承認してもらう。直前に対象を再確認してから `gh issue create --repo <承認済み repository>` で作成する
-4. `commands/task.md` を Read し、Phase 1 Step 2（プラン策定）から継続する
+4. `commands/task.md` を Read し、Phase 1 Step 2（プラン案策定）から継続する
     - ブランチは再利用する（`patch/<slug>` のまま進む）
     - ゲートは通過済みとして扱う
     - Step 1（現状調査）は完了済みとして扱う

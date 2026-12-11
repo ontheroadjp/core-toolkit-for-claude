@@ -56,7 +56,7 @@ ordinary modeはユーザーgateを直接扱い、Ready PR作成後にトップ�
 
 承認後の session-approved は、Phase 1 の承認範囲ブロック（`file:` と必須 `tool:` のみ）と同じ内容を Write したうえで `verify-session-approved.sh <N>` で検証する（issue #516）。OK なら固定の後続 entry が追記されて検証マーカーが書かれ、NG は最大3回まで再生成して再実行し、3回 NG・承認範囲ブロック不正・リポジトリ外パスが必要な場合は STOP して報告する。
 
-Step 2 の plan は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみで、承認済みプランからの逸脱の停止・再承認（Step 3.0）は Phase 1 の実装中だけに適用する。Phase 2 以降の異常（docs-sync・HARD STOP 時のドキュメント同期・`/git-pr` の失敗、remote 範囲の逸脱など）とリポジトリ外操作は、task.md の1つの節で再承認なしの「停止して報告」（リポジトリ外はワークスペース統括レベルの委譲を案内）として扱う。親 chain・ログ追記先・`gh_issue_write`/`gh_pr_write` の entry は検証スクリプトが固定 entry として追加する。GitHub・push の確認結果は `/work` G-2 の実行直前確認の契約として書き込み担当が確認する（issue #517）。
+Step 2 は「プラン案策定」で、AI が提示するのは案であり、ユーザー承認で初めて確定する（#529）。Phase 1 Step 3 は実装が責務で、更新してよいドキュメントは L3 per-file doc のみ。それ以外の docs・README.md は Phase 2 Step 2 の `/docs-sync` が更新する。Step 2 の plan 案は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみで、承認済みプランからの逸脱の停止・再承認（Step 3.0）は Phase 1 の実装中だけに適用する。Phase 2 以降の異常（docs-sync・HARD STOP 時のドキュメント同期・`/git-pr` の失敗、remote 範囲の逸脱など）とリポジトリ外操作は、task.md の1つの節で再承認なしの「停止して報告」（リポジトリ外はワークスペース統括レベルの委譲を案内）として扱う。親 chain・ログ追記先・`gh_issue_write`/`gh_pr_write` の entry は検証スクリプトが固定 entry として追加する。GitHub・push の確認結果は `/work` G-2 の実行直前確認の契約として書き込み担当が確認する（issue #517）。
 
 根拠: `components/commands/task.md:1-345`, issue #400, issue #414
 

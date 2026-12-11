@@ -134,7 +134,9 @@ Step 2 の plan 確認は、固定の最終項目として `log_ai_mistakes.md` 
 
 ## 変更履歴（git log より自動生成）
 
-- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- ff9b20f chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)

@@ -64,7 +64,8 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - Phase 1（Step 3）の実装中の承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0。Phase 2 以降には適用しない、#517）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。親はレビュアー入力に評価誘導の注記を加えない。レビュー観点2は範囲超過に加え、方法の置換・未達も検出し（判定フォーマットは6行のまま）、PR 本文冒頭の `Deviations from the approved plan` と diff の整合も確認する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 レビュー観点・最終報告
 - Phase 2 は Step 1（PR 本文・タイトルの準備）、Step 2（ドキュメントの更新 = `/docs-sync` の実行）、Step 3（PR の作成 = `/git-pr` の実行）に分かれる（#527）。Step 2 の `/docs-sync` は必ず実行し、HARD STOP と判定されると `/init-docs` documentation-only mode が必ず（AI 判断で省略・代替せず）広範囲の docs 更新を自動実行する（issue #498）。#517 以降は Step 2 の plan 注記ではなく Phase 2 の固定動作で、部分完了・失敗は「Phase 2 以降・リポジトリ外操作の異常時（停止して報告）」節に従う。この節は Phase 2/3 の異常とリポジトリ外操作（ワークスペース統括レベルの委譲を案内）を再承認なしの停止・報告として1箇所に集約する。Step 2 の plan は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみ。根拠: `components/commands/task.md` Step 2 / Phase 2 以降の異常時の節
 - レビューが3回通らない場合は merge せず、理由を最終報告に含めて終了する。merge は `--match-head-commit` でレビュー済み head に固定し、conflict は自動解決しない。
-- L3 per-file docs 以外の aggregate docs は `/docs-sync` が diff を事実として更新する。
+- Step 2 は「プラン案策定」で、AI が提示するプランは案であり、ユーザー承認で初めて確定する（#529）。
+- Phase 1 Step 3 は実装が責務で、更新してよいドキュメントは L3 per-file docs のみ。README.md・その他の aggregate docs は Step 3 で更新せず、Phase 2 Step 2 の `/docs-sync` が diff を事実として更新する（#529）。
 - batch は入力順に1 issue ずつ完全直列で処理され、`#(k+1)` の worker は `#k` の merge 完了後に起動する。実装 wall time は直列（3 issue で概ね 3×）。
 - 全 delegated worker が PR preparation で結合状態に対する authoritative full-suite を1回実行し、親エージェントは厳密な head/base SHA 一致でのみその evidence を merge 前検証に再利用する。
 
@@ -76,7 +77,8 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 ## 変更履歴（git log より自動生成）
 
-- 800c57b refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps
+- ff9b20f chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only
+- 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
@@ -85,4 +87,3 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
-- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
