@@ -210,7 +210,7 @@ Semantic mapping: `UserPromptSubmit` / `PreToolUse` / `PostToolUse` → 🔵 (ex
 
 Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Codex の自動承認を行わない `PermissionRequest` から呼ばれる。明示的なワークフロー状態と、Claude Code の子エージェント実行状況を使って見出しを選ぶ。実行中の子がいる場合は完了より待機を優先する。通常の `Stop` は応答終了となり、メールアドレス・ホームディレクトリ・認識できる認証情報などを含む行を除いた短い抜粋を付ける。共有トークンでループバックの notify-server に認証付き JSON を送信し、サーバーが Slack へ転送する。
 
-`TMUX_DASHBOARD_BASE_URL` と `TMUX_PANE` が有効なときは、ペイン ID を URL エンコードした詳細ページのリンクを、任意の `pane_url` フィールドで notify-server に渡す。
+`TMUX_DASHBOARD_BASE_URL` と `TMUX_PANE` からペイン詳細 URL を組み立て、notify-server に渡す `text` の最終行に加える。
 
 根拠: `components/hooks/notify-slack.sh`, `install.sh:61-110`
 

@@ -36,7 +36,8 @@ Claude Code と Codex の通知をローカルの notify-server に送る。Slac
 
 ## 変更履歴（git log より自動生成）
 
-- 77d0ba1 feat(#531): include tmux pane URL in Slack notifications
+- ffe1eec fix(#533): append a plain tmux pane URL to notification text
+- 8cb0b09 feat(#531): include tmux pane URL in Slack notifications (#532)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - 8d8d8c1 feat: send repo field from notify-slack hook (#481)
 - 3cfde7d feat(#479): relay notification hooks through notify-server (#480)
