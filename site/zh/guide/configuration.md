@@ -99,6 +99,10 @@
 
 访问日志 hook（`log-access-prompt.sh`、`log-access-tool.sh`、`log-access-stop.sh`）和 `/analyze-access` 已被移除。如果之前的安装已将它们注册到 `.claude/settings.local.json`（或 `.codex/hooks.json`），请手动删除这些 UserPromptSubmit、PostToolUse 和 Stop 条目；重新运行 `install.sh` 不会删除它们。
 
+### `logs/` 下的现有文件
+
+`logs/` 已被 gitignore，仅存在于本机。日志系统退役后，现有文件原样保留：`logs/access/`、`logs/token-usage/`、`logs/work-runs/`、`logs/reports/` 是不再有写入方的历史数据，`logs/auto-approve/` 的过往月份可能含旧格式。任何工具都不会删除或移动它们；不再需要时请手动删除。当前输出为 `logs/auto-approve/YYYY-MM.log`（仅 blocked 判定）和 `logs/native-weekly/summary.jsonl`。
+
 ### cleanup-session.sh
 
 在会话结束时删除 `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/session-approved` 下当前会话的批准文件，防止批准权限延续到下一个会话或在并发会话之间混用。

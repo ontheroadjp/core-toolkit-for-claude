@@ -31,6 +31,6 @@ features:
     link: /zh/developer/
   - icon: <i class="fa-solid fa-shield-halved"></i>
     title: Hooks
-    details: 自动批准只读命令、防护破坏性操作、记录访问日志并跟踪 token 使用量。
+    details: 自动批准只读命令、防护破坏性操作、并将工作流状态通知到 Slack。
     link: /zh/guide/configuration
 ---

@@ -112,9 +112,10 @@
         "trigger": "push to main and pull_request",
         "runtime": "ubuntu-latest, timeout-minutes: 10",
         "commands": [
-          "bash tests/hooks/test-approval-hooks.sh"
+          "bash tests/hooks/test-approval-hooks.sh",
+          "bash tests/hooks/test-notify-slack.sh"
         ],
-        "purpose": "Run the PreToolUse approval hook safety test suite"
+        "purpose": "Run the PreToolUse approval hook safety test suite and the notify-slack hook test"
       }
     ]
   },

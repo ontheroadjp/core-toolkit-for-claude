@@ -99,6 +99,10 @@ The per-session token-usage log hook and `/analyze-token-usage` were removed. Re
 
 The access-logging hooks (`log-access-prompt.sh`, `log-access-tool.sh`, `log-access-stop.sh`) and `/analyze-access` were removed. If an earlier install registered them in `.claude/settings.local.json` (or `.codex/hooks.json`), remove those UserPromptSubmit, PostToolUse, and Stop entries manually; re-running `install.sh` does not delete them.
 
+### Existing files under `logs/`
+
+`logs/` is gitignored and machine-local. After the log system retirement, existing files are kept as-is: `logs/access/`, `logs/token-usage/`, `logs/work-runs/`, and `logs/reports/` are historical data that nothing writes to anymore, and past `logs/auto-approve/` months may contain the old format. No tool deletes or moves them; remove them manually if you no longer need them. Current outputs are `logs/auto-approve/YYYY-MM.log` (blocked decisions only) and `logs/native-weekly/summary.jsonl`.
+
 ### cleanup-session.sh
 
 Deletes the current session's approval file under `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/session-approved` so approvals do not carry over or mix across concurrent sessions.
