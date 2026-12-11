@@ -33,6 +33,8 @@
 
 ## 統合ポイント
 
+回答・レビュアー待ちの応答には `/work` の通知契約に従い状態を記載する。完了の状態行は squash merge と必要なローカル取り込みの両方が成功した場合に記載する。
+
 - 正本: `components/commands/task.md`「Phase 3: 親エージェントによる Ready PR レビュー・merge」
 - skill: `components/skills/review-merge/SKILL.md`
 - テスト: `tests/commands/test-task-manager.sh`

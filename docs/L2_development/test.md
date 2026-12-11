@@ -16,7 +16,7 @@ bash tests/hooks/test-approval-hooks.sh
 
 根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `docs/L2_development/module_guides/tests.md`, `.github/workflows/test.yml:1-22`
 
-`tests/hooks/test-notify-slack.sh` は notify-slack hook が送る `repo`（cwd 末尾のディレクトリ名）を検証する。通常名は送信され、空 cwd・`unknown`・空白のみ・201文字以上は `repo` キーが省略され、200文字は送信されることを確認する。CI の `test.yml` で `approval-hooks` job の 2 つ目のステップとして実行される。
+`tests/hooks/test-notify-slack.sh` は curl をモックし、notify-slack hook が送る状態・本文と `repo`（cwd 末尾のディレクトリ名）を検証する。通常の Stop、子エージェント待ち、明示的な完了、承認・回答待ち、通知本文のエスケープ、Codex の自動承認で送信されないことを確認する。通常名は送信され、空 cwd・`unknown`・空白のみ・201文字以上は `repo` キーが省略され、200文字は送信されることを確認する。CI の `test.yml` で `approval-hooks` job の 2 つ目のステップとして実行される。
 
 ```bash
 bash tests/hooks/test-notify-slack.sh

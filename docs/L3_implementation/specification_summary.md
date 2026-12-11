@@ -204,7 +204,7 @@ Semantic mapping: `UserPromptSubmit` / `PreToolUse` / `PostToolUse` → 🔵 (ex
 
 ### `components/hooks/notify-slack.sh`
 
-Notification と Stop で Claude Code と Codex の hook 設定から呼ばれる。installer は両環境に symlink と event registration を追加する。フックはユーザーの設定ディレクトリの共有トークンで、ループバックの notify-server に認証付き JSON を送る。Slack への転送はサーバーが担当する。
+Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Codex の自動承認を行わない `PermissionRequest` から呼ばれる。明示的なワークフロー状態と、Claude Code の子エージェント実行状況を使って見出しを選ぶ。実行中の子がいる場合は完了より待機を優先する。通常の `Stop` は応答終了となり、メールアドレス・ホームディレクトリ・認識できる認証情報などを含む行を除いた短い抜粋を付ける。共有トークンでループバックの notify-server に認証付き JSON を送信し、サーバーが Slack へ転送する。
 
 根拠: `components/hooks/notify-slack.sh`, `install.sh:61-110`
 

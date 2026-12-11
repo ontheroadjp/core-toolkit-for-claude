@@ -6,7 +6,9 @@ SCRIPT="${REPO_DIR}/components/hooks/notify-slack.sh"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-mkdir -p "$TMP_DIR/bin" "$TMP_DIR/cfg/notify-server"
+mkdir -p "$TMP_DIR/bin" "$TMP_DIR/cfg/notify-server" "$TMP_DIR/.codex/hooks"
+ln -s "$SCRIPT" "$TMP_DIR/.codex/hooks/notify-slack.sh"
+ln -s "$REPO_DIR/components/hooks/auto-approve-readonly.sh" "$TMP_DIR/.codex/hooks/auto-approve-readonly.sh"
 printf '%s\n' "$(printf 'a%.0s' {1..64})" > "$TMP_DIR/cfg/notify-server/token"
 # Fake curl: record the --data argument.
 cat > "$TMP_DIR/bin/curl" <<'F'
@@ -22,12 +24,19 @@ failures=0
 check() { # description, condition result
     if [ "$2" = "ok" ]; then printf 'PASS: %s\n' "$1"; else printf 'FAIL: %s\n' "$1"; failures=$((failures + 1)); fi
 }
-run() { # cwd
+send_event() { # payload, optional script path
     rm -f "$TMP_DIR/out"
+    printf '%s' "$1" | CAPTURE="$TMP_DIR/out" XDG_CONFIG_HOME="$TMP_DIR/cfg" PATH="$TMP_DIR/bin:$PATH" \
+        CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" bash "${2:-$SCRIPT}"
+}
+run() { # cwd
     local input rc=0
     input=$(jq -nc --arg cwd "$1" '{hook_event_name:"Stop", cwd:$cwd, session_id:"abcdef123"}')
-    printf '%s' "$input" | CAPTURE="$TMP_DIR/out" XDG_CONFIG_HOME="$TMP_DIR/cfg" PATH="$TMP_DIR/bin:$PATH" bash "$SCRIPT" || rc=$?
+    send_event "$input" || rc=$?
     echo "$rc"
+}
+expect_text() { # description, jq expression
+    check "$1" "$(jq -e "$2" "$TMP_DIR/out" >/dev/null && echo ok)"
 }
 
 rc=$(run "/work/my-project")
@@ -53,5 +62,82 @@ check 'repo omitted for unknown dir' "$(jq -e 'has("repo")|not' "$TMP_DIR/out" >
 rc=$(run "/work/   ")
 check 'exit 0 with whitespace-only dir' "$([ "$rc" = 0 ] && echo ok)"
 check 'repo omitted for whitespace-only dir' "$(jq -e 'has("repo")|not' "$TMP_DIR/out" >/dev/null && echo ok)"
+
+
+expect_text 'legacy Stop reports ended response' '.text | startswith("ℹ️ Response ended\nCheck the session for details.")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"担当者へ調査を依頼しました。\n追加のメモ"}'
+expect_text 'ordinary Stop includes only the first line' '.text | startswith("ℹ️ Response ended\n担当者へ調査を依頼しました。\n")'
+send_event '{"hook_event_name":"Stop","background_tasks":[{"type":"shell","status":"running"},{"type":"subagent","status":"completed"},{"type":"subagent","status":"running"}]}'
+expect_text 'running Claude child is a wait' '.text | startswith("⏳ Waiting for subagents\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"All work is complete.\n[workflow-status:complete] Merged PR #42.","background_tasks":[{"type":"subagent","status":"running"}]}'
+expect_text 'running child takes precedence over claimed completion' '.text | startswith("⏳ Waiting for subagents\nThe parent will continue when the delegated work returns.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status:complete] Merged PR #42.","background_tasks":[{"type":"subagent","status":"completed"}]}'
+expect_text 'explicit completion still works after the child exits' '.text | startswith("✅ Work complete\nMerged PR #42.\n")'
+send_event '{"hook_event_name":"Stop","background_tasks":[{"type":"shell","status":"running"},{"type":"subagent","status":"completed"}]}'
+expect_text 'ended child and running shell are not a child wait' '.text | startswith("ℹ️ Response ended\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":67,"background_tasks":"legacy"}'
+expect_text 'malformed optional fields fall back to ended response' '.text | startswith("ℹ️ Response ended\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"Plan presented.\n\n[workflow-status:approval] Review #42 to continue.\n"}'
+expect_text 'explicit approval carries its context' '.text | startswith("🔔 Approval needed\nReview #42 to continue.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status:answer] Pick the branch."}'
+expect_text 'explicit answer wait carries its context' '.text | startswith("💬 Answer needed\nPick the branch.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status:subagent] Reviewing #42."}' "$TMP_DIR/.codex/hooks/notify-slack.sh"
+expect_text 'explicit child wait works on Codex' '.service == "Codex" and (.text | startswith("⏳ Waiting for subagents\nReviewing #42.\n"))'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"Tests passed.\n[workflow-status:complete] Merged PR #42."}' "$TMP_DIR/.codex/hooks/notify-slack.sh"
+expect_text 'explicit completion works on Codex' '.service == "Codex" and (.text | startswith("✅ Work complete\nMerged PR #42.\n")) and ((keys | sort) == ["service", "text"])'
+# shellcheck disable=SC2016 # The JSON fixture contains literal Markdown fences.
+send_event '{"hook_event_name":"Stop","last_assistant_message":"```text\n[workflow-status:complete] Example.\n```"}'
+expect_text 'a status in a code fence cannot declare completion' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"<PrE class=\"examples > output\">\nA literal example.\n[workflow-status:complete] Example."}'
+expect_text 'an unclosed HTML pre block with attributes cannot declare completion or supply an excerpt' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"<pre class=\"\nexample\">\n[workflow-status:complete] Example."}'
+expect_text 'an HTML pre block with multiline attributes cannot declare completion' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"<pre>\n[workflow-status:complete] Example.\n</PRE >"}'
+expect_text 'a closed HTML pre block cannot supply an excerpt' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"<pre>\n[workflow-status:complete] Example.\n</pre>\n[workflow-status:complete] Merged PR #42."}'
+expect_text 'a real status after a closed HTML pre block is recognized' '.text | startswith("✅ Work complete\nMerged PR #42.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"> [workflow-status:complete] Example.\n[workflow-status:complete] Example.\nFollow-up needed."}'
+expect_text 'quoted or non-final status cannot declare completion' '.text | startswith("ℹ️ Response ended\nFollow-up needed.\n")'
+# shellcheck disable=SC2016 # The JSON fixture contains literal Markdown fences.
+send_event '{"hook_event_name":"Stop","last_assistant_message":"````text\n```\ninternal-code\n````\npassword=example\n日本語 <@U123> & <!channel>\u0000done"}'
+expect_text 'excerpt skips code and credential-like lines and escapes Slack markup' '.text | startswith("ℹ️ Response ended\n日本語 &lt;@U123&gt; &amp; &lt;!channel&gt; done\n")'
+send_event "$(jq -nc '{hook_event_name:"Stop",last_assistant_message:("日" * 190)}')"
+expect_text 'excerpt bounds the number of Unicode characters' '.text | split("\n")[1] | length == 180 and endswith("…")'
+fixture_domain=example.invalid
+fixture_email="test.user@$fixture_domain"
+send_event "$(jq -nc --arg email "$fixture_email" '{hook_event_name:"Stop",last_assistant_message:("Reply to " + $email + ".\nThe branch validation passed.")}')"
+expect_text 'bare email is omitted and the next safe line is used' '.text | startswith("ℹ️ Response ended\nThe branch validation passed.\n")'
+fixture_login=sample-user
+send_event "$(jq -nc --arg login "$fixture_login" '{hook_event_name:"Stop",last_assistant_message:("Updated /home/" + $login + "/project.\nAlso updated ~/work/project.")}')"
+expect_text 'Linux and tilde home paths fall back to generic text' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Notification","notification_type":"permission_prompt","message":"Run from C:\\Users\\sample-user\\project."}'
+expect_text 'Windows home paths are omitted from notifications' '.text | startswith("🔔 Approval needed\nCheck the session for details.\n")'
+send_event "$(jq -nc --arg login "$fixture_login" '{hook_event_name:"Stop",last_assistant_message:("Updated /Users/" + $login + "/project.")}')"
+expect_text 'macOS home paths fall back to generic text' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+HOME=/custom/location/sample-user send_event '{"hook_event_name":"Stop","last_assistant_message":"Updated /custom/location/sample-user/project."}'
+expect_text 'the configured home directory also falls back to generic text' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+fake_pat="ghp_$(printf 'x%.0s' {1..36})"
+send_event "$(jq -nc --arg value "$fake_pat" '{hook_event_name:"Stop",last_assistant_message:("Please check " + $value)}')"
+expect_text 'bare credential format falls back to generic text' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event "$(jq -nc --arg email "$fixture_email" '{hook_event_name:"Stop",last_assistant_message:("[workflow-status:approval] Send the plan to " + $email + ".")}')"
+expect_text 'explicit summaries use the same filter and state-specific fallback' '.text | startswith("🔔 Approval needed\nReview the workflow plan to continue.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status:approval] API\t key = mock-value"}'
+expect_text 'explicit summaries normalize whitespace before checking for credentials' '.text | startswith("🔔 Approval needed\nReview the workflow plan to continue.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"API\t key = mock-value\nCheck the branch."}'
+expect_text 'ordinary excerpts also normalize whitespace before checking for credentials' '.text | startswith("ℹ️ Response ended\nCheck the branch.\n")'
+send_event '{"hook_event_name":"Notification","notification_type":"permission_prompt","message":"Approve the repository write."}'
+expect_text 'Claude permission notification' '.text | startswith("🔔 Approval needed\nApprove the repository write.\n")'
+send_event '{"hook_event_name":"Notification","notification_type":"elicitation_dialog","message":"Which branch?"}'
+expect_text 'Claude question notification' '.text | startswith("💬 Answer needed\nWhich branch?\n")'
+send_event '{"hook_event_name":"Notification","notification_type":"agent_completed","message":"The child returned."}'
+expect_text 'child completion notification remains neutral' '.text | startswith("🔔 Notification\nThe child returned.\n")'
+approval_output=$(send_event '{"hook_event_name":"PermissionRequest","tool_name":"MCPWrite","tool_input":{"value":"private tool input"}}' "$TMP_DIR/.codex/hooks/auto-approve-readonly.sh")
+check 'Codex permission fallback preserves the neutral response' "$([ "$approval_output" = '{}' ] && echo ok)"
+expect_text 'Codex permission fallback reports only the tool name' '.service == "Codex" and (.text | startswith("🔔 Approval needed\nReview the Codex tool permission request (MCPWrite) to continue.\n")) and (.text | contains("private tool input") | not)'
+approval_output=$(send_event '{"hook_event_name":"PermissionRequest","tool_name":"Read","tool_input":{"file_path":"/example"}}' "$TMP_DIR/.codex/hooks/auto-approve-readonly.sh")
+check 'Codex auto-approval remains allowed' "$(jq -e '.hookSpecificOutput.decision.behavior == "allow"' <<< "$approval_output" >/dev/null && echo ok)"
+check 'Codex auto-approval does not notify' "$([ ! -e "$TMP_DIR/out" ] && echo ok)"
+send_event 'invalid JSON'
+check 'malformed JSON never contacts the relay' "$([ ! -e "$TMP_DIR/out" ] && echo ok)"
 
 [ "$failures" -eq 0 ]

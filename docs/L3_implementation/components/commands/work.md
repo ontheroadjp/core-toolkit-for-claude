@@ -41,6 +41,8 @@ G-2 で GitHub の操作先と予定ブランチ、全 push URL と設定元、�
 
 ## 統合ポイント
 
+親がユーザーへの承認・回答待ち、子エージェント待ちで応答を終えるときは、Slack 通知用の状態を応答末尾に記載する。必要な cleanup を含めて成功した時点で完了の状態行を記載する。
+
 - 単一 implementation: `components/commands/task.md`
 - docs 不要の単一 patch: `components/commands/patch.md`
 - 複数 issue orchestration: `components/commands/task-manager.md`

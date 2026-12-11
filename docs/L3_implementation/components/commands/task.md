@@ -47,6 +47,8 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## 統合ポイント
 
+親がユーザーに実装プランを提示するときは、`/work` の通知契約に従い承認待ちを明示する。delegated worker の Ready PR 引き渡しでは完了を宣言しない。
+
 - caller: `components/commands/work.md`、`components/commands/task-manager.md`
 - docs: `components/commands/docs-sync.md`
 - publication: `components/commands/git-pr.md`

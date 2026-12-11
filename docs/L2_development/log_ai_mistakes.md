@@ -83,3 +83,48 @@ impact: docs-sync の途中で承認待ちが発生した。session-approved の
 preventable_by: skill_change
 improvement: task.md の Step 1 または Step 2 で、新規ファイルや新しいテンプレート・command を追加する変更では、README.md、docs/L1_project/repository_structure.md、docs/L2_development/module_guides 配下の索引・一覧を更新候補として調査し、プランの変更対象と session-approved に含める。
 status: open
+
+### 2026-12-11-01 通知フックの初回コミットに ShellCheck 指摘が残った
+date: 2026-12-11
+agent: core-toolkit-for-claude-dev
+workflow: task
+step: task Phase 1 Step 3.2
+issue_pr: #505
+category: other
+detected_by: self
+what_happened: 機能テスト通過後に初回コミットした時点で、並行実行中の ShellCheck の結果をまだ回収していなかった。後から未使用変数と、リテラルの Markdown フェンスを含むテスト入力の指摘を確認した。
+root_cause: 仕様に従わなかった
+impact: ShellCheck の指摘を修正する追加コミットが必要になった。
+preventable_by: none
+improvement: 初回コミットの前に、開始済みの検証コマンドの終了と結果を確認する。
+status: addressed(#505)
+
+### 2026-12-11-02 完了状態を稼働中の子より先に評価し、通知抜粋の除外条件も不足した
+date: 2026-12-11
+agent: core-toolkit-for-claude-dev
+workflow: task
+step: task Phase 3 レビュー修正
+issue_pr: #505 / PR #506
+category: other
+detected_by: reviewer
+what_happened: 実装の初版では稼働中の子エージェントがいても明示的な完了状態が優先され、通知抜粋にメールアドレス、ホームディレクトリ、特定形式のキーを含む行が残ることがレビューで判明した。
+root_cause: 文脈不足
+impact: 状態の優先順位と抜粋の除外条件を修正し、回帰テストを追加した。
+preventable_by: none
+improvement: 状態の競合と、ラベルの付いていない機密情報のテストを初回実装に含める。
+status: addressed(#505)
+
+### 2026-12-11-03 通知の状態行で空白正規化と HTML のコード例除外が不足した
+date: 2026-12-11
+agent: core-toolkit-for-claude-dev
+workflow: task
+step: task Phase 3 レビュー修正
+issue_pr: #505 / PR #506
+category: other
+detected_by: reviewer
+what_happened: 明示状態の要約は秘匿判定前に空白を正規化しておらず、HTML の pre 要素内の例を状態行として拾うことがレビューで判明した。
+root_cause: 文脈不足
+impact: 要約と通常の抜粋の正規化を共通化し、HTML の pre 要素を除外する回帰テストを追加した。
+preventable_by: none
+improvement: 通知の全入力経路で整形と秘匿判定の順序を確認し、Markdown と HTML のコード例をテストする。
+status: addressed(#505)

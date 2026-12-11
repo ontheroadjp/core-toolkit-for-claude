@@ -31,7 +31,9 @@ manifest に記録されない untracked path は、worktree 内でも実際の�
 
 ## 変更履歴（git log より自動生成）
 
-- 94935f2 feat(#484): remove the work-run observability feature
+- cd2fe5f feat(#505): report workflow state in Slack notifications
+- 1883482 feat(#486): retire the hazard-scan analysis and hazard triage command (#500)
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)

@@ -1092,7 +1092,15 @@ EOF
 # no decision, so Codex continues with its normal permission flow. Claude's
 # behavior is unchanged (still no output).
 emit_fallback() {
-    is_codex_invocation && echo '{}'
+    if is_codex_invocation; then
+        if [ "$hook_event_name" = "PermissionRequest" ]; then
+            local notifier="${HOOK_INVOKED_PATH%/*}/notify-slack.sh"
+            if [ -f "$notifier" ]; then
+                bash "$notifier" <<< "$payload" >/dev/null 2>&1 || true
+            fi
+        fi
+        echo '{}'
+    fi
     return 0
 }
 
