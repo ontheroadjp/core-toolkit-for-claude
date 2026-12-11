@@ -22,7 +22,7 @@
 
 preflight 通過後だけ main/worktree branch と dirty workspace を扱い、profile、README、primary investigation doc から project-wide context を一度だけ取得する。単一 work は ordinary `/task` または `/patch`、2〜3 issue は complete context と workspace/stash ownership を internal `/task-manager` へ渡す。委譲後の owned worktree cleanup と、自ら作成した stash の復元は `/work` が行う。multi-issue `/patch`、queue、自動 issue 選定は扱わない。
 
-G-2 は GitHub の操作先、全 push URL と設定元、タグ・サブモジュールの送信範囲を観測し、`git_delivery_context` を委譲する。作業プランと一緒に承認し、リモート書き込み前の再確認で範囲に変更があれば該当操作の前に再承認する。
+G-2 は GitHub の操作先、全 push URL と設定元、タグ・サブモジュールの送信範囲を観測し、`git_delivery_context` を委譲する。`/patch` は作業プランと一緒に承認し、`/task` では plan 項目にせず Phase 2 以降の実行直前確認の契約とする。リモート書き込み前の再確認で範囲に変更があれば該当操作の前に停止し、`/patch` は再承認、`/task` は報告する。
 
 根拠: `components/commands/work.md:1-153`, issue #400
 
@@ -38,7 +38,7 @@ G-2 は GitHub の操作先、全 push URL と設定元、タグ・サブモジ�
 
 issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS = 1`）。各 `#k` の起動前に共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し、その SHA を `Base SHA` として、解決済みの command root パスとともに payload で渡し、delegated `components/commands/task.md` を完全に実行させる。per-issue worktree は作らず、worker は plan 承認後に共有 working tree 上で作業ブランチ `feat/<issue-number>-<slug>` を作る（別 worktree なし、branch の付け替えなし）。investigation・planning・実装がすべて直列で、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。plan approval は issue 単独で relay し（Ready PR の人間承認ゲートはなく、サブエージェントレビューが代替）、複数 issue の gate を1プロンプトに束ねず、まとめ承認も求めない。cross-issue の待ちは「`#(k+1)` 起動 = `#k` の merge 完了」の1つだけ。全 worker が返す SHA-bound full-suite evidence（結合状態を issue につき1回検証、base は latest `origin/main`）は補完・推測をせず保持し、head/base の SHA が完全一致する場合にだけ merge 前検証に再利用する。Ready PR handoff 後は親として `task.md` Phase 3（新規サブエージェントレビュー最大3回 → 同 worker の resume で同 PR へ push 修正 → `--match-head-commit` squash merge → ローカル main 取り込み）を実行し、completion/failure/head/PR/worktree state を `/work` へ返す。直列化による短縮は目的でなく、batch のコストは逐次 `/work` 以下に保つ（3 issue の wall time は概ね 3×）。#412 の approved-head chain は実測の squash divergence conflict を受けて issue #414 で撤回した。final batch docs PR、Draft-only pipeline、persistent batch state は持たない。
 
-GitHub・push の承認範囲が変わった場合も、対象 issue 単独の承認ゲートで差分を提示する。
+GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
 根拠: `components/commands/task-manager.md:1-177`, issue #400, issue #406, issue #408, issue #414
 
@@ -56,9 +56,9 @@ ordinary modeはユーザーgateを直接扱い、Ready PR作成後にトップ�
 
 承認後の session-approved は、Phase 1 の承認範囲ブロック（`file:` と必須 `tool:` のみ）と同じ内容を Write したうえで `verify-session-approved.sh <N>` で検証する（issue #516）。OK なら固定の後続 entry が追記されて検証マーカーが書かれ、NG は最大3回まで再生成して再実行し、3回 NG・承認範囲ブロック不正・リポジトリ外パスが必要な場合は STOP して報告する。
 
-通常・委譲モードとも GitHub・push の確認結果を承認済みプランに含め、リモート書き込みを担う呼び出し先・親へ引き継ぐ。
+Step 2 の plan は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみで、承認済みプランからの逸脱の停止・再承認（Step 3.0）は Phase 1 の実装中だけに適用する。Phase 2 以降の異常（docs-sync・HARD STOP 復旧・`/git-pr` の失敗、remote 範囲の逸脱など）とリポジトリ外操作は、task.md の1つの節で再承認なしの「停止して報告」（リポジトリ外はワークスペース統括レベルの委譲を案内）として扱う。親 chain・ログ追記先・`gh_issue_write`/`gh_pr_write` の entry は検証スクリプトが固定 entry として追加する。GitHub・push の確認結果は `/work` G-2 の実行直前確認の契約として書き込み担当が確認する（issue #517）。
 
-根拠: `components/commands/task.md:1-337`, issue #400, issue #414
+根拠: `components/commands/task.md:1-345`, issue #400, issue #414
 
 ### `/patch` (`components/commands/patch.md`)
 
@@ -106,7 +106,7 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 ### `/close-issue` (`components/commands/close-issue.md`)
 
-issue を close し、native sub-issue の親の sub-issue が全て closed なら親 chain も close するスタンドアロン command（issue #491）。判定は `gh api` の sub-issue 状態のみ（親・sub_issues の GET）で行い、LLM 判断は入れない。open な sub-issue を持つ親は close せず列挙して停止し、兄弟に open がある子は親を保留する。not planned の closed は closed と数え、reason を報告する。`/review-merge` と `/task` Phase 3 の squash merge 後（task-manager は各 issue の merge 後）に呼ばれ、`/work` のルーティングには含まれない。親 chain の番号は呼び出し元の plan で解決・明記され `tool:gh_issue_write:<親番号>` として事前承認される。hook は変更せず、plan に明記されない番号は close しない。
+issue を close し、native sub-issue の親の sub-issue が全て closed なら親 chain も close するスタンドアロン command（issue #491）。親の close は事前に session-approved へ含めた番号に限る（`/task` では verifier が親 chain を解決して追記、`/review-merge` は自身で解決）。判定は `gh api` の sub-issue 状態のみ（親・sub_issues の GET）で行い、LLM 判断は入れない。open な sub-issue を持つ親は close せず列挙して停止し、兄弟に open がある子は親を保留する。not planned の closed は closed と数え、reason を報告する。`/review-merge` と `/task` Phase 3 の squash merge 後（task-manager は各 issue の merge 後）に呼ばれ、`/work` のルーティングには含まれない。親 chain の番号は呼び出し元の plan で解決・明記され `tool:gh_issue_write:<親番号>` として事前承認される。hook は変更せず、plan に明記されない番号は close しない。
 
 根拠: `components/commands/close-issue.md:1-end`, `tests/commands/test-close-issue.sh:1-end`
 

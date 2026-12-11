@@ -12,7 +12,10 @@ workflow と skill が参照する `commands/<name>.md` は、Claude では `.cl
 
 ## 変更履歴（git log より自動生成）
 
-- 57f6c25 feat(#491): add close-issue command that closes issues and parent chains
+- 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
+- 7a3ca7d feat(#519): allow /work batches with blocked-by resolved within input order (#520)
+- 1883482 feat(#486): retire the hazard-scan analysis and hazard triage command (#500)
+- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 179997d feat(#449): add standalone /review-merge command and skill (#450)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)

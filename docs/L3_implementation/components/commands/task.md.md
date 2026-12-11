@@ -28,7 +28,8 @@ helper が manifest を解決できない場合、workspace status は未フィ�
 
 ## 変更履歴（git log より自動生成）
 
-- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
@@ -37,4 +38,3 @@ helper が manifest を解決できない場合、workspace status は未フィ�
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
-- 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)

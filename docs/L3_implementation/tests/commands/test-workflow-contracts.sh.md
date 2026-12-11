@@ -22,7 +22,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- 7dc3f5f fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable
+- 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
+- c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
@@ -31,7 +32,6 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 4e52078 feat: install agent assets per project (#417)
 - abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
 
 ## Plan-deviation coverage
 
