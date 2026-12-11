@@ -76,13 +76,13 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 ## 変更履歴（git log より自動生成）
 
-- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 800c57b refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
-- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
-- 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
-- 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)

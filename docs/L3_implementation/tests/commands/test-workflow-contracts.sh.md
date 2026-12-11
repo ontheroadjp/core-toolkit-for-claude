@@ -28,7 +28,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- f3ee808 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case
+- 800c57b refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps
+- 2173254 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case (#525)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
@@ -37,7 +38,6 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 4e52078 feat: install agent assets per project (#417)
 
 ## Plan-deviation coverage
 
