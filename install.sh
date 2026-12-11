@@ -23,7 +23,7 @@ link_directory() {
 
 install_project_scripts() {
   local target=$1 name
-  for name in link-worktree-untracked.sh rename-thread.sh worktree-status.sh; do
+  for name in link-worktree-untracked.sh rename-thread.sh verify-session-approved.sh worktree-status.sh; do
     link_directory "$TOOLKIT_ROOT/components/scripts" "$target/scripts" "$name"
   done
 }

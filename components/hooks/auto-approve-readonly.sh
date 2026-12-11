@@ -86,6 +86,36 @@ LOG_SESSION_ID="$SESSION_ID"
 [ "$SESSION_ID_IS_FALLBACK" = "1" ] && LOG_SESSION_ID="n/a"
 # No usable session-approved file (repo unresolved): treat like an unresolved session id.
 [ -z "$SESSION_APPROVED_FILE" ] && SESSION_ID_IS_FALLBACK=1
+SESSION_UNRESOLVED="$SESSION_ID_IS_FALLBACK"
+
+# Verification marker (issue #516): session-approved is consulted only while a
+# marker written by scripts/verify-session-approved.sh exists beside it and its
+# approved_sha256 matches the current session-approved content. Otherwise (no
+# marker, tampered marker, edited session-approved) every decision falls back to
+# the normal confirmation prompt, exactly like an unresolved repository.
+SESSION_MARKER_FILE=""
+[ -n "$SESSION_APPROVED_FILE" ] && SESSION_MARKER_FILE="${SESSION_APPROVED_FILE}.verified"
+
+session_approved_is_verified() {
+    local expected actual
+    [ -n "$SESSION_APPROVED_FILE" ] && [ -f "$SESSION_APPROVED_FILE" ] && [ ! -L "$SESSION_APPROVED_FILE" ] || return 1
+    [ -f "$SESSION_MARKER_FILE" ] && [ ! -L "$SESSION_MARKER_FILE" ] || return 1
+    expected=$(sed -n 's/^approved_sha256=\([0-9a-f]\{64\}\)$/\1/p' "$SESSION_MARKER_FILE" | head -n 1)
+    [ -n "$expected" ] || return 1
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual=$(sha256sum < "$SESSION_APPROVED_FILE" | cut -d' ' -f1)
+    else
+        actual=$(shasum -a 256 < "$SESSION_APPROVED_FILE" | cut -d' ' -f1)
+    fi
+    [ "$expected" = "$actual" ]
+}
+
+SESSION_APPROVED_VERIFIED=0
+if session_approved_is_verified; then
+    SESSION_APPROVED_VERIFIED=1
+else
+    SESSION_ID_IS_FALLBACK=1
+fi
 
 ensure_session_dir() {
     [ -n "$SESSION_DIR" ] || return 1
@@ -110,6 +140,18 @@ is_session_approved_path() {
     norm_path=$(realpath -m "$path" 2>/dev/null || printf '%s' "$path")
     norm_approved=$(realpath -m "$SESSION_APPROVED_FILE" 2>/dev/null || printf '%s' "$SESSION_APPROVED_FILE")
     [ "$norm_path" = "$norm_approved" ]
+}
+
+is_session_marker_path() {
+    local path="$1"
+    local norm_path norm_marker
+    [ -n "$SESSION_MARKER_FILE" ] || return 1
+    norm_path=$(realpath -m "$path" 2>/dev/null || printf '%s' "$path")
+    norm_marker=$(realpath -m "$SESSION_MARKER_FILE" 2>/dev/null || printf '%s' "$SESSION_MARKER_FILE")
+    case "$norm_path" in
+        "$norm_marker"|"$norm_marker".*) return 0 ;;
+    esac
+    return 1
 }
 
 is_session_tmp_file() {
@@ -1269,6 +1311,7 @@ is_rm_rf_on_working_repo_path() {
 is_rm_protected_path() {
     local path="$1"
     is_session_approved_path "$path" && return 0
+    is_session_marker_path "$path" && return 0
     return 1
 }
 
@@ -1825,10 +1868,12 @@ _explain_segment() {
 
     printf '  matched: none of the %d named allow-shape checks\n' "${#_EXPLAIN_CHECK_FUNCS[@]}"
 
-    if [ "$SESSION_ID_IS_FALLBACK" = "1" ]; then
+    if [ "$SESSION_UNRESOLVED" = "1" ]; then
         printf '  session-approved: not consulted (no resolvable session id or repository)\n'
     elif [ ! -f "$SESSION_APPROVED_FILE" ]; then
         printf '  session-approved: no file at %s\n' "$SESSION_APPROVED_FILE"
+    elif [ "$SESSION_APPROVED_VERIFIED" = "0" ]; then
+        printf '  session-approved: not consulted (no valid verification marker at %s)\n' "$SESSION_MARKER_FILE"
     else
         local listed_categories
         listed_categories=$(grep -oE '^tool:[A-Za-z_]+' "$SESSION_APPROVED_FILE" 2>/dev/null | paste -sd, -)
@@ -1945,8 +1990,21 @@ if [ "$tool_name" = "Write" ]; then
         emit_approval
         exit 0
     fi
+    if is_session_marker_path "$file_path"; then
+        reason='The session-approved verification marker is written only by scripts/verify-session-approved.sh and must not be written directly.'
+        log_decision "blocked" "Write" "$file_path (verification marker)"
+        printf '%s' "$reason" | jq -Rs '{"decision": "block", "reason": .}'
+        exit 0
+    fi
     if is_session_approved_path "$file_path"; then
         ensure_session_dir || true
+        # Not verified (no/invalid marker): the file is never consulted, so (re)writing
+        # it is safe and is how the AI regenerates it after a verifier NG.
+        if [ "$SESSION_APPROVED_VERIFIED" = "0" ]; then
+            log_decision "approved" "Write" "$file_path (session-file unverified)"
+            emit_approval
+            exit 0
+        fi
         # Initial write (file absent) - approve
         if [ ! -f "$SESSION_APPROVED_FILE" ]; then
             log_decision "approved" "Write" "$file_path (session-file initial)"
@@ -2000,6 +2058,11 @@ if [ "$tool_name" = "Edit" ]; then
     if is_session_tmp_file "$file_path"; then
         log_decision "approved" "Edit" "$file_path (session-tmp)"
         emit_approval
+        exit 0
+    fi
+    if is_session_marker_path "$file_path"; then
+        log_decision "user_prompt" "Edit" "$file_path (verification marker)"
+        emit_fallback
         exit 0
     fi
     if [ "$SESSION_ID_IS_FALLBACK" = "0" ] && is_session_approved_file "$file_path"; then
