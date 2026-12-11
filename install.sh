@@ -76,13 +76,10 @@ configure_claude_hooks() {
   add_hook "$settings_file" PreToolUse '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/auto-approve-readonly.sh\""
   add_hook "$settings_file" PreToolUse Bash "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/guard-destructive-cmd.sh\""
   add_hook "$settings_file" PreToolUse '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔵"
-  add_hook "$settings_file" UserPromptSubmit '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/log-access-prompt.sh\""
   add_hook "$settings_file" UserPromptSubmit '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔵"
-  add_hook "$settings_file" PostToolUse '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/log-access-tool.sh\""
   add_hook "$settings_file" PostToolUse '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔵"
   add_hook "$settings_file" Notification '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/notify-slack.sh\""
   add_hook "$settings_file" Notification '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔴"
-  add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/log-access-stop.sh\""
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/cleanup-session.sh\""
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/notify-slack.sh\""
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" ✅"
@@ -95,13 +92,10 @@ configure_codex_hooks() {
   add_hook "$settings_file" PermissionRequest '' 'bash .codex/hooks/auto-approve-readonly.sh'
   add_hook "$settings_file" PreToolUse Bash 'bash .codex/hooks/guard-destructive-cmd.sh'
   add_hook "$settings_file" PreToolUse '' 'bash .codex/hooks/tmux-agent-status.sh 🔵'
-  add_hook "$settings_file" UserPromptSubmit '' 'bash .codex/hooks/log-access-prompt.sh'
   add_hook "$settings_file" UserPromptSubmit '' 'bash .codex/hooks/tmux-agent-status.sh 🔵'
-  add_hook "$settings_file" PostToolUse '' 'bash .codex/hooks/log-access-tool.sh'
   add_hook "$settings_file" PostToolUse '' 'bash .codex/hooks/tmux-agent-status.sh 🔵'
   add_hook "$settings_file" Notification '' 'bash .codex/hooks/notify-slack.sh'
   add_hook "$settings_file" Notification '' 'bash .codex/hooks/tmux-agent-status.sh 🔴'
-  add_hook "$settings_file" Stop '' 'bash .codex/hooks/log-access-stop.sh'
   add_hook "$settings_file" Stop '' 'bash .codex/hooks/cleanup-session.sh'
   add_hook "$settings_file" Stop '' 'bash .codex/hooks/notify-slack.sh'
   add_hook "$settings_file" Stop '' 'bash .codex/hooks/tmux-agent-status.sh ✅'

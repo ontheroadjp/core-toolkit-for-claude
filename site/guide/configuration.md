@@ -35,25 +35,11 @@ Add the following to `~/.claude/settings.json` to activate Claude Code hooks. `i
         "matcher": "",
         "hooks": [{
           "type": "command",
-          "command": "bash ~/.claude/hooks/log-access-prompt.sh"
-        }]
-      },
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
           "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
         }]
       }
     ],
     "PostToolUse": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/log-access-tool.sh"
-        }]
-      },
       {
         "matcher": "",
         "hooks": [{
@@ -75,7 +61,6 @@ Add the following to `~/.claude/settings.json` to activate Claude Code hooks. `i
       {
         "matcher": "",
         "hooks": [
-          { "type": "command", "command": "bash ~/.claude/hooks/log-access-stop.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/cleanup-session.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/tmux-agent-status.sh ✅" }
         ]
@@ -110,13 +95,9 @@ Blocks or delegates dangerous commands before Claude executes them.
 
 The per-session token-usage log hook and `/analyze-token-usage` were removed. Review token trends with weekly aggregation instead: `python3 scripts/aggregate_native_logs.py` appends per-ISO-week tokens, cache ratio, sessions, and turns to `logs/native-weekly/summary.jsonl`. If an earlier install registered `log-token-usage.sh` in `.claude/settings.local.json` (or `.codex/hooks.json`), remove that Stop entry manually; re-running `install.sh` does not delete it.
 
-### log-access-*.sh
+### Access log (retired `log-access-*.sh`)
 
-Records the user prompt, file access order, and modified files for `/work` sessions.
-
-- `log-access-prompt.sh`: saves the current user prompt
-- `log-access-tool.sh`: tracks Read/Glob/Grep/Edit/Write by workflow phase
-- `log-access-stop.sh`: writes the pending access log at session stop
+The access-logging hooks (`log-access-prompt.sh`, `log-access-tool.sh`, `log-access-stop.sh`) and `/analyze-access` were removed. If an earlier install registered them in `.claude/settings.local.json` (or `.codex/hooks.json`), remove those UserPromptSubmit, PostToolUse, and Stop entries manually; re-running `install.sh` does not delete them.
 
 ### cleanup-session.sh
 

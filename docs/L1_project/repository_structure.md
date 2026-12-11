@@ -43,7 +43,7 @@ Codex 用 skill wrapper を置く。各 `SKILL.md` は対応する command markd
 
 ### `components/hooks/`
 
-Claude Code / Codex hook scripts と共有 helper を置く。現在存在する hook は `auto-approve-readonly.sh`, `cleanup-session.sh`, `guard-destructive-cmd.sh`, `log-access-prompt.sh`, `log-access-stop.sh`, `log-access-tool.sh`, `notify-slack.sh`, `tmux-agent-status.sh` の 8 本である。`components/hooks/lib/approval-safety.sh` は PreToolUse Bash safety checks を共有する helper である。
+Claude Code / Codex hook scripts と共有 helper を置く。現在存在する hook は `auto-approve-readonly.sh`, `cleanup-session.sh`, `guard-destructive-cmd.sh`, `notify-slack.sh`, `tmux-agent-status.sh` の 5 本である。`components/hooks/lib/approval-safety.sh` は PreToolUse Bash safety checks を共有する helper である。
 
 根拠: `components/hooks/` 実体一覧, `components/hooks/lib/approval-safety.sh`, `install.sh:13-28,149-175`, `docs/L2_development/module_guides/hooks.md`
 
@@ -81,9 +81,9 @@ VitePress の公開サイトを置く。`site/package.json` に npm scripts と�
 
 ### `logs/`
 
-access、auto-approval の月次ログを置く。
+native log の週次集計（`logs/native-weekly/summary.jsonl`）などを置く。
 
-根拠: `logs/` 実体一覧、`components/hooks/log-access-stop.sh`
+根拠: `logs/` 実体一覧、`scripts/aggregate_native_logs.py`
 
 ## デプロイ構成
 

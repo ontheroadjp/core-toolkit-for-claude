@@ -35,25 +35,11 @@
         "matcher": "",
         "hooks": [{
           "type": "command",
-          "command": "bash ~/.claude/hooks/log-access-prompt.sh"
-        }]
-      },
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
           "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
         }]
       }
     ],
     "PostToolUse": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/log-access-tool.sh"
-        }]
-      },
       {
         "matcher": "",
         "hooks": [{
@@ -75,7 +61,6 @@
       {
         "matcher": "",
         "hooks": [
-          { "type": "command", "command": "bash ~/.claude/hooks/log-access-stop.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/cleanup-session.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/tmux-agent-status.sh ✅" }
         ]
@@ -110,13 +95,9 @@ Codex CLI では、同じイベント構造を `~/.codex/hooks.json` に登録�
 
 セッション単位のトークン使用量ログ hook と `/analyze-token-usage` は廃止されました。トークン傾向は週次集計で確認します。`python3 scripts/aggregate_native_logs.py` が ISO 週ごとのトークン数・キャッシュ率・セッション数・ターン数を `logs/native-weekly/summary.jsonl` に追記します。以前のインストールで `log-token-usage.sh` を `.claude/settings.local.json`（または `.codex/hooks.json`）に登録している場合、その Stop エントリを手動で削除してください。`install.sh` を再実行しても削除されません。
 
-### log-access-*.sh
+### アクセスログ（廃止された `log-access-*.sh`）
 
-`/work` セッションのユーザープロンプト・ファイルアクセス順序・変更ファイルを記録します。
-
-- `log-access-prompt.sh`: 現在のユーザープロンプトを保存
-- `log-access-tool.sh`: ワークフローフェーズごとに Read/Glob/Grep/Edit/Write を追跡
-- `log-access-stop.sh`: セッション停止時にアクセスログを書き出す
+アクセスログ hook（`log-access-prompt.sh`、`log-access-tool.sh`、`log-access-stop.sh`）と `/analyze-access` は廃止されました。以前のインストールでこれらを `.claude/settings.local.json`（または `.codex/hooks.json`）に登録している場合、UserPromptSubmit・PostToolUse・Stop のエントリを手動で削除してください。`install.sh` を再実行しても削除されません。
 
 ### cleanup-session.sh
 

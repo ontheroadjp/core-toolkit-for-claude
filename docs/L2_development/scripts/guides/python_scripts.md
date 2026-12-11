@@ -6,19 +6,8 @@
 
 | ファイル | 用途 |
 |---|---|
-| `analyze_access.py` | `logs/access/*.log` を集計し JSON を出力する |
 | `aggregate_native_logs.py` | Claude Code / Codex の native log を ISO 週で集計し `logs/native-weekly/summary.jsonl` に追記する |
-| `lib/analyze_common.py` | 月次ログを集計する2スクリプトの共通処理 |
-
-## 月次ログの分析
-
-`analyze_access.py` は toolkit リポジトリの `logs/` 配下を読み、集計結果を JSON で標準出力する。HTML レポートと分析文は `/analyze-access` が担当する。token 傾向は下記の週次集計（`aggregate_native_logs.py`）で確認する。
-
-```bash
-python3 scripts/analyze_access.py
-```
-
-`--month YYYY-MM` は指定月、`--all` は全月を対象とし、省略時は利用可能な最新月を対象とする。
+| `lib/analyze_common.py` | `aggregate_native_logs.py` が使う repo root 解決と JSON 出力の共通処理 |
 
 ## 配布用スクリプト
 
