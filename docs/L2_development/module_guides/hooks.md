@@ -35,7 +35,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 
 同じマシンで notify-server を起動し、サーバーセットアップで用意した共有トークンを `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` に置く。各プロジェクトのフックはこのファイルを直接読む。既定の送信先は `http://127.0.0.1:8787/notify`。送信 JSON には対象リポジトリとして `cwd` のディレクトリ名を `repo` で含める（空・`unknown`・200文字超の場合は省略）。サーバーの公開ポートを変えた場合は、CLI を起動する環境でも `NOTIFY_PORT` に同じポートを設定する。
 
-通知元のペインを Slack から開くには、`pane_url` に対応する notify-server を使用し、tmux 内で Claude Code または Codex を起動する環境に `TMUX_DASHBOARD_BASE_URL` をエクスポートする。Slack を開く端末からアクセスでき、通知元と同じ tmux サーバーを表示するダッシュボードのベース URL を指定する。リンク先ではダッシュボードの認証が適用される。ベース URL またはペイン ID が取得できない場合はリンクを省略する。
+通知元のペインを Slack から開くには、`pane_url` に対応する notify-server を使用し、tmux 内で Claude Code または Codex を起動する環境に `TMUX_DASHBOARD_BASE_URL` をエクスポートする。この環境の `PATH` に Node.js が必要になる。Slack を開く端末からアクセスでき、通知元と同じ tmux サーバーを表示するダッシュボードのベース URL を指定する。リンク先ではダッシュボードの認証が適用される。ベース URL やペイン ID が取得できない場合、または Node.js が利用できない場合はリンクを省略する。
 
 既存のフック登録とシンボリックリンクは引き続き使用できる。Slack Webhook URL は notify-server 側で設定する。旧フック用の `CLAUDE_CODE_KIT_WAIT_NOTIFY_SLACK_WEBHOOK_URL` は削除できる。
 

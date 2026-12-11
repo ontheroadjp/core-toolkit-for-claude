@@ -44,46 +44,28 @@ fi
 branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null || printf '%s' "unknown")
 session_short=$(printf '%s' "$session" | cut -c1-8)
 
-valid_ipv6_host() {
-  local address=${1:1:${#1}-2} ipv4 octet left right colons
-  local hextet='[[:xdigit:]]{1,4}'
-  local ipv4_pattern='^((0|[1-9][0-9]{0,2})\.){3}(0|[1-9][0-9]{0,2})$'
-  local -a octets
-  if [[ "$address" == *.* ]]; then
-    ipv4=${address##*:}
-    [[ "$ipv4" =~ $ipv4_pattern ]] || return 1
-    IFS=. read -r -a octets <<< "$ipv4"
-    for octet in "${octets[@]}"; do
-      (( octet <= 255 )) || return 1
-    done
-    # An embedded IPv4 address occupies the last two hextets.
-    address=${address%"$ipv4"}0:0
-  fi
-
-  if [[ "$address" != *::* ]]; then
-    [[ "$address" =~ ^($hextet:){7}$hextet$ ]]
-    return
-  fi
-  left=${address%%::*}
-  right=${address#*::}
-  [[ "$left" =~ ^($hextet(:$hextet)*)?$ && "$right" =~ ^($hextet(:$hextet)*)?$ ]] || return 1
-  colons=${left//[^:]/}${right//[^:]/}
-  # Each nonempty side has one more hextet than it has colons. :: must replace at least one hextet.
-  (( ${#colons} + (${#left} > 0) + (${#right} > 0) < 8 ))
-}
-
 pane_url=
 dashboard_base_url=${TMUX_DASHBOARD_BASE_URL:-}
 pane_id=${TMUX_PANE:-}
-# Accept an HTTP(S) origin and optional path without credentials, query, or fragment.
-dashboard_url_pattern='^https?://([a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?|\[[a-fA-F0-9:.]+\])(:([0-9]{1,5}))?(/([a-zA-Z0-9._~/-]|%[[:xdigit:]]{2})*)?$'
-if [[ "$pane_id" =~ ^%[0-9]+$ && "$dashboard_base_url" =~ $dashboard_url_pattern ]]; then
-  dashboard_host=${BASH_REMATCH[1]}
-  dashboard_port=${BASH_REMATCH[4]}
-  if { [[ "$dashboard_host" != \[* ]] || valid_ipv6_host "$dashboard_host"; } &&
-     { [[ -z "$dashboard_port" ]] || (( 10#$dashboard_port > 0 && 10#$dashboard_port <= 65535 )); }; then
-    pane_url="${dashboard_base_url%/}/pane/%25${pane_id#%}"
-  fi
+if [[ -n "$dashboard_base_url" && "$pane_id" =~ ^%[0-9]+$ ]]; then
+  # Node.js is optional. Failure to build a pane URL must not suppress the notification.
+  pane_url=$(node -e '
+    const [base, paneId] = process.argv.slice(1);
+    // Reject delimiters that a URL parser might otherwise silently normalize.
+    if (!/^https?:\/\/[^/]/i.test(base)
+        || /[\p{Cc}\s<>|\\?#]/u.test(base)
+        || /^https?:\/\/[^/]*@/i.test(base)
+        || /%(?![0-9a-f]{2})/i.test(base)) process.exit(1);
+
+    let url;
+    try {
+      url = new URL(base);
+    } catch {
+      process.exit(1);
+    }
+    url.pathname = url.pathname.replace(/\/$/, "") + "/pane/" + encodeURIComponent(paneId);
+    process.stdout.write(url.href);
+  ' -- "$dashboard_base_url" "$pane_id" 2>/dev/null) || pane_url=
 fi
 
 json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$branch" \
