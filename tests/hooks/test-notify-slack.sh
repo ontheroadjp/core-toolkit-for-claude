@@ -81,10 +81,12 @@ send_event '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status
 expect_text 'explicit child wait works on Codex' '.service == "Codex" and (.text | startswith("⏳ Waiting for subagents\nReviewing #42.\n"))'
 send_event '{"hook_event_name":"Stop","last_assistant_message":"Tests passed.\n[workflow-status:complete] Merged PR #42."}' "$TMP_DIR/.codex/hooks/notify-slack.sh"
 expect_text 'explicit completion works on Codex' '.service == "Codex" and (.text | startswith("✅ Work complete\nMerged PR #42.\n")) and ((keys | sort) == ["service", "text"])'
+# shellcheck disable=SC2016 # The JSON fixture contains literal Markdown fences.
 send_event '{"hook_event_name":"Stop","last_assistant_message":"```text\n[workflow-status:complete] Example.\n```"}'
 expect_text 'a status in a code fence cannot declare completion' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
 send_event '{"hook_event_name":"Stop","last_assistant_message":"> [workflow-status:complete] Example.\n[workflow-status:complete] Example.\nFollow-up needed."}'
 expect_text 'quoted or non-final status cannot declare completion' '.text | startswith("ℹ️ Response ended\nFollow-up needed.\n")'
+# shellcheck disable=SC2016 # The JSON fixture contains literal Markdown fences.
 send_event '{"hook_event_name":"Stop","last_assistant_message":"````text\n```\ninternal-code\n````\npassword=example\n日本語 <@U123> & <!channel>\u0000done"}'
 expect_text 'excerpt skips code and credential-like lines and escapes Slack markup' '.text | startswith("ℹ️ Response ended\n日本語 &lt;@U123&gt; &amp; &lt;!channel&gt; done\n")'
 send_event "$(jq -nc '{hook_event_name:"Stop",last_assistant_message:("日" * 190)}')"

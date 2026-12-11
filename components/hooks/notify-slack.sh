@@ -29,7 +29,6 @@ case "$0" in
   *) service="Claude Code" ;;
 esac
 
-event=$(printf '%s' "$payload" | jq -r '.hook_event_name')
 cwd=$(printf '%s'   "$payload" | jq -r '.cwd // ""')
 session=$(printf '%s' "$payload" | jq -r '.session_id // "unknown"')
 
