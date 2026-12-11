@@ -203,8 +203,8 @@ Step 2 で変更履歴を更新した各 L3 doc について、`git diff main...
 
 セッション temp ディレクトリを特定する（Step 2 で取得済みの場合は再利用。`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す。issue #316）:
 - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
-- 注: session-approved / session tmp は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved / session tmp を使う処理はスキップする（issue #515）
 - Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
+- 注: session-approved / session tmp は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved / session tmp を使う処理はスキップする（issue #515）
 
 出力された1行の絶対パスを以降 `SESSION_TMP_DIR` として扱う。
 

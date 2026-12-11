@@ -48,7 +48,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - a972576 feat(#492): set blocked_by dependencies in new-issue batches (#495)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 6085a27 refactor(#422): separate project and global installation (#423)

@@ -68,9 +68,16 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - batch は入力順に1 issue ずつ完全直列で処理され、`#(k+1)` の worker は `#k` の merge 完了後に起動する。実装 wall time は直列（3 issue で概ね 3×）。
 - 全 delegated worker が PR preparation で結合状態に対する authoritative full-suite を1回実行し、親エージェントは厳密な head/base SHA 一致でのみその evidence を merge 前検証に再利用する。
 
+## ミス・停止ログへの自動追記
+
+Step 2 の plan は、固定の最終項目として「ミスが起きたら `log_ai_mistakes.md` に、想定外の停止が起きたら `log_workflow_stops.md` に追記します」を毎回提示し、plan 承認がこの追記の承認を兼ねる。session-approved には追記先 2 ファイルの絶対パスを含める。Step 3.0 と Phase 2・3 の停止・ミスは `components/commands/work.md` の共有契約に従って作業ブランチ上で追記する。最終報告には項目 I（追記した件数と、追記できなかった事象）を置く。契約本体は `work.md` が正本。
+
+根拠: `components/commands/task.md:132`, `components/commands/task.md:175`
+
 ## 変更履歴（git log より自動生成）
 
-- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
@@ -79,10 +86,3 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
-- 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
-
-## ミス・停止ログへの自動追記
-
-Step 2 の plan は、固定の最終項目として「ミスが起きたら `log_ai_mistakes.md` に、想定外の停止が起きたら `log_workflow_stops.md` に追記します」を毎回提示し、plan 承認がこの追記の承認を兼ねる。session-approved には追記先 2 ファイルの絶対パスを含める。Step 3.0 と Phase 2・3 の停止・ミスは `components/commands/work.md` の共有契約に従って作業ブランチ上で追記する。最終報告には項目 I（追記した件数と、追記できなかった事象）を置く。契約本体は `work.md` が正本。
-
-根拠: `components/commands/task.md:132`, `components/commands/task.md:175`
