@@ -24,7 +24,7 @@
 ## 重要な設計判断
 
 - close 対象の抽出はスクリプトと API 状態で決め、LLM に任せない。ただし親を実際に close するかどうかは、親の完了条件チェック（本文の `## Done Criteria` を項目ごとに「達成 / 未達 / 判定不能」へ分類し、根拠を残す）で決める。全項目が達成の場合だけ close し、未達・判定不能・完了条件なしは保留して報告する。子 issue が全て closed でも親の目的が満たされているとは限らないためである。テスト（`tests/commands/test-close-issue.sh`）は command 内のスクリプトを抽出して mock `gh` で実行するため、spec と検証対象が乖離しない。
-- 親 close は呼び出し元（`/task`・`/review-merge`）の plan で事前承認される。plan 作成時に親 chain を read のみの API で解決し、各番号を `tool:gh_issue_write:<番号>` として session-approved に含める。既存 hook が番号一致で承認するため hook は変更せず、承認範囲は plan に明記した番号に限る。
+- 親 close は事前に session-approved へ含めた番号に限る。`/task` では `verify-session-approved.sh` が親 chain を read のみの API で解決して `tool:gh_issue_write:<番号>` を固定 entry として追記し、`/review-merge` は自身で解決して含める。既存 hook が番号一致で承認するため hook は変更せず、承認範囲は解決した番号に限る（#517）。
 - close-issue の失敗・未 close は merge 結果に影響させない。
 
 根拠: `components/commands/close-issue.md:10-16`, `components/commands/close-issue.md:95-114`
@@ -38,7 +38,7 @@
 ## 注意事項・既知の制限
 
 - GitHub に親を自動 close する設定は確認できなかった（REST API に sub-issue の read endpoint があるのみで、repo 設定にも該当項目がない）。
-- plan 作成後に親 chain が変わった場合、承認外の番号は close しない。
+- 解決後に親 chain が変わった場合、承認外の番号は close しない。
 
 ## 変更履歴（git log より自動生成）
 

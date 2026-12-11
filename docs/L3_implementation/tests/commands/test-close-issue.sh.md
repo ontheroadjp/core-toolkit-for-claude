@@ -6,7 +6,7 @@
 
 ## 動作の概要
 
-command spec の `bash close-issue-plan` ブロックを awk で抽出し、mock `gh`（fixture JSON を `gh api repos/:owner/:repo/issues/<N>...` に応じて返す）を PATH に置いて実行する。ケース: 子で兄弟全 closed / 兄弟 open、親で open sub-issue あり / 全 closed、親子なし open / closed、not planned の NOTE、親 chain の上方継続と祖先での保留。続いて task.md・review-merge.md・task-manager.md が close-issue を呼ぶこと、plan が親 chain を事前承認すること、`/work` に含まれないことを文字列で検証する。
+command spec の `bash close-issue-plan` ブロックを awk で抽出し、mock `gh`（fixture JSON を `gh api repos/:owner/:repo/issues/<N>...` に応じて返す）を PATH に置いて実行する。ケース: 子で兄弟全 closed / 兄弟 open、親で open sub-issue あり / 全 closed、親子なし open / closed、not planned の NOTE、親 chain の上方継続と祖先での保留。続いて task.md・review-merge.md・task-manager.md が close-issue を呼ぶこと、親 chain が検証スクリプトにより事前承認 entry として追記されること（#517）、`/work` に含まれないことを文字列で検証する。
 
 根拠: `tests/commands/test-close-issue.sh:1-end`
 

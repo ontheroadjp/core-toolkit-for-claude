@@ -103,7 +103,7 @@ worker message の待機中は、状態遷移のない進捗ナレーション�
 
 delegated `/task` が返した issue-specific plan を到着後すぐユーザーへ提示する。提示・承認は常に1 issue ずつ行い、修正・拒否・approval reset は対象 issue だけに適用する。
 
-`/work` G-2 の「GitHub・push の確認結果」を含むプランを relay する。worker または親のリモート書き込み前に再承認が必要になった場合も、対象 issue だけの差分を同じ gate で提示する。
+Phase 1 の内容と承認範囲ブロックだけを含むプランを relay する。GitHub・push の確認結果は plan 項目ではなく `/work` G-2 の実行直前確認の契約であり、worker または親のリモート書き込みが承認済みの範囲から外れる場合は書き込み前に停止して対象 issue の状況を報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。
 
 - plan 承認で即 `implementing` に進め、同じ worker に approval を返す。worker は承認済み plan の base（`Base SHA` = latest `origin/main`）から作業ブランチを作成して実装する。
 
@@ -120,7 +120,7 @@ worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復�
 `commands/task.md` の「Phase 3: 親エージェントによる Ready PR レビュー・merge」を完全に Read し、親エージェントとして従う。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。
 
 - レビュー用サブエージェントは issue ごとに毎回新規起動する（worker とは別。最大3回）。レビュアー入力に評価を誘導する注記を加えない（`task.md` のレビュー用サブエージェント節に従う）。
-- worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。
+- worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は Phase 1 の実装中に逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
 - `changes_requested` の場合は、同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して同じ PR ブランチへ commit/push させる。worker は PR を作り直さず、新しい head SHA を返す。
 - 3回目でも通らなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
 - レビュー判定は `criteria` の6行を必須とする（欠落は形式不正で1回消費）。reviewed_head_sha 不一致の再試行は連続2回までで、超えたら merge せず停止する。3回目が approve でも merge 前に head がずれたら停止して報告する。

@@ -108,7 +108,7 @@ issue draft の `${TEMPLATES_DIR}/issue.md` は実行 agent に応じ、Claude C
 
 ## GitHub・push の確認結果
 
-通常の patch のプランにはリモート書き込み予定なしと記載する。task への移行時に issue を起票する場合は、ドラフトと作成先 repository を一緒に承認してもらう。
+通常の patch のプランにはリモート書き込み予定なしと記載する。task への移行後の予定操作は task の実行直前確認（`/work` G-2）に従う。task への移行時に issue を起票する場合は、ドラフトと作成先 repository を一緒に承認してもらう。
 
 根拠: `components/commands/patch.md:36`, `components/commands/patch.md:120-124`
 

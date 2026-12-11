@@ -41,7 +41,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## GitHub・push の確認結果
 
-通常・委譲モードのプランに、`/work` の観測結果と issue ごとの GitHub・push の予定操作を含める。書き込み担当が直前に再確認し、承認済みの操作先を issue 起票の委譲先・`/git-pr`・Phase 3 に引き継ぐ。再レビュー時の push にも初回と同じ承認範囲を適用する。
+`/work` の観測結果と issue ごとの GitHub・push の予定操作は Step 2 のプラン項目ではなく、Phase 2 以降の固定動作として書き込み担当が直前に確認する（#517）。範囲外なら停止して報告し、承認済みの操作先を issue 起票の委譲先・`/git-pr`・Phase 3 に引き継ぐ。再レビュー時の push にも初回と同じ承認範囲を適用する。
 
 根拠: `components/commands/task.md:73`, `components/commands/task.md:120`, `components/commands/task.md:141-146`, `components/commands/task.md:237-238`, `components/commands/task.md:258-265`, `components/commands/task.md:313-316`
 
@@ -59,10 +59,10 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 - delegated mode でも plan の approval は issue ごとに必須で、`/task-manager` は他 worker の gate と束ねずに relay する。Ready PR の人間承認ゲートはサブエージェントレビューに置き換えられた。
 - worker はレビュー起動、merge、ローカル main 取り込み、parent workspace cleanup、stash restoration を行わない。
-- 親 chain の事前承認（issue #491）: Step 2 の plan で対象 issue の親・祖先を read のみで解決して明記し、各番号を `tool:gh_issue_write:<親番号>` として列挙・session-approved に含める。Phase 3 の merge 成功後、親エージェント（batch は `/task-manager`）が `commands/close-issue.md` を実行し、結果を最終報告 G に含める。失敗は merge 結果に影響しない。
+- 親 chain の事前承認（issue #491、#517 で変更）: 対象 issue の親・祖先は plan 項目ではなく、`verify-session-approved.sh` が read のみで解決し `tool:gh_issue_write:<親番号>` を session-approved に固定 entry として追記する。Phase 3 の merge 成功後、親エージェント（batch は `/task-manager`）が `commands/close-issue.md` を実行し、結果を最終報告 G に含める。失敗は merge 結果に影響しない。
 - 判定は6観点の `criteria` 必須で、欠落は形式不正（1回消費）。reviewed_head_sha 不一致の再試行は連続2回まで、3回目 approve 後の head ずれは停止。merge 前は CI check が存在すれば全 success 必須（failure・pending は merge しない。pending 待機は上限つき、check 0件でもワークフローがあれば再確認して0件なら停止。ローカルテスト代替は CI 不在時のみ）。Phase 3 は stash を作らない。Phase 2 のガードが作る `task-phase2: auto stash` は `/work` の復元対象外で自動復元されないため、作成した場合は最終報告（項目 H）または delegated mode の handoff に stash 名と復元方法（`git stash pop`）を記載する。
-- 承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。親はレビュアー入力に評価誘導の注記を加えない。レビュー観点2は範囲超過に加え、方法の置換・未達も検出し（判定フォーマットは6行のまま）、PR 本文冒頭の `Deviations from the approved plan` と diff の整合も確認する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 レビュー観点・最終報告
-- Step 2 のプランには毎回「docs-sync HARD STOP 時の復旧」の注記を含める。Phase 2 の `/docs-sync` は必ず実行し、HARD STOP と判定されると `/init-docs` documentation-only mode が必ず（AI 判断で省略・代替せず）広範囲の docs 更新を自動実行するため（issue #498）、プラン承認でこの工程を承認済み範囲に含め、Step 3.0 の逸脱（再承認要）として止まらないようにする。`/init-docs` が部分完了・失敗の場合は従来どおり停止して報告する。根拠: `components/commands/task.md` Step 2
+- Phase 1（Step 3）の実装中の承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0。Phase 2 以降には適用しない、#517）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。親はレビュアー入力に評価誘導の注記を加えない。レビュー観点2は範囲超過に加え、方法の置換・未達も検出し（判定フォーマットは6行のまま）、PR 本文冒頭の `Deviations from the approved plan` と diff の整合も確認する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 レビュー観点・最終報告
+- Phase 2 の `/docs-sync` は必ず実行し、HARD STOP と判定されると `/init-docs` documentation-only mode が必ず（AI 判断で省略・代替せず）広範囲の docs 更新を自動実行する（issue #498）。#517 以降は Step 2 の plan 注記ではなく Phase 2 の固定動作で、部分完了・失敗は「Phase 2 以降・リポジトリ外操作の異常時（停止して報告）」節に従う。この節は Phase 2/3 の異常とリポジトリ外操作（ワークスペース統括レベルの委譲を案内）を再承認なしの停止・報告として1箇所に集約する。Step 2 の plan は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみ。根拠: `components/commands/task.md` Step 2 / Phase 2 以降の異常時の節
 - レビューが3回通らない場合は merge せず、理由を最終報告に含めて終了する。merge は `--match-head-commit` でレビュー済み head に固定し、conflict は自動解決しない。
 - L3 per-file docs 以外の aggregate docs は `/docs-sync` が diff を事実として更新する。
 - batch は入力順に1 issue ずつ完全直列で処理され、`#(k+1)` の worker は `#k` の merge 完了後に起動する。実装 wall time は直列（3 issue で概ね 3×）。
@@ -70,7 +70,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## ミス・停止ログへの自動追記
 
-Step 2 の plan は、固定の最終項目として「ミスが起きたら `log_ai_mistakes.md` に、想定外の停止が起きたら `log_workflow_stops.md` に追記します」を毎回提示し、plan 承認がこの追記の承認を兼ねる。session-approved には追記先 2 ファイルの絶対パスを含める。Step 3.0 と Phase 2・3 の停止・ミスは `components/commands/work.md` の共有契約に従って作業ブランチ上で追記する。最終報告には項目 I（追記した件数と、追記できなかった事象）を置く。契約本体は `work.md` が正本。
+ログ追記は Step 2 の plan 項目ではない（#517）。session-approved の追記先 2 ファイルの絶対パスは `verify-session-approved.sh` が固定 entry として追加する。Step 3.0 と Phase 2・3 の停止・ミスは `components/commands/work.md` の共有契約に従って作業ブランチ上で追記する。最終報告には項目 I（追記した件数と、追記できなかった事象）を置く。契約本体は `work.md` が正本。
 
 根拠: `components/commands/task.md:132`, `components/commands/task.md:175`
 
