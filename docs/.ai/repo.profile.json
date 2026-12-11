@@ -16,7 +16,6 @@
     "site:build": "cd site && npm run docs:build",
     "site:preview": "cd site && npm run docs:preview",
     "analyze:access": "python3 scripts/analyze_access.py --all",
-    "analyze:token-usage": "python3 scripts/analyze_token_usage.py --all",
     "aggregate:native-weekly": "python3 scripts/aggregate_native_logs.py",
     "lint:shellcheck": "shellcheck -x $(find . -not -path \"./node_modules/*\" -not -path \"./site/node_modules/*\" -not -path \"./.git/*\" -iname \"*.sh\")",
     "test:approval-hooks": "bash tests/hooks/test-approval-hooks.sh",
@@ -45,7 +44,6 @@
     "components/commands/task-manager.md",
     "components/commands/mtg.md",
     "components/commands/analyze-access.md",
-    "components/commands/analyze-token-usage.md",
     "components/commands/triage-issues.md",
     "components/commands/new-issue.md",
     "components/commands/task.md",
@@ -77,7 +75,6 @@
     "components/hooks/log-access-prompt.sh",
     "components/hooks/log-access-stop.sh",
     "components/hooks/log-access-tool.sh",
-    "components/hooks/log-token-usage.sh",
     "components/hooks/notify-slack.sh",
     "components/hooks/tmux-agent-status.sh"
   ],
@@ -135,7 +132,6 @@
   },
   "skills": [
     "components/skills/analyze-access/SKILL.md",
-    "components/skills/analyze-token-usage/SKILL.md",
     "components/skills/work/SKILL.md",
     "components/skills/work-multi/SKILL.md",
     "components/skills/task-manager/SKILL.md",

@@ -75,7 +75,6 @@
       {
         "matcher": "",
         "hooks": [
-          { "type": "command", "command": "bash ~/.claude/hooks/log-token-usage.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/log-access-stop.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/cleanup-session.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/tmux-agent-status.sh ✅" }
@@ -107,13 +106,9 @@ Codex CLI では、同じイベント構造を `~/.codex/hooks.json` に登録�
 - **Level 0（即時ブロック）:** システムディレクトリへの `rm -rf`、`dd`/`mkfs`、fork bomb、`git filter-branch`
 - **Level 1（ユーザーへ委譲）:** `git push --force`、`git reset --hard`、`git clean -fd`、`git branch -D`
 
-### log-token-usage.sh
+### トークン使用量（廃止された `log-token-usage.sh`）
 
-セッション終了時にトークン使用量を `logs/token-usage/YYYY-MM.log` へ追記します。
-
-```
-[2026-05-23 20:54:56] session=abc123  input=1411  output=445336  cache_read=80565208  total=1539424  cost_usd=0.0412
-```
+セッション単位のトークン使用量ログ hook と `/analyze-token-usage` は廃止されました。トークン傾向は週次集計で確認します。`python3 scripts/aggregate_native_logs.py` が ISO 週ごとのトークン数・キャッシュ率・セッション数・ターン数を `logs/native-weekly/summary.jsonl` に追記します。以前のインストールで `log-token-usage.sh` を `.claude/settings.local.json`（または `.codex/hooks.json`）に登録している場合、その Stop エントリを手動で削除してください。`install.sh` を再実行しても削除されません。
 
 ### log-access-*.sh
 

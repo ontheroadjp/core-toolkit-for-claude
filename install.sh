@@ -23,7 +23,7 @@ link_directory() {
 
 install_project_scripts() {
   local target=$1 name
-  for name in link-worktree-untracked.sh rename-thread.sh show-token-usage.sh worktree-status.sh; do
+  for name in link-worktree-untracked.sh rename-thread.sh worktree-status.sh; do
     link_directory "$TOOLKIT_ROOT/components/scripts" "$target/scripts" "$name"
   done
 }
@@ -82,7 +82,6 @@ configure_claude_hooks() {
   add_hook "$settings_file" PostToolUse '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔵"
   add_hook "$settings_file" Notification '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/notify-slack.sh\""
   add_hook "$settings_file" Notification '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔴"
-  add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/log-token-usage.sh\""
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/log-access-stop.sh\""
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/cleanup-session.sh\""
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/notify-slack.sh\""
@@ -102,7 +101,6 @@ configure_codex_hooks() {
   add_hook "$settings_file" PostToolUse '' 'bash .codex/hooks/tmux-agent-status.sh 🔵'
   add_hook "$settings_file" Notification '' 'bash .codex/hooks/notify-slack.sh'
   add_hook "$settings_file" Notification '' 'bash .codex/hooks/tmux-agent-status.sh 🔴'
-  add_hook "$settings_file" Stop '' 'bash .codex/hooks/log-token-usage.sh'
   add_hook "$settings_file" Stop '' 'bash .codex/hooks/log-access-stop.sh'
   add_hook "$settings_file" Stop '' 'bash .codex/hooks/cleanup-session.sh'
   add_hook "$settings_file" Stop '' 'bash .codex/hooks/notify-slack.sh'

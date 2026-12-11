@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-`components/hooks/lib/hook-timing.sh` は、hookが自分自身の実行時間（ミリ秒）を計測するための共有ヘルパーである。`components/hooks/log-token-usage.sh` と `components/hooks/log-access-stop.sh` がそれぞれの Stop hook 実行時間を `duration_ms` としてログへ記録するために使う。
+`components/hooks/lib/hook-timing.sh` は、hookが自分自身の実行時間（ミリ秒）を計測するための共有ヘルパーである。現在は `components/hooks/log-access-stop.sh` だけが Stop hook 実行時間（token-usage hook は issue #488 で廃止済み。本 library は log-access-stop.sh と共に別 issue で廃止予定）を `duration_ms` としてログへ記録するために使う。
 
 根拠: `components/hooks/lib/hook-timing.sh:1-4`
 
@@ -23,7 +23,7 @@
 
 ## 統合ポイント
 
-- 呼び出し元: `components/hooks/log-token-usage.sh`、`components/hooks/log-access-stop.sh`（いずれも `REPO_DIR` 解決後に `. "${REPO_DIR}/hooks/lib/hook-timing.sh"` で source）
+- 呼び出し元: `components/hooks/log-access-stop.sh`（ `REPO_DIR` 解決後に `. "${REPO_DIR}/hooks/lib/hook-timing.sh"` で source）
 - 呼び出すもの: なし（純粋な bash 組み込み演算のみ。外部コマンド不要）
 - 参考実装: `components/hooks/auto-approve-readonly.sh` の `_hook_duration_ms`（同一ロジックだが非共有）
 
@@ -34,4 +34,5 @@
 
 ## 変更履歴（git log より自動生成）
 
-- a565c97 feat(#252): add hook execution-time aggregation to /analyze-* commands
+- b6c2de9 feat(#488): remove the token-usage log, hook, and analyzer
+- 6085a27 refactor(#422): separate project and global installation (#423)

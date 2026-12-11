@@ -18,7 +18,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 | `PostToolUse` | `log-access-tool.sh`, `tmux-agent-status.sh` | ツール実行後のログ記録・ステータス更新 |
 | `UserPromptSubmit` | `log-access-prompt.sh`, `tmux-agent-status.sh` | ユーザー入力受信時のログ記録 |
 | `Notification` | `notify-slack.sh`, `tmux-agent-status.sh` | 権限要求・通知発生時の Slack 通知とステータス更新 |
-| `Stop` | `cleanup-session.sh`, `log-access-stop.sh`, `log-token-usage.sh`, `notify-slack.sh`, `tmux-agent-status.sh` | 応答完了時のクリーンアップ、ログ集計、Slack 通知、ステータス更新 |
+| `Stop` | `cleanup-session.sh`, `log-access-stop.sh`, `notify-slack.sh`, `tmux-agent-status.sh` | 応答完了時のクリーンアップ、ログ集計、Slack 通知、ステータス更新 |
 
 ## ファイル一覧
 
@@ -30,7 +30,6 @@ Claude Code は hook イベント発生時に登録された script を実行し
 | `log-access-prompt.sh` | UserPromptSubmit hook。ユーザー指示を session ファイルと月次ログに記録 |
 | `log-access-tool.sh` | PostToolUse hook。tool アクセスと変更ファイルを記録 |
 | `log-access-stop.sh` | Stop hook。セッション終了を月次ログに記録 |
-| `log-token-usage.sh` | Stop hook。transcript の token 使用量を集計してログに追記 |
 | `notify-slack.sh` | Claude Code と Codex の `Notification` / `Stop` をローカルの notify-server 経由で Slack に通知 |
 | `tmux-agent-status.sh` | tmux ウィンドウタイトルに AI エージェントの状態を表示 |
 | `lib/` | hook 間で共有する helper 関数ライブラリ |

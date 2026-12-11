@@ -23,7 +23,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 94935f2 feat(#484): remove the work-run observability feature
+- b6c2de9 feat(#488): remove the token-usage log, hook, and analyzer
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 42bb4eb feat(#461): report agent instructions result at end of install (#462)
 - 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
 - 6085a27 refactor(#422): separate project and global installation (#423)
@@ -32,4 +33,3 @@
 - 4e52078 feat: install agent assets per project (#417)
 - 0bfdaf3 #372 Move status line setup scripts into scripts directory (#373)
 - 3fa2055 #370 Add idempotent Codex status line setup (#371)
-- 396533d #367 Automate CLAUDE.md/AGENTS.md global symlinks in install.sh (#368)

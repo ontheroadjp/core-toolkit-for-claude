@@ -54,12 +54,6 @@ GitHub・push の承認範囲が変わった場合も、対象 issue 単独の�
 
 根拠: `components/commands/analyze-access.md:1-85`
 
-### `/analyze-token-usage` (`components/commands/analyze-token-usage.md`)
-
-`logs/token-usage/*.log` を `scripts/analyze_token_usage.py` で集計し、KPIダッシュボード（Primary KPI: セッション横断の平均キャッシュ効率 `avg_cache_ratio`）→ Key Findings & Proposals → Evidence → Risks and Unknowns の順で構成したレポートを提示する read-only workflow。同ログはセッションごとに累積値が毎ターン追記される形式のため、スクリプト側でセッションIDごとの最終行のみを集計に用いる。唯一の書き込みは `logs/reports/token-usage/` 配下への新規 HTML レポートである。
-
-根拠: `components/commands/analyze-token-usage.md:1-90`
-
 ### `/task` (`components/commands/task.md`)
 
 ordinary single issue と delegated worker が共有する docs-aware issue-specific flow。delegated mode は `/work` の complete evidence を再利用し、具体的な missing/stale/base-drift reason がある場合だけ shortest-path supplemental investigation を行う。plan approval後は同じworkerがsource、tests、L3、`/docs-sync`、`/git-pr`まで進みReady PRを作る。
@@ -222,9 +216,9 @@ Notification と Stop で Claude Code と Codex の hook 設定から呼ばれ�
 
 ### access / token log hooks
 
-`log-access-prompt.sh`、`log-access-tool.sh`、`log-access-stop.sh` はユーザー指示、tool access、modified files を session file / pending file / monthly log に記録する。`log-token-usage.sh` は transcript usage を集計して token usage log に追記する。`log-access-stop.sh` と `log-token-usage.sh` は `components/hooks/lib/hook-timing.sh` を使って自身の実行時間も計測し、それぞれ `[Hook処理時間]` セクション（累積、カンマ区切り）と `duration_ms=<ms|NA>` フィールド（行単位）としてログへ記録する。`log-access-stop.sh` の重複アクセス検出は `.accesses[].phase`（`log-access-tool.sh` が付与）も集計軸に加え、`重複アクセス:` の各行に `[phase:count, ...]` の内訳を付与する（issue #308）。`log-access-tool.sh` は Read の `offset`/`limit` 使用有無も `.accesses[].narrowed` として付与し、`log-access-stop.sh` はこれを集計して `総アクセス数:` 行と `重複アクセス:` の各行に絞り込み読み件数のサフィックスを追加する（issue #363）。
+`log-access-prompt.sh`、`log-access-tool.sh`、`log-access-stop.sh` はユーザー指示、tool access、modified files を session file / pending file / monthly log に記録する。`log-access-stop.sh` は `components/hooks/lib/hook-timing.sh` を使って自身の実行時間も計測し、`[Hook処理時間]` セクションとしてログへ記録する（token-usage log hook は廃止済み。token 傾向は `scripts/aggregate_native_logs.py` の週次集計で確認する）。`log-access-stop.sh` の重複アクセス検出は `.accesses[].phase`（`log-access-tool.sh` が付与）も集計軸に加え、`重複アクセス:` の各行に `[phase:count, ...]` の内訳を付与する（issue #308）。`log-access-tool.sh` は Read の `offset`/`limit` 使用有無も `.accesses[].narrowed` として付与し、`log-access-stop.sh` はこれを集計して `総アクセス数:` 行と `重複アクセス:` の各行に絞り込み読み件数のサフィックスを追加する（issue #363）。
 
-根拠: `components/hooks/log-access-prompt.sh`, `components/hooks/log-access-tool.sh`, `components/hooks/log-access-stop.sh`, `components/hooks/log-token-usage.sh`, `components/hooks/lib/hook-timing.sh`
+根拠: `components/hooks/log-access-prompt.sh`, `components/hooks/log-access-tool.sh`, `components/hooks/log-access-stop.sh`, `components/hooks/lib/hook-timing.sh`
 
 ## Templates
 
@@ -282,9 +276,9 @@ Notification と Stop で Claude Code と Codex の hook 設定から呼ばれ�
 
 根拠: `install.sh:13-184`, `install_global.sh:6-30`, `components_global/scripts/setup_statusline_for_claude.sh:6-57`, `components_global/scripts/setup_statusline_for_codex.sh:6-93`, `components_global/scripts/statusline.sh:10-83`
 
-`scripts/analyze_access.py` / `analyze_token_usage.py` は `logs/<type>/*.log` を月単位（`--month YYYY-MM` / `--all` / 省略時は最新月）でパースし、集計結果を JSON として標準出力へ出力する（対応する `/analyze-*` command から呼ばれる）。`scripts/lib/analyze_common.py` が対象月解決・ログ列挙・CLI引数定義・百分位計算（`percentile()`）を2スクリプト共通で提供する。`analyze_token_usage.py` は `logs/token-usage/*.log` がセッションごとの累積値である点を踏まえ、セッションIDごとの最終行のみを集計する。2スクリプトとも、対応する hook 自身の実行時間（`duration_ms`）を `duration_ms_stats` として集計する。
+`scripts/analyze_access.py` は `logs/access/*.log` を月単位（`--month YYYY-MM` / `--all` / 省略時は最新月）でパースし、集計結果を JSON として標準出力へ出力する（`/analyze-access` command から呼ばれる）。`scripts/lib/analyze_common.py` が対象月解決・ログ列挙・CLI引数定義・百分位計算（`percentile()`）を `analyze_access.py` と `aggregate_native_logs.py` に提供する。`analyze_access.py` は hook 自身の実行時間（`duration_ms`）を `duration_ms_stats` として集計する。
 
-根拠: `scripts/analyze_access.py:1-6`, `scripts/analyze_token_usage.py:1-9`, `scripts/lib/analyze_common.py:1`
+根拠: `scripts/analyze_access.py:1-6`, `scripts/lib/analyze_common.py:1`
 
 `scripts/aggregate_native_logs.py` は Claude Code の transcript（`~/.claude/projects`）と Codex のセッション（`~/.codex/sessions`）を読み取り専用で ISO 週（UTC）ごとに集計し、`(week, agent, model, repo)` 単位の行を `logs/native-weekly/summary.jsonl` へ追記専用で保存する。同じキーは再実行しても追記されず、`--check` は欠週を表示して終了コード1、`--backfill` は native log の保持期間内の欠週を追記する。model・cwd・turn が解決できないセッションは行にせず理由つきで報告する。`duplicate_reads` / `steps_to_first_read` は Claude Code のみで、Codex は構造化された read イベントが無いため `null`。
 

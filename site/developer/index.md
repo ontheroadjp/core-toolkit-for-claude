@@ -43,7 +43,7 @@ docs/               # Design documentation (L0–L3)
   L1_project/           # Project overview
   L2_development/       # Development and operation model
   L3_implementation/    # Implementation specifications
-scripts/            # Utility scripts (status line, token usage display, etc.)
+scripts/            # Utility scripts (status line, worktree helpers, etc.)
 skills/             # Codex CLI skill wrappers
 ```
 

@@ -75,7 +75,6 @@
       {
         "matcher": "",
         "hooks": [
-          { "type": "command", "command": "bash ~/.claude/hooks/log-token-usage.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/log-access-stop.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/cleanup-session.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/tmux-agent-status.sh ✅" }
@@ -107,13 +106,9 @@
 - **Level 0（立即阻止）：** 对系统目录执行 `rm -rf`、`dd`/`mkfs`、fork bomb、`git filter-branch`
 - **Level 1（交给用户）：** `git push --force`、`git reset --hard`、`git clean -fd`、`git branch -D`
 
-### log-token-usage.sh
+### Token 使用量（已移除的 `log-token-usage.sh`）
 
-在每次会话结束时将 token 使用量追加到 `logs/token-usage/YYYY-MM.log`。
-
-```
-[2026-05-23 20:54:56] session=abc123  input=1411  output=445336  cache_read=80565208  total=1539424  cost_usd=0.0412
-```
+按会话记录 token 使用量的 hook 与 `/analyze-token-usage` 已移除。请改用每周聚合查看 token 趋势：`python3 scripts/aggregate_native_logs.py` 会按 ISO 周将 token 数、缓存比例、会话数和轮次追加到 `logs/native-weekly/summary.jsonl`。如果之前的安装在 `.claude/settings.local.json`（或 `.codex/hooks.json`）中注册了 `log-token-usage.sh`，请手动删除该 Stop 条目；重新运行 `install.sh` 不会删除它。
 
 ### log-access-*.sh
 

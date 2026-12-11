@@ -31,6 +31,6 @@ features:
     link: /developer/
   - icon: <i class="fa-solid fa-shield-halved"></i>
     title: Hooks
-    details: Auto-approve readonly commands, guard destructive operations, log access, and track token usage.
+    details: Auto-approve readonly commands, guard destructive operations, and log access.
     link: /guide/configuration
 ---
