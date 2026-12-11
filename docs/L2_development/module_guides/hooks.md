@@ -24,7 +24,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 
 | ファイル | 用途 |
 |---|---|
-| `auto-approve-readonly.sh` | PreToolUse hook。Read・読み取り専用 Bash・session-approved カテゴリを自動承認。作業 repo 内の Write/Edit/apply_patch は条件付き WIP commit 後に承認 |
+| `auto-approve-readonly.sh` | PreToolUse hook。Read・読み取り専用 Bash・session-approved カテゴリ（検証マーカーが有効な場合のみ参照）を自動承認。作業 repo 内の Write/Edit/apply_patch は条件付き WIP commit 後に承認 |
 | `guard-destructive-cmd.sh` | PreToolUse hook。`lib/approval-safety.sh` を使って破壊的 Bash コマンドをブロックする wrapper |
 | `cleanup-session.sh` | Stop hook。`sessions/<sid>/`（repository 別 `<repo-key>/session-approved` を含む）を再帰削除する。session tmp は削除しない |
 | `notify-slack.sh` | Claude Code と Codex の承認待ち・応答終了・ワークフローの状態をローカルの notify-server 経由で Slack に通知 |
@@ -44,7 +44,7 @@ Slack には、検知できた承認待ち・回答待ち・子エージェン�
 ```
 PreToolUse イベント
   │
-  ├─ session-approved fast path → 承認
+  ├─ session-approved fast path（検証マーカー有効時のみ）→ 承認
   ├─ Read ツール → 承認
   ├─ 読み取り専用 Bash → 承認
   ├─ 作業 repo 内 Write/Edit/apply_patch → 条件付き WIP commit → 承認

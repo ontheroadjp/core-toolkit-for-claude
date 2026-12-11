@@ -106,11 +106,12 @@ bash tests/install/test-setup-statusline-for-codex.sh
 bash tests/scripts/test-link-worktree-untracked.sh
 bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-rename-thread.sh
+bash tests/scripts/test-verify-session-approved.sh
 ```
 
-トップレベル untracked ファイル/ディレクトリの symlink、tracked ディレクトリ配下にネストした untracked ディレクトリの symlink、`.git`/`.claude` の除外、再実行時の冪等性、および `components/hooks/lib/session-paths.sh` が解決可能な場合の manifest（`worktree-untracked-symlinks.txt`）書き出しを確認する（issue #318）。`test-worktree-status.sh` は manifest 記録済み symlink のみを status から除外し、実変更を残すことを検証する。`test-rename-thread.sh` は session transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。
+トップレベル untracked ファイル/ディレクトリの symlink、tracked ディレクトリ配下にネストした untracked ディレクトリの symlink、`.git`/`.claude` の除外、再実行時の冪等性、および `components/hooks/lib/session-paths.sh` が解決可能な場合の manifest（`worktree-untracked-symlinks.txt`）書き出しを確認する（issue #318）。`test-worktree-status.sh` は manifest 記録済み symlink のみを status から除外し、実変更を残すことを検証する。`test-rename-thread.sh` は session transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`test-verify-session-approved.sh` は `components/scripts/verify-session-approved.sh` の通過・各拒否クラス（余剰/欠落/未知カテゴリ/不正形式/相対パス/glob/`..`/リポジトリ外/`.git`）・承認範囲ブロック不正の STOP・3回連続 NG の停止とカウンタのリセット・固定 entry テンプレート（偽 `gh` による親 chain 解決を含む）・検証マーカー（hash 束縛・mode 0600）と、マーカーを介した hook の参照可否を検証する（issue #516）。
 
-根拠: `tests/scripts/test-link-worktree-untracked.sh:1-208`, `tests/scripts/test-worktree-status.sh:1-95`, `tests/scripts/test-rename-thread.sh:1-48`
+根拠: `tests/scripts/test-link-worktree-untracked.sh:1-208`, `tests/scripts/test-worktree-status.sh:1-95`, `tests/scripts/test-rename-thread.sh:1-48`, `tests/scripts/test-verify-session-approved.sh:1-203`
 
 ## Log analysis script tests
 

@@ -54,9 +54,11 @@ ordinary single issue と delegated worker が共有する docs-aware issue-spec
 
 ordinary modeはユーザーgateを直接扱い、Ready PR作成後にトップレベル agent が Phase 3（毎回新規のレビュー用サブエージェント、最大3回、観点にセキュリティ/個人情報・秘密情報の検出を含み検出は常に blocking、判定 `approve | changes_requested` と6観点の `criteria` 必須（欠落は形式不正）、無効判定の再試行は連続2回まで、修正は同じ PR への push のみ、approve でも CI check が存在する場合は全 check success が必須（failure・pending は merge せず、pending 待機は上限つき。check 0件でもワークフローがあれば再確認し、ローカルテストは CI 不在時のみ代替）、merge 前に head がずれたら停止、通れば `gh pr merge --squash --match-head-commit` とローカル main の `pull --ff-only`（stash は作らず作業ツリー状態は `/work` ゲートが所有。取り込み失敗は想定外で、停止せず「merge 済み・ローカル main 未同期」と実行コマンドを報告）、3回不通過なら merge せず理由報告）を実行して終了する。delegated modeはplanとReady PR handoff（Phase 2 で `task-phase2: auto stash` を作成した場合はその stash 名と復元方法を含む）を `/task-manager`へ返し、レビュー・merge・parent workspace cleanup、stash restorationを行わない（これらは親の `/task-manager` が行う）。両 mode とも plan 承認後に worker が作業ブランチを作る（delegated mode は payload の `Base SHA` = 共有 working tree の現在 HEAD = latest `origin/main` を根にする。別 worktree は作らない）。全 delegated worker は final Ready PR head 確定後に exact approved full suite を issue につき1回実行し、成功時に SHA-bound evidence（base は latest `origin/main`）を返す。Phase 2 の `/docs-sync` は必ず実行する。Step 2 のプランには毎回「docs-sync HARD STOP 時の復旧」の注記（`/init-docs` documentation-only mode が必ず自動実行され、省略・代替しないこと、広範囲 docs 更新が発生し得ること、プラン承認で承認済み範囲に含まれ Step 3.0 の逸脱に当たらないこと）を含める（issue #467、#498）。issue creation、session-approved、L3 snapshot、Conventional Commit、PR title/bodyの既存contractは両modeで共有する。
 
+承認後の session-approved は、Phase 1 の承認範囲ブロック（`file:` と必須 `tool:` のみ）と同じ内容を Write したうえで `verify-session-approved.sh <N>` で検証する（issue #516）。OK なら固定の後続 entry が追記されて検証マーカーが書かれ、NG は最大3回まで再生成して再実行し、3回 NG・承認範囲ブロック不正・リポジトリ外パスが必要な場合は STOP して報告する。
+
 通常・委譲モードとも GitHub・push の確認結果を承認済みプランに含め、リモート書き込みを担う呼び出し先・親へ引き継ぐ。
 
-根拠: `components/commands/task.md:1-248`, issue #400, issue #414
+根拠: `components/commands/task.md:1-337`, issue #400, issue #414
 
 ### `/patch` (`components/commands/patch.md`)
 
@@ -154,13 +156,15 @@ Claude Code では PreToolUse、Codex CLI では PermissionRequest で動く共�
 
 `sed` の `e` / `w`、external command を pipe する `awk getline`、`awk` の `print`/`printf` 出力リダイレクト、file output 等を含む curl short-option cluster は read-only とみなさない。Git write category は shared predicate により `+refspec` push、forced checkout/switch、forced branch deletion を除外する。write redirect 検出は quote-aware（シングルクォート内の比較演算子としての `>` を誤検知しない）で、`>&<数値fd|->` は fd 複製として background operator 扱いしない。
 
+session-approved は検証マーカー（`session-approved.verified`）が存在し `approved_sha256` が現在の内容と一致する間だけ参照され（issue #516）、無効なら repository 未解決時と同じく通常の確認プロンプトへ fall back する。マーカーパスへの Write は block、Edit は確認、`rm` は自動承認しない。
+
 セッション ID 解決は `components/hooks/lib/session-id.sh` を source して行う（`components/hooks/cleanup-session.sh` と共有）。優先順位は `CLAUDE_CODE_KIT_SESSION_ID` → `CLAUDE_CODE_SESSION_ID`（Claude Code のセッション ID env var） → payload の `session_id` → payload の `transcript_path` hash → `CODEX_THREAD_ID` hash → `process-<PPID>` fallback。承認ファイルの解決結果を通知するグローバル共有ポインタファイル（旧 `current-session-approved-path`）は issue #210 で廃止済み。
 
 安全性が実行時変数に依存する危険操作（例: `rm -f "$VAR"`）は、hook がコマンドテキストを実行せずに値を検証できないため、read-only な解決ステップ → リテラル値埋め込みという2段階（resolve-then-embed、`CLAUDE.md` に規約化）に分けることをエージェントに求める。hook はリテラル引数のみを `is_rm_protected_path`/`is_in_working_repo` と照合する（issue #248, #250）。
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2068`, `components/hooks/lib/approval-safety.sh:1-119`, `components/hooks/lib/session-id.sh:1-46`, `docs/L3_implementation/components/hooks/auto_approve_readonly.md`, `CLAUDE.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2200`, `components/hooks/lib/approval-safety.sh:1-119`, `components/hooks/lib/session-id.sh:1-46`, `docs/L3_implementation/components/hooks/auto_approve_readonly.md`, `CLAUDE.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 
@@ -176,9 +180,9 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 ### `components/hooks/lib/session-paths.sh`
 
-`components/commands/task.md`・`patch.md`・`docs-sync.md`・`git-pr.md`が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-tmp-dir>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。session state は repository 別で、repo-key（`<basename>-<hash8>`）は `session-id.sh` の `repo_key_resolve "$PWD"` が `git rev-parse --show-toplevel` から導出し、repository 外では exit 1 となる（issue #515）。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
+`components/commands/task.md`・`patch.md`・`docs-sync.md`・`git-pr.md`が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-verified|session-tmp-dir|approved-scope>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。session state は repository 別で、repo-key（`<basename>-<hash8>`）は `session-id.sh` の `repo_key_resolve "$PWD"` が `git rev-parse --show-toplevel` から導出し、repository 外では exit 1 となる（issue #515）。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-verified` は検証マーカー（`<session-approved>.verified`）、`approved-scope` は session tmp 配下の承認範囲ブロック `approved-scope.txt`（issue #516）、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
 
-根拠: `components/hooks/lib/session-paths.sh:1-37`, `docs/L3_implementation/components/hooks/lib/session-paths.sh.md`, issue #316
+根拠: `components/hooks/lib/session-paths.sh:1-62`, `docs/L3_implementation/components/hooks/lib/session-paths.sh.md`, issue #316
 
 ### `components/hooks/guard-destructive-cmd.sh`
 
@@ -253,7 +257,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/scripts/test-link-worktree-untracked.sh:1-208`
 
-`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path と通常 worktree の status を保持する。
+`tests/scripts/test-verify-session-approved.sh` は verifier の通過・拒否・STOP・マーカー・固定 entry と hook の参照可否を検証する。`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path と通常 worktree の status を保持する。
 
 根拠: `tests/scripts/test-rename-thread.sh:1-48`, `tests/scripts/test-worktree-status.sh:1-95`
 
@@ -268,6 +272,10 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 `scripts/aggregate_native_logs.py` は Claude Code の transcript（`~/.claude/projects`）と Codex のセッション（`~/.codex/sessions`）を読み取り専用で ISO 週（UTC）ごとに集計し、`(week, agent, model, repo)` 単位の行を `logs/native-weekly/summary.jsonl` へ追記専用で保存する。同じキーは再実行しても追記されず、`--check` は欠週を表示して終了コード1、`--backfill` は native log の保持期間内の欠週を追記する。model・cwd・turn が解決できないセッションは行にせず理由つきで報告する。`duplicate_reads` / `steps_to_first_read` は Claude Code のみで、Codex は構造化された read イベントが無いため `null`。
 
 根拠: `scripts/aggregate_native_logs.py:1-17`, `docs/L3_implementation/scripts/aggregate_native_logs.py.md`
+
+`components/scripts/verify-session-approved.sh <issue番号>` は `/task` が承認後に呼ぶ verifier である（issue #516）。session-approved を承認範囲ブロックと照合し（未知カテゴリ・相対パス・glob・`..`・`.git`・リポジトリ外・余剰/欠落を拒否）、通過時に `tool:git_write`・`tool:gh_issue_write:<N>`・`tool:gh_pr_write:<N>`・read-only で解決した親 chain・ログ追記先 2 件を追記し、`approved_sha256` を束縛した検証マーカーを書く。NG は `NG:`（exit 1）、STOP は `STOP:`（exit 3、3回連続 NG・承認範囲ブロック不正）、環境不備は exit 2。
+
+根拠: `components/scripts/verify-session-approved.sh:1-202`
 
 `components/scripts/link-worktree-untracked.sh` は `components/commands/work-multi.md` から呼ばれる lazy linker である。`prepare <source>` は source worktree と空 manifest を session tmp directory に記録する。`link <relative-path>` は `.git`・`.claude`・absolute path・parent traversal を拒否し、source 側が `??`/`!!` として報告する path だけを current worktree に link する。同じ source target は冪等に扱い、成功した path は manifest に一度だけ記録する。`components/scripts/worktree-status.sh` はこの manifest を使い、`??`/`!!` の完全一致または親 directory の entry だけを除外して残りの porcelain status を返す。manifest が空または不在なら通常の status を返す。
 

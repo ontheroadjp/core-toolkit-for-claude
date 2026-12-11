@@ -30,6 +30,14 @@ REPO_KEY="$(repo_key_resolve "$WORK_REPO")"
 export TEST_PAYLOAD_CWD="$WORK_REPO"
 SESSION_TMP_DIR="${TMP_ROOT}/${SESSION_ID}/${REPO_KEY}"
 
+# Writes the verification marker (issue #516) for a session-approved file so the hook
+# consults it. Mirrors what scripts/verify-session-approved.sh records.
+mark_verified() {
+    local file=$1
+    printf 'scope_sha256=%s\napproved_sha256=%s\n' \
+        "$(printf 'scope' | sha256sum | cut -d' ' -f1)" "$(sha256sum < "$file" | cut -d' ' -f1)" > "${file}.verified"
+}
+
 run_auto() {
     local command="$1"
     jq -cn --arg command "$command" '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Bash",tool_input:{command:$command}}' \
@@ -667,6 +675,7 @@ assert_no_output "$output"
 
 mkdir -p "$(dirname "$SESSION_FILE")"
 printf '%s\n' 'tool:git_write' > "$SESSION_FILE"
+mark_verified "$SESSION_FILE"
 # Log contract (issue #485): only blocked decisions are appended to the log.
 # approved and user_prompt decisions must not write anything.
 log_line_count() {
@@ -751,6 +760,7 @@ run_parallel_group "block" \
     'git branch -df old-branch'
 
 printf '%s\n' 'tool:git_write' 'tool:gh_pr_write:143' > "$SESSION_FILE"
+mark_verified "$SESSION_FILE"
 output=$(run_auto 'gh pr merge 143')
 assert_json_decision "$output" "approve"
 
@@ -780,6 +790,7 @@ output=$(run_auto 'gh pr create --title "feat: x" --body "y"')
 assert_json_decision "$output" "approve"
 
 printf '%s\n' 'tool:git_write' 'tool:gh_issue_write:42' 'tool:gh_issue_write:99' > "$SESSION_FILE"
+mark_verified "$SESSION_FILE"
 output=$(run_auto 'gh issue edit 42 --add-label bug')
 assert_json_decision "$output" "approve"
 
@@ -818,6 +829,7 @@ assert_json_decision "$output" "approve"
 # create — the grant is inert rather than falling back to the old
 # number-agnostic behavior.
 printf '%s\n' 'tool:gh_issue_write:abc' > "$SESSION_FILE"
+mark_verified "$SESSION_FILE"
 output=$(run_auto 'gh issue create --title "feat: x" --body "y"')
 assert_no_output "$output"
 
@@ -829,6 +841,7 @@ assert_no_output "$output"
 # proposed-new-label creation. Only `gh label create` is in scope; other verbs
 # and other gh subcommands must not be covered by this grant.
 printf '%s\n' 'tool:gh_label_write' > "$SESSION_FILE"
+mark_verified "$SESSION_FILE"
 output=$(run_auto 'gh label create --name "needs-info" --description "d" --color "0075ca"')
 assert_json_decision "$output" "approve"
 
@@ -839,10 +852,12 @@ output=$(run_auto 'gh issue create --title "feat: x" --body "y"')
 assert_no_output "$output"
 
 printf '%s\n' 'tool:git_write' > "$SESSION_FILE"
+mark_verified "$SESSION_FILE"
 output=$(run_auto 'gh label create --name "needs-info" --description "d" --color "0075ca"')
 assert_no_output "$output"
 
 printf '%s\n' 'tool:git_write' 'tool:gh_pr_write:143' > "$SESSION_FILE"
+mark_verified "$SESSION_FILE"
 
 output=$(run_auto_file_tool "Write" "${SESSION_TMP_DIR}/scratch.txt")
 assert_codex_permission_allow "$output"
@@ -1381,6 +1396,7 @@ assert_json_decision "$output" "approve"
 # deliberately left unchanged (see docs/L3_implementation/commands/work.md).
 mkdir -p "$(dirname "$SESSION_262B_APPROVED")"
 printf '' > "$SESSION_262B_APPROVED"
+mark_verified "$SESSION_262B_APPROVED"
 output=$(run_auto_write_262b $'tool:git_write\nfile:/abs/path/to/file.md')
 assert_json_decision "$output" "block"
 
@@ -1439,6 +1455,7 @@ assert_contains "$output" 'usage:'
 
 mkdir -p "$(dirname "$EXPLAIN_SESSION_FILE")"
 printf 'tool:git_write\n' > "$EXPLAIN_SESSION_FILE"
+mark_verified "$EXPLAIN_SESSION_FILE"
 
 # Whole-command session-approved fast path: single segment, category covers it.
 output=$(run_auto_explain 'git checkout foo')
@@ -1474,6 +1491,7 @@ fi
 REPO_SESSION_FILE="${REPO_STATE_ROOT}/sessions/${REPO_SID}/${REPO_KEY}/session-approved"
 mkdir -p "$(dirname "$REPO_SESSION_FILE")"
 printf '%s\n' 'tool:git_write' > "$REPO_SESSION_FILE"
+mark_verified "$REPO_SESSION_FILE"
 
 run_auto_repo_state() {
     local cwd="$1" command="$2"
@@ -1554,5 +1572,84 @@ if [ ! -d "$kept" ]; then
     printf 'Expected cleanup to keep %s\n' "$kept" >&2
     exit 1
 fi
+
+# --- verification marker (issue #516) ---
+# session-approved is consulted only while a valid marker exists beside it.
+VERIFY_FILE="${TMP_DIR}/verify-marker-session-approved"
+run_auto_verify() {
+    local command="$1"
+    jq -cn --arg command "$command" '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Bash",tool_input:{command:$command}}' \
+        | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
+            CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
+            CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
+            CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="$VERIFY_FILE" \
+            CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
+            bash "$AUTO_HOOK"
+}
+run_auto_verify_write() {
+    local file_path="$1" content="$2"
+    jq -cn --arg file_path "$file_path" --arg content "$content" \
+        '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"Write",tool_input:{file_path:$file_path,content:$content}}' \
+        | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
+            CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
+            CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
+            CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="$VERIFY_FILE" \
+            CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
+            bash "$AUTO_HOOK"
+}
+rm -f "$VERIFY_FILE" "${VERIFY_FILE}.verified"
+printf '%s\n' 'tool:git_write' > "$VERIFY_FILE"
+
+# no marker: session-approved is not consulted
+output=$(run_auto_verify 'git push origin feat/x')
+assert_no_output "$output"
+
+# valid marker: consulted
+mark_verified "$VERIFY_FILE"
+output=$(run_auto_verify 'git push origin feat/x')
+assert_json_decision "$output" "approve"
+
+# tampered marker hash: not consulted
+printf 'scope_sha256=x\napproved_sha256=%s\n' "$(printf 'other' | sha256sum | cut -d' ' -f1)" > "${VERIFY_FILE}.verified"
+output=$(run_auto_verify 'git push origin feat/x')
+assert_no_output "$output"
+
+# garbage marker: not consulted
+printf 'garbage\n' > "${VERIFY_FILE}.verified"
+output=$(run_auto_verify 'git push origin feat/x')
+assert_no_output "$output"
+
+# session-approved edited after verification: not consulted
+mark_verified "$VERIFY_FILE"
+printf '%s\n' 'tool:gh_label_write' >> "$VERIFY_FILE"
+output=$(run_auto_verify 'git push origin feat/x')
+assert_no_output "$output"
+
+# symlinked marker: not consulted
+printf '%s\n' 'tool:git_write' > "$VERIFY_FILE"
+mark_verified "$VERIFY_FILE"
+mv "${VERIFY_FILE}.verified" "${TMP_DIR}/real-marker"
+ln -s "${TMP_DIR}/real-marker" "${VERIFY_FILE}.verified"
+output=$(run_auto_verify 'git push origin feat/x')
+assert_no_output "$output"
+rm -f "${VERIFY_FILE}.verified"
+
+# direct Write to the marker is blocked
+output=$(run_auto_verify_write "${VERIFY_FILE}.verified" 'approved_sha256=abc')
+assert_json_decision "$output" "block"
+
+# rm of the marker is never auto-approved
+output=$(run_auto_verify "rm -f ${VERIFY_FILE}.verified")
+assert_no_output "$output"
+
+# unverified: session-approved can be regenerated freely (verifier NG retry)
+output=$(run_auto_verify_write "$VERIFY_FILE" $'tool:git_write\nfile:/abs/new.md')
+assert_json_decision "$output" "approve"
+
+# verified: scope expansion is still blocked
+printf '%s\n' 'tool:git_write' > "$VERIFY_FILE"
+mark_verified "$VERIFY_FILE"
+output=$(run_auto_verify_write "$VERIFY_FILE" $'tool:git_write\nfile:/abs/new.md')
+assert_json_decision "$output" "block"
 
 printf 'approval hook tests passed\n'

@@ -1,3 +1,4 @@
 - docs/L3_implementation/components/commands/work.md:47 — Batch execution treats completed merges as authoritative and reports recovery state instead of assuming rollback (issue #389)
 - docs/L3_implementation/components/commands/work.md:30-32 — `/work` atomically validates the complete issue input before mutation, acquires shared evidence once, and remains the cleanup owner (issue #400)
 - docs/L3_implementation/components/commands/task-manager.md:31-33 — Multi-issue orchestration must reuse `/work` and `/task` contracts instead of duplicating investigation, implementation, PR creation, or cleanup ownership (issue #400)
+- docs/L3_implementation/components/scripts/verify-session-approved.sh.md:29-34 — Later-phase permissions are appended by a deterministic verifier from a fixed template, and session-approved is consulted only under a hash-bound verification marker (issue #516)

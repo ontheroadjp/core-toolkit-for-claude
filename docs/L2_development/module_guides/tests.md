@@ -74,6 +74,14 @@ bash tests/commands/test-new-issue.sh
 bash tests/scripts/test-link-worktree-untracked.sh
 ```
 
+## test-verify-session-approved.sh
+
+`components/scripts/verify-session-approved.sh` の通過・拒否・STOP・マーカー・固定 entry テンプレートと、マーカーを介した hook の参照可否を一時 git リポジトリで検証する（issue #516）。
+
+```bash
+bash tests/scripts/test-verify-session-approved.sh
+```
+
 ## test-install.sh
 
 fixture repository と一時 HOME を作成して `install.sh` を2回実行し、Claude Code / Codex CLI の template symlink、legacy target 非作成、再実行の idempotence を検証する。

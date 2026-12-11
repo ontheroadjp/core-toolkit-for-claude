@@ -6,7 +6,7 @@
 
 ## 動作と統合
 
-- `components/commands/`・`hooks/`・指定された workflow scripts・`skills/`・`templates/` を選択 agent の `.claude/` または `.codex/` に symlink する。旧パスを指す symlink も再実行時に更新される。根拠: `install.sh:13-29`, `install.sh:189-215`。
+- `components/commands/`・`hooks/`・指定された workflow scripts（`link-worktree-untracked.sh`・`rename-thread.sh`・`verify-session-approved.sh`・`worktree-status.sh`）・`skills/`・`templates/` を選択 agent の `.claude/` または `.codex/` に symlink する。旧パスを指す symlink も再実行時に更新される。根拠: `install.sh:13-29`, `install.sh:189-215`。
 - agent ごとの install 先（`commands`・`hooks`・`hooks/lib`・`scripts`・`skills`・`templates` の直下のみ）で、リンク切れかつリンク先が toolkit root 配下の symlink を、リンク作成の前に削除して `Removed broken symlink:` と表示する。toolkit 外を指す symlink、有効な symlink、通常ファイルは削除しない。toolkit を別の場所へ移動した場合の旧パスのリンク切れは対象外。廃止済み README の旧 symlink もこの規則で削除される。根拠: `install.sh:31-52`, `install.sh:182-205`。
 - `components/CLAUDE.md` を `CLAUDE.md` または `AGENTS.md` の管理ブロックに書き、既存内容と symlink を保持する。BEGIN/END マーカーは CR・行末空白を許容して検出し、状態で分岐する。根拠: `install.sh:127-187`。
   - マーカーなし（未 install）: ファイル末尾に追記する（ファイルが無ければ新規作成）。
@@ -24,7 +24,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- a0d43a9 fix(#512): prune stale hook registrations on install
+- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- 9ccb8df fix(#512): prune stale hook registrations on install (#513)
 - 9b5bac0 feat(#508): remove broken toolkit symlinks on install (#509)
 - 526573e feat(#489): remove the access log hooks and analyzer (#502)
 - 324d1c8 feat(#488): remove the token-usage log, hook, and analyzer (#501)
@@ -33,4 +34,3 @@
 - 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 599b670 feat(#420): append agent instructions to the target repo CLAUDE.md/AGENTS.md in install.sh (#421)
-- ee19232 feat(#418): ignore installed toolkit assets in the project .gitignore

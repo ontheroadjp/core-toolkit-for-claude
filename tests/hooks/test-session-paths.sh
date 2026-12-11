@@ -126,6 +126,26 @@ out=$(run_in "$REPO_A" env -u CLAUDE_CODE_KIT_TMP_ROOT CLAUDE_CODE_KIT_SESSION_I
 assert_eq "$out" "/tmp/claude-code-kit/sid3/${KEY_A}" \
     'resolves correctly when invoked through a symlink (installed-path simulation)'
 
+# --- session-verified / approved-scope (issue #516) ---
+out=$(run_in "$REPO_A" "${base_env[@]}" bash "$SCRIPT" session-verified)
+assert_eq "$out" "${TMP_DIR}/state/sessions/sid1/${KEY_A}/session-approved.verified" \
+    'session-verified: marker sits beside the per-repo session-approved'
+out=$(run_in "$REPO_A" env CLAUDE_CODE_KIT_SESSION_ID="sid1" \
+      CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="${TMP_DIR}/explicit-file" \
+      bash "$SCRIPT" session-verified)
+assert_eq "$out" "${TMP_DIR}/explicit-file.verified" \
+    'session-verified: follows the CLAUDE_CODE_KIT_SESSION_APPROVED_FILE override'
+out=$(run_in "$REPO_A" env CLAUDE_CODE_KIT_SESSION_ID="sid2" \
+      CLAUDE_CODE_KIT_TMP_ROOT="${TMP_DIR}/tmproot" bash "$SCRIPT" approved-scope)
+assert_eq "$out" "${TMP_DIR}/tmproot/sid2/${KEY_A}/approved-scope.txt" \
+    'approved-scope: lives in the per-repo session tmp dir'
+if run_in "$NO_REPO" "${base_env[@]}" bash "$SCRIPT" session-verified >/dev/null 2>&1; then
+    printf 'FAIL: %s\n' 'session-verified outside a repository should exit non-zero'
+    failures=$((failures + 1))
+else
+    printf 'PASS: %s\n' 'session-verified outside a repository exits non-zero'
+fi
+
 # --- unknown / missing mode exits non-zero with a usage message ---
 if bash "$SCRIPT" 2>/dev/null; then
     printf 'FAIL: %s\n' 'missing mode should exit non-zero'

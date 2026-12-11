@@ -22,7 +22,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 - handed-off evidence の再読は `missing evidence`、`stale evidence`、`base drift` の path/range/reason を記録した場合だけ許可する。
 - delegated mode は `task.md`・`coding-*.md` を payload の絶対パス（`Command root`）から読み、ファイルシステム探索をしない。
-- plan approval 前に file edit を行わず、session-approved へ tool/file/L3 scope を一度だけ書く。
+- plan approval 前に file edit を行わず、承認範囲ブロック（Phase 1 の `file:` と必須 `tool:` のみ）と session-approved を書き、`verify-session-approved.sh <N>` で検証する（issue #516）。OK なら固定の後続 entry の追記と検証マーカーの書き込みが行われる。NG は最大3回まで再生成して再実行し、3回 NG・承認範囲ブロック不正・リポジトリ外パスが必要な場合は STOP して報告し、plan 変更は Step 2 から再承認する。
 - delegated worker は `/task-manager` 経由で issue-specific plan approval を受け、同じ worker が Ready PR まで継続し、以降のレビュー・merge は親が行う。
 - 通常モードも delegated mode も、plan 承認後に worker が作業ブランチを作る。通常モードは approved plan の slug、delegated mode は payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）を根にする。別 worktree は作らず、branch の付け替えもしない。
 - reusable evidence は `validated_head_sha`、`validated_base_sha`（latest `origin/main`）、exact `full` scope、exact validation plan、`success` outcome をすべて持つ場合だけ生成する。head/base drift、失敗、targeted-only result は evidence に昇格しない。

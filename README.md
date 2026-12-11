@@ -152,6 +152,7 @@ bash tests/install/test-setup-statusline-for-codex.sh
 bash tests/scripts/test-link-worktree-untracked.sh
 bash tests/scripts/test-rename-thread.sh
 bash tests/scripts/test-worktree-status.sh
+bash tests/scripts/test-verify-session-approved.sh
 uv run --locked pytest tests/scripts/
 shellcheck -x $(find . -not -path "./node_modules/*" -not -path "./site/node_modules/*" -not -path "./.git/*" -iname "*.sh")
 ```

@@ -12,9 +12,12 @@
 
 終了時の報告は、created / appended / updated / unchanged（stdout）、不整合・`components/CLAUDE.md` 不在（stderr の `ACTION REQUIRED:`、終了コード 0）、Codex の `AGENTS.md` を stdout/stderr 別に検証し、`Installation complete.` が最終行であることも確認する。
 
+`scripts/verify-session-approved.sh` が Claude Code・Codex CLI の `scripts/` に symlink されることも確認する（issue #516）。
+
 ## 変更履歴（git log より自動生成）
 
-- a0d43a9 fix(#512): prune stale hook registrations on install
+- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- 9ccb8df fix(#512): prune stale hook registrations on install (#513)
 - 9b5bac0 feat(#508): remove broken toolkit symlinks on install (#509)
 - c287970 fix(#503): stabilize the three always-failing tests (#504)
 - 42bb4eb feat(#461): report agent instructions result at end of install (#462)
