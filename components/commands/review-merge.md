@@ -59,5 +59,5 @@ task.md の「Phase 3 最終報告」F・G に加え、次を必ず含める。
 - レビュー回数と各回の判定（verdict と blocking 指摘の要約）
 - non-blocking 指摘の一覧（なければ「なし」）
 - merge 結果（merge commit SHA とローカル main 取り込み結果）。未 merge の場合は理由と、ユーザーが取れる次の手
-- close-issue の結果（close した issue（親を含む）、保留した親と open な兄弟、未 close とその理由）
+- close-issue の結果（close した issue（親を含む）、保留した親（open な兄弟、または未達・判定不能・なしの完了条件）、未 close とその理由）
 - ローカル main 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド

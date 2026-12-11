@@ -1,6 +1,6 @@
 ---
 name: close-issue
-description: Close an issue and, when all sub-issues of its parent are closed, close the parent chain, decided only by GitHub sub-issue state. Use when the user requests /close-issue behavior or when review-merge or task Phase 3 calls it after a merge.
+description: Close an issue and, when all sub-issues of its parent are closed, close the parent chain only after the parent's Done Criteria are checked and all met. Use when the user requests /close-issue behavior or when review-merge or task Phase 3 calls it after a merge.
 ---
 
 # Close Issue Skill
@@ -23,4 +23,4 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 - Do not edit `commands/close-issue.md` from this skill.
 - If the command file is missing or unreadable, report that the close-issue workflow cannot run until it is restored.
 - Do not route this workflow through `/work`.
-- Do not ask for confirmation before closing. Parent issue numbers are pre-approved by the caller plan as `tool:gh_issue_write:<number>`; do not close an issue outside that approved set, and report its number instead.
+- Do not ask for confirmation before closing a parent whose Done Criteria are all met; hold the parent and report when any criterion is unmet, undeterminable, or missing. Parent issue numbers are pre-approved by the caller plan as `tool:gh_issue_write:<number>`; do not close an issue outside that approved set, and report its number instead.

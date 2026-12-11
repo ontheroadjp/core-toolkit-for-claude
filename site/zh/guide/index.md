@@ -10,7 +10,7 @@
 | `/triage-issues` | 独立工作流，用于审查 open issue、分类 stale/unclear/ready 等状态，并整理到可通过 `/work #N` 开始的状态。 |
 | `/new-issue` | 可选的 `/work` 前置步骤。将模糊的想法转化为规范的 GitHub issue；多个 issue 时可将技术上的先后顺序设置为原生 `blocked_by` 依赖。不执行实现。 |
 | `/review-merge` | 独立入口。按 `/task` Phase 3 的规则，由全新上下文的子代理审查现有 PR（最多 3 轮），approve 后 squash merge。不由 `/work` 路由。 |
-| `/close-issue` | 关闭 issue；当其父 issue 的所有 sub-issue 都已关闭时，一并关闭父链（仅依据 GitHub sub-issue 状态判定）。在 `/review-merge` 与 `/task` Phase 3 合并后调用。不经由 `/work` 路由。 |
+| `/close-issue` | 关闭 issue；当其父 issue 的所有 sub-issue 都已关闭时，先检查父 issue 的完成条件，仅在全部满足时才一并关闭父链（未满足、无法判定或没有完成条件的父 issue 会被保留并报告）。在 `/review-merge` 与 `/task` Phase 3 合并后调用。不经由 `/work` 路由。 |
 | `/patch` | *（由 /work 委托）* 无文档变更的轻量修复。分支 + 提交 → 用户 ff-merge。 |
 | `/task` | *（由 /work 委托）* 带文档变更的实现。issue → 实现 → 草稿 PR → `/docs-sync`。 |
 | `/docs-sync` | 以 `git diff` 为事实，最小化更新 `docs/*`，然后发布草稿 PR。 |

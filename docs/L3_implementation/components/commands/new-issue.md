@@ -15,7 +15,7 @@
 ## 主要な判定ロジック
 
 - template root は実行 agent ごとに切り替える。Claude Code は `~/.claude/templates`、Codex CLI は `~/.codex/templates` を `TEMPLATES_DIR` とし、`${TEMPLATES_DIR}/issue.md` を利用する。
-- Step 3 の選択肢 [3]（親子issue として分割）を選んだ場合、親子関係は GitHub の native sub-issue だけで管理する。親issue本文は親の目的・全体の完了条件・子issueに共通する制約を記載し、子issue一覧や GitHub task list 記法（`- [ ] #<子issue番号>`）は記載しない。
+- Step 3 の選択肢 [3]（親子issue として分割）を選んだ場合、親子関係は GitHub の native sub-issue だけで管理する。親issue本文は親の目的・全体の完了条件・子issueに共通する制約を記載する。親の `Done Criteria` は必須で、子issueが全て closed になるだけでは満たされない検証可能な項目とする（`/close-issue` が親を close する前に1項目ずつ確認するため。issue #510）。子issue一覧や GitHub task list 記法（`- [ ] #<子issue番号>`）は記載しない。
 - Step 5 では親issueを先に作成し、次に子issueを全件作成して、各子issueを親issueの native sub-issue として紐付ける。親子関係は native sub-issue を source of truth とするため、子issueへの親参照コメントは投稿しない。
 - Step 4（issue #301）: ラベル選定（既存ラベル選定 or 新規ラベル案の準備）はドラフト提示より前に行う。standalone 起動時は、全ドラフト（タイトル・本文）と選定・提案ラベルをまとめて一度に提示し、単一の承認で「ドラフト内容」「ラベル（採用/新規作成）」「`gh issue create` の実行」をまとめて認可する。承認後、session-approved に `tool:gh_issue_write:0`（`create` は N を検査しないためプレースホルダで機能する）、新規ラベルが必要な場合は `tool:gh_label_write` も書き込み、以降の `gh issue create`/`gh label create` の実行確認を不要にする。
 - `components/commands/task.md` が Step 4〜5 のみを呼び出す経路（issue 自動生成）では、task.md 自身のプラン承認・session-approved 書き込みと二重にならないよう、この「提示・単一承認」を丸ごとスキップする。委譲時の issue・label 操作はプランの承認済み repository を明示する。新規ラベルはプランで承認済みの場合に作成し、未承認で適切な既存ラベルもない場合はラベルを付けない。
