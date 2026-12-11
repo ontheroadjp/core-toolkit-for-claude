@@ -75,7 +75,6 @@ Add the following to `~/.claude/settings.json` to activate Claude Code hooks. `i
       {
         "matcher": "",
         "hooks": [
-          { "type": "command", "command": "bash ~/.claude/hooks/log-token-usage.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/log-access-stop.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/cleanup-session.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/tmux-agent-status.sh ✅" }
@@ -107,13 +106,9 @@ Blocks or delegates dangerous commands before Claude executes them.
 - **Level 0 (immediate block):** `rm -rf` on system dirs, `dd`/`mkfs`, fork bombs, `git filter-branch`
 - **Level 1 (hand off to user):** `git push --force`, `git reset --hard`, `git clean -fd`, `git branch -D`
 
-### log-token-usage.sh
+### Token usage (retired `log-token-usage.sh`)
 
-Appends token usage to `logs/token-usage/YYYY-MM.log` at the end of every session.
-
-```
-[2026-05-23 20:54:56] session=abc123  input=1411  output=445336  cache_read=80565208  total=1539424  cost_usd=0.0412
-```
+The per-session token-usage log hook and `/analyze-token-usage` were removed. Review token trends with weekly aggregation instead: `python3 scripts/aggregate_native_logs.py` appends per-ISO-week tokens, cache ratio, sessions, and turns to `logs/native-weekly/summary.jsonl`. If an earlier install registered `log-token-usage.sh` in `.claude/settings.local.json` (or `.codex/hooks.json`), remove that Stop entry manually; re-running `install.sh` does not delete it.
 
 ### log-access-*.sh
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Shared hook execution-time measurement for hooks that log their own duration_ms
-# (hooks/log-token-usage.sh, hooks/log-access-stop.sh). Mirrors the EPOCHREALTIME-based
+# (currently only hooks/log-access-stop.sh). Mirrors the EPOCHREALTIME-based
 # calculation hooks/auto-approve-readonly.sh has used inline since issue #219; that file
 # is left as-is (untouched, well-tested critical path) and does not source this lib.
 

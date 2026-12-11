@@ -23,7 +23,6 @@ site/.vitepress/cache/
 # Self-referential skill entry-point symlinks created by install.sh
 # Each components/skills/<name>/<name> symlink is generated at install time; intentionally not tracked.
 components/skills/analyze-access/analyze-access
-components/skills/analyze-token-usage/analyze-token-usage
 components/skills/coding-general/coding-general
 components/skills/coding-js/coding-js
 components/skills/coding-py/coding-py

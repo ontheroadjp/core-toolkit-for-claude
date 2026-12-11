@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-エージェント標準のログ（Claude Code の transcript `~/.claude/projects/*/*.jsonl`、Codex のセッション `~/.codex/sessions/**/rollout-*.jsonl`）を読み取り専用で週次集計し、`logs/native-weekly/summary.jsonl` に追記する。native log は保持期間が短い（Claude Code 約1か月、Codex は当月分程度）ため、長期のトークン・キャッシュ・read 効率のトレンドを小さな要約として残す。`logs/token-usage` の累積行に基づく集計の後継であり、token-usage 削除より前に存在する必要がある。
+エージェント標準のログ（Claude Code の transcript `~/.claude/projects/*/*.jsonl`、Codex のセッション `~/.codex/sessions/**/rollout-*.jsonl`）を読み取り専用で週次集計し、`logs/native-weekly/summary.jsonl` に追記する。native log は保持期間が短い（Claude Code 約1か月、Codex は当月分程度）ため、長期のトークン・キャッシュ・read 効率のトレンドを小さな要約として残す。廃止済みの token-usage log（`/analyze-token-usage`）の後継で、token 傾向を見る標準手段である。
 
 根拠: `scripts/aggregate_native_logs.py:1-17`
 

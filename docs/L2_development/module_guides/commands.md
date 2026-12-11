@@ -43,7 +43,6 @@ Claude Code では `/コマンド名` で、Codex CLI では対応 skill を通�
 | `new-issue.md` | `/new-issue` | 漠然としたアイデアから issue を生成する任意 pre-/work ステップ |
 | `triage-issues.md` | `/triage-issues` | open issue をドキュメントと照合して分類するスタンドアロン入口 |
 | `analyze-access.md` | `/analyze-access` | access log を集計し、重複 read の evidence と proposals を報告 |
-| `analyze-token-usage.md` | `/analyze-token-usage` | token-usage log を集計し、cache efficiency の evidence と proposals を報告 |
 | `git-commit.md` | `/git-commit` | コミット作成手順（WIP 正規化・Conventional Commits 形式） |
 | `git-pr.md` | `/git-pr` | `git push` と `gh pr create` を担う単一責任コマンド |
 | `concept-maker.md` | `/concept-maker` | ユーザー承認済み L0 promotion candidate を処理するスタンドアロン入口 |

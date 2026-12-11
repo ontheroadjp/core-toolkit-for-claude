@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-`scripts/analyze_access.py` / `analyze_token_usage.py` の2スクリプトが共有する、対象月解決・ログファイル列挙・CLI引数定義・JSON出力の共通処理。
+`scripts/analyze_access.py` / `aggregate_native_logs.py` が共有する、対象月解決・ログファイル列挙・CLI引数定義・JSON出力の共通処理。
 
 根拠: `scripts/lib/analyze_common.py:1`
 
@@ -20,16 +20,16 @@
 
 ## 重要な設計判断とその理由
 
-2スクリプトすべてで「対象月の解決」「JSON出力」のロジックが同一だったため、DRY原則に従い共通モジュールへ抽出した。`resolve_target_months` は個々のログ種別に依存しない汎用実装とし、`log_type` を文字列引数として受け取ることで `access` / `token-usage` の2種別に対して同一コードを再利用する。
+複数スクリプトで「対象月の解決」「JSON出力」のロジックが同一だったため、DRY原則に従い共通モジュールへ抽出した。`resolve_target_months` は個々のログ種別に依存しない汎用実装とし、`log_type` を文字列引数として受け取ることで 複数のログ種別に対して同一コードを再利用する。
 
 エラー時に例外を握り潰さず `SystemExit` で即座に終了するのは、コマンド呼び出し元（`components/commands/analyze-*.md`）がスクリプトの終了コードでエラーを検知し、そのままユーザーへ報告する設計と対応している。
 
-`percentile()` はもともと（廃止済みの）auto-approve 分析スクリプトの内部関数だった（issue #218）。`scripts/analyze_access.py` / `scripts/analyze_token_usage.py` にも hook 処理時間の `duration_ms_stats` を追加した際、複数スクリプト共通で使う唯一の統計計算だったためここへ移した（issue #252）。挙動・シグネチャは変更していない。
+`percentile()` はもともと（廃止済みの）auto-approve 分析スクリプトの内部関数だった（issue #218）。`scripts/analyze_access.py` にも hook 処理時間の `duration_ms_stats` を追加した際、複数スクリプト共通で使う唯一の統計計算だったためここへ移した（issue #252）。挙動・シグネチャは変更していない。
 
 ## 統合ポイント
 
-- 呼び出し元: `scripts/analyze_access.py`, `scripts/analyze_token_usage.py`
-- 対象データ: `logs/access/`, `logs/token-usage/`
+- 呼び出し元: `scripts/analyze_access.py`, `scripts/aggregate_native_logs.py`
+- 対象データ: `logs/access/`
 
 ## 注意事項・既知の制限
 

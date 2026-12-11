@@ -32,7 +32,6 @@ Repo Profile の commands はすべて実体に対応する。
 | site | `cd site && npm run docs:build` | package script and CI build step |
 | site | `cd site && npm run docs:preview` | `site/package.json:scripts.docs:preview` |
 | analyze | `python3 scripts/analyze_access.py --all` | access log aggregator |
-| analyze | `python3 scripts/analyze_token_usage.py --all` | token-usage log aggregator |
 | shell lint | `shellcheck -x $(find ...)` | all shell scripts with CI exclusions |
 | shell test | `bash tests/hooks/test-approval-hooks.sh` | hook safety contract |
 | shell test | `bash tests/hooks/test-session-paths.sh` | session path resolution contract |
@@ -50,7 +49,7 @@ Repo Profile の commands はすべて実体に対応する。
 | shell test | `bash tests/scripts/test-worktree-status.sh` | worktree status filtering contract |
 | Python test | `uv run --locked pytest tests/scripts/` | analysis-script contract |
 
-根拠: `docs/.ai/repo.profile.json:commands`, `site/package.json:4-8`, `.github/workflows/deploy.yml:31-37`, `components/commands/analyze-access.md:27-35`, `components/commands/analyze-token-usage.md:27-35`, `tests/` 実体一覧
+根拠: `docs/.ai/repo.profile.json:commands`, `site/package.json:4-8`, `.github/workflows/deploy.yml:31-37`, `components/commands/analyze-access.md:27-35`, `tests/` 実体一覧
 
 ## repo.profile.json ↔ docs
 
