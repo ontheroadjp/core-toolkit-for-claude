@@ -72,16 +72,15 @@ bash tests/commands/test-work-multi.sh
 bash tests/commands/test-task-manager.sh
 bash tests/commands/test-close-issue.sh
 bash tests/commands/test-new-issue.sh
-bash tests/commands/test-hazard-workflows.sh
 ```
 
-`test-task-manager.sh` は `/work` のatomic multi-input contract、shared delegated `/task`、task-managerからpreflight/implementation/PR creation重複が除かれていること、independent plan approvals、Ready PR handoff、親エージェントのサブエージェントレビュー・merge（task.md Phase 3）、input-order delivery、cleanup ownershipを検証する。`test-hazard-workflows.sh` は auto-approve/access の source 固有分析、legacy 名の排除、hazard-candidate から triage-approved への gate を検証する。
+`test-task-manager.sh` は `/work` のatomic multi-input contract、shared delegated `/task`、task-managerからpreflight/implementation/PR creation重複が除かれていること、independent plan approvals、Ready PR handoff、親エージェントのサブエージェントレビュー・merge（task.md Phase 3）、input-order delivery、cleanup ownershipを検証する。
 
 `test-close-issue.sh` は `close-issue.md` の判定スクリプトを抽出し、mock `gh` の fixture で決定表の各行（子で兄弟 closed / open、親で open sub-issue あり / なし、親子なし open / closed、not planned、親 chain の上方継続）と、task.md・review-merge.md・task-manager.md からの呼び出し契約を検証する。
 
 `test-new-issue.sh` は `new-issue.md` が `blocked by` 依存関係の宣言（技術的依存のみ）・単一承認への包含・作成後の native `blocked_by` 設定（sub-issue 紐付けの後・Step 6 の前）・失敗時に rollback せず報告する規則・新しい承認を導入しないことを静的に検証する（issue #492）。`test-approval-hooks.sh` は `gh issue edit <N> --add-blocked-by` が既存の `tool:gh_issue_write:<N>` スコープ内であること、`gh api -X POST .../dependencies/blocked_by` が自動承認されないことを固定する。
 
-根拠: `tests/commands/test-new-issue.sh:1-end`, `tests/commands/test-close-issue.sh:1-end`, `tests/commands/test-task-manager.sh:1-103`, `tests/commands/test-hazard-workflows.sh:1-39`
+根拠: `tests/commands/test-new-issue.sh:1-end`, `tests/commands/test-close-issue.sh:1-end`, `tests/commands/test-task-manager.sh:1-103`
 
 ## Installer contract test
 

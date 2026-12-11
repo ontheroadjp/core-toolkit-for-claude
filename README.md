@@ -62,9 +62,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue; implementation issues are created only when the user explicitly runs `/new-issue`. |
 | `/analyze-access` | Aggregates `logs/access/*.log` via a Python script, then prints a KPI dashboard (duplicate-read waste) followed by Key Findings & Proposals, and writes an HTML report to `logs/reports/access/`. |
 | `/analyze-token-usage` | Aggregates `logs/token-usage/*.log` via a Python script (deduping per-session cumulative rows), then prints a KPI dashboard (cache efficiency) followed by Key Findings & Proposals, and writes an HTML report to `logs/reports/token-usage/`. |
-| `/analyze-hazard-scan` | Standalone entry point that analyzes auto-approve allowlist candidates and access-log duplicate-read hazards, then files human-reviewed `hazard-candidate` issues after one batch user approval. Never modifies the hook itself. |
 | `/triage-issues` | Standalone entry point for reviewing and cleaning up open issues so they are ready for `/work #N`. |
-| `/triage-issues-for-hazard` | Standalone entry point that lists `hazard-candidate` labeled issues, discloses each source-specific hazard analysis verbatim, and on a per-issue yes/no gate directs the user to run `/work #N` themselves. On yes, swaps the issue's label from `hazard-candidate` to `triage-approved` (clearing `/work`'s gate); no other GitHub writes, and never invokes `/work` itself. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more GitHub issues; for multi-issue batches it can also set native `blocked_by` dependencies for technical ordering. |
 | `/review-merge` | Standalone entry point. Reviews an existing PR (including PRs not created by `/task`) with a fresh-context sub-agent using the `task.md` Phase 3 rules (max 3 rounds), then squash merges on approve. Invoking it is the merge approval. Not routed by `/work`. |
 | `/close-issue` | Closes an issue and, when every sub-issue of its parent is closed, the parent chain, decided only by GitHub sub-issue state. Called after the squash merge by `/review-merge` and `/task` Phase 3 (not routed by `/work`). Parent issue numbers are pre-approved in the plan as `tool:gh_issue_write:<parent>`; no hook change. |
@@ -109,7 +107,6 @@ Run `install_global.sh` from any directory to select Claude Code, Codex CLI, or 
 /work #x [#y] [#z] (only implementation entry)
   all issues -> atomic read-only preflight -> project context loaded once
   agenda-labeled issue -> /mtg -> human-led discussion and decision making
-  hazard-candidate issue -> stops, tells user to run /triage-issues-for-hazard first
   one issue, docs not required -> patch flow: branch -> commit -> user ff-merges
   one issue, docs required     -> task flow: issue -> implement -> /docs-sync -> ready PR
                        HARD STOP -> /docs-sync runs /init-docs documentation-only -> resumes -> ready PR
@@ -152,7 +149,6 @@ bash tests/commands/test-coding-guidelines.sh
 bash tests/commands/test-workflow-contracts.sh
 bash tests/commands/test-work-multi.sh
 bash tests/commands/test-task-manager.sh
-bash tests/commands/test-hazard-workflows.sh
 bash tests/install/test-install.sh
 bash tests/install/test-setup-statusline-for-codex.sh
 bash tests/scripts/test-link-worktree-untracked.sh

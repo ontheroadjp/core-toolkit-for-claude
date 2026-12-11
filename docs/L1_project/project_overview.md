@@ -19,9 +19,7 @@
 | docs 初期化 | `components/commands/init-docs.md` | repo 再観測、repo profile 生成、L0-L3 docs 生成（L0 は存在しない場合のみ）、整合性検証、ユーザー確認後の Ready PR 作成・squash merge・ローカル main 取り込み | `components/commands/init-docs.md:1-437` |
 | L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示的承認を経て `docs/L0_concept/` へ追記する唯一の経路。branch + commit → ユーザーが ff-merge | `components/commands/concept-maker.md:1-92` |
 | batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した2〜3 issueを入力順に完全直列で実装する delegated task workers と per-issue の plan 承認を管理し、親として `task.md` Phase 3 のサブエージェントレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-177` |
-| ハザード候補起票 | `components/commands/analyze-hazard-scan.md` | auto-approve と access のログを分析し、source 固有の診断とハザードチェックリストにより、既知ハザードなしの候補のみユーザー一括承認後に `hazard-candidate` issue を起票するスタンドアロン入口。hook自体は変更しない | `components/commands/analyze-hazard-scan.md:1-171` |
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後に各アクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
-| ハザード候補レビュー | `components/commands/triage-issues-for-hazard.md` | `hazard-candidate` label 付き open issue を一覧化し、source 固有のハザード分析を開示、yes/no ゲートを経て yes の場合は `hazard-candidate` → `triage-approved` へ label を swap した上で `/work #N` の実行を案内するスタンドアロン入口。`/work` は自身で呼ばない | `components/commands/triage-issues-for-hazard.md:1-115` |
 | issue 作成 | `components/commands/new-issue.md` | 漠然としたアイデアから issue を作成する任意 pre-step | `components/commands/new-issue.md:1-126` |
 | 既存 PR のレビュー・merge | `components/commands/review-merge.md` | 任意の既存 PR を `task.md` Phase 3 と同じルールでレビューし、approve なら squash merge するスタンドアロン入口。`/work` には組み込まない | `components/commands/review-merge.md:1-60` |
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layerを合成する汎用実装規約 | `components/commands/coding-general.md:1-52`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
@@ -41,15 +39,12 @@
 ## エントリポイント
 
 - AI implementation の唯一の入口は `/work #x [#y] [#z]`。全 input を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-96`, `README.md:59-77`
-- agenda issue は `/work #N` から `/mtg` へ委譲される。hazard-candidate issue は `/work #N` が実装ルーティングをせず `/triage-issues-for-hazard` の実行を案内して終了する。根拠: `components/commands/work.md:83-96`, `components/commands/mtg.md:1-77`
 - `/work`（および委譲先の `/task`）のゴールは ready PR の作成までであり、作成後の自律 review は行わない。根拠: `components/commands/git-pr.md:62-65`, `CLAUDE.md:15`
 - Ready PR のレビュー・merge は親エージェントが `task.md` Phase 3 で行う（サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）。
 - 2〜3 issueのbatch実装は `/work` が internal `/task-manager` へ委譲する。`/task-manager` は standalone entry ではなく、delegated `/task` と input-order delivery を管理する。根拠: `components/commands/work.md:126-135`, `components/commands/task-manager.md:1-31`
 - 既存 PR を `task.md` Phase 3 と同じルールでレビュー・merge するスタンドアロン入口は `/review-merge`（明示呼び出しが merge 承認）。根拠: `components/commands/review-merge.md:1-60`
 - idea から issue を作る任意入口は `/new-issue`。根拠: `components/commands/new-issue.md:1-9`
 - open issue を整理する任意入口は `/triage-issues`。根拠: `components/commands/triage-issues.md:1-9`
-- auto-approve と access のログから source 固有のハザード候補を洗い出し、ユーザー一括承認後に `hazard-candidate` issue を起票する任意入口は `/analyze-hazard-scan`。hook自体は変更しない。根拠: `components/commands/analyze-hazard-scan.md:1-171`
-- `hazard-candidate` issue の source 固有のハザード分析を開示し、実装着手を人間の承認ゲート越しに `/work #N` へ案内する任意入口は `/triage-issues-for-hazard`。yes 回答時のみ `hazard-candidate` → `triage-approved` の label 付け替えを行い（`/work` 側の gate を解除する）、それ以外は変更しない。`/work` は自身で呼ばない。根拠: `components/commands/triage-issues-for-hazard.md:1-115`
 - `/docs-sync` が L0 昇格候補ありを案内した場合の任意入口は `/concept-maker`。L0（`docs/L0_concept/`）への唯一の AI 書き込み経路（`/init-docs` の初回新規作成を除く）。根拠: `components/commands/concept-maker.md:1-92`
 - VitePress site の CI entry は `.github/workflows/deploy.yml` の `npm run docs:build`。根拠: `.github/workflows/deploy.yml:31-37`
 - アプリケーション runtime の `main.*` / `server.*` / `app.*` は存在しない。実行入口は Markdown commands、shell installers/tests、VitePress npm scripts、GitHub Actions である。根拠: `rg --files -uu -g '!.git/**'`、`site/package.json:4-8`、`.github/workflows/deploy.yml:17-52`
