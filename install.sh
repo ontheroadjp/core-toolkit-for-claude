@@ -67,6 +67,24 @@ add_hook() {
   printf '%s' "$current" | jq --arg event "$event" --arg matcher "$matcher" --arg command "$command" '.hooks[$event] = ((.hooks[$event] // []) + [{"matcher": $matcher, "hooks": [{"type": "command", "command": $command}]}])' >"$settings_file"
 }
 
+# Drop registrations whose hook script no longer exists (e.g. hooks the toolkit stopped shipping).
+# $2 is an ERE whose first capture group is the script path relative to PROJECT_ROOT; other commands are left alone.
+prune_stale_hooks() {
+  local settings_file=$1 pattern=$2 command script stale='[]' tmp="${1}.tmp"
+  [ -f "$settings_file" ] || return 0
+  while IFS= read -r command; do
+    if [[ "$command" =~ $pattern ]]; then
+      script="${BASH_REMATCH[1]}"
+      [ -e "$PROJECT_ROOT/$script" ] && continue
+      stale="$(printf '%s' "$stale" | jq -c --arg c "$command" '. + [$c]')"
+      printf '  Removed stale hook registration: %s\n' "$command"
+    fi
+  done < <(jq -r '(.hooks // {})[] | .[] | .hooks[]?.command // empty' "$settings_file")
+  [ "$stale" = '[]' ] && return 0
+  jq --argjson stale "$stale" '.hooks |= with_entries(.value |= (map(.hooks |= map(select(.command as $c | $stale | index($c) | not))) | map(select((.hooks | length) > 0))))' "$settings_file" >"$tmp"
+  mv "$tmp" "$settings_file"
+}
+
 configure_claude_hooks() {
   local settings_file="$PROJECT_ROOT/.claude/settings.local.json"
   command -v jq >/dev/null 2>&1 || { printf '%s\n' 'Warning: jq not found; skipped Claude hook registration.' >&2; return; }
@@ -84,6 +102,8 @@ configure_claude_hooks() {
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/cleanup-session.sh\""
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/notify-slack.sh\""
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" ✅"
+  # shellcheck disable=SC2016 # Match the literal $CLAUDE_PROJECT_DIR the registrations contain.
+  prune_stale_hooks "$settings_file" '^bash "\$CLAUDE_PROJECT_DIR/(\.claude/hooks/[^"]+\.sh)"'
 }
 
 configure_codex_hooks() {
@@ -100,6 +120,7 @@ configure_codex_hooks() {
   add_hook "$settings_file" Stop '' 'bash .codex/hooks/cleanup-session.sh'
   add_hook "$settings_file" Stop '' 'bash .codex/hooks/notify-slack.sh'
   add_hook "$settings_file" Stop '' 'bash .codex/hooks/tmux-agent-status.sh ✅'
+  prune_stale_hooks "$settings_file" '^bash (\.codex/hooks/[^ ]+\.sh)'
 }
 
 ensure_gitignore_entries() {

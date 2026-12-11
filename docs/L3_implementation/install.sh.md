@@ -15,6 +15,7 @@
   - 制限事項: マーカーを持たない旧版・手動コピーの同内容ブロックは「未 install」と扱われるため、ブロックが重複して残り得る。手動で削除する。
   - 結果報告: 状態変数を持たず、`ensure_agent_instructions` の各 return 経路でその場で1行報告する（created / appended / updated / unchanged は stdout の `Agent instructions: ...`、不整合と `components/CLAUDE.md` 不在は stderr の `ACTION REQUIRED: ...`。不整合は従来の詳細警告も維持）。`install_claude`/`install_codex` はこの関数を hook 設定の後に呼ぶため、報告が `Installation complete.` の直前に出る。終了コードは不整合・skip でも 0 のまま。根拠: `install.sh:127-187`, `install.sh:189-215`。
 - `jq` がある場合に project-local hook を登録し、生成物を `.gitignore` に追加する。既存の一致する hook と ignore entry は重複させない。根拠: `install.sh:54-125`。再実行しても `.claude/settings.local.json`・`.codex/hooks.json`・`.gitignore` は変化しない（回帰テストで確認）。
+- hook 登録の後に `prune_stale_hooks` が、toolkit 形式（Claude: `bash "$CLAUDE_PROJECT_DIR/.claude/hooks/<name>.sh"`、Codex: `bash .codex/hooks/<name>.sh`）で参照先スクリプトが `$PROJECT_ROOT` 配下に存在しない登録を削除し、`Removed stale hook registration: <command>` を表示する。実体のあるスクリプトの登録と、他形式のユーザー独自 hook は残し、空になった matcher グループは取り除く。判定は「実体の有無」のみで toolkit 配布物かどうかは見ない（実体のない登録は必ず失敗するため）。再実行では何も削除せず冪等。根拠: `install.sh:70-86`, `install.sh:106`, `install.sh:123`, `tests/install/test-local-install.sh`。
 - home directory の設定・旧 global hook は変更しない。status line は `install_global.sh` を別途実行する。根拠: `install.sh:1-224`, `tests/install/test-global-install.sh`。
 
 ## 検証

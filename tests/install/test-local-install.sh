@@ -106,7 +106,36 @@ ln -s "$TOOLKIT_ROOT/templates/README.md" "$CLAUDE_PROJECT/.claude/templates/REA
 jq -n '{permissions: {allow: ["Bash(ls)"]}, hooks: {Stop: [
   {matcher: "", hooks: [{type: "command", command: "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/cleanup-session.sh\""}]},
   {matcher: "", hooks: [{type: "command", command: "bash ./my-hook.sh"}]}]}}' >"$CLAUDE_PROJECT/.claude/settings.json"
-printf '1\n' | (cd "$CLAUDE_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+# A previous install registered hooks the toolkit no longer ships; user hooks must survive pruning.
+printf '#!/bin/sh\n' >"$CLAUDE_PROJECT/.claude/hooks/my-live-hook.sh"
+# shellcheck disable=SC2016 # The literal $CLAUDE_PROJECT_DIR is what earlier installs wrote.
+jq -n '{hooks: {
+  PostToolUse: [
+    {matcher: "", hooks: [{type: "command", command: "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/log-access-tool.sh\""}]},
+    {matcher: "", hooks: [{type: "command", command: "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/my-live-hook.sh\""}]}],
+  Stop: [
+    {matcher: "", hooks: [{type: "command", command: "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/log-token-usage.sh\""}]},
+    {matcher: "", hooks: [{type: "command", command: "bash ./my-hook.sh"}]}]}}' >"$CLAUDE_PROJECT/.claude/settings.local.json"
+PRUNE_OUT=$(printf '1\n' | (cd "$CLAUDE_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh"))
+# shellcheck disable=SC2016 # Match the literal $CLAUDE_PROJECT_DIR in the reported command.
+grep -Fq 'Removed stale hook registration: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/log-access-tool.sh"' <<<"$PRUNE_OUT"
+# shellcheck disable=SC2016
+grep -Fq 'Removed stale hook registration: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/log-token-usage.sh"' <<<"$PRUNE_OUT"
+if jq -e '[.hooks[][].hooks[].command] | any(contains("log-access-tool.sh") or contains("log-token-usage.sh"))' "$CLAUDE_PROJECT/.claude/settings.local.json" >/dev/null; then
+  printf 'FAIL: stale hook registrations were kept\n' >&2
+  exit 1
+fi
+jq -e '[.hooks.PostToolUse[].hooks[].command] | any(endswith("/.claude/hooks/my-live-hook.sh\""))' "$CLAUDE_PROJECT/.claude/settings.local.json" >/dev/null
+jq -e '[.hooks.Stop[].hooks[].command] | any(. == "bash ./my-hook.sh")' "$CLAUDE_PROJECT/.claude/settings.local.json" >/dev/null
+jq -e '[.hooks.PostToolUse[].hooks[].command] | any(contains("tmux-agent-status.sh"))' "$CLAUDE_PROJECT/.claude/settings.local.json" >/dev/null
+# A second run neither prunes nor changes anything.
+cp "$CLAUDE_PROJECT/.claude/settings.local.json" "$TMP_DIR/settings.local.before"
+RERUN_OUT=$(printf '1\n' | (cd "$CLAUDE_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh"))
+cmp -s "$TMP_DIR/settings.local.before" "$CLAUDE_PROJECT/.claude/settings.local.json"
+if grep -Fq 'Removed stale hook registration' <<<"$RERUN_OUT"; then
+  printf 'FAIL: rerun reported stale hook removal\n' >&2
+  exit 1
+fi
 test ! -L "$CLAUDE_PROJECT/.claude/commands/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/skills/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/templates/README.md"
