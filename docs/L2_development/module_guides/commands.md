@@ -21,7 +21,7 @@ Claude Code では `/コマンド名` で、Codex CLI では対応 skill を通�
 
 ```
 /work #x [#y] [#z]
-├─ agenda / blocked / conflicting issue → invocation 全体を停止して案内
+├─ agenda / 入力順内で解決できない blocked / conflicting issue → invocation 全体を停止して案内
 ├─ single issue or work → /task または /patch
 └─ two or three issues → /task-manager → delegated /task workers
 ```

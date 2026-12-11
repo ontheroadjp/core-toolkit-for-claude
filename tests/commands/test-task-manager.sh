@@ -44,6 +44,13 @@ assert_contains "$WORK" '全 issue が implementation-ready' 'all issues must pa
 assert_contains "$WORK" 'project-wide context を一度だけ取得' 'project context is acquired once'
 assert_contains "$WORK" '2〜3件の accepted issue' 'multi-issue input routes to task-manager'
 assert_contains "$WORK" 'multi-issue `/patch` は対象外' 'mixed patch batches remain out of scope'
+assert_contains "$WORK" '#### blockedBy の判定' 'work defines the blockedBy judgement'
+assert_contains "$WORK" '入力に含まれ、blocked issue より前の位置にある' 'work allows blockers ordered earlier within the batch'
+assert_contains "$WORK" '順序の矛盾' 'work stops on blocker order contradictions'
+assert_contains "$WORK" '循環' 'work stops on dependency cycles'
+assert_contains "$WORK" 'blocker が open で入力に含まれない: 停止する' 'work stops on open blockers outside the batch'
+assert_absent "$WORK" '- open `blockedBy`' 'work no longer stops on any open blockedBy'
+assert_contains "$TASK_MANAGER" '全 blocker が `CLOSED` であることを' 'task-manager re-checks blockers before launching a worker'
 assert_contains "$WORK" 'stash restoration' 'work owns final stash restoration state'
 
 # /task has one shared ordinary/delegated implementation contract.

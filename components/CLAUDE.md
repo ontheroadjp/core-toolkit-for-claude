@@ -17,7 +17,7 @@ workflow や skill 内の `commands/<name>.md` は toolkit のコマンド仕様
 
 ## Custom / Command の使い分け（AI向けルール）
 
-**重要: 方針や実装境界の対話的な検討は `/mtg`、それ以外の単一・複数 issue 実装は直ちに `/work` を呼ぶこと。`/work` は1〜3 issueのatomic preflight、project-wide context、routing、cleanupを所有する唯一の実装入口である。単一 issue の `/task` は ready PR 作成後、親エージェントが新規サブエージェントでレビュー（最大3回）して問題なければ squash merge しローカル main へ取り込む。複数 issue は internal `/task-manager` が delegated `/task` workers を管理し、同じレビュー・merge を親として入力順に行う。`agenda`・blocked・conflicting issueを含むbatchはmutation前に停止する。`/mtg` は `/new-issue` を自動実行せず、ユーザーの明示指示でのみ起案へ進む。漠然としたアイデアから issue を作成したい場合のみ任意で `/new-issue` を先に使う。`/docs-sync` が L0 昇格候補ありを案内した場合のみ任意で `/concept-maker` を使う。**
+**重要: 方針や実装境界の対話的な検討は `/mtg`、それ以外の単一・複数 issue 実装は直ちに `/work` を呼ぶこと。`/work` は1〜3 issueのatomic preflight、project-wide context、routing、cleanupを所有する唯一の実装入口である。単一 issue の `/task` は ready PR 作成後、親エージェントが新規サブエージェントでレビュー（最大3回）して問題なければ squash merge しローカル main へ取り込む。複数 issue は internal `/task-manager` が delegated `/task` workers を管理し、同じレビュー・merge を親として入力順に行う。`agenda`・入力順内で解決できない blocked・conflicting issueを含むbatchはmutation前に停止する。`/mtg` は `/new-issue` を自動実行せず、ユーザーの明示指示でのみ起案へ進む。漠然としたアイデアから issue を作成したい場合のみ任意で `/new-issue` を先に使う。`/docs-sync` が L0 昇格候補ありを案内した場合のみ任意で `/concept-maker` を使う。**
 
 - **work.md**: 1〜3 issue の唯一の実装入口。全 input を mutation 前に検証し、project context を一度だけ取得する。単一 work は task/patch、複数 issue は task-manager へ委譲し、最終 workspace/stash cleanup も担う。
   - `agenda` label の issue → mtg.md を Read し、人間主導の対話を進める（実装・branch 作成は行わない）

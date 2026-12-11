@@ -40,6 +40,7 @@ accepted issue を入力順に**1件ずつ**処理する。`#k` の全ステッ�
 各 issue `#k` について:
 
 1. 共有 working tree を `main` に置き、`git fetch origin` 後に latest `origin/main` へ fast-forward する（`#(k-1)` の squash commit を含む状態）。fast-forward に失敗したら `#k` を起動せず、既存の停止契約（Phase 3 の停止条件）に従い理由を `/work` へ返す。この SHA を `Base SHA` として payload に載せる。
+   - あわせて `#k` の native `blockedBy` の全 blocker が `CLOSED` であることを `gh issue view` で再確認する（read のみ）。入力集合内の先行 issue が blocker の場合、その merge 後に `CLOSED` になっている必要がある。open の blocker が残る場合は `#k` と以降の issue を起動せず、blocker 番号と理由を `/work` へ返して停止する。先行 issue が `completed` にならず停止した場合も、それに依存する後続 issue は起動しない。
 2. real `task-worker` sub-agent を1つ起動し、下記 payload を渡して `<Command root>/task.md` の delegated worker mode を実行させる。
 3. plan gate を Phase 2 に従って issue 単独で relay する。
 4. Ready PR handoff を受けたら、Phase 3 に従って親として task.md の Phase 3 レビュー・merge ループを実行する。
