@@ -7,6 +7,11 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 
 PROJECT_ROOT="$TMP_DIR/project"
 TEST_HOME="$TMP_DIR/home"
+# Isolate git from the machine config: HOME alone is not enough because git reads $XDG_CONFIG_HOME/git/ignore first.
+export XDG_CONFIG_HOME="$TMP_DIR/xdg"
+export GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$XDG_CONFIG_HOME"
 mkdir -p "$TEST_HOME/.claude/commands"
 git init -q "$PROJECT_ROOT"
 

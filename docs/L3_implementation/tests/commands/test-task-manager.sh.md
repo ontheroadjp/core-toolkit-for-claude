@@ -10,7 +10,7 @@
 - `/task` の shared delegated mode、supplemental investigation、same-worker continuity、実装レビュー待ちなしの Ready PR handoff、先頭 worker の SHA-bound full-suite evidenceを検証する。
 - `/task-manager` が preflight/project investigation/PR creation/reuse policyを複製せず、optional evidence forwarding、independent state、fixed-order deliveryだけを持つことを検証する。
 - skill adapters が同じ ownership boundaryを保持することを検証する。
-- `/review-merge` の command・skill の存在、task.md Phase 3 への参照、判定フォーマットの非複製、standalone 前提（Draft・fork・base 停止、head SHA 固定、明示呼び出しが merge 承認）、`/work` 非ルーティング、削除済みコマンド名の不在、および task.md・review-merge の実行環境固有ツール名の不在を検証する（issue #449）。
+- `/review-merge` の command・skill の存在、task.md Phase 3 への参照、判定フォーマットの非複製、standalone 前提（Draft・fork・base 停止、head SHA 固定、明示呼び出しが merge 承認）、`/work` 非ルーティング（work.md のログ追記契約が `/review-merge` を command として列挙するため、単語の不在ではなく `review-merge.md`・`/review-merge #`・`review-merge へ` などルーティング語句の不在だけを検証する。issue #503）、削除済みコマンド名の不在、および task.md・review-merge の実行環境固有ツール名の不在を検証する（issue #449）。
 
 根拠: `tests/commands/test-task-manager.sh:1-103`
 
@@ -29,7 +29,8 @@ static Markdown contract testであり、real workersやGitHub PRを起動しな
 
 ## 変更履歴（git log より自動生成）
 
-- 94935f2 feat(#484): remove the work-run observability feature
+- da26780 fix(#503): stabilize the three always-failing tests
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 71616ca test(#457): strengthen task-manager stash report asserts (#458)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
 - e13d654 docs: task-manager の取り込み失敗と fast-forward 失敗の停止契約の関係を明文化 (#453) (#454)
@@ -38,4 +39,3 @@ static Markdown contract testであり、real workersやGitHub PRを起動しな
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - d221652 fix(#441): remove pre-PR implementation approval (#442)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 2d48015 refactor(#414): replace the task-manager approved-head chain with fully-serial, worktree-free implementation (#415)

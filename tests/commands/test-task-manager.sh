@@ -181,7 +181,10 @@ assert_contains "$REVIEW_MERGE" '明示的に呼ぶこと自体が「approve な
 assert_contains "$REVIEW_MERGE" 'non-blocking 指摘の一覧' 'review-merge final report lists non-blocking findings'
 assert_contains "$REVIEW_MERGE" 'レビュー回数と各回の判定' 'review-merge final report lists review rounds'
 assert_contains "$TASK" '`/review-merge` で行う' 'task.md hands off to /review-merge when sub-agents cannot be launched'
-assert_absent "$WORK" 'review-merge' 'work.md does not route to review-merge'
+# work.md may name /review-merge in the log-append contract's command list; only routing phrases are forbidden.
+for routing in 'review-merge.md' '/review-merge #' 'review-merge へ' 'review-merge を呼' 'review-merge を Read' 'review-merge に委譲'; do
+  assert_absent "$WORK" "$routing" "work.md does not route to review-merge ('$routing')"
+done
 for removed in git-pr-merge review-resolve codex-review; do
   assert_absent "$REVIEW_MERGE" "$removed" "review-merge has no $removed reference"
   assert_absent "$REVIEW_MERGE_SKILL" "$removed" "review-merge skill has no $removed reference"
