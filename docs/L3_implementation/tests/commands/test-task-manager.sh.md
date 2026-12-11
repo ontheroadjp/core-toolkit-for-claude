@@ -29,7 +29,8 @@ static Markdown contract testであり、real workersやGitHub PRを起動しな
 
 ## 変更履歴（git log より自動生成）
 
-- 94935f2 feat(#484): remove the work-run observability feature
+- da26780 fix(#503): stabilize the three always-failing tests
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 71616ca test(#457): strengthen task-manager stash report asserts (#458)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
 - e13d654 docs: task-manager の取り込み失敗と fast-forward 失敗の停止契約の関係を明文化 (#453) (#454)
@@ -38,4 +39,3 @@ static Markdown contract testであり、real workersやGitHub PRを起動しな
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - d221652 fix(#441): remove pre-PR implementation approval (#442)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 2d48015 refactor(#414): replace the task-manager approved-head chain with fully-serial, worktree-free implementation (#415)

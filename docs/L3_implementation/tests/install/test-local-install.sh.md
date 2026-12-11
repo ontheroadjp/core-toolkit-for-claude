@@ -11,3 +11,13 @@
 管理ブロックの冪等性マトリクス（新規・マーカーあり・マーカーなし旧ブロック・CRLF/末尾空白・END 欠落・END が BEGIN より前・ブロック複数・入れ子・symlink）を各2回実行し、2回目以降で md5 が不変であること、不整合ケースは入力と同一で警告が出て install が継続することを検証する。hook 設定・`.gitignore` の再実行不変も確認する。
 
 終了時の報告は、created / appended / updated / unchanged（stdout）、不整合・`components/CLAUDE.md` 不在（stderr の `ACTION REQUIRED:`、終了コード 0）、Codex の `AGENTS.md` を stdout/stderr 別に検証し、`Installation complete.` が最終行であることも確認する。
+
+## 変更履歴（git log より自動生成）
+
+- da26780 fix(#503): stabilize the three always-failing tests
+- 42bb4eb feat(#461): report agent instructions result at end of install (#462)
+- 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 599b670 feat(#420): append agent instructions to the target repo CLAUDE.md/AGENTS.md in install.sh (#421)
+- ee19232 feat(#418): ignore installed toolkit assets in the project .gitignore
+- 4e52078 feat: install agent assets per project (#417)
