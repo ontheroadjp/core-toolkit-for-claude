@@ -15,7 +15,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 ```
 Phase 1: 実装（コード変更を完結させる）
-Phase 2: PR 本文の準備 → /docs-sync 自動実行 → /git-pr 自動実行
+Phase 2: PR 本文・タイトルの準備（Step 1）→ ドキュメントの更新 = /docs-sync 自動実行（Step 2）→ PR の作成 = /git-pr 自動実行（Step 3）
 Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終報告
 ```
 
@@ -191,7 +191,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 
 ---
 
-### Phase 2: PR 本文の準備
+### Phase 2: PR 本文の準備・ドキュメント更新・PR 作成
 
 ガード:
 - main ブランチ以外にいること
@@ -223,10 +223,15 @@ mkdir -p "<上記で得た絶対パス>"
     - `${SESSION_TMP_DIR}/pr-title.txt`: PR タイトル（形式: `<type>(#<issue番号>): <英語 description>`）
     - `${SESSION_TMP_DIR}/pr-body.md`: PR 本文（テンプレートを実際の値で埋めたもの）
 
-PR 本文・タイトルの準備後、追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）。完了後はユーザー確認なしで即座に `/git-pr` を自動実行する。
+#### Step 2. ドキュメントの更新（`/docs-sync` の実行）
 
-`/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP の復旧（`/init-docs` documentation-only mode の実行）は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される（plan の承認対象ではなく固定動作）。部分完了・失敗時は「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
-承認の範囲内なら、`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。`/git-pr` は push と PR 作成の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら書き込み前に停止して報告する（再承認は求めない）。スナップショットは session dir の非公開ファイルで、issue・PR・コミット・ログには転記しない。
+Step 1 の完了後、追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）。
+
+`/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP 時の `/init-docs` documentation-only mode によるドキュメント同期は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される（plan の承認対象ではなく固定動作）。部分完了・失敗時は「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
+
+#### Step 3. PR の作成（`/git-pr` の実行）
+
+承認の範囲内なら、Step 2 の `/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。`/git-pr` は push と PR 作成の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら書き込み前に停止して報告する（再承認は求めない）。スナップショットは session dir の非公開ファイルで、issue・PR・コミット・ログには転記しない。
 Phase 3 へ進む。
 
 delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups（Phase 2 で `task-phase2: auto stash` を作成した場合は stash 名と復元方法 `git stash pop` も含む）を implementation handoff として `/task-manager` へ返し、merge せず待機する。
@@ -321,7 +326,7 @@ findings:   # changes_requested の場合のみ
 
 Phase 2 以降は固定の workflow 定義に従う。Step 3.0 の再承認規則は Phase 1 の実装中だけに適用し、ここには適用しない。
 
-- Phase 2・Phase 3 で異常が起きた場合（`/docs-sync` の停止・失敗、HARD STOP 復旧の部分完了・失敗、`/git-pr` の失敗、検証 NG、承認済みの remote・ref・送信範囲からの逸脱、merge・CI の失敗など）は、再承認を求めず、処理を止めて事実をユーザーへ報告する。
+- Phase 2・Phase 3 で異常が起きた場合（`/docs-sync` の停止・失敗、HARD STOP 時のドキュメント同期の部分完了・失敗、`/git-pr` の失敗、検証 NG、承認済みの remote・ref・送信範囲からの逸脱、merge・CI の失敗など）は、再承認を求めず、処理を止めて事実をユーザーへ報告する。
 - リポジトリ外の操作が必要になった場合も、実行せず停止して報告し、ワークスペース統括レベルの委譲（各リポジトリ専属エージェント経由）で行うようユーザーへ案内する。
 - リモート書き込み（`/git-pr` の push・PR 作成、Phase 3 の修正 push）の直前に `check-delivery-snapshot.sh` が `OK` 以外を返した場合（配送先の不一致、スナップショットなし、scope 不一致）も、再承認を求めず停止して報告する。出力はキー名だけで、値は表示・転記しない。
 - 停止・ミスは `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って記録する。

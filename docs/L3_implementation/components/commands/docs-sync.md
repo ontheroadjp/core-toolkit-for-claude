@@ -93,7 +93,7 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ## 統合ポイント
 
-- 呼び出し元: `components/commands/task.md`（Phase 2 Step 1 から自動呼び出し）、ユーザーの手動呼び出し
+- 呼び出し元: `components/commands/task.md`（Phase 2 Step 2 から自動呼び出し）、ユーザーの手動呼び出し
 - 呼び出すもの: `/init-docs`（HARD STOP 時、documentation-only mode）、`/git-commit`（`fixed_message="docs: sync documentation"`）
 - 書き出す temp ファイル: `SESSION_TMP_DIR/pr-docs-sync-result.md`（`/git-pr` が参照する）
 - 依存: `docs/.ai/repo.profile.json`、PR ブランチ
