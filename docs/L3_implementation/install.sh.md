@@ -24,7 +24,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- dec4089 feat(#508): remove broken toolkit symlinks on install and drop README-specific cleanup
+- a0d43a9 fix(#512): prune stale hook registrations on install
+- 9b5bac0 feat(#508): remove broken toolkit symlinks on install (#509)
 - 526573e feat(#489): remove the access log hooks and analyzer (#502)
 - 324d1c8 feat(#488): remove the token-usage log, hook, and analyzer (#501)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
@@ -33,4 +34,3 @@
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 599b670 feat(#420): append agent instructions to the target repo CLAUDE.md/AGENTS.md in install.sh (#421)
 - ee19232 feat(#418): ignore installed toolkit assets in the project .gitignore
-- 4e52078 feat: install agent assets per project (#417)
