@@ -10,6 +10,12 @@ docs-sync/init-docs/task/git-pr の既存境界に加え、unified `/work` entry
 
 根拠: `tests/commands/test-workflow-contracts.sh:1-82`
 
+## 固定文字列検索の実装（#524）
+
+固定文字列の検索は `contains_fixed` 関数に集約する。`rg` が利用できる環境では `rg -q --fixed-strings`、利用できない環境（GitHub-hosted runner など）では `grep -qF` を使う。どちらも固定文字列の包含判定のみで、結果は同じである。CI（`approval-hooks` job）でこのテストを実行するため、`rg` の有無に依存しない形にしている。
+
+根拠: `tests/commands/test-workflow-contracts.sh:15-21`, `tests/commands/test-workflow-contracts.sh:28-41`, `.github/workflows/test.yml`
+
 ## 統合ポイント
 
 - targets: `components/commands/work.md`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/init-docs.md`, `components/commands/patch.md`, `components/commands/git-pr.md`
