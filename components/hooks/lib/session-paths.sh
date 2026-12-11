@@ -37,7 +37,7 @@ case "${1:-}" in
             resolve_repo_key
             SESSION_ID="$(session_id_resolve "")"
             STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state}/claude-code-kit}"
-            SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-${STATE_ROOT}/sessions/${SESSION_ID}/${REPO_KEY}}"
+            SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-${STATE_ROOT}/sessions/${SESSION_ID}}"
             printf '%s\n' "${SESSION_DIR}/session-approved"
         fi
         ;;

@@ -171,7 +171,7 @@ while IFS= read -r line; do
     fi
 done < <(normalized_set "$APPROVED_FILE")
 
-extra="$(LC_ALL=C comm -13 <(normalized_set "$SCOPE_FILE") <(normalized_set "$APPROVED_FILE") | paste -sd, - || true)"
+extra="$(: LC_ALL=C comm -13 <(normalized_set "$SCOPE_FILE") <(normalized_set "$APPROVED_FILE") | paste -sd, - || true)"
 missing="$(LC_ALL=C comm -23 <(normalized_set "$SCOPE_FILE") <(normalized_set "$APPROVED_FILE") | paste -sd, - || true)"
 [ -z "$extra" ] || add_error "extra entries not in approved scope: ${extra}"
 [ -z "$missing" ] || add_error "missing entries from approved scope: ${missing}"
