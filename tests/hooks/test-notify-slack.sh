@@ -69,6 +69,10 @@ send_event '{"hook_event_name":"Stop","last_assistant_message":"担当者へ調�
 expect_text 'ordinary Stop includes only the first line' '.text | startswith("ℹ️ Response ended\n担当者へ調査を依頼しました。\n")'
 send_event '{"hook_event_name":"Stop","background_tasks":[{"type":"shell","status":"running"},{"type":"subagent","status":"completed"},{"type":"subagent","status":"running"}]}'
 expect_text 'running Claude child is a wait' '.text | startswith("⏳ Waiting for subagents\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"All work is complete.\n[workflow-status:complete] Merged PR #42.","background_tasks":[{"type":"subagent","status":"running"}]}'
+expect_text 'running child takes precedence over claimed completion' '.text | startswith("⏳ Waiting for subagents\nThe parent will continue when the delegated work returns.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status:complete] Merged PR #42.","background_tasks":[{"type":"subagent","status":"completed"}]}'
+expect_text 'explicit completion still works after the child exits' '.text | startswith("✅ Work complete\nMerged PR #42.\n")'
 send_event '{"hook_event_name":"Stop","background_tasks":[{"type":"shell","status":"running"},{"type":"subagent","status":"completed"}]}'
 expect_text 'ended child and running shell are not a child wait' '.text | startswith("ℹ️ Response ended\n")'
 send_event '{"hook_event_name":"Stop","last_assistant_message":67,"background_tasks":"legacy"}'
@@ -91,6 +95,24 @@ send_event '{"hook_event_name":"Stop","last_assistant_message":"````text\n```\ni
 expect_text 'excerpt skips code and credential-like lines and escapes Slack markup' '.text | startswith("ℹ️ Response ended\n日本語 &lt;@U123&gt; &amp; &lt;!channel&gt; done\n")'
 send_event "$(jq -nc '{hook_event_name:"Stop",last_assistant_message:("日" * 190)}')"
 expect_text 'excerpt bounds the number of Unicode characters' '.text | split("\n")[1] | length == 180 and endswith("…")'
+fixture_domain=example.invalid
+fixture_email="test.user@$fixture_domain"
+send_event "$(jq -nc --arg email "$fixture_email" '{hook_event_name:"Stop",last_assistant_message:("Reply to " + $email + ".\nThe branch validation passed.")}')"
+expect_text 'bare email is omitted and the next safe line is used' '.text | startswith("ℹ️ Response ended\nThe branch validation passed.\n")'
+fixture_login=sample-user
+send_event "$(jq -nc --arg login "$fixture_login" '{hook_event_name:"Stop",last_assistant_message:("Updated /home/" + $login + "/project.\nAlso updated ~/work/project.")}')"
+expect_text 'Linux and tilde home paths fall back to generic text' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Notification","notification_type":"permission_prompt","message":"Run from C:\\Users\\sample-user\\project."}'
+expect_text 'Windows home paths are omitted from notifications' '.text | startswith("🔔 Approval needed\nCheck the session for details.\n")'
+send_event "$(jq -nc --arg login "$fixture_login" '{hook_event_name:"Stop",last_assistant_message:("Updated /Users/" + $login + "/project.")}')"
+expect_text 'macOS home paths fall back to generic text' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+HOME=/custom/location/sample-user send_event '{"hook_event_name":"Stop","last_assistant_message":"Updated /custom/location/sample-user/project."}'
+expect_text 'the configured home directory also falls back to generic text' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+fake_pat="ghp_$(printf 'x%.0s' {1..36})"
+send_event "$(jq -nc --arg value "$fake_pat" '{hook_event_name:"Stop",last_assistant_message:("Please check " + $value)}')"
+expect_text 'bare credential format falls back to generic text' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event "$(jq -nc --arg email "$fixture_email" '{hook_event_name:"Stop",last_assistant_message:("[workflow-status:approval] Send the plan to " + $email + ".")}')"
+expect_text 'explicit summaries use the same filter and state-specific fallback' '.text | startswith("🔔 Approval needed\nReview the workflow plan to continue.\n")'
 send_event '{"hook_event_name":"Notification","notification_type":"permission_prompt","message":"Approve the repository write."}'
 expect_text 'Claude permission notification' '.text | startswith("🔔 Approval needed\nApprove the repository write.\n")'
 send_event '{"hook_event_name":"Notification","notification_type":"elicitation_dialog","message":"Which branch?"}'

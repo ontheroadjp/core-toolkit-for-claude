@@ -45,7 +45,7 @@ branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null || printf '%s' "u
 session_short=$(printf '%s' "$session" | cut -c1-8)
 
 json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$branch" \
-  --arg session "$session_short" --arg repo "$repo" '
+  --arg session "$session_short" --arg repo "$repo" --arg home "${HOME:-}" '
   def oneline:
     gsub("[[:cntrl:][:space:]]+"; " ") | sub("^ +"; "") | sub(" +$"; "");
 
@@ -54,7 +54,14 @@ json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$br
     | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
 
   def shareable_line:
-    select(test("https?://|password|secret|token|credential|api[ _-]?key|authorization|bearer|パスワード|秘密|トークン"; "i") | not);
+    select(($home | length < 2) or (contains($home) | not))
+    | select(test([
+      "https?://|password|secret|token|credential|(?:api|private)[ _-]?key|authorization|bearer|パスワード|秘密|トークン",
+      "[A-Z0-9.!#$%&*+/=?^_`{|}~-]+@[A-Z0-9-]+(?:\\.[A-Z0-9-]+)+",
+      "/(?:home|Users)/[^/[:space:]]+|[A-Z]:\\\\Users\\\\[^\\\\[:space:]]+|~[A-Z0-9._-]*/",
+      "(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-)[A-Z0-9_-]{12,}|(?:AKIA|ASIA)[A-Z0-9]{16}",
+      "eyJ[A-Z0-9_-]+\\.eyJ[A-Z0-9_-]+\\.[A-Z0-9_-]+"
+    ] | join("|"); "i") | not);
 
   def response_lines:
     gsub("\r\n"; "\n") | split("\n")
@@ -73,7 +80,11 @@ json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$br
   def stop_status:
     ((.last_assistant_message | strings // "") | response_lines) as $response
     | ([ $response.status_line | capture("^\\[workflow-status:(?<state>approval|answer|subagent|complete)\\] (?<summary>[^\\r\\n]+)$") ][0]) as $status
-    | if $status and ($status.summary | oneline | length > 0) then
+    | ($service == "Claude Code" and any(.background_tasks | arrays | .[];
+        objects | .type == "subagent" and (.status == "running" or .status == "pending"))) as $child_pending
+    | if $child_pending and $status.state == "complete" then
+        ["⏳ Waiting for subagents", "The parent will continue when the delegated work returns."]
+      elif $status and ($status.summary | oneline | length > 0) then
         {
           approval: ["🔔 Approval needed", "Review the workflow plan to continue."],
           answer: ["💬 Answer needed", "Reply in the session to continue."],
@@ -81,8 +92,7 @@ json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$br
           complete: ["✅ Work complete", "The requested workflow finished."]
         }[$status.state]
         | .[1] = ([$status.summary | shareable_line][0] // .[1])
-      elif $service == "Claude Code" and any(.background_tasks | arrays | .[];
-          objects | .type == "subagent" and (.status == "running" or .status == "pending")) then
+      elif $child_pending then
         ["⏳ Waiting for subagents",
           if $response.excerpt == "" then "The parent will continue when the delegated work returns." else $response.excerpt end]
       else
