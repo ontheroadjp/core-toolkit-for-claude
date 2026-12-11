@@ -18,3 +18,15 @@ jobs:
 
       - name: Run notify-slack hook test
         run: bash tests/hooks/test-notify-slack.sh
+
+      - name: Run session paths test
+        run: bash tests/hooks/test-session-paths.sh
+
+      - name: Run session-approved verifier test
+        run: bash tests/scripts/test-verify-session-approved.sh
+
+      - name: Run delivery snapshot check test
+        run: bash tests/scripts/test-check-delivery-snapshot.sh
+
+      - name: Run workflow contract test
+        run: bash tests/commands/test-workflow-contracts.sh

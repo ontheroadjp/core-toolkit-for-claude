@@ -198,6 +198,107 @@ assert_contains "$(hook_decision)" 'approve' 'e2e: after verification the hook c
 sed -i 's/^approved_sha256=.*/approved_sha256=deadbeef/' "$MARKER"
 assert_eq "$(hook_decision)" "" 'e2e: tampered marker falls back to the confirmation prompt'
 
+# --- two repositories, one session id, running at the same time (issue #524) ---
+# Each repository must end up with only its own session-approved / marker / approved-scope / tmp
+# entries. A start barrier makes both processes hit the shared session directories together.
+CONC_ROUNDS=5
+CONC_A="${TMP_DIR}/conc-repo-a"
+CONC_B="${TMP_DIR}/conc-repo-b"
+for d in "$CONC_A" "$CONC_B"; do
+    mkdir -p "$d"
+    git -C "$d" init -q
+done
+CONC_A="$(cd "$CONC_A" && git rev-parse --show-toplevel)"
+CONC_B="$(cd "$CONC_B" && git rev-parse --show-toplevel)"
+CONC_ISSUE_A=516 # fake gh gives 516 the parents 514 and 400
+CONC_ISSUE_B=777 # fake gh gives 777 no parent
+
+# conc_worker <repo> <issue> <session-id> <shared-session-dir-or-empty> <barrier> <result-file>
+# Runs in the background: waits for the barrier, writes its own scope and session-approved,
+# runs the verifier, then asks the hook for a decision.
+conc_worker() {
+    local repo="$1" issue="$2" sid="$3" shared_dir="$4" barrier="$5" result="$6"
+    (
+        cd "$repo"
+        export CLAUDE_CODE_KIT_SESSION_ID="$sid"
+        export CLAUDE_CODE_KIT_STATE_HOME="$STATE_HOME"
+        export CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT"
+        unset CLAUDE_CODE_KIT_SESSION_APPROVED_FILE CLAUDE_CODE_KIT_SESSION_DIR
+        [ -z "$shared_dir" ] || export CLAUDE_CODE_KIT_SESSION_DIR="$shared_dir"
+        while [ ! -e "$barrier" ]; do sleep 0.005; done
+        approved="$(bash "${REPO_DIR}/components/hooks/lib/session-paths.sh" session-approved)"
+        scope="$(bash "${REPO_DIR}/components/hooks/lib/session-paths.sh" approved-scope)"
+        mkdir -p "$(dirname "$approved")" "$(dirname "$scope")"
+        phase1=$'file:'"${repo}"$'/src/a.md\ntool:git_write'
+        printf '%s\n' "$phase1" > "$scope"
+        printf '%s\n' "$phase1" > "$approved"
+        rc=0
+        PATH="${FAKE_BIN}:${PATH}" bash "$SCRIPT" "$issue" >/dev/null 2>&1 || rc=$?
+        decision="$(jq -cn --arg cwd "$repo" '{cwd:$cwd,tool_name:"Bash",tool_input:{command:"git push origin feat/x"}}' \
+            | env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
+                bash "${REPO_DIR}/components/hooks/auto-approve-readonly.sh" 2>/dev/null || true)"
+        printf 'rc=%s\ndecision=%s\n' "$rc" "$decision" > "$result"
+    ) &
+}
+
+# conc_expected_approved <repo> <issue> [parent...] -> the exact final session-approved content
+conc_expected_approved() {
+    local repo="$1" issue="$2" parent out
+    shift 2
+    out=$'file:'"${repo}"$'/src/a.md\ntool:git_write\n# appended by verify-session-approved.sh (fixed later-phase entries)\ntool:gh_issue_write:'"${issue}"$'\ntool:gh_pr_write:'"${issue}"
+    for parent in "$@"; do out="${out}"$'\ntool:gh_issue_write:'"${parent}"; done
+    printf '%s' "${out}"$'\nfile:'"${repo}"$'/docs/L2_development/log_ai_mistakes.md\nfile:'"${repo}"$'/docs/L2_development/log_workflow_stops.md'
+}
+
+# conc_check_repo <repo> <other-repo> <expected-approved> <sid> <result-file>
+# Prints one line per isolation violation (nothing when the repository is clean).
+conc_check_repo() {
+    local repo="$1" other="$2" expected="$3" sid="$4" result="$5" approved marker scope tmpdir
+    approved="$(cd "$repo" && CLAUDE_CODE_KIT_SESSION_ID="$sid" CLAUDE_CODE_KIT_STATE_HOME="$STATE_HOME" CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" bash "${REPO_DIR}/components/hooks/lib/session-paths.sh" session-approved)"
+    marker="${approved}.verified"
+    scope="$(cd "$repo" && CLAUDE_CODE_KIT_SESSION_ID="$sid" CLAUDE_CODE_KIT_STATE_HOME="$STATE_HOME" CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" bash "${REPO_DIR}/components/hooks/lib/session-paths.sh" approved-scope)"
+    tmpdir="$(dirname "$scope")"
+    [ "$(cat "$approved" 2>/dev/null || true)" = "$expected" ] || echo "${repo##*/}: session-approved is not exactly its own entries"
+    [ "$(cat "$scope" 2>/dev/null || true)" = $'file:'"${repo}"$'/src/a.md\ntool:git_write' ] || echo "${repo##*/}: approved-scope is not its own"
+    [ "$(sed -n 's/^approved_sha256=//p' "$marker" 2>/dev/null)" = "$(sha "$approved" 2>/dev/null)" ] || echo "${repo##*/}: marker does not bind its session-approved"
+    [ "$(sed -n 's/^scope_sha256=//p' "$marker" 2>/dev/null)" = "$(sha "$scope" 2>/dev/null)" ] || echo "${repo##*/}: marker does not bind its approved-scope"
+    if grep -rqF -- "$other" "$tmpdir" "$(dirname "$approved")" 2>/dev/null; then echo "${repo##*/}: state or tmp files mention the other repository"; fi
+    grep -qx 'rc=0' "$result" 2>/dev/null || echo "${repo##*/}: verifier did not succeed"
+    grep -q 'approve' "$result" 2>/dev/null || echo "${repo##*/}: hook did not approve with its own marker"
+}
+
+# conc_round <sid> <shared-session-dir-or-empty> -> sets CONC_VIOLATIONS (newline separated)
+conc_round() {
+    local sid="$1" shared_dir="$2" barrier="${TMP_DIR}/barrier-$1" ra="${TMP_DIR}/result-a-$1" rb="${TMP_DIR}/result-b-$1"
+    rm -f "$barrier" "$ra" "$rb"
+    conc_worker "$CONC_A" "$CONC_ISSUE_A" "$sid" "$shared_dir" "$barrier" "$ra"
+    conc_worker "$CONC_B" "$CONC_ISSUE_B" "$sid" "$shared_dir" "$barrier" "$rb"
+    sleep 0.1
+    : > "$barrier"
+    wait
+    CONC_VIOLATIONS="$(
+        conc_check_repo "$CONC_A" "$CONC_B" "$(conc_expected_approved "$CONC_A" "$CONC_ISSUE_A" 514 400)" "$sid" "$ra"
+        conc_check_repo "$CONC_B" "$CONC_A" "$(conc_expected_approved "$CONC_B" "$CONC_ISSUE_B")" "$sid" "$rb"
+    )"
+}
+
+round=1
+while [ "$round" -le "$CONC_ROUNDS" ]; do
+    conc_round "conc-sid-${round}" ""
+    assert_eq "$CONC_VIOLATIONS" "" "concurrent: round ${round} keeps both repositories' session state separate"
+    round=$((round + 1))
+done
+
+# Repositories must resolve distinct paths under the same session id.
+CONC_PATH_A="$(cd "$CONC_A" && CLAUDE_CODE_KIT_SESSION_ID=conc-sid-1 CLAUDE_CODE_KIT_STATE_HOME="$STATE_HOME" bash "${REPO_DIR}/components/hooks/lib/session-paths.sh" session-approved)"
+CONC_PATH_B="$(cd "$CONC_B" && CLAUDE_CODE_KIT_SESSION_ID=conc-sid-1 CLAUDE_CODE_KIT_STATE_HOME="$STATE_HOME" bash "${REPO_DIR}/components/hooks/lib/session-paths.sh" session-approved)"
+if [ "$CONC_PATH_A" != "$CONC_PATH_B" ]; then pass 'concurrent: one session id resolves distinct session-approved paths per repository'; else fail 'concurrent: repositories share a session-approved path'; fi
+
+# Negative control: forcing both repositories into one session directory (separation removed)
+# must be detected by the same checks, otherwise the checks above prove nothing.
+conc_round "conc-sid-control" "${TMP_DIR}/shared-session-dir"
+if [ -n "$CONC_VIOLATIONS" ]; then pass 'concurrent control: removing per-repository separation is detected'; else fail 'concurrent control: shared session dir was not detected as a violation'; fi
+
 if [ "$failures" -ne 0 ]; then
     printf '%d verify-session-approved test(s) failed\n' "$failures"
     exit 1

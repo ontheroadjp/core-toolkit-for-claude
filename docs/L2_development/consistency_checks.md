@@ -63,9 +63,9 @@ Repo Profile の commands はすべて実体に対応する。
 
 ## CI 定義との整合性
 
-CI 定義は `.github/workflows/` に3件存在する。shell tests 17本のうち CI job が直接実行するのは `tests/hooks/test-approval-hooks.sh` のみで、他16本と pytest（`tests/scripts/`）は CI job に含まれない。全 shell tests は ShellCheck の対象である。
+CI 定義は `.github/workflows/` に3件存在する。shell tests 17本のうち CI job（`approval-hooks`）が直接実行するのは `tests/hooks/test-approval-hooks.sh`・`test-notify-slack.sh`・`test-session-paths.sh`・`tests/scripts/test-verify-session-approved.sh`・`test-check-delivery-snapshot.sh`・`tests/commands/test-workflow-contracts.sh` の6本で、他11本と pytest（`tests/scripts/`）は CI job に含まれない。全 shell tests は ShellCheck の対象である。
 
-根拠: `.github/workflows/deploy.yml:1-53`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/test.yml:1-18`, `README.md:80-98`, `docs/L2_development/cicd.md`, `docs/L2_development/test.md`
+根拠: `.github/workflows/deploy.yml:1-53`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/test.yml:1-32`, `README.md:80-98`, `docs/L2_development/cicd.md`, `docs/L2_development/test.md`
 
 ## README / AGENTS / CLAUDE
 
@@ -81,7 +81,7 @@ CI 定義は `.github/workflows/` に3件存在する。shell tests 17本のう�
 ## 未確認事項
 
 - coverage collection / threshold は定義されていない。確認先: `tests/`、`.github/workflows/`。
-- `tests/hooks/test-approval-hooks.sh` は CI（`test.yml`）で実行されるが、他16本の shell tests と pytest は引き続き CI で実行されない。確認先: `.github/workflows/test.yml`。
+- 上記6本の shell tests は CI（`test.yml`）で実行されるが、他11本の shell tests と pytest は引き続き CI で実行されない。確認先: `.github/workflows/test.yml`。
 - Python 開発用依存関係は `pyproject.toml` と `uv.lock` に記録され、`uv sync --locked` で再現する。
 
 ## 検出した不整合

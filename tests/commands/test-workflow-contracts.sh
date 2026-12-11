@@ -13,12 +13,19 @@ WORK="$REPO_DIR/components/commands/work.md"
 
 failures=0
 
+# Fixed-string file search. ripgrep is not guaranteed on CI runners, so fall back to grep.
+if command -v rg >/dev/null 2>&1; then
+  contains_fixed() { rg -q --fixed-strings -- "$1" "$2"; }
+else
+  contains_fixed() { grep -qF -- "$1" "$2"; }
+fi
+
 assert_contains() {
   local file=$1
   local pattern=$2
   local description=$3
 
-  if rg -q --fixed-strings -- "$pattern" "$file"; then
+  if contains_fixed "$pattern" "$file"; then
     printf 'PASS: %s\n' "$description"
   else
     printf 'FAIL: %s\n' "$description"
@@ -31,7 +38,7 @@ assert_not_contains() {
   local pattern=$2
   local description=$3
 
-  if rg -q --fixed-strings -- "$pattern" "$file"; then
+  if contains_fixed "$pattern" "$file"; then
     printf 'FAIL: %s\n' "$description"
     failures=$((failures + 1))
   else

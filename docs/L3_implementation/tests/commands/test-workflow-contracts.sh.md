@@ -10,6 +10,12 @@ docs-sync/init-docs/task/git-pr の既存境界に加え、unified `/work` entry
 
 根拠: `tests/commands/test-workflow-contracts.sh:1-82`
 
+## 固定文字列検索の実装（#524）
+
+固定文字列の検索は `contains_fixed` 関数に集約する。`rg` が利用できる環境では `rg -q --fixed-strings`、利用できない環境（GitHub-hosted runner など）では `grep -qF` を使う。どちらも固定文字列の包含判定のみで、結果は同じである。CI（`approval-hooks` job）でこのテストを実行するため、`rg` の有無に依存しない形にしている。
+
+根拠: `tests/commands/test-workflow-contracts.sh:15-21`, `tests/commands/test-workflow-contracts.sh:28-41`, `.github/workflows/test.yml`
+
 ## 統合ポイント
 
 - targets: `components/commands/work.md`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/init-docs.md`, `components/commands/patch.md`, `components/commands/git-pr.md`
@@ -22,8 +28,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
-- 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
+- f3ee808 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)

@@ -131,4 +131,4 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 
 ## 未確認事項
 
-command contract testsはlocal verificationであり、CIはVitePress build、全shell scriptへのShellCheck、approval-hooks testを実行する。根拠: `.github/workflows/deploy.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/test.yml`
+command contract testsは `test-workflow-contracts.sh` を除きlocal verificationであり、CIはVitePress build、全shell scriptへのShellCheck、approval-hooks test、notify-slack・session paths・verifier・delivery snapshot・workflow contractの各testを実行する。根拠: `.github/workflows/deploy.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/test.yml`
