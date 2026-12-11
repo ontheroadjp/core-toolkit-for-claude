@@ -28,8 +28,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
-- 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
+- f3ee808 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)

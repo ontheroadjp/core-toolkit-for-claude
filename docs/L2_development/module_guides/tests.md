@@ -54,7 +54,7 @@ bash tests/hooks/test-approval-hooks.sh
 
 ## command contract tests
 
-`test-mtg.sh` はagenda routing、ユーザー主導の close、`/new-issue` の明示指示ゲート、Facts / Assessment / Opinions / Proposals による詳細検討を検証する。`test-coding-guidelines.sh` はReact/Next.js layerの依存順・routing・repository非依存性、`test-workflow-contracts.sh` は docs-sync/init-docs/task/git-pr 間の契約、`test-work-multi.sh` は worktree isolation、`test-task-manager.sh` はbatch orchestrationを固定文字列で検証する。
+`test-mtg.sh` はagenda routing、ユーザー主導の close、`/new-issue` の明示指示ゲート、Facts / Assessment / Opinions / Proposals による詳細検討を検証する。`test-coding-guidelines.sh` はReact/Next.js layerの依存順・routing・repository非依存性、`test-workflow-contracts.sh`（CI の `approval-hooks` job で実行。`rg` がなければ `grep -qF` を使う）は docs-sync/init-docs/task/git-pr 間の契約、`test-work-multi.sh` は worktree isolation、`test-task-manager.sh` はbatch orchestrationを固定文字列で検証する。
 
 ```bash
 bash tests/commands/test-mtg.sh
@@ -76,7 +76,7 @@ bash tests/scripts/test-link-worktree-untracked.sh
 
 ## test-verify-session-approved.sh
 
-`components/scripts/verify-session-approved.sh` の通過・拒否・STOP・マーカー・固定 entry テンプレートと、マーカーを介した hook の参照可否を一時 git リポジトリで検証する（issue #516）。
+`components/scripts/verify-session-approved.sh` の通過・拒否・STOP・マーカー・固定 entry テンプレートと、マーカーを介した hook の参照可否を一時 git リポジトリで検証する（issue #516）。同一 session id の2つの repository を同時に処理し、session-approved・マーカー・approved-scope・tmp が混ざらないこと（分離を外すと検出されること）も検証する（issue #524）。このテストは偽 `gh` を使い、CI の `approval-hooks` job で実行される。
 
 ```bash
 bash tests/scripts/test-verify-session-approved.sh

@@ -41,3 +41,9 @@ negative control として、両 repository に同じ `CLAUDE_CODE_KIT_SESSION_D
 ## 注意事項
 
 `jq` と git が必要。`gh` は偽物に差し替えるため認証不要。
+
+## 変更履歴（git log より自動生成）
+
+- f3ee808 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
