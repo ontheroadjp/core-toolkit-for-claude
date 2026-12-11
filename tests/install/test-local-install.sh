@@ -66,7 +66,7 @@ test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-broken.md")" = "$TMP_DIR
 test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-valid.md")" = "$TMP_DIR/custom-guide.md"
 test -f "$PROJECT_ROOT/.codex/commands/plain.md" && test ! -L "$PROJECT_ROOT/.codex/commands/plain.md"
 rm -f "$PROJECT_ROOT/.codex/commands/foreign-broken.md" "$PROJECT_ROOT/.codex/commands/foreign-valid.md" "$PROJECT_ROOT/.codex/commands/plain.md"
-for item in commands/work.md hooks/lib/session-id.sh scripts/worktree-status.sh scripts/verify-session-approved.sh skills/work templates/pr.md; do
+for item in commands/work.md hooks/lib/session-id.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh skills/work templates/pr.md; do
   test "$(readlink "$PROJECT_ROOT/.codex/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$PROJECT_ROOT/.codex/$item"
 done
@@ -139,7 +139,7 @@ fi
 test ! -L "$CLAUDE_PROJECT/.claude/commands/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/skills/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/templates/README.md"
-for item in commands/work.md hooks/auto-approve-readonly.sh scripts/worktree-status.sh scripts/verify-session-approved.sh skills/work templates/pr.md; do
+for item in commands/work.md hooks/auto-approve-readonly.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh skills/work templates/pr.md; do
   test "$(readlink "$CLAUDE_PROJECT/.claude/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$CLAUDE_PROJECT/.claude/$item"
 done

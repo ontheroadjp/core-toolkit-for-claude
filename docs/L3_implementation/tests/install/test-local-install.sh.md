@@ -12,7 +12,7 @@
 
 終了時の報告は、created / appended / updated / unchanged（stdout）、不整合・`components/CLAUDE.md` 不在（stderr の `ACTION REQUIRED:`、終了コード 0）、Codex の `AGENTS.md` を stdout/stderr 別に検証し、`Installation complete.` が最終行であることも確認する。
 
-`scripts/verify-session-approved.sh` が Claude Code・Codex CLI の `scripts/` に symlink されることも確認する（issue #516）。
+`scripts/verify-session-approved.sh` と `scripts/check-delivery-snapshot.sh`（issue #517）が Claude Code・Codex CLI の `scripts/` に symlink されることも確認する（issue #516）。
 
 ## 変更履歴（git log より自動生成）
 
