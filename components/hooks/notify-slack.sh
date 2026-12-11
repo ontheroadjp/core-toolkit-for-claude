@@ -44,33 +44,16 @@ fi
 branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null || printf '%s' "unknown")
 session_short=$(printf '%s' "$session" | cut -c1-8)
 
-pane_url=
+pane_url_line=
 dashboard_base_url=${TMUX_DASHBOARD_BASE_URL:-}
 pane_id=${TMUX_PANE:-}
-if [[ -n "$dashboard_base_url" && "$pane_id" =~ ^%[0-9]+$ ]]; then
-  # Node.js is optional. Failure to build a pane URL must not suppress the notification.
-  pane_url=$(node -e '
-    const [base, paneId] = process.argv.slice(1);
-    // Reject delimiters that a URL parser might otherwise silently normalize.
-    if (!/^https?:\/\/[^/]/i.test(base)
-        || /[\p{Cc}\s<>|\\?#]/u.test(base)
-        || /^https?:\/\/[^/]*@/i.test(base)
-        || /%(?![0-9a-f]{2})/i.test(base)) process.exit(1);
-
-    let url;
-    try {
-      url = new URL(base);
-    } catch {
-      process.exit(1);
-    }
-    url.pathname = url.pathname.replace(/\/$/, "") + "/pane/" + encodeURIComponent(paneId);
-    process.stdout.write(url.href);
-  ' -- "$dashboard_base_url" "$pane_id" 2>/dev/null) || pane_url=
+if [[ -n "$dashboard_base_url" && "$dashboard_base_url" != *[[:space:]]* && "$pane_id" =~ ^%[0-9]+$ ]]; then
+  pane_url_line=$'\n'"${dashboard_base_url%/}/pane/%25${pane_id#%}"
 fi
 
 json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$branch" \
   --arg session "$session_short" --arg repo "$repo" --arg home "${HOME:-}" \
-  --arg pane_url "$pane_url" '
+  --arg pane_url_line "$pane_url_line" '
   def oneline:
     gsub("[[:cntrl:][:space:]]+"; " ") | sub("^ +"; "") | sub(" +$"; "");
 
@@ -150,10 +133,9 @@ json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$br
   | {
       service: $service,
       text: ($title + "\n" + ($body | slack_text) + "\n" + ($project | slack_text)
-        + " @ " + ($branch | slack_text) + " (session " + ($session | slack_text) + ")")
+        + " @ " + ($branch | slack_text) + " (session " + ($session | slack_text) + ")" + $pane_url_line)
     }
     + (if $repo != "" then {repo: $repo} else {} end)
-    + (if $pane_url != "" then {pane_url: $pane_url} else {} end)
 ' <<< "$payload" 2>/dev/null) || exit 0
 
 # Pass the credential through a file descriptor to keep it out of curl's arguments.

@@ -6,11 +6,12 @@ curl をモックして Slack を送信せず、notify-server へ渡すフック
 
 実行方法は [テストガイド](../../../L2_development/test.md) を参照。
 
-承認待ちと作業完了のペイロードに、ペイン ID を URL エンコードした `pane_url` が含まれることを確認する。IPv6 ホスト、パーセントエンコード済みのパス、大小文字を含むスキームでも有効なリンクを生成することを確認する。ペイン ID やベース URL が未設定または不正な場合や、Node.js が利用できない場合は、通知を維持し、`pane_url` を省略することを確認する。
+承認待ちと作業完了の通知では、URL エンコード済みのペイン ID を含む URL が `text` の最終行に入ることを確認する。Node.js が使えない環境でも URL を追加する。ベース URL やペイン ID が未設定の場合、ペイン ID の形式が不正な場合、設定が複数行の場合は、URL の行を省略して通知を送ることを確認する。
 
 ## 変更履歴（git log より自動生成）
 
-- 77d0ba1 feat(#531): include tmux pane URL in Slack notifications
+- ffe1eec fix(#533): append a plain tmux pane URL to notification text
+- 8cb0b09 feat(#531): include tmux pane URL in Slack notifications (#532)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - 5b02509 test: notify-slack テストを CI に追加し unknown/空白ケースを補完 (#482)
 - 8d8d8c1 feat: send repo field from notify-slack hook (#481)
