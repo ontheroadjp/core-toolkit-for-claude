@@ -122,6 +122,8 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
     - テストの実行
 - **ログ追記（毎回、プランの最終項目として必ず提示する）**: 「ミスが起きたら `docs/L2_development/log_ai_mistakes.md` に、想定外の停止が起きたら `docs/L2_development/log_workflow_stops.md` に追記します」。この項目の承認が追記の承認を兼ねる。契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」で、ここでは複製しない
 
+親がユーザーに承認を提示する応答には、`commands/work.md` の「Slack 通知に渡す状態」に従って承認待ちを記載する。delegated worker の plan と Ready PR は親へ引き渡し、worker の完了通知は記載しない。
+
 ※ Step 3 実行前に調査結果・作業プランをユーザーに提示し、明確な許可を得ること（必須）。delegated worker mode は `/task-manager` に plan を返し、同 workflow が issue-specific approval を relay する
 
 ユーザーから OK が出た場合、`tool:gh_issue_write:<N>` に使う N（対象 issue 番号）を session-approved 書き込み前に確定させる必要があるため（issue #297: 番号スコープ化に伴い、書き込みより後に番号が判明する順序は成立しない）、以下の順序で進める:

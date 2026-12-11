@@ -51,6 +51,8 @@ task.md Phase 3 の「レビュー用サブエージェント」「レビュー�
 
 ## 最終報告
 
+応答を終えて回答・レビュアーの結果を待つ場合は、`commands/work.md` の「Slack 通知に渡す状態」に従う。squash merge と必要なローカル取り込みが両方成功した最終報告の末尾に、PR 番号と結果を含む完了の状態行を記載する。
+
 task.md の「Phase 3 最終報告」F・G に加え、次を必ず含める。
 
 - PR URL、最初の head SHA、merge 時の head SHA

@@ -2,6 +2,8 @@
 
 `/work` から2〜3件の accepted implementation issue を受け取り、delegated `/task` worker を入力順に**完全直列で1件ずつ**実装し、親としてレビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。
 
+ユーザーへのプラン提示や委譲結果の待機で応答を終える場合は、`commands/work.md` の「Slack 通知に渡す状態」に従う。batch の完了通知は最終 cleanup を担う `/work` の親が記載する。
+
 ## 呼び出し契約
 
 呼び出し元 `/work` から次を必ず受け取る。

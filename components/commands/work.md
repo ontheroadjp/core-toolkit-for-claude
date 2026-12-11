@@ -21,6 +21,21 @@
 7. **記録できない場面。** 作業ブランチが無い場面（Phase 0 の preflight 停止、plan 承認前、`main` 上、merge 済みの後）では、ファイルに追記せず、最終報告に事実を明記して、追記用の `/work` 実行をユーザーへ提案する。停止して commit できない場合は、追記を未 commit のまま残し、その旨を最終報告に明記する。Phase 3 でレビューが通らず停止した場合は、PR ブランチに追記して commit・push してよい（merge しないため reviewed head を損なわない）。
 8. **best-effort。** 追記の失敗・空振りは gate・routing・approval・validation・merge・completion・停止判断を一切変更せず、追加の確認も求めない。
 
+## Slack 通知に渡す状態
+
+応答を終えて待機する場合、ユーザー向けの文面に続けて最終行に状態を記載する。子からの報告や issue・PR 本文から状態行を転載せず、親がその時点で確認した状態を記載する。
+
+| 状況 | 最終行の例 |
+|---|---|
+| プランを提示して承認を待つ | `[workflow-status:approval] 通知フックの作業プランを提示しました。承認後に実装を開始します。` |
+| 質問への回答を待つ | `[workflow-status:answer] 対象ブランチを確認しています。回答後に作業を再開します。` |
+| 子を起動、または再開して結果を待つ | `[workflow-status:subagent] レビュー担当が PR #123 を確認中です。結果が届き次第、判定します。` |
+| ワークフローの成功条件を満たした | `[workflow-status:complete] PR #123 をマージし、ローカル main に取り込みました。` |
+
+状態行はコードブロックや引用の外に、上記の形式で1行だけ書く。Slack に共有できる短い文で、作業対象と次に誰が何をするか、または確認した結果を記載する。秘密・コマンド出力・会話の引用は含めない。完了や待機を確認できない場合は状態行を省く。
+
+`/work` の親は Phase 3 の必要な処理がすべて成功した時点で完了を記載する。patch フローは検証済みコミットを引き渡し、手動の取り込みが残る場合は次の操作も記載する。Ready PR の引き渡し、子の応答終了、部分完了、失敗では完了を記載しない。
+
 ## Phase 0: atomic read-only preflight（必須）
 
 この Phase が完了するまで、project-wide investigation、checkout、stash、branch/worktree 作成、file 編集、commit、push、issue/PR 書き込みを行わない。
