@@ -23,7 +23,9 @@
 
 ## 変更履歴（git log より自動生成）
 
-- b6c2de9 feat(#488): remove the token-usage log, hook, and analyzer
+- dec4089 feat(#508): remove broken toolkit symlinks on install and drop README-specific cleanup
+- 526573e feat(#489): remove the access log hooks and analyzer (#502)
+- 324d1c8 feat(#488): remove the token-usage log, hook, and analyzer (#501)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 42bb4eb feat(#461): report agent instructions result at end of install (#462)
 - 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
@@ -31,5 +33,3 @@
 - 599b670 feat(#420): append agent instructions to the target repo CLAUDE.md/AGENTS.md in install.sh (#421)
 - ee19232 feat(#418): ignore installed toolkit assets in the project .gitignore
 - 4e52078 feat: install agent assets per project (#417)
-- 0bfdaf3 #372 Move status line setup scripts into scripts directory (#373)
-- 3fa2055 #370 Add idempotent Codex status line setup (#371)
