@@ -10,7 +10,7 @@
 
 この分類に確信を持てない操作は出力なしで終了し、クライアントの通常許可フローへ戻す。破壊的操作は allowlist より先に評価し、session-approved が存在しても block する。
 
-Codex が安全な操作に対して返すのは `hookSpecificOutput.hookEventName: PermissionRequest` と `decision.behavior: allow` を含む PermissionRequest 専用レスポンスである。Codex の古い PreToolUse 呼び出しには `{}` を返し、通常の承認ポリシーへ委ねる。Claude の `{"decision":"approve"}` と空 stdout による fallback は変更しない。
+Codex が安全な操作に対して返すのは `hookSpecificOutput.hookEventName: PermissionRequest` と `decision.behavior: allow` を含む PermissionRequest 専用レスポンスである。Codex の古い PreToolUse 呼び出しには `{}` を返し、通常の承認ポリシーへ委ねる。Claude の `{"decision":"approve"}` と空 stdout による fallback は変更しない。 Codex の PermissionRequest で `emit_fallback` を選んだ場合だけ、同じディレクトリの通知フックを呼ぶ。通知に失敗しても中立応答は維持する。
 
 根拠: `docs/L0_concept/policy.md`, `components/hooks/auto-approve-readonly.sh:30-31,1070-1093,1869-2074`, `components/hooks/lib/approval-safety.sh`
 

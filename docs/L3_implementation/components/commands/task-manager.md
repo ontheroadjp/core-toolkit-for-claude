@@ -51,6 +51,8 @@
 
 ## 統合ポイント
 
+親がユーザーへの承認提示や委譲結果を待つときは、`/work` の通知契約に従い状態を記載する。batch の完了通知は cleanup 後に `/work` の親が記載する。
+
 - caller/session owner: `components/commands/work.md`
 - worker contract: `components/commands/task.md`
 - review/merge: `components/commands/task.md` Phase 3

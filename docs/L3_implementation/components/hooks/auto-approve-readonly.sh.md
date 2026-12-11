@@ -10,10 +10,14 @@ working repo 内の Write、Edit、apply_patch、対象の rm 操作では `do_w
 
 ## 統合と制限
 
+Codex の `PermissionRequest` で自動承認せず通常の許可フローに渡す場合、同梱の `notify-slack.sh` があれば承認待ちを通知した上で中立応答 `{}` を返す。通知の成否による許可判定の変更はない。
+
 `install.sh` がエージェントごとに hook を登録し、`tests/hooks/test-approval-hooks.sh` が判定と WIP 作成を検証する。`main` 等では削除操作が承認されても WIP による退避はない。
 
 ## 変更履歴（git log より自動生成）
 
-- 94935f2 feat(#484): remove the work-run observability feature
+- cd2fe5f feat(#505): report workflow state in Slack notifications
+- f5538de feat(#485): log only blocked auto-approve decisions and retire the analyzer (#497)
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)

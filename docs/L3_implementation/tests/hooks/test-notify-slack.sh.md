@@ -1,0 +1,14 @@
+# `tests/hooks/test-notify-slack.sh`
+
+## 目的・検証範囲
+
+curl をモックして Slack を送信せず、notify-server へ渡すフックの JSON を検証する。Claude Code と Codex の呼び出しパス、従来の入力、通常の応答終了、子エージェント待ち、明示的なワークフロー状態、通知本文の整形、`repo` の境界値、無効な入力を確認する。Codex の権限確認では、自動承認が許可レスポンスを維持して送信を省略し、保留が中立レスポンスを返して通知を送ることを確認する。
+
+実行方法は [テストガイド](../../../L2_development/test.md) を参照。
+
+## 変更履歴（git log より自動生成）
+
+- 9f55c57 fix(#505): resolve notification hook ShellCheck findings
+- cd2fe5f feat(#505): report workflow state in Slack notifications
+- 5b02509 test: notify-slack テストを CI に追加し unknown/空白ケースを補完 (#482)
+- 8d8d8c1 feat: send repo field from notify-slack hook (#481)

@@ -83,3 +83,18 @@ impact: docs-sync の途中で承認待ちが発生した。session-approved の
 preventable_by: skill_change
 improvement: task.md の Step 1 または Step 2 で、新規ファイルや新しいテンプレート・command を追加する変更では、README.md、docs/L1_project/repository_structure.md、docs/L2_development/module_guides 配下の索引・一覧を更新候補として調査し、プランの変更対象と session-approved に含める。
 status: open
+
+### 2026-12-11-01 通知フックの初回コミットに ShellCheck 指摘が残った
+date: 2026-12-11
+agent: core-toolkit-for-claude-dev
+workflow: task
+step: task Phase 1 Step 3.2
+issue_pr: #505
+category: other
+detected_by: self
+what_happened: 機能テスト通過後に初回コミットした時点で、並行実行中の ShellCheck の結果をまだ回収していなかった。後から未使用変数と、リテラルの Markdown フェンスを含むテスト入力の指摘を確認した。
+root_cause: 仕様に従わなかった
+impact: ShellCheck の指摘を修正する追加コミットが必要になった。
+preventable_by: none
+improvement: 初回コミットの前に、開始済みの検証コマンドの終了と結果を確認する。
+status: addressed(#505)

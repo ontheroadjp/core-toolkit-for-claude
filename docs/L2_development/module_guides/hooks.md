@@ -27,7 +27,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 | `auto-approve-readonly.sh` | PreToolUse hook。Read・読み取り専用 Bash・session-approved カテゴリを自動承認。作業 repo 内の Write/Edit/apply_patch は条件付き WIP commit 後に承認 |
 | `guard-destructive-cmd.sh` | PreToolUse hook。`lib/approval-safety.sh` を使って破壊的 Bash コマンドをブロックする wrapper |
 | `cleanup-session.sh` | Stop hook。`session-approved` ファイルを削除し、空になった session ディレクトリを削除する |
-| `notify-slack.sh` | Claude Code と Codex の `Notification` / `Stop` をローカルの notify-server 経由で Slack に通知 |
+| `notify-slack.sh` | Claude Code と Codex の承認待ち・応答終了・ワークフローの状態をローカルの notify-server 経由で Slack に通知 |
 | `tmux-agent-status.sh` | tmux ウィンドウタイトルに AI エージェントの状態を表示 |
 | `lib/` | hook 間で共有する helper 関数ライブラリ |
 
@@ -36,6 +36,8 @@ Claude Code は hook イベント発生時に登録された script を実行し
 同じマシンで notify-server を起動し、サーバーセットアップで用意した共有トークンを `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` に置く。各プロジェクトのフックはこのファイルを直接読む。既定の送信先は `http://127.0.0.1:8787/notify`。送信 JSON には対象リポジトリとして `cwd` のディレクトリ名を `repo` で含める（空・`unknown`・200文字超の場合は省略）。サーバーの公開ポートを変えた場合は、CLI を起動する環境でも `NOTIFY_PORT` に同じポートを設定する。
 
 既存のフック登録とシンボリックリンクは引き続き使用できる。Slack Webhook URL は notify-server 側で設定する。旧フック用の `CLAUDE_CODE_KIT_WAIT_NOTIFY_SLACK_WEBHOOK_URL` は削除できる。
+
+Slack には、検知できた承認待ち・回答待ち・子エージェント待ち・作業完了を見出しで表示する。通常の `Stop` では「Response ended」と、取得できた応答の短い抜粋が表示される。`/work` と `/review-merge` の親は確認済みの状態を応答の末尾に明示する。通知の仕様は [notify-slack.sh](../../L3_implementation/components/hooks/notify-slack.sh.md) を参照。
 
 ## 承認フローの概要（auto-approve-readonly.sh）
 
