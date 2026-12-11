@@ -44,3 +44,19 @@ session_id_resolve() {
     fi
     session_id_sanitize "$session_id"
 }
+
+# Resolves the per-repository key <basename>-<hash8> for the repository that
+# contains directory $1 (issue #515). The key is derived from the absolute
+# `git rev-parse --show-toplevel` path, so two repositories in one session get
+# distinct session state. Prints nothing and returns non-zero when $1 is empty,
+# is not a directory, or is not inside a git repository; callers must then
+# fall back to the normal confirmation prompt instead of consulting any state.
+repo_key_resolve() {
+    local cwd="${1:-}" root base hash
+    [ -n "$cwd" ] && [ -d "$cwd" ] || return 1
+    root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || return 1
+    [ -n "$root" ] || return 1
+    base=$(session_id_sanitize "$(basename "$root")")
+    hash=$(session_id_hash_key "$root" | cut -c1-8)
+    printf '%s-%s' "$base" "$hash"
+}

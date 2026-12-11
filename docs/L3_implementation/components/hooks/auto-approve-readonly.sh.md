@@ -21,3 +21,9 @@ Codex の `PermissionRequest` で自動承認せず通常の許可フローに�
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)
+
+## repository 別 session state（issue #515）
+
+payload の `.cwd`（`--explain` は `$PWD`）から `repo_key_resolve` で repo-key を解決し、session-approved は `sessions/<sid>/<repo-key>/`、session tmp は `<tmp root>/<sid>/<repo-key>/` を参照する。repository を解決できない場合は session-approved も session tmp も参照せず、通常の確認プロンプトへ fall back する（`SESSION_ID_IS_FALLBACK` と同じ扱い）。`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` は従来どおり最優先の override。
+
+根拠: `components/hooks/auto-approve-readonly.sh:54-73`

@@ -11,10 +11,10 @@ Stop hook は Claude が出力を返すたびに（ターン終了ごとに）�
 ## 動作の概要
 
 1. 共有 helper の `session_id_resolve()` でセッション ID を導出する
-2. 対応する `session-approved` ファイルを削除する
-3. 空になった session ディレクトリを `rmdir`（内容があれば何もしない）
+2. `sessions/<SESSION_ID>/`（repository 別サブディレクトリ `<repo-key>/session-approved` を含む state 全体）を再帰削除する。削除対象は `STATE_ROOT/sessions/` 配下に限定し、SESSION_ID が空なら何もせず、symlink は辿らず unlink のみ行う（issue #515）。他セッションの state は削除しない
+3. `CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` 明示指定時はそのファイルも削除する
 
-SESSION_TMP_DIR（`/tmp/claude-code-kit/<SESSION_ID>/`）は削除しない。保持期間と削除時期は host OS の `/tmp` policy に委ねる。
+SESSION_TMP_DIR（`/tmp/claude-code-kit/<SESSION_ID>/<repo-key>/`）は削除しない。保持期間と削除時期は host OS の `/tmp` policy に委ねる。
 
 根拠: `components/hooks/cleanup-session.sh:15-24`
 

@@ -49,3 +49,9 @@
 ## 変更履歴（git log より自動生成）
 
 - db6d6c3 fix(#210): resolve session id from env instead of a shared pointer file
+
+## repo_key_resolve（issue #515）
+
+`repo_key_resolve <cwd>` は `git -C <cwd> rev-parse --show-toplevel` の絶対パスから `<basename>-<hash8>`（basename は `session_id_sanitize`、hash8 は `session_id_hash_key` の先頭8文字）を標準出力へ返す。cwd が空・非ディレクトリ・git repository 外の場合は何も出力せず非0で終了する。hook と `session-paths.sh` が共有し、session-approved と session tmp を repository 別に分離する。
+
+根拠: `components/hooks/lib/session-id.sh:48-62`

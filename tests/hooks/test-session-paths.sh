@@ -19,23 +19,80 @@ assert_eq() {
     fi
 }
 
+# Two throwaway git repositories (and one non-repo dir) for per-repo resolution (issue #515).
+REPO_A="${TMP_DIR}/repo-a"
+REPO_B="${TMP_DIR}/repo-b"
+NO_REPO="${TMP_DIR}/no-repo"
+mkdir -p "$REPO_A" "$REPO_B" "$NO_REPO"
+git -C "$REPO_A" init -q
+git -C "$REPO_B" init -q
+# shellcheck source=components/hooks/lib/session-id.sh
+. "${REPO_DIR}/components/hooks/lib/session-id.sh"
+KEY_A="$(repo_key_resolve "$REPO_A")"
+KEY_B="$(repo_key_resolve "$REPO_B")"
+
+run_in() {
+    local dir=$1
+    shift
+    (cd "$dir" && "$@")
+}
+
+# --- repo-key format and resolution ---
+case "$KEY_A" in
+    repo-a-????????) printf 'PASS: %s\n' 'repo-key has <basename>-<hash8> form' ;;
+    *) printf 'FAIL: repo-key form (got %q)\n' "$KEY_A"; failures=$((failures + 1)) ;;
+esac
+assert_eq "$(repo_key_resolve "$REPO_A")" "$KEY_A" 'repo-key is stable across repeated calls'
+mkdir -p "${REPO_A}/sub/dir"
+assert_eq "$(repo_key_resolve "${REPO_A}/sub/dir")" "$KEY_A" 'repo-key from a subdirectory equals the repo root key'
+if [ "$KEY_A" = "$KEY_B" ]; then
+    printf 'FAIL: %s\n' 'distinct repositories must have distinct repo-keys'
+    failures=$((failures + 1))
+else
+    printf 'PASS: %s\n' 'distinct repositories have distinct repo-keys'
+fi
+if repo_key_resolve "$NO_REPO" >/dev/null; then
+    printf 'FAIL: %s\n' 'repo_key_resolve must fail outside a repository'
+    failures=$((failures + 1))
+else
+    printf 'PASS: %s\n' 'repo_key_resolve fails outside a repository'
+fi
+
 # --- session-approved: default formula ---
-out=$(env -u CLAUDE_CODE_KIT_SESSION_DIR -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE \
-      CLAUDE_CODE_KIT_SESSION_ID="sid1" \
-      CLAUDE_CODE_KIT_STATE_HOME="${TMP_DIR}/state" \
-      bash "$SCRIPT" session-approved)
-assert_eq "$out" "${TMP_DIR}/state/sessions/sid1/session-approved" \
-    'session-approved: default formula honors CLAUDE_CODE_KIT_STATE_HOME'
+base_env=(env -u CLAUDE_CODE_KIT_SESSION_DIR -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE
+          CLAUDE_CODE_KIT_SESSION_ID="sid1" CLAUDE_CODE_KIT_STATE_HOME="${TMP_DIR}/state")
+out=$(run_in "$REPO_A" "${base_env[@]}" bash "$SCRIPT" session-approved)
+assert_eq "$out" "${TMP_DIR}/state/sessions/sid1/${KEY_A}/session-approved" \
+    'session-approved: default formula is per-repo and honors CLAUDE_CODE_KIT_STATE_HOME'
+out2=$(run_in "${REPO_A}/sub/dir" "${base_env[@]}" bash "$SCRIPT" session-approved)
+assert_eq "$out2" "$out" 'session-approved: repeated calls in one repository return the same path'
+out_b=$(run_in "$REPO_B" "${base_env[@]}" bash "$SCRIPT" session-approved)
+assert_eq "$out_b" "${TMP_DIR}/state/sessions/sid1/${KEY_B}/session-approved" \
+    'session-approved: a second repository in the same session gets a distinct path'
+
+# --- outside a repository: no path, exit non-zero ---
+if run_in "$NO_REPO" "${base_env[@]}" bash "$SCRIPT" session-approved >/dev/null 2>&1; then
+    printf 'FAIL: %s\n' 'session-approved outside a repository should exit non-zero'
+    failures=$((failures + 1))
+else
+    printf 'PASS: %s\n' 'session-approved outside a repository exits non-zero'
+fi
+if run_in "$NO_REPO" "${base_env[@]}" bash "$SCRIPT" session-tmp-dir >/dev/null 2>&1; then
+    printf 'FAIL: %s\n' 'session-tmp-dir outside a repository should exit non-zero'
+    failures=$((failures + 1))
+else
+    printf 'PASS: %s\n' 'session-tmp-dir outside a repository exits non-zero'
+fi
 
 # --- session-approved: CLAUDE_CODE_KIT_SESSION_DIR override ---
-out=$(CLAUDE_CODE_KIT_SESSION_ID="sid1" \
+out=$(run_in "$REPO_A" env CLAUDE_CODE_KIT_SESSION_ID="sid1" \
       CLAUDE_CODE_KIT_SESSION_DIR="${TMP_DIR}/custom-session-dir" \
       bash "$SCRIPT" session-approved)
 assert_eq "$out" "${TMP_DIR}/custom-session-dir/session-approved" \
     'session-approved: CLAUDE_CODE_KIT_SESSION_DIR override is honored'
 
-# --- session-approved: CLAUDE_CODE_KIT_SESSION_APPROVED_FILE override (highest priority) ---
-out=$(CLAUDE_CODE_KIT_SESSION_ID="sid1" \
+# --- session-approved: CLAUDE_CODE_KIT_SESSION_APPROVED_FILE override (highest priority, no repo needed) ---
+out=$(run_in "$NO_REPO" env CLAUDE_CODE_KIT_SESSION_ID="sid1" \
       CLAUDE_CODE_KIT_SESSION_DIR="${TMP_DIR}/custom-session-dir" \
       CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="${TMP_DIR}/explicit-file" \
       bash "$SCRIPT" session-approved)
@@ -43,25 +100,30 @@ assert_eq "$out" "${TMP_DIR}/explicit-file" \
     'session-approved: CLAUDE_CODE_KIT_SESSION_APPROVED_FILE overrides everything else'
 
 # --- session-tmp-dir: default root ---
-out=$(env -u CLAUDE_CODE_KIT_TMP_ROOT \
+out=$(run_in "$REPO_A" env -u CLAUDE_CODE_KIT_TMP_ROOT \
       CLAUDE_CODE_KIT_SESSION_ID="sid2" \
       bash "$SCRIPT" session-tmp-dir)
-assert_eq "$out" "/tmp/claude-code-kit/sid2" \
-    'session-tmp-dir: default root is /tmp/claude-code-kit'
+assert_eq "$out" "/tmp/claude-code-kit/sid2/${KEY_A}" \
+    'session-tmp-dir: default root is /tmp/claude-code-kit with <sid>/<repo-key>'
+out_b=$(run_in "$REPO_B" env -u CLAUDE_CODE_KIT_TMP_ROOT \
+      CLAUDE_CODE_KIT_SESSION_ID="sid2" \
+      bash "$SCRIPT" session-tmp-dir)
+assert_eq "$out_b" "/tmp/claude-code-kit/sid2/${KEY_B}" \
+    'session-tmp-dir: a second repository gets a distinct tmp dir'
 
 # --- session-tmp-dir: CLAUDE_CODE_KIT_TMP_ROOT override ---
-out=$(CLAUDE_CODE_KIT_SESSION_ID="sid2" \
+out=$(run_in "$REPO_A" env CLAUDE_CODE_KIT_SESSION_ID="sid2" \
       CLAUDE_CODE_KIT_TMP_ROOT="${TMP_DIR}/tmproot" \
       bash "$SCRIPT" session-tmp-dir)
-assert_eq "$out" "${TMP_DIR}/tmproot/sid2" \
+assert_eq "$out" "${TMP_DIR}/tmproot/sid2/${KEY_A}" \
     'session-tmp-dir: CLAUDE_CODE_KIT_TMP_ROOT override is honored'
 
 # --- invoked through a symlink (mirrors the installed ~/.claude/hooks/lib/... path) ---
 SYMLINK_DIR="${TMP_DIR}/installed/hooks/lib"
 mkdir -p "$SYMLINK_DIR"
 ln -s "$SCRIPT" "${SYMLINK_DIR}/session-paths.sh"
-out=$(CLAUDE_CODE_KIT_SESSION_ID="sid3" bash "${SYMLINK_DIR}/session-paths.sh" session-tmp-dir)
-assert_eq "$out" "/tmp/claude-code-kit/sid3" \
+out=$(run_in "$REPO_A" env -u CLAUDE_CODE_KIT_TMP_ROOT CLAUDE_CODE_KIT_SESSION_ID="sid3" bash "${SYMLINK_DIR}/session-paths.sh" session-tmp-dir)
+assert_eq "$out" "/tmp/claude-code-kit/sid3/${KEY_A}" \
     'resolves correctly when invoked through a symlink (installed-path simulation)'
 
 # --- unknown / missing mode exits non-zero with a usage message ---

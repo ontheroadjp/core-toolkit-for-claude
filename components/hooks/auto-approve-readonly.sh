@@ -51,10 +51,26 @@ STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state
 SESSION_ID="$(session_id_resolve "$payload")"
 SESSION_ID_IS_FALLBACK=0
 case "$SESSION_ID" in process-*) SESSION_ID_IS_FALLBACK=1 ;; esac
-SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-${STATE_ROOT}/sessions/${SESSION_ID}}"
-SESSION_APPROVED_FILE="${CLAUDE_CODE_KIT_SESSION_APPROVED_FILE:-${SESSION_DIR}/session-approved}"
+# Session state is per repository (issue #515): the repo is resolved from the
+# payload cwd (--explain has no payload, so it uses $PWD). When the repo cannot
+# be determined, session-approved and the session tmp dir are not consulted at
+# all and every decision falls back to the normal confirmation prompt.
+HOOK_CWD=$(echo "$payload" | jq -r '.cwd // ""')
+[ -z "$HOOK_CWD" ] && [ "$EXPLAIN_MODE" = "1" ] && HOOK_CWD="$PWD"
+REPO_KEY="$(repo_key_resolve "$HOOK_CWD" || true)"
+SESSION_DIR=""
+SESSION_APPROVED_FILE=""
 SESSION_TMP_ROOT="${CLAUDE_CODE_KIT_TMP_ROOT:-/tmp/claude-code-kit}"
-SESSION_TMP_DIR="${SESSION_TMP_ROOT}/${SESSION_ID}"
+SESSION_TMP_DIR=""
+if [ -n "$REPO_KEY" ]; then
+    SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-${STATE_ROOT}/sessions/${SESSION_ID}/${REPO_KEY}}"
+    SESSION_APPROVED_FILE="${CLAUDE_CODE_KIT_SESSION_APPROVED_FILE:-${SESSION_DIR}/session-approved}"
+    SESSION_TMP_DIR="${SESSION_TMP_ROOT}/${SESSION_ID}/${REPO_KEY}"
+elif [ -n "${CLAUDE_CODE_KIT_SESSION_APPROVED_FILE:-}" ]; then
+    # Explicit test/override path still applies without a repo, but the tmp dir does not.
+    SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-}"
+    SESSION_APPROVED_FILE="$CLAUDE_CODE_KIT_SESSION_APPROVED_FILE"
+fi
 
 is_codex_invocation() {
     [ "$CODEX_HOOK_INVOCATION" = "1" ] ||
@@ -68,13 +84,17 @@ AGENT="claude"
 is_codex_invocation && AGENT="codex"
 LOG_SESSION_ID="$SESSION_ID"
 [ "$SESSION_ID_IS_FALLBACK" = "1" ] && LOG_SESSION_ID="n/a"
+# No usable session-approved file (repo unresolved): treat like an unresolved session id.
+[ -z "$SESSION_APPROVED_FILE" ] && SESSION_ID_IS_FALLBACK=1
 
 ensure_session_dir() {
+    [ -n "$SESSION_DIR" ] || return 1
     mkdir -p "$SESSION_DIR"
-    chmod 700 "$STATE_ROOT" "${STATE_ROOT}/sessions" "$SESSION_DIR" 2>/dev/null || true
+    chmod 700 "$STATE_ROOT" "${STATE_ROOT}/sessions" "${STATE_ROOT}/sessions/${SESSION_ID}" "$SESSION_DIR" 2>/dev/null || true
 }
 
 ensure_session_tmp_dir() {
+    [ -n "$SESSION_TMP_DIR" ] || return 1
     [ -L "$SESSION_TMP_ROOT" ] && return 1
     [ -L "$SESSION_TMP_DIR" ] && return 1
     mkdir -p "$SESSION_TMP_DIR" || return 1
@@ -86,6 +106,7 @@ ensure_session_tmp_dir() {
 is_session_approved_path() {
     local path="$1"
     local norm_path norm_approved
+    [ -n "$SESSION_APPROVED_FILE" ] || return 1
     norm_path=$(realpath -m "$path" 2>/dev/null || printf '%s' "$path")
     norm_approved=$(realpath -m "$SESSION_APPROVED_FILE" 2>/dev/null || printf '%s' "$SESSION_APPROVED_FILE")
     [ "$norm_path" = "$norm_approved" ]
@@ -1805,7 +1826,7 @@ _explain_segment() {
     printf '  matched: none of the %d named allow-shape checks\n' "${#_EXPLAIN_CHECK_FUNCS[@]}"
 
     if [ "$SESSION_ID_IS_FALLBACK" = "1" ]; then
-        printf '  session-approved: not consulted (no resolvable session id)\n'
+        printf '  session-approved: not consulted (no resolvable session id or repository)\n'
     elif [ ! -f "$SESSION_APPROVED_FILE" ]; then
         printf '  session-approved: no file at %s\n' "$SESSION_APPROVED_FILE"
     else
@@ -1925,7 +1946,7 @@ if [ "$tool_name" = "Write" ]; then
         exit 0
     fi
     if is_session_approved_path "$file_path"; then
-        ensure_session_dir
+        ensure_session_dir || true
         # Initial write (file absent) - approve
         if [ ! -f "$SESSION_APPROVED_FILE" ]; then
             log_decision "approved" "Write" "$file_path (session-file initial)"

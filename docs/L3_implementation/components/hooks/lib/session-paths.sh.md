@@ -48,3 +48,9 @@
 ## 変更履歴（git log より自動生成）
 
 - e7d5698 fix(#316): resolve session paths via components/hooks/lib/session-paths.sh to survive worktree-isolated harness guard
+
+## repository 別パス（issue #515）
+
+`session-approved` は `sessions/<sid>/<repo-key>/session-approved`、`session-tmp-dir` は `<tmp root>/<sid>/<repo-key>` を返す。repo-key は `repo_key_resolve "$PWD"`。repository を解決できない場合は stderr にメッセージを出して exit 1（呼び出し側 command は該当処理をスキップする）。`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` 指定時は最優先でそのまま返す。
+
+根拠: `components/hooks/lib/session-paths.sh:21-50`

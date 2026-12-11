@@ -22,6 +22,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
 - Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
+- 注: session-approved / session tmp は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved / session tmp を使う処理はスキップする（issue #515）
 
 出力された1行の絶対パスを以降 `SESSION_TMP_DIR` として扱う。
 
