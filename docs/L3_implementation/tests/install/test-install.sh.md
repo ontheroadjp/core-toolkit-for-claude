@@ -1,6 +1,6 @@
 # test-install.sh specification
 
-`tests/install/test-install.sh` は、現在の local installer contract を実装する `test-local-install.sh` への互換 entry point である。
+`tests/install/test-install.sh` は、現在の local installer contract を実装する `test-local-install.sh` への互換 entry point である（`exec` するため、test-local-install.sh が export する Git 設定の隔離もそのまま適用される）。
 
 根拠: `tests/install/test-install.sh:1-6`
 

@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-一時 HOME と Git repository を使い、Claude・Codex 向け project-local installer と再実行を検証する。根拠: `tests/install/test-local-install.sh`。
+一時 HOME と Git repository を使い、Git のグローバル設定も隔離して（`XDG_CONFIG_HOME` を一時ディレクトリ、`GIT_CONFIG_GLOBAL=/dev/null`、`GIT_CONFIG_NOSYSTEM=1`。HOME の差し替えだけでは `$XDG_CONFIG_HOME/git/ignore` の実マシンの global ignore が `git check-ignore` に混入し、install.sh が `.gitignore` 追記を省くため。issue #503）Claude・Codex 向け project-local installer と再実行を検証する。根拠: `tests/install/test-local-install.sh`。
 
 ## 主な検証
 
