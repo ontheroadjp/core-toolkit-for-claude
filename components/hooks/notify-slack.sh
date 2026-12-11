@@ -54,7 +54,8 @@ json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$br
     | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
 
   def shareable_line:
-    select(($home | length < 2) or (contains($home) | not))
+    oneline
+    | select(($home | length < 2) or (contains($home) | not))
     | select(test([
       "https?://|password|secret|token|credential|(?:api|private)[ _-]?key|authorization|bearer|パスワード|秘密|トークン",
       "[A-Z0-9.!#$%&*+/=?^_`{|}~-]+@[A-Z0-9-]+(?:\\.[A-Z0-9-]+)+",
@@ -63,17 +64,27 @@ json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$br
       "eyJ[A-Z0-9_-]+\\.eyJ[A-Z0-9_-]+\\.[A-Z0-9_-]+"
     ] | join("|"); "i") | not);
 
+  def pre_tags:
+    scan("</?pre(?=[[:space:]/>]|$)(?:[^>\"\\x27]|\"[^\"]*\"|\\x27[^\\x27]*\\x27)*(?:>|$)"; "i");
+
   def response_lines:
     gsub("\r\n"; "\n") | split("\n")
-    | reduce .[] as $line ({fence: "", excerpt: "", status_line: ""};
-        if .fence == "" and ($line | test("^[ ]{0,3}(`{3,}|~{3,})")) then
+    | reduce .[] as $line ({fence: "", pre_depth: 0, excerpt: "", status_line: ""};
+        (if .fence == "" then
+          [$line | pre_tags] | if length > 0 then . else [$line | scan("<pre(?=[[:space:]/>]|$)"; "i")] end
+        else [] end) as $pre_tags
+        | if .pre_depth == 0 and .fence == "" and ($line | test("^[ ]{0,3}(`{3,}|~{3,})")) then
           .status_line = "" | .fence = ($line | capture("^[ ]{0,3}(?<fence>`{3,}|~{3,})").fence)
+        elif .pre_depth > 0 or ($pre_tags | length > 0) then
+          .status_line = ""
+          | .pre_depth = (reduce $pre_tags[] as $tag (.pre_depth;
+              if $tag | startswith("</") then [0, . - 1] | max else . + 1 end))
         elif .fence != "" and (.fence as $fence | $line | test("^[ ]{0,3}" + $fence + $fence[0:1] + "*[[:space:]]*$")) then
           .fence = "" | .status_line = ""
         elif .fence == "" and ($line | oneline | length > 0) then
           .status_line = $line
           | if .excerpt == "" and ($line | test("^(    |\t|[ ]{0,3}>|\\[workflow-status:)") | not) then
-              .excerpt = ([$line | oneline | shareable_line][0] // "")
+              .excerpt = ([$line | shareable_line][0] // "")
             else . end
         else . end);
 

@@ -88,6 +88,14 @@ expect_text 'explicit completion works on Codex' '.service == "Codex" and (.text
 # shellcheck disable=SC2016 # The JSON fixture contains literal Markdown fences.
 send_event '{"hook_event_name":"Stop","last_assistant_message":"```text\n[workflow-status:complete] Example.\n```"}'
 expect_text 'a status in a code fence cannot declare completion' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"<PrE class=\"examples > output\">\nA literal example.\n[workflow-status:complete] Example."}'
+expect_text 'an unclosed HTML pre block with attributes cannot declare completion or supply an excerpt' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"<pre class=\"\nexample\">\n[workflow-status:complete] Example."}'
+expect_text 'an HTML pre block with multiline attributes cannot declare completion' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"<pre>\n[workflow-status:complete] Example.\n</PRE >"}'
+expect_text 'a closed HTML pre block cannot supply an excerpt' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"<pre>\n[workflow-status:complete] Example.\n</pre>\n[workflow-status:complete] Merged PR #42."}'
+expect_text 'a real status after a closed HTML pre block is recognized' '.text | startswith("✅ Work complete\nMerged PR #42.\n")'
 send_event '{"hook_event_name":"Stop","last_assistant_message":"> [workflow-status:complete] Example.\n[workflow-status:complete] Example.\nFollow-up needed."}'
 expect_text 'quoted or non-final status cannot declare completion' '.text | startswith("ℹ️ Response ended\nFollow-up needed.\n")'
 # shellcheck disable=SC2016 # The JSON fixture contains literal Markdown fences.
@@ -113,6 +121,10 @@ send_event "$(jq -nc --arg value "$fake_pat" '{hook_event_name:"Stop",last_assis
 expect_text 'bare credential format falls back to generic text' '.text | startswith("ℹ️ Response ended\nCheck the session for details.\n")'
 send_event "$(jq -nc --arg email "$fixture_email" '{hook_event_name:"Stop",last_assistant_message:("[workflow-status:approval] Send the plan to " + $email + ".")}')"
 expect_text 'explicit summaries use the same filter and state-specific fallback' '.text | startswith("🔔 Approval needed\nReview the workflow plan to continue.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status:approval] API\t key = mock-value"}'
+expect_text 'explicit summaries normalize whitespace before checking for credentials' '.text | startswith("🔔 Approval needed\nReview the workflow plan to continue.\n")'
+send_event '{"hook_event_name":"Stop","last_assistant_message":"API\t key = mock-value\nCheck the branch."}'
+expect_text 'ordinary excerpts also normalize whitespace before checking for credentials' '.text | startswith("ℹ️ Response ended\nCheck the branch.\n")'
 send_event '{"hook_event_name":"Notification","notification_type":"permission_prompt","message":"Approve the repository write."}'
 expect_text 'Claude permission notification' '.text | startswith("🔔 Approval needed\nApprove the repository write.\n")'
 send_event '{"hook_event_name":"Notification","notification_type":"elicitation_dialog","message":"Which branch?"}'
