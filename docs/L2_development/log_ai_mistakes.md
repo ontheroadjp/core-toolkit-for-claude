@@ -98,3 +98,18 @@ impact: ShellCheck の指摘を修正する追加コミットが必要になっ�
 preventable_by: none
 improvement: 初回コミットの前に、開始済みの検証コマンドの終了と結果を確認する。
 status: addressed(#505)
+
+### 2026-12-11-02 完了状態を稼働中の子より先に評価し、通知抜粋の除外条件も不足した
+date: 2026-12-11
+agent: core-toolkit-for-claude-dev
+workflow: task
+step: task Phase 3 レビュー修正
+issue_pr: #505 / PR #506
+category: other
+detected_by: reviewer
+what_happened: 実装の初版では稼働中の子エージェントがいても明示的な完了状態が優先され、通知抜粋にメールアドレス、ホームディレクトリ、特定形式のキーを含む行が残ることがレビューで判明した。
+root_cause: 文脈不足
+impact: 状態の優先順位と抜粋の除外条件を修正し、回帰テストを追加した。
+preventable_by: none
+improvement: 状態の競合と、ラベルの付いていない機密情報のテストを初回実装に含める。
+status: addressed(#505)
