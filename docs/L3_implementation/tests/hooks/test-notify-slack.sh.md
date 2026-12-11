@@ -6,6 +6,8 @@ curl をモックして Slack を送信せず、notify-server へ渡すフック
 
 実行方法は [テストガイド](../../../L2_development/test.md) を参照。
 
+承認待ちと作業完了のペイロードに、ペイン ID を URL エンコードした `pane_url` が含まれることを確認する。ペイン ID やベース URL が未設定または不正な場合は、通知を維持し、`pane_url` を省略することを確認する。
+
 ## 変更履歴（git log より自動生成）
 
 - 1d5cef9 fix(#505): normalize summaries and ignore HTML preformatted examples

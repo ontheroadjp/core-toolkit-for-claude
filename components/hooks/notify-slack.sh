@@ -44,8 +44,21 @@ fi
 branch=$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null || printf '%s' "unknown")
 session_short=$(printf '%s' "$session" | cut -c1-8)
 
+pane_url=
+dashboard_base_url=${TMUX_DASHBOARD_BASE_URL:-}
+pane_id=${TMUX_PANE:-}
+# Accept an HTTP(S) origin and optional path without credentials, query, or fragment.
+dashboard_url_pattern='^https?://([a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?|\[[a-fA-F0-9:]+\])(:([0-9]{1,5}))?(/[a-zA-Z0-9._~/-]*)?$'
+if [[ "$pane_id" =~ ^%[0-9]+$ && "$dashboard_base_url" =~ $dashboard_url_pattern ]]; then
+  dashboard_port=${BASH_REMATCH[4]}
+  if [[ -z "$dashboard_port" ]] || (( 10#$dashboard_port > 0 && 10#$dashboard_port <= 65535 )); then
+    pane_url="${dashboard_base_url%/}/pane/%25${pane_id#%}"
+  fi
+fi
+
 json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$branch" \
-  --arg session "$session_short" --arg repo "$repo" --arg home "${HOME:-}" '
+  --arg session "$session_short" --arg repo "$repo" --arg home "${HOME:-}" \
+  --arg pane_url "$pane_url" '
   def oneline:
     gsub("[[:cntrl:][:space:]]+"; " ") | sub("^ +"; "") | sub(" +$"; "");
 
@@ -128,6 +141,7 @@ json=$(jq -c --arg service "$service" --arg project "$project" --arg branch "$br
         + " @ " + ($branch | slack_text) + " (session " + ($session | slack_text) + ")")
     }
     + (if $repo != "" then {repo: $repo} else {} end)
+    + (if $pane_url != "" then {pane_url: $pane_url} else {} end)
 ' <<< "$payload" 2>/dev/null) || exit 0
 
 # Pass the credential through a file descriptor to keep it out of curl's arguments.
