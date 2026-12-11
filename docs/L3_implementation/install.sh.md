@@ -24,7 +24,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- a0d43a9 fix(#512): prune stale hook registrations on install
+- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- 9ccb8df fix(#512): prune stale hook registrations on install (#513)
 - 9b5bac0 feat(#508): remove broken toolkit symlinks on install (#509)
 - 526573e feat(#489): remove the access log hooks and analyzer (#502)
 - 324d1c8 feat(#488): remove the token-usage log, hook, and analyzer (#501)
@@ -33,4 +34,3 @@
 - 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 599b670 feat(#420): append agent instructions to the target repo CLAUDE.md/AGENTS.md in install.sh (#421)
-- ee19232 feat(#418): ignore installed toolkit assets in the project .gitignore

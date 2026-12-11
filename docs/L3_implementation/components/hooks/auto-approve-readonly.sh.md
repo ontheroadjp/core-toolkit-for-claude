@@ -24,11 +24,12 @@ payload の `.cwd`（`--explain` は `$PWD`）から `repo_key_resolve` で repo
 
 session-approved は、`session-approved.verified`（`scope_sha256` と `approved_sha256` の2行）が存在し symlink でなく、`approved_sha256` が現在の session-approved の sha256 と一致する間だけ参照される（`session_approved_is_verified`）。それ以外（マーカーなし・改ざん・検証後の session-approved 編集）では repository 未解決時と同じく `SESSION_ID_IS_FALLBACK=1` になり、通常の確認プロンプトへ fall back する。マーカーを書けるのは `components/scripts/verify-session-approved.sh` だけで、マーカーパスへの Write は block、Edit は確認プロンプト、`rm` は `is_rm_protected_path` により自動承認しない。未検証の間は session-approved の書き直し（verifier NG 後の再生成）を承認し、検証済みの間は従来どおり write-once（スコープ拡張を block）とする。`--explain` は未検証を "no valid verification marker" として報告する。
 
-根拠: `components/hooks/auto-approve-readonly.sh:88-128`, `components/hooks/auto-approve-readonly.sh:1995-2010`
+根拠: `components/hooks/auto-approve-readonly.sh:90-120`, `components/hooks/auto-approve-readonly.sh:1995-2010`
 
 ## 変更履歴（git log より自動生成）
 
-- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - f5538de feat(#485): log only blocked auto-approve decisions and retire the analyzer (#497)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)

@@ -18,13 +18,13 @@ AI が Write で書いた session-approved が、ユーザーが plan ととも�
 
 終了コード: 0 OK、1 NG（再試行可）、2 使い方・環境エラー（stderr）、3 STOP。
 
-根拠: `components/scripts/verify-session-approved.sh:30-205`
+根拠: `components/scripts/verify-session-approved.sh:28-202`
 
 ## 検証ルール
 
 入力に許されるのは `file:<絶対パス>` と `tool:git_write` / `tool:gh_label_write` のみ。次を拒否する: 未知カテゴリ、番号付き `tool:gh_*`（テンプレート専用）、不正形式、相対パス、glob・展開文字、`.`/`..`/`//` を含む非正規パス、`.git` 配下、session control ファイル（session-approved・マーカー・attempts）、repository 外（許可: repository 配下・session tmp 配下・ログ 2 ファイル）。パスは `realpath -m` で解決してから判定するため、symlink 経由の脱出も拒否される。
 
-根拠: `components/scripts/verify-session-approved.sh:100-140`
+根拠: `components/scripts/verify-session-approved.sh:94-133`
 
 ## 重要な設計判断
 
@@ -44,3 +44,7 @@ AI が Write で書いた session-approved が、ユーザーが plan ととも�
 ## 注意事項・既知の制限
 
 親 chain の解決に失敗した場合（gh 不可・親なし）は親 entry なしで通過する。その場合の親 close は確認プロンプトになる。
+
+## 変更履歴（git log より自動生成）
+
+- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check

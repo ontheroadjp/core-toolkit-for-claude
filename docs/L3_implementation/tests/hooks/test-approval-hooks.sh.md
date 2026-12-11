@@ -28,6 +28,8 @@
 
 根拠: `tests/hooks/test-approval-hooks.sh:22-100`, `tests/hooks/test-approval-hooks.sh:240-374`, `tests/hooks/test-approval-hooks.sh:674-680`, `tests/hooks/test-approval-hooks.sh`（`--explain` 診断モードセクション）
 
+- 検証マーカー（issue #516）: `mark_verified` が session-approved に対応するマーカーを書き、マーカーなし・hash 改ざん・不正内容・検証後の編集・symlink のマーカーでは session-approved が参照されないこと、マーカーへの Write の block・`rm` の非自動承認、未検証時の session-approved 再生成の承認、検証済み時のスコープ拡張 block を検証する。
+
 ## 重要な設計判断
 
 `$(...)` 関連のテストは、レビューのたびに発見された個別 bypass をその発見順に regression test として追記する形で蓄積している（例: escaped `"` の誤認、depth=0 でのクォート未追跡、nested `$(...)` のクォート状態リーク、`saw_dollar` flag のリセット漏れ、ANSI-C クォートの誤認）。これは `components/hooks/auto-approve-readonly.sh` 側の `_find_top_level_subshell_spans` 単一 tokenizer への統一（issue #200）を経ても、tokenizer が対象とする bash 文法の各要素（クォート種別・エスケープ・ネスト）を個別に固定する回帰テストとして引き続き有効なため、統合や削除は行わない。
@@ -48,13 +50,13 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 
 ## 変更履歴（git log より自動生成）
 
-- 94935f2 feat(#484): remove the work-run observability feature
+- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
+- 1883482 feat(#486): retire the hazard-scan analysis and hazard triage command (#500)
+- f5538de feat(#485): log only blocked auto-approve decisions and retire the analyzer (#497)
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
 - a972576 feat(#492): set blocked_by dependencies in new-issue batches (#495)
 - 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 9fc5b9a feat(#401): add structured work run observability (#403)
 - c42aae6 #352 Auto-approve WIP squash resets (#353)
-- d5359f7 #340 Approve Codex permission requests (#341)
-- a46be53 feat(#321): unify operational hazard workflows
-- 880ee07 feat(#301): consolidate /new-issue draft/label/creation approval into Step 4
-- a38d7ad feat(#290): accept a single branch token in git fetch <remote> allow-shape

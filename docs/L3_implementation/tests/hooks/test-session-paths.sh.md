@@ -21,6 +21,8 @@
 
 根拠: `tests/hooks/test-session-paths.sh:37-100`
 
+- `session-verified`（マーカーが session-approved と同じ場所・override に追従）と `approved-scope`（session tmp 配下）の解決、repository 外での失敗を検証する（issue #516）。
+
 ## 重要な設計判断
 
 `components/hooks/auto-approve-readonly.sh`/`components/hooks/cleanup-session.sh` が既にサポートしているオーバーライド環境変数を `session-paths.sh` が正しく反映することは、`components/commands/*.md` インライン式が同オーバーライドを無視していたドリフトバグ（issue #316）の再発防止として特に重要なため、各オーバーライドを個別ケースとして固定した。
@@ -37,4 +39,7 @@
 
 ## 変更履歴（git log より自動生成）
 
-- e7d5698 fix(#316): resolve session paths via components/hooks/lib/session-paths.sh to survive worktree-isolated harness guard
+- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard
