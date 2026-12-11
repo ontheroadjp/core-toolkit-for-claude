@@ -66,7 +66,7 @@ assert_contains "$INIT_DOCS" '`/git-commit` を実行する' 'init-docs delegate
 assert_contains "$INIT_DOCS" 'fixed_message="<上記で組み立てたメッセージ>"' 'init-docs passes the fixed init-docs commit message to /git-commit'
 
 assert_contains "$TASK" '`/docs-sync` が停止または失敗として返った場合' 'task stops only when docs-sync reports failure or stop'
-assert_contains "$TASK" 'HARD STOP の復旧（`/init-docs` documentation-only mode の実行）は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される' 'docs-sync owns recovery from hard stop and it always runs'
+assert_contains "$TASK" 'HARD STOP 時の `/init-docs` documentation-only mode によるドキュメント同期は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される' 'docs-sync owns documentation sync on hard stop and it always runs'
 assert_contains "$TASK" '`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する' 'task remains unaware of docs-sync internal escalation'
 assert_not_contains "$TASK" '追加の変更はありますか' 'task does not ask for additional changes before docs-sync'
 assert_contains "$TASK" '追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）' 'task always runs docs-sync automatically without a confirmation prompt'

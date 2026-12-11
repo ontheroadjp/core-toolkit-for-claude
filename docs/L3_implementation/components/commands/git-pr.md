@@ -4,7 +4,7 @@
 
 `components/commands/git-pr.md` は `git push` と `gh pr create` を担うスラッシュコマンドである。`/git-commit` が commit 操作を集約するのと同様に、push・PR 作成操作をここに集約する。PR 作成・URL 報告でこのコマンドの責務は完結し、以降の review・merge は自動実行しない（`/work`・`/task` のゴールは ready PR の作成まで）。
 
-`/task` Phase 2 から `/docs-sync` 完了後に呼び出される。ユーザーが手動で呼び出すこともできる。
+`/task` Phase 2 Step 3 で、Step 2 の `/docs-sync` 完了後に呼び出される。ユーザーが手動で呼び出すこともできる。
 
 根拠: `components/commands/git-pr.md:1-7`
 
@@ -79,7 +79,7 @@ Step 7 の結果報告（PR URL）でこのコマンドの責務は完結する�
 
 ## 統合ポイント
 
-- 呼び出し元: `components/commands/task.md`（Phase 2 Step 1 から `/docs-sync` 完了後に自動呼び出し）、ユーザーの手動呼び出し
+- 呼び出し元: `components/commands/task.md`（Phase 2 Step 3 から `/docs-sync` 完了後に自動呼び出し）、ユーザーの手動呼び出し
 - 呼び出すもの: `git push`・`gh pr create`・`components/hooks/lib/session-paths.sh`（`bash` で直接実行。このコマンドは他の command/skill を呼び出さない）
 - fallback PR template: `${TEMPLATES_DIR}/pr.md`
 - 依存 temp ファイル（任意）:

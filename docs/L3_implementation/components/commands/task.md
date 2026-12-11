@@ -62,7 +62,7 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - 親 chain の事前承認（issue #491、#517 で変更）: 対象 issue の親・祖先は plan 項目ではなく、`verify-session-approved.sh` が read のみで解決し `tool:gh_issue_write:<親番号>` を session-approved に固定 entry として追記する。Phase 3 の merge 成功後、親エージェント（batch は `/task-manager`）が `commands/close-issue.md` を実行し、結果を最終報告 G に含める。失敗は merge 結果に影響しない。
 - 判定は6観点の `criteria` 必須で、欠落は形式不正（1回消費）。reviewed_head_sha 不一致の再試行は連続2回まで、3回目 approve 後の head ずれは停止。merge 前は CI check が存在すれば全 success 必須（failure・pending は merge しない。pending 待機は上限つき、check 0件でもワークフローがあれば再確認して0件なら停止。ローカルテスト代替は CI 不在時のみ）。Phase 3 は stash を作らない。Phase 2 のガードが作る `task-phase2: auto stash` は `/work` の復元対象外で自動復元されないため、作成した場合は最終報告（項目 H）または delegated mode の handoff に stash 名と復元方法（`git stash pop`）を記載する。
 - Phase 1（Step 3）の実装中の承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0。Phase 2 以降には適用しない、#517）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。親はレビュアー入力に評価誘導の注記を加えない。レビュー観点2は範囲超過に加え、方法の置換・未達も検出し（判定フォーマットは6行のまま）、PR 本文冒頭の `Deviations from the approved plan` と diff の整合も確認する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 レビュー観点・最終報告
-- Phase 2 の `/docs-sync` は必ず実行し、HARD STOP と判定されると `/init-docs` documentation-only mode が必ず（AI 判断で省略・代替せず）広範囲の docs 更新を自動実行する（issue #498）。#517 以降は Step 2 の plan 注記ではなく Phase 2 の固定動作で、部分完了・失敗は「Phase 2 以降・リポジトリ外操作の異常時（停止して報告）」節に従う。この節は Phase 2/3 の異常とリポジトリ外操作（ワークスペース統括レベルの委譲を案内）を再承認なしの停止・報告として1箇所に集約する。Step 2 の plan は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみ。根拠: `components/commands/task.md` Step 2 / Phase 2 以降の異常時の節
+- Phase 2 は Step 1（PR 本文・タイトルの準備）、Step 2（ドキュメントの更新 = `/docs-sync` の実行）、Step 3（PR の作成 = `/git-pr` の実行）に分かれる（#527）。Step 2 の `/docs-sync` は必ず実行し、HARD STOP と判定されると `/init-docs` documentation-only mode が必ず（AI 判断で省略・代替せず）広範囲の docs 更新を自動実行する（issue #498）。#517 以降は Step 2 の plan 注記ではなく Phase 2 の固定動作で、部分完了・失敗は「Phase 2 以降・リポジトリ外操作の異常時（停止して報告）」節に従う。この節は Phase 2/3 の異常とリポジトリ外操作（ワークスペース統括レベルの委譲を案内）を再承認なしの停止・報告として1箇所に集約する。Step 2 の plan は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみ。根拠: `components/commands/task.md` Step 2 / Phase 2 以降の異常時の節
 - レビューが3回通らない場合は merge せず、理由を最終報告に含めて終了する。merge は `--match-head-commit` でレビュー済み head に固定し、conflict は自動解決しない。
 - L3 per-file docs 以外の aggregate docs は `/docs-sync` が diff を事実として更新する。
 - batch は入力順に1 issue ずつ完全直列で処理され、`#(k+1)` の worker は `#k` の merge 完了後に起動する。実装 wall time は直列（3 issue で概ね 3×）。
@@ -76,13 +76,13 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 ## 変更履歴（git log より自動生成）
 
-- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 800c57b refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
-- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
-- 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
-- 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)

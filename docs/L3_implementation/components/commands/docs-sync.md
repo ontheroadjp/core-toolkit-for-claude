@@ -93,7 +93,7 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ## 統合ポイント
 
-- 呼び出し元: `components/commands/task.md`（Phase 2 Step 1 から自動呼び出し）、ユーザーの手動呼び出し
+- 呼び出し元: `components/commands/task.md`（Phase 2 Step 2 から自動呼び出し）、ユーザーの手動呼び出し
 - 呼び出すもの: `/init-docs`（HARD STOP 時、documentation-only mode）、`/git-commit`（`fixed_message="docs: sync documentation"`）
 - 書き出す temp ファイル: `SESSION_TMP_DIR/pr-docs-sync-result.md`（`/git-pr` が参照する）
 - 依存: `docs/.ai/repo.profile.json`、PR ブランチ
@@ -107,16 +107,11 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ## 変更履歴（git log より自動生成）
 
-- 7dc3f5f fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable
+- 800c57b refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
+- c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 4e52078 feat: install agent assets per project (#417)
-- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
-- 9fc5b9a feat(#401): add structured work run observability (#403)
-- 3aca4ca refactor(#362): reuse shared narrowed-read verification principle (#396)
-- ed9fa91 #354 Avoid redundant docs-sync confirmation (#355)
-- e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard
-- 58cded5 fix: validate specification_summary.md citations before reuse, fall back on stale ones
 
 ## 変更履歴（git log より自動生成）
 
