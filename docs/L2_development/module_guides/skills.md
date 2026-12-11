@@ -39,7 +39,7 @@ skills/
 | `docs-sync/` | `components/commands/docs-sync.md` | docs 最小更新 |
 | `init-docs/` | `components/commands/init-docs.md` | docs 再構築 |
 | `review-merge/` | `components/commands/review-merge.md` | 既存 PR のレビュー・merge |
-| `close-issue/` | `components/commands/close-issue.md` | issue と親 chain の close |
+| `close-issue/` | `components/commands/close-issue.md` | issue と、完了条件を確認した親 chain の close |
 | `new-issue/` | `components/commands/new-issue.md` | issue 生成 |
 | `triage-issues/` | `components/commands/triage-issues.md` | issue トリアージ |
 | `git-commit/` | `components/commands/git-commit.md` | コミット作成 |

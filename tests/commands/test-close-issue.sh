@@ -9,6 +9,7 @@ TASK="$REPO_DIR/components/commands/task.md"
 REVIEW_MERGE="$REPO_DIR/components/commands/review-merge.md"
 TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
 WORK="$REPO_DIR/components/commands/work.md"
+NEW_ISSUE="$REPO_DIR/components/commands/new-issue.md"
 
 failures=0
 pass() { printf 'PASS: %s\n' "$1"; }
@@ -63,7 +64,7 @@ expect() { # description, expected output, expected rc
 new_case c1
 issue x 10 open; issue x 1 open; subs 10 ; subs 1 "$(sub 10 open)" "$(sub 11 closed)"; parent 10 1
 run_plan 10
-expect 'child with all siblings closed closes target and parent' $'CLOSE 10\nCLOSE 1' 0
+expect 'child with all siblings closed closes target and asks to check parent' $'CLOSE 10\nCHECK_PARENT 1' 0
 
 # 2. child with open siblings: parent untouched
 new_case c2
@@ -81,7 +82,7 @@ expect 'parent with open sub-issues stops and lists them' 'STOP 1 OPEN_SUB_ISSUE
 new_case c4
 issue x 1 open; subs 1 "$(sub 10 closed)" "$(sub 11 closed)"
 run_plan 1
-expect 'parent with all sub-issues closed is closed' 'CLOSE 1' 0
+expect 'parent with all sub-issues closed is checked before closing' 'CHECK_PARENT 1' 0
 
 # 5. no parent, no sub-issues: open -> close; closed -> nothing
 new_case c5
@@ -97,27 +98,44 @@ expect 'standalone closed issue is reported and untouched' 'ALREADY_CLOSED 6' 0
 new_case c7
 issue x 10 closed; issue x 1 open; subs 10; subs 1 "$(sub 10 closed completed)" "$(sub 11 closed not_planned)"; parent 10 1
 run_plan 10
-expect 'not planned sibling counts as closed and reason is noted' $'ALREADY_CLOSED 10\nNOTE 11 not_planned\nCLOSE 1' 0
+expect 'not planned sibling counts as closed and reason is noted' $'ALREADY_CLOSED 10\nNOTE 11 not_planned\nCHECK_PARENT 1' 0
 
 # 7. chain upward: grandparent closed after parent
 new_case c8
 issue x 10 open; issue x 1 open; issue x 100 open
 subs 10; subs 1 "$(sub 10 open)"; subs 100 "$(sub 1 open)"; parent 10 1; parent 1 100
 run_plan 10
-expect 'chain closes parent and grandparent in order' $'CLOSE 10\nCLOSE 1\nCLOSE 100' 0
+expect 'chain stops at the first parent that needs a criteria check' $'CLOSE 10\nCHECK_PARENT 1' 0
 
 # 8. chain stops at ancestor with open sibling
 new_case c9
 issue x 10 open; issue x 1 open; issue x 100 open
 subs 10; subs 1 "$(sub 10 open)"; subs 100 "$(sub 1 open)" "$(sub 2 open)"; parent 10 1; parent 1 100
 run_plan 10
-expect 'chain holds ancestor with open sibling' $'CLOSE 10\nCLOSE 1\nHOLD 100 OPEN 2' 0
+expect 'chain stops at the first parent that needs a criteria check even with a higher open sibling' $'CLOSE 10\nCHECK_PARENT 1' 0
+
+# 9. re-run after the parent was closed continues upward
+new_case c10
+issue x 1 closed; issue x 100 open
+subs 1 "$(sub 10 closed)"; subs 100 "$(sub 1 closed)" "$(sub 2 open)"; parent 1 100
+run_plan 1
+expect 're-run for a closed parent continues to the ancestor' $'ALREADY_CLOSED 1\nHOLD 100 OPEN 2' 0
+new_case c11
+issue x 1 closed; issue x 100 open
+subs 1 "$(sub 10 closed)"; subs 100 "$(sub 1 closed)"; parent 1 100
+run_plan 1
+expect 're-run for a closed parent asks to check the ancestor' $'ALREADY_CLOSED 1\nCHECK_PARENT 100' 0
 
 # Command-spec contract.
 assert_contains "$CMD" '# /close-issue' 'close-issue command exists'
 assert_contains "$SKILL" 'name: close-issue' 'close-issue skill exists'
 assert_contains "$SKILL" 'Read `commands/close-issue.md`' 'close-issue skill reads its command'
-assert_contains "$CMD" '親 issue を close する前にユーザー確認を挟まない' 'close-issue asks no confirmation before closing a parent'
+assert_contains "$CMD" '完了条件が全て達成されている親を close する前にユーザー確認を挟まない' 'close-issue asks no confirmation before closing a parent whose criteria are met'
+assert_contains "$CMD" '## 親の完了条件チェック' 'close-issue defines the parent Done Criteria check'
+assert_contains "$CMD" '「完了条件なし」として保留する' 'close-issue holds a parent without Done Criteria'
+assert_contains "$CMD" '全項目が「達成」の場合だけ close する' 'close-issue closes a parent only when every criterion is met'
+assert_contains "$SKILL" 'hold the parent and report' 'close-issue skill holds a parent on unmet criteria'
+assert_contains "$NEW_ISSUE" '親issueの `Done Criteria` は必須とする' 'new-issue requires Done Criteria on parent issues'
 assert_contains "$CMD" '`tool:gh_issue_write:<親番号>`' 'parent closes are pre-approved by caller plan numbers'
 assert_contains "$CMD" 'hook は変更せず' 'close-issue keeps hook allowlist unchanged'
 assert_contains "$CMD" '`/work` のルーティングには組み込まない' 'close-issue is not routed by work'

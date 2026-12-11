@@ -49,3 +49,13 @@
 standalone は plan 承認を持たず、ユーザーの作業ツリーを変更しないため、ログファイルへは追記しない。共有契約のうち「作業ブランチが無い場面」の扱いだけを適用し、事象を最終報告に事実のまま含めて、追記用の `/work` 実行を提案する。
 
 根拠: `components/commands/review-merge.md:34`
+
+## 変更履歴（git log より自動生成）
+
+- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- e5ce646 feat(#505): report workflow state in Slack notifications (#506)
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
+- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
+- 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
+- 179997d feat(#449): add standalone /review-merge command and skill (#450)

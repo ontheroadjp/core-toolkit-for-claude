@@ -28,7 +28,8 @@ helper が manifest を解決できない場合、workspace status は未フィ�
 
 ## 変更履歴（git log より自動生成）
 
-- cd2fe5f feat(#505): report workflow state in Slack notifications
+- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
@@ -37,4 +38,3 @@ helper が manifest を解決できない場合、workspace status は未フィ�
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
-- 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)

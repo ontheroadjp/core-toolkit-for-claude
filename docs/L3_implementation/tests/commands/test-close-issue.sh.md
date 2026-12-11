@@ -22,3 +22,8 @@ command spec の `bash close-issue-plan` ブロックを awk で抽出し、mock
 ## 注意事項・既知の制限
 
 CI の `.github/workflows/test.yml` には登録されていない（他の command テストと同様）。
+
+## 変更履歴（git log より自動生成）
+
+- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
