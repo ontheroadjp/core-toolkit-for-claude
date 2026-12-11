@@ -52,6 +52,20 @@ printf '2\n' | (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/inst
 test ! -L "$PROJECT_ROOT/.codex/commands/README.md"
 test ! -L "$PROJECT_ROOT/.codex/templates/README.md"
 test "$(readlink "$PROJECT_ROOT/.codex/skills/README.md")" = "$TMP_DIR/custom-guide.md"
+
+# Broken toolkit symlinks are removed; everything else is left untouched.
+ln -s "$TOOLKIT_ROOT/components/commands/gone.md" "$PROJECT_ROOT/.codex/commands/gone.md"
+ln -s "$TOOLKIT_ROOT/components/hooks/lib/gone.sh" "$PROJECT_ROOT/.codex/hooks/lib/gone.sh"
+ln -s "$TMP_DIR/not-existing.md" "$PROJECT_ROOT/.codex/commands/foreign-broken.md"
+ln -s "$TMP_DIR/custom-guide.md" "$PROJECT_ROOT/.codex/commands/foreign-valid.md"
+printf 'plain\n' >"$PROJECT_ROOT/.codex/commands/plain.md"
+printf '2\n' | (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+test ! -L "$PROJECT_ROOT/.codex/commands/gone.md"
+test ! -L "$PROJECT_ROOT/.codex/hooks/lib/gone.sh"
+test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-broken.md")" = "$TMP_DIR/not-existing.md"
+test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-valid.md")" = "$TMP_DIR/custom-guide.md"
+test -f "$PROJECT_ROOT/.codex/commands/plain.md" && test ! -L "$PROJECT_ROOT/.codex/commands/plain.md"
+rm -f "$PROJECT_ROOT/.codex/commands/foreign-broken.md" "$PROJECT_ROOT/.codex/commands/foreign-valid.md" "$PROJECT_ROOT/.codex/commands/plain.md"
 for item in commands/work.md hooks/lib/session-id.sh scripts/worktree-status.sh skills/work templates/pr.md; do
   test "$(readlink "$PROJECT_ROOT/.codex/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$PROJECT_ROOT/.codex/$item"
