@@ -113,3 +113,18 @@ impact: 状態の優先順位と抜粋の除外条件を修正し、回帰テス
 preventable_by: none
 improvement: 状態の競合と、ラベルの付いていない機密情報のテストを初回実装に含める。
 status: addressed(#505)
+
+### 2026-12-11-03 通知の状態行で空白正規化と HTML のコード例除外が不足した
+date: 2026-12-11
+agent: core-toolkit-for-claude-dev
+workflow: task
+step: task Phase 3 レビュー修正
+issue_pr: #505 / PR #506
+category: other
+detected_by: reviewer
+what_happened: 明示状態の要約は秘匿判定前に空白を正規化しておらず、HTML の pre 要素内の例を状態行として拾うことがレビューで判明した。
+root_cause: 文脈不足
+impact: 要約と通常の抜粋の正規化を共通化し、HTML の pre 要素を除外する回帰テストを追加した。
+preventable_by: none
+improvement: 通知の全入力経路で整形と秘匿判定の順序を確認し、Markdown と HTML のコード例をテストする。
+status: addressed(#505)

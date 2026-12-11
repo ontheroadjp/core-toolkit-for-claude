@@ -19,9 +19,9 @@ Claude Code と Codex の通知をローカルの notify-server に送る。Slac
 
 - `Notification` の `permission_prompt` は承認待ち、`elicitation_dialog`・`elicitation_url_dialog`・`agent_needs_input` は回答待ちになる。その他の種類や種別のない旧入力は一般通知にする。
 - Codex の `PermissionRequest` で同梱の自動承認フックが通常の許可フローへ委ねる場合、承認待ちを通知する。本文には操作名と対応手順を入れる。
-- `Stop` では最後の応答の最終行にある `[workflow-status:<状態>] <短い説明>` を読む。状態は `approval`、`answer`、`subagent`、`complete`。この形式は [work.md](../commands/work.md) のワークフローに従う。コードブロック・引用にある例は状態として扱わない。
+- `Stop` では最後の応答の最終行にある `[workflow-status:<状態>] <短い説明>` を読む。状態は `approval`、`answer`、`subagent`、`complete`。この形式は [work.md](../commands/work.md) のワークフローに従う。Markdown のコードブロック、HTML の `<pre>`、引用にある例は状態として扱わない。
 - Claude Code の `background_tasks` に `running` / `pending` の `subagent` があれば、明示的な完了状態より子エージェント待ちを優先する。明示的な状態も稼働中の子エージェントもなければ、応答終了とする。最終応答の文面が利用できない場合は定型文を使う。
-- 通知本文は1行、最大180 Unicode 文字に整形し、Slack のメンション構文をエスケープする。自由文と明示的な状態行の説明から、URL、メールアドレス、ホームディレクトリ、認証情報を示す語や認識できるキー形式を含む行を除外する。抜粋の候補にはコードフェンスと引用も含めない。表示できる文がなければ状態ごとの定型文を使う。形式に一致しない値はこのフィルターを通過し得る。
+- 通知本文は1行、最大180 Unicode 文字に整形し、Slack のメンション構文をエスケープする。自由文と明示的な状態行の説明は空白と制御文字を正規化してから、URL、メールアドレス、ホームディレクトリ、認証情報を示す語や認識できるキー形式を含む行を除外する。Markdown のコードブロック、HTML の `<pre>`、引用は抜粋の候補からも除外する。表示できる文がなければ状態ごとの定型文を使う。形式に一致しない値はこのフィルターを通過し得る。
 
 ## 統合ポイント
 
@@ -35,6 +35,7 @@ Claude Code と Codex の通知をローカルの notify-server に送る。Slac
 
 ## 変更履歴（git log より自動生成）
 
+- 1d5cef9 fix(#505): normalize summaries and ignore HTML preformatted examples
 - f4dbabb fix(#505): prioritize active subagents and filter sensitive excerpts
 - 9f55c57 fix(#505): resolve notification hook ShellCheck findings
 - cd2fe5f feat(#505): report workflow state in Slack notifications
