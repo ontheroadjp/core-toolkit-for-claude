@@ -117,6 +117,7 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 | `bash tests/scripts/test-rename-thread.sh` | Claude transcript title update contract | `tests/scripts/test-rename-thread.sh` |
 | `bash tests/scripts/test-worktree-status.sh` | linked path filtering contract | `tests/scripts/test-worktree-status.sh` |
 | `bash tests/scripts/test-verify-session-approved.sh` | session-approved verifier / verification marker contract | `tests/scripts/test-verify-session-approved.sh` |
+| `bash tests/scripts/test-check-delivery-snapshot.sh` | delivery-target snapshot capture / comparison contract | `tests/scripts/test-check-delivery-snapshot.sh` |
 | `uv sync --locked` | Python 開発環境を再現 | `pyproject.toml`, `uv.lock` |
 | `uv run --locked pytest tests/scripts/` | log analysis scripts の parse / aggregate / CLI contract | `tests/scripts/` |
 

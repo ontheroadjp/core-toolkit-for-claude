@@ -41,7 +41,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 ## GitHub・push の確認結果
 
-`/work` の観測結果と issue ごとの GitHub・push の予定操作は Step 2 のプラン項目ではなく、Phase 2 以降の固定動作として書き込み担当が直前に確認する（#517）。範囲外なら停止して報告し、承認済みの操作先を issue 起票の委譲先・`/git-pr`・Phase 3 に引き継ぐ。再レビュー時の push にも初回と同じ承認範囲を適用する。
+GitHub・push の確認は Step 2 のプラン項目ではない（#517）。plan 承認後に `verify-session-approved.sh` が配送先スナップショットを固定し、`/git-pr` の push・PR 作成と Phase 3 の修正 push の直前に `check-delivery-snapshot.sh` が現在値と比較する。`OK` 以外は再承認を求めず停止して報告し、承認済みの操作先を issue 起票の委譲先・`/git-pr`・Phase 3 に引き継ぐ。再レビュー時の push にも初回と同じ承認範囲を適用する。
 
 根拠: `components/commands/task.md:73`, `components/commands/task.md:120`, `components/commands/task.md:141-146`, `components/commands/task.md:237-238`, `components/commands/task.md:258-265`, `components/commands/task.md:313-316`
 

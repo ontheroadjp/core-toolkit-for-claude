@@ -12,7 +12,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 - main ブランチ以外にいること
 - `git log main..HEAD --oneline` の出力が 1 件以上あること（push するコミットが存在すること）
-- `/task` から呼ばれた場合は、渡された承認済みの「GitHub・push の確認結果」全体と該当操作を照合し、`commands/work.md` G-2 の実行直前確認に従う。未確認または範囲変更なら書き込み前に呼び出し元へ返し、対象 issue のプラン承認を待つ。
+- `/task` から呼ばれた場合は、push（Step 5）と `gh pr create`（Step 6）の直前に、`bash .claude/scripts/check-delivery-snapshot.sh`（Codex CLI は `.codex/scripts/...`）を実行して配送先スナップショットと現在値を機械的に比較する。`OK` 以外（不一致・スナップショットなし・scope 不一致。出力はキー名のみ）は書き込み前に停止し、再承認を求めず呼び出し元へ報告する（`commands/task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。standalone で呼ばれた場合は検証の対象となるスナップショットがないため、この比較は行わない。
 
 ## ワークフロー
 

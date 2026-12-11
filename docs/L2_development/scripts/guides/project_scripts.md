@@ -7,6 +7,7 @@
 | `link-worktree-untracked.sh` | `/work-multi` の worktree に必要な untracked・ignored path を準備する |
 | `worktree-status.sh` | 現在セッションが記録したリンク等を除外して status を取得する |
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
+| `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・タグ/サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力） |
 | `verify-session-approved.sh` | AI が書いた session-approved を承認範囲ブロックと照合し、固定の後続 entry を追記して検証マーカーを書く |
 
 worktree の準備や書き込み境界は `components/commands/work-multi.md` を参照する。各スクリプトの実装仕様は `docs/L3_implementation/components/scripts/` にある。

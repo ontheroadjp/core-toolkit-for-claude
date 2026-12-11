@@ -47,6 +47,7 @@ Repo Profile の commands はすべて実体に対応する。
 | shell test | `bash tests/scripts/test-rename-thread.sh` | transcript title update contract |
 | shell test | `bash tests/scripts/test-worktree-status.sh` | worktree status filtering contract |
 | shell test | `bash tests/scripts/test-verify-session-approved.sh` | session-approved verifier and marker contract |
+| shell test | `bash tests/scripts/test-check-delivery-snapshot.sh` | delivery-target snapshot capture and comparison contract |
 | Python test | `uv run --locked pytest tests/scripts/` | analysis-script contract |
 
 根拠: `docs/.ai/repo.profile.json:commands`, `site/package.json:4-8`, `.github/workflows/deploy.yml:31-37`, `tests/` 実体一覧

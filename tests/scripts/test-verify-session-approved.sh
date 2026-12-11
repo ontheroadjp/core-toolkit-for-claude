@@ -84,6 +84,8 @@ assert_present "$MARKER" 'pass: marker written'
 assert_eq "$(sed -n 's/^approved_sha256=//p' "$MARKER")" "$(sha "$APPROVED")" 'pass: marker binds the final session-approved hash'
 assert_eq "$(sed -n 's/^scope_sha256=//p' "$MARKER")" "$(sha "$SCOPE")" 'pass: marker binds the approved-scope hash'
 assert_eq "$(stat -c '%a' "$MARKER")" "600" 'pass: marker is mode 0600'
+assert_present "${MARKER}.delivery-snapshot" 'pass: delivery snapshot written beside the marker (issue #517)'
+assert_eq "$(sed -n 's/^scope_sha256=//p' "${MARKER}.delivery-snapshot")" "$(sha "$SCOPE")" 'pass: delivery snapshot binds the approved-scope hash'
 
 # --- fixed later-phase entry template ---
 expected=$'file:'"${REPO}"$'/src/a.md\ntool:git_write\n# appended by verify-session-approved.sh (fixed later-phase entries)\ntool:gh_issue_write:516\ntool:gh_pr_write:516\ntool:gh_issue_write:514\ntool:gh_issue_write:400\nfile:'"${REPO}"$'/docs/L2_development/log_ai_mistakes.md\nfile:'"${REPO}"$'/docs/L2_development/log_workflow_stops.md'

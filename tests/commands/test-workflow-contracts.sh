@@ -120,6 +120,12 @@ assert_contains "$TASK" '### Phase 2 以降・リポジトリ外操作の異常�
 assert_contains "$TASK" 'ワークスペース統括レベルの委譲' 'out-of-repository operations are directed to workspace-level delegation'
 assert_not_contains "$TASK" 'Phase 2・Phase 3 でも同じ契約に従う' 'task no longer applies the deviation rule to Phase 2/3'
 assert_not_contains "$TASK" '- 親 chain（`commands/close-issue.md` の事前承認）' 'Step 2 plan no longer lists the parent chain'
+WORK_CMD="$REPO_DIR/components/commands/work.md"
+assert_contains "$GIT_PR" 'check-delivery-snapshot.sh' 'git-pr compares the delivery snapshot before remote writes'
+assert_not_contains "$GIT_PR" '対象 issue のプラン承認を待つ' 'git-pr no longer waits for plan re-approval on a delivery change'
+assert_contains "$TASK" '`check-delivery-snapshot.sh` が `OK` 以外を返した場合' 'task stops and reports when the delivery snapshot check fails'
+assert_not_contains "$TASK" '承認済みの「GitHub・push の確認結果」全体' 'task no longer hands over an approved confirmation result'
+assert_contains "$WORK_CMD" '配送先スナップショット' 'work G-2 defines the verifier delivery snapshot as the /task baseline'
 assert_contains "$SHARED_CLAUDE" '承認済みプランからの逸脱（Phase 1 の実装中のみ）' 'shared CLAUDE.md scopes the deviation principle to Phase 1'
 assert_contains "$TASK_MANAGER" '評価を誘導する注記を加えない' 'task-manager forbids steering notes in the reviewer input'
 assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR template has a deviations section'

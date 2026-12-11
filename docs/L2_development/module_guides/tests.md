@@ -82,6 +82,14 @@ bash tests/scripts/test-link-worktree-untracked.sh
 bash tests/scripts/test-verify-session-approved.sh
 ```
 
+## test-check-delivery-snapshot.sh
+
+`components/scripts/check-delivery-snapshot.sh` の取得（資格情報・タグ名・ローカルパスを含まない）、一致、各種不一致（URL・pushurl・followTags・mirror・タグ・サブモジュール・repo・base・作業ブランチ）の停止（キー名のみ出力）、scope 不一致・スナップショットなし・未解決の停止、hook によるスナップショットへの Write block を検証する（issue #517）。
+
+```bash
+bash tests/scripts/test-check-delivery-snapshot.sh
+```
+
 ## test-install.sh
 
 fixture repository と一時 HOME を作成して `install.sh` を2回実行し、Claude Code / Codex CLI の template symlink、legacy target 非作成、再実行の idempotence を検証する。

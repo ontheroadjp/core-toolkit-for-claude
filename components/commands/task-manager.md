@@ -103,7 +103,7 @@ worker message の待機中は、状態遷移のない進捗ナレーション�
 
 delegated `/task` が返した issue-specific plan を到着後すぐユーザーへ提示する。提示・承認は常に1 issue ずつ行い、修正・拒否・approval reset は対象 issue だけに適用する。
 
-Phase 1 の内容と承認範囲ブロックだけを含むプランを relay する。GitHub・push の確認結果は plan 項目ではなく `/work` G-2 の実行直前確認の契約であり、worker または親のリモート書き込みが承認済みの範囲から外れる場合は書き込み前に停止して対象 issue の状況を報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。
+Phase 1 の内容と承認範囲ブロックだけを含むプランを relay する。GitHub・push の確認結果は plan 項目ではなく `/work` G-2 の実行直前確認の契約であり、worker または親のリモート書き込みが verifier の固定した配送先スナップショットから外れる場合（`check-delivery-snapshot.sh` が `OK` 以外）は書き込み前に停止して対象 issue の状況を報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。
 
 - plan 承認で即 `implementing` に進め、同じ worker に approval を返す。worker は承認済み plan の base（`Base SHA` = latest `origin/main`）から作業ブランチを作成して実装する。
 

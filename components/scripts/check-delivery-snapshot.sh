@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Delivery-target snapshot: capture (emit) and mechanical comparison (check) of the
+# GitHub repository / push destination facts that must not change between plan
+# approval and the remote writes of Phase 2+ (issue #517).
+#
+# Usage:
+#   check-delivery-snapshot.sh --emit    print the current snapshot lines (key=value)
+#   check-delivery-snapshot.sh           compare the stored snapshot with the current values
+#
+# Check result (one line on stdout):
+#   OK                                  exit 0  every key matches
+#   STOP: delivery target changed: <k>  exit 3  key names only, never values; report, no re-approval
+#   STOP: no delivery snapshot ...      exit 3  missing, or bound to a different approved scope
+#   exit 2                              usage / environment error (message on stderr)
+#
+# The snapshot is stored beside the verification marker by verify-session-approved.sh.
+# It never records credentials in URLs, tag names, or config source paths.
+set -euo pipefail
+
+die() {
+    printf 'check-delivery-snapshot.sh: %s\n' "$*" >&2
+    exit 2
+}
+
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum | cut -d' ' -f1
+    else
+        shasum -a 256 | cut -d' ' -f1
+    fi
+}
+
+join_lines() { paste -sd, - ; }
+
+# Strip userinfo from http(s) URLs so credentials are never stored or compared.
+strip_url_credentials() { sed -E 's#^(https?://)[^/@]*@#\1#'; }
+
+config_value() {
+    local value
+    value="$(git config --get-all "$1" 2>/dev/null | join_lines || true)"
+    if [ -n "$value" ]; then printf '%s' "$value"; else printf 'unset'; fi
+}
+
+emit_snapshot() {
+    git rev-parse --show-toplevel >/dev/null 2>&1 || die 'not inside a git repository'
+
+    local remote remotes_count gh_out host name base
+    remotes_count="$(git remote | wc -l | tr -d ' ')"
+    if [ "$remotes_count" = "1" ]; then
+        remote="$(git remote)"
+    elif git remote | grep -qxF origin; then
+        remote=origin
+    else
+        remote=unresolved
+    fi
+
+    gh_out="$(gh repo view --json url,nameWithOwner,defaultBranchRef \
+        --jq '.url + " " + .nameWithOwner + " " + .defaultBranchRef.name' 2>/dev/null || true)"
+    host=unresolved name=unresolved base=unresolved
+    if [ -n "$gh_out" ]; then
+        read -r url name base <<<"$gh_out" || true
+        host="$(printf '%s' "$url" | sed -E 's#^[a-z]+://([^/]+)/.*#\1#')"
+        [ -n "$host" ] || host=unresolved
+        [ -n "$name" ] || name=unresolved
+        [ -n "$base" ] || base=unresolved
+    fi
+
+    printf 'host=%s\n' "$host"
+    printf 'repo=%s\n' "$name"
+    printf 'base_branch=%s\n' "$base"
+    printf 'remote=%s\n' "$remote"
+    if [ "$remote" = "unresolved" ]; then
+        printf 'fetch_urls=unresolved\npush_urls=unresolved\n'
+    else
+        printf 'fetch_urls=%s\n' "$(git remote get-url --all "$remote" 2>/dev/null | strip_url_credentials | join_lines || true)"
+        printf 'push_urls=%s\n' "$(git remote get-url --push --all "$remote" 2>/dev/null | strip_url_credentials | join_lines || true)"
+        printf 'remote_pushurl_set=%s\n' "$([ -n "$(git config --get-all "remote.${remote}.pushurl" 2>/dev/null || true)" ] && echo yes || echo no)"
+        printf 'remote_mirror=%s\n' "$(config_value "remote.${remote}.mirror")"
+    fi
+    printf 'remote_pushdefault=%s\n' "$(config_value remote.pushDefault)"
+    printf 'push_default=%s\n' "$(config_value push.default)"
+    printf 'push_followtags=%s\n' "$(config_value push.followTags)"
+    printf 'push_recursesubmodules=%s\n' "$(config_value push.recurseSubmodules)"
+    printf 'url_rewrite_count=%s\n' "$(git config --get-regexp '^url\..*\.(insteadof|pushinsteadof)$' 2>/dev/null | wc -l | tr -d ' ')"
+    printf 'tags_count=%s\n' "$(git tag -l | wc -l | tr -d ' ')"
+    printf 'tags_sha256=%s\n' "$(git tag -l | LC_ALL=C sort | sha256_of)"
+    printf 'submodules=%s\n' "$([ -f "$(git rev-parse --show-toplevel)/.gitmodules" ] && echo yes || echo no)"
+}
+
+case "${1:-}" in
+    --emit)
+        [ $# -eq 1 ] || die 'usage: check-delivery-snapshot.sh [--emit]'
+        emit_snapshot
+        exit 0
+        ;;
+    '') ;;
+    *) die 'usage: check-delivery-snapshot.sh [--emit]' ;;
+esac
+
+_SCRIPT="${BASH_SOURCE[0]}"
+[ -L "$_SCRIPT" ] && _SCRIPT="$(readlink -f "$_SCRIPT")"
+SESSION_PATHS="$(cd "$(dirname "$_SCRIPT")/../hooks/lib" && pwd)/session-paths.sh"
+[ -f "$SESSION_PATHS" ] || die "session-paths.sh not found at $SESSION_PATHS"
+
+SNAPSHOT_FILE="$(bash "$SESSION_PATHS" delivery-snapshot)" || die 'cannot resolve delivery snapshot (not inside a git repository?)'
+SCOPE_FILE="$(bash "$SESSION_PATHS" approved-scope)"
+
+stop() {
+    printf 'STOP: %s\n' "$1"
+    exit 3
+}
+
+[ -f "$SNAPSHOT_FILE" ] && [ ! -L "$SNAPSHOT_FILE" ] || stop 'no delivery snapshot (verify-session-approved.sh has not captured one); stop and report'
+[ -f "$SCOPE_FILE" ] && [ ! -L "$SCOPE_FILE" ] || stop 'no delivery snapshot bound to the approved scope (approved-scope block missing); stop and report'
+
+expected_scope="$(sha256_of < "$SCOPE_FILE")"
+stored_scope="$(sed -n 's/^scope_sha256=//p' "$SNAPSHOT_FILE" | head -n 1)"
+[ "$stored_scope" = "$expected_scope" ] || stop 'no delivery snapshot for the current approved scope; stop and report'
+
+# The snapshot must have been captured with every target resolved.
+if grep -q '=unresolved$' "$SNAPSHOT_FILE"; then
+    stop "delivery target unresolved at snapshot time: $(grep '=unresolved$' "$SNAPSHOT_FILE" | cut -d= -f1 | join_lines)"
+fi
+
+current="$(emit_snapshot)"
+changed=""
+while IFS= read -r line; do
+    key="${line%%=*}"
+    [ "$key" = "scope_sha256" ] && continue
+    if ! printf '%s\n' "$current" | grep -qxF -- "$line"; then
+        changed="${changed}${changed:+,}${key}"
+    fi
+done < "$SNAPSHOT_FILE"
+current_keys="$(printf '%s\n' "$current" | cut -d= -f1)"
+while IFS= read -r key; do
+    grep -q "^${key}=" "$SNAPSHOT_FILE" || changed="${changed}${changed:+,}${key}"
+done <<<"$current_keys"
+
+# The working branch must be a real branch other than the base.
+branch="$(git branch --show-current 2>/dev/null || true)"
+base_snapshot="$(sed -n 's/^base_branch=//p' "$SNAPSHOT_FILE" | head -n 1)"
+if [ -z "$branch" ] || [ "$branch" = "$base_snapshot" ]; then
+    changed="${changed}${changed:+,}working_branch"
+fi
+
+[ -z "$changed" ] || stop "delivery target changed: ${changed}"
+printf 'OK\n'
