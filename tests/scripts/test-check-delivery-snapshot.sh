@@ -65,7 +65,7 @@ assert_contains "$OUT" 'no delivery snapshot' 'missing snapshot is reported'
 # --- verifier captures a redacted snapshot ---
 verify
 assert_eq "$RC" "0" 'verifier succeeds'
-[ -f "$SNAPSHOT" ] && pass 'verifier writes the snapshot' || fail 'verifier writes the snapshot'
+if [ -f "$SNAPSHOT" ]; then pass 'verifier writes the snapshot'; else fail 'verifier writes the snapshot'; fi
 assert_eq "$(stat -c '%a' "$SNAPSHOT")" "600" 'snapshot is mode 0600'
 assert_eq "$(sed -n 's/^scope_sha256=//p' "$SNAPSHOT")" "$(sha256sum < "$SCOPE" | cut -d' ' -f1)" 'snapshot is bound to the approved-scope hash'
 SNAP_TEXT="$(cat "$SNAPSHOT")"
@@ -107,9 +107,9 @@ git -C "$WORK" tag -d v9.9.9 >/dev/null
 printf '[submodule "x"]\n' > "$WORK/.gitmodules"
 expect_stop 'submodules appear' 'submodules'
 rm -f "$WORK/.gitmodules"
-check_out="$(cd "$WORK" && FAKE_GH_REPO=evil/widgets PATH="${FAKE_BIN}:${PATH}" bash "$SCRIPT" || true)"
+check_out="$( (cd "$WORK" && env FAKE_GH_REPO=evil/widgets PATH="${FAKE_BIN}:${PATH}" bash "$SCRIPT") || true)"
 assert_contains "$check_out" 'repo' 'mismatch: repository change names repo'
-check_out="$(cd "$WORK" && FAKE_GH_BASE=develop PATH="${FAKE_BIN}:${PATH}" bash "$SCRIPT" || true)"
+check_out="$( (cd "$WORK" && env FAKE_GH_BASE=develop PATH="${FAKE_BIN}:${PATH}" bash "$SCRIPT") || true)"
 assert_contains "$check_out" 'base_branch' 'mismatch: base branch change names base_branch'
 git -C "$WORK" checkout -q main
 expect_stop 'working branch is the base' 'working_branch'

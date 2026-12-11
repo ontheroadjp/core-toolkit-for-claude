@@ -110,8 +110,12 @@ stop() {
     exit 3
 }
 
-[ -f "$SNAPSHOT_FILE" ] && [ ! -L "$SNAPSHOT_FILE" ] || stop 'no delivery snapshot (verify-session-approved.sh has not captured one); stop and report'
-[ -f "$SCOPE_FILE" ] && [ ! -L "$SCOPE_FILE" ] || stop 'no delivery snapshot bound to the approved scope (approved-scope block missing); stop and report'
+if [ ! -f "$SNAPSHOT_FILE" ] || [ -L "$SNAPSHOT_FILE" ]; then
+    stop 'no delivery snapshot (verify-session-approved.sh has not captured one); stop and report'
+fi
+if [ ! -f "$SCOPE_FILE" ] || [ -L "$SCOPE_FILE" ]; then
+    stop 'no delivery snapshot bound to the approved scope (approved-scope block missing); stop and report'
+fi
 
 expected_scope="$(sha256_of < "$SCOPE_FILE")"
 stored_scope="$(sed -n 's/^scope_sha256=//p' "$SNAPSHOT_FILE" | head -n 1)"
