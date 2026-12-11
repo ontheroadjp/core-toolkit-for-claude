@@ -8,7 +8,7 @@
 # worktree-isolation guard when running inside a worktree-isolated session
 # (issue #316), regardless of what the command actually does.
 #
-# Usage: session-paths.sh <session-approved|session-verified|session-tmp-dir|approved-scope>
+# Usage: session-paths.sh <session-approved|session-verified|delivery-snapshot|session-tmp-dir|approved-scope>
 set -euo pipefail
 
 _SCRIPT="${BASH_SOURCE[0]}"
@@ -45,6 +45,11 @@ case "${1:-}" in
         # Verification marker (issue #516): always sits beside session-approved.
         "$0" session-approved | sed 's/$/.verified/'
         ;;
+    delivery-snapshot)
+        # Delivery-target snapshot (issue #517): beside the marker, so the hook's marker
+        # path protection (blocked Write / prompted Edit) also covers it.
+        "$0" session-verified | sed 's/$/.delivery-snapshot/'
+        ;;
     approved-scope)
         # Phase 1 approved-scope block written by the AI before running the verifier.
         "$0" session-tmp-dir | sed 's|$|/approved-scope.txt|'
@@ -56,7 +61,7 @@ case "${1:-}" in
         printf '%s\n' "${SESSION_TMP_ROOT}/${SESSION_ID}/${REPO_KEY}"
         ;;
     *)
-        echo "usage: session-paths.sh <session-approved|session-verified|session-tmp-dir|approved-scope>" >&2
+        echo "usage: session-paths.sh <session-approved|session-verified|delivery-snapshot|session-tmp-dir|approved-scope>" >&2
         exit 1
         ;;
 esac

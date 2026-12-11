@@ -14,7 +14,8 @@ AI が Write で書いた session-approved が、ユーザーが plan ととも�
 2. 試行回数（`session-approved.attempts`、承認範囲ブロックの sha256 に束縛）を確認する。3 回 NG 済みなら STOP。plan が変わる（承認範囲ブロックが変わる）とカウンタは自然にリセットされる。
 3. session-approved の各行を検証し、承認範囲ブロックとの差（余剰・欠落）を調べる。問題があれば `NG: attempt n/3: ...`（exit 1）。3 回目の NG は STOP。
 4. 通過時に固定テンプレートを追記する: `tool:git_write`、`tool:gh_issue_write:<N>`、`tool:gh_pr_write:<N>`、`gh api .../issues/<N>/parent` で read-only に辿った親 chain の `tool:gh_issue_write:<親番号>`、ログ追記先 2 ファイル。既存行は重複追記しない。
-5. マーカー `session-approved.verified`（mode 0600、`scope_sha256` と最終 session-approved の `approved_sha256`）を原子的に書く。検証済みで内容が変わっていなければ再実行は `OK: already verified` で何もしない。
+5. 配送先スナップショット（issue #517）を `check-delivery-snapshot.sh --emit` の出力として `session-approved.verified.delivery-snapshot`（mode 0600、先頭行に承認範囲ブロックの `scope_sha256`）へ read-only で固定し、キー名だけの要約を stderr に出す。gh が解決できない項目は `unresolved` として保存し、verifier 自体は失敗させない（後続の比較が停止する）。マーカーはスナップショットの後に書くため、有効なマーカーはスナップショットの存在を意味する。
+6. マーカー `session-approved.verified`（mode 0600、`scope_sha256` と最終 session-approved の `approved_sha256`）を原子的に書く。検証済みで内容が変わっていなければ再実行は `OK: already verified` で何もしない。
 
 終了コード: 0 OK、1 NG（再試行可）、2 使い方・環境エラー（stderr）、3 STOP。
 
@@ -35,11 +36,11 @@ AI が Write で書いた session-approved が、ユーザーが plan ととも�
 ## 統合ポイント
 
 - 呼び出し元: `components/commands/task.md` Step 2（承認後）
-- 参照先: `components/hooks/lib/session-paths.sh`、`gh api`（親 chain、read-only）
+- 参照先: `components/hooks/lib/session-paths.sh`、`components/scripts/check-delivery-snapshot.sh`（スナップショット取得）、`gh api`（親 chain、read-only）
 - マーカーの消費側: `components/hooks/auto-approve-readonly.sh`（`session_approved_is_verified`）
 - インストール: `install.sh` の `install_project_scripts`（`.claude/scripts/`・`.codex/scripts/`）
 - クリーンアップ: `components/hooks/cleanup-session.sh` が `sessions/<sid>/` を再帰削除するためマーカー・attempts も消える
-- テスト: `tests/scripts/test-verify-session-approved.sh`、`tests/hooks/test-approval-hooks.sh`
+- テスト: `tests/scripts/test-verify-session-approved.sh`、`tests/scripts/test-check-delivery-snapshot.sh`、`tests/hooks/test-approval-hooks.sh`
 
 ## 注意事項・既知の制限
 
@@ -47,4 +48,5 @@ AI が Write で書いた session-approved が、ユーザーが plan ととも�
 
 ## 変更履歴（git log より自動生成）
 
-- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)

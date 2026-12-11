@@ -3,7 +3,7 @@
 このファイルは `commands/work.md` から Read されることを前提とした、docs 変更を伴う issue-specific implementation workflow です。通常の単一 issue と、`/task-manager` が起動する delegated worker は同じ実装契約を使います。ゲート確認・project-wide context・stash 管理は work.md が担います。
 
 - 想像・憶測は一切禁止
-- **承認済みプランからの逸脱は事後報告ではなく、停止して再承認を得る**（Step 3.0）
+- **Phase 1（Step 3 の実装）中の承認済みプランからの逸脱は事後報告ではなく、停止して再承認を得る**（Step 3.0）。Phase 2 以降とリポジトリ外操作の異常は「停止して報告」（「Phase 2 以降・リポジトリ外操作の異常時」節）
 - すべての判断は docs/.ai/repo.profile.json および docs の記述に基づく
 - **docs/* の変更は原則行わない** — ドキュメント同期は /docs-sync が担う。ただし L3 per-file doc（`docs/L3_implementation/<source-path>.md`）は実装フローの一部として Step 3.2 で作成・更新する
 - 全ての作業は issue と紐づく（issue がない場合は自動生成する）
@@ -57,7 +57,7 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 
 ## ワークフロー
 
-issue・label・PR の書き込みと push は、通常モード・delegated mode ともに `commands/work.md` G-2 の「GitHub・push の確認結果」に従う。操作する担当が、各書き込みの直前に該当範囲を確認する。Phase 3 の担当には承認済みプランを引き継ぐ。
+issue・label・PR の書き込みと push は、通常モード・delegated mode ともに `commands/work.md` G-2 の「GitHub・push の確認結果」（実行直前確認の契約）に従う。plan 承認後に `verify-session-approved.sh` が配送先スナップショットを固定し、操作する担当が各リモート書き込み（`/git-pr` の push・PR 作成、Phase 3 の修正 push）の直前に `check-delivery-snapshot.sh` で現在値と機械的に比較する。この確認結果は Step 2 のプラン項目ではない。Phase 3 の担当には承認済みプランと、同じ session のスナップショットを引き継ぐ。
 
 ### Phase 1: 実装
 
@@ -104,14 +104,11 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 - 変更対象（最小単位）
 - 想定される影響とリスク
 - 検証方法（成功条件）
-- 親 chain（`commands/close-issue.md` の事前承認）: 対象 issue の親・祖先 issue の番号を、`gh api repos/:owner/:repo/issues/<N>/parent` を親がなくなるまで辿って解決し（read のみ）、「親 chain: #P1, #P2」と明記する（なければ `none`）。Phase 3 の merge 後に `close-issue` が親を close するため、解決した各番号を後述の `tool:gh_issue_write:<親番号>` として plan に列挙し、plan 承認で親の close も承認される。plan に書かれていない番号は承認されない
-- GitHub・push の確認結果: `/work` G-2 の `git_delivery_context` を引き継ぎ、予定する issue・label・PR 操作と push の対象を補ってこのプランに含める。対象変更時の再確認・再承認と、公開物への転記禁止は同節に従う。
 - ロールバック方針
-- docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）: Phase 2 の `/docs-sync` は必ず実行する。`/docs-sync` が HARD STOP と判定した場合、`/init-docs` documentation-only mode が**必ず**自動実行され（AI 判断で省略・代替しない）、広範囲の docs 更新が発生し得る。このプランの承認はこの復旧工程を承認済みの範囲に含み、発動しても Step 3.0 の逸脱（再承認要）には当たらない。`/init-docs` が部分完了または失敗した場合は従来どおり停止して報告する
-- 利用ツール:
-    - `tool:git_write`（git add / commit / push / stash / checkout / switch / branch / merge） — 該当する場合のみ列挙
-    - `tool:gh_issue_write:<N>`（gh issue create / edit / close / comment / reopen。`create` は対象番号を持たないため N に関わらず常に承認され、それ以外の verb は対象 issue 番号が N と一致する場合のみ承認される） — **`/task` フローでは常に列挙する（条件判定不要）**。Step 3.2 で issue が新規・既存いずれの場合も完了コメントを投稿するため、issue の有無に関わらず必ず必要になる。N は対象 issue 番号（後述の順序に従い確定させる）。親 chain がある場合は各親・祖先番号についても同形式で列挙する
-    - `tool:gh_pr_write:<N>`（gh pr create / edit / merge / close / ready。`create` は対象番号を持たないため N に関わらず常に承認される） — 該当する場合のみ列挙。Phase 2 で `/git-pr` が `gh pr create` を呼ぶため実質的に毎回該当する。この時点では PR はまだ存在せず対象 PR 番号もないため、N には対象 issue 番号をそのまま流用する（`create` は N を検査しないため形式的な値で構わない）
+- 利用ツール（Phase 1 の承認範囲）:
+    - `tool:git_write`（git add / commit / switch / branch 等） — 必須
+    - `tool:gh_label_write` — 必須（新規ラベル作成の承認範囲。作成しない場合も列挙する）
+    - `tool:gh_issue_write` / `tool:gh_pr_write` / 親 chain / ログ追記先は plan に含めない。Phase 2 以降の固定 entry として検証スクリプトが追加する
 - 新規作成ファイル（絶対パス）— プラン本文で言及した実装ファイル・テストファイルを漏れなく転記する
 - 編集ファイル（絶対パス）— 同上
 - タスクリスト（以下を必ず含む）
@@ -120,7 +117,8 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
     - 実行手順（順序付き）
     - テストケースの作成/更新
     - テストの実行
-- **ログ追記（毎回、プランの最終項目として必ず提示する）**: 「ミスが起きたら `docs/L2_development/log_ai_mistakes.md` に、想定外の停止が起きたら `docs/L2_development/log_workflow_stops.md` に追記します」。この項目の承認が追記の承認を兼ねる。契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」で、ここでは複製しない
+
+Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、`/docs-sync`、PR 作成、ログ追記）は plan の承認対象ではなく、各 Phase の定義に従う。
 
 親がユーザーに承認を提示する応答には、`commands/work.md` の「Slack 通知に渡す状態」に従って承認待ちを記載する。delegated worker の plan と Ready PR は親へ引き渡し、worker の完了通知は記載しない。
 
@@ -129,7 +127,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 ユーザーから OK が出た場合、`tool:gh_issue_write:<N>` に使う N（対象 issue 番号）を session-approved 書き込み前に確定させる必要があるため（issue #297: 番号スコープ化に伴い、書き込みより後に番号が判明する順序は成立しない）、以下の順序で進める:
     - **issue が未作成の場合**（Step 0 で issue 番号がなかった場合）:
         - `commands/new-issue.md` を Read し、**Step 4〜Step 5 のみ**実行して issue を作成する
-            - 承認済みの GitHub repository と新規ラベル作成の承認範囲を委譲先に渡す。issue の本文を作る際は `/work` G-2 の「GitHub・push の確認結果」とその根拠を除く
+            - 現在の GitHub repository（`gh repo view` で観測し `--repo` で固定する。スナップショットは未作成）と新規ラベル作成の承認範囲を委譲先に渡す。issue の本文を作る際は `/work` G-2 の「GitHub・push の確認結果」とその根拠を除く
             - Step 1〜3（アイデア捕捉・明確化・スコープ判定）はスキップする（確定済みプランの内容で代替）
             - Step 4 のドラフトは作業プランの内容（完了条件・背景・変更対象・検証方法）を `${TEMPLATES_DIR}/issue.md` の各セクションに英語で埋めて作成する
             - Step 6（引き継ぎ案内）はスキップする
@@ -146,12 +144,12 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
     - 承認範囲ブロックを書く: Write ツールで `bash .claude/hooks/lib/session-paths.sh approved-scope`（Codex CLI は `.codex/...`）が返す絶対パスに、plan でユーザーが承認した Phase 1 の entry だけを1行1エントリで書く。許可される entry は `file:<絶対パス>`（新規作成・編集ファイル、Step 3.2 の L3 per-file doc）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない（検証スクリプトが固定テンプレートで追加する）
     - Write ツールで上記 `SESSION_APPROVED_FILE` に session-approved を作成する。内容は承認範囲ブロックと同じ entry（1行1エントリ）
     - 検証する: `bash .claude/scripts/verify-session-approved.sh <N>`（Codex CLI は `.codex/scripts/...`。N は確定した issue 番号）を実行する。結果は1行で返る:
-        - `OK`（exit 0）: 固定の後続 entry（`tool:gh_issue_write:<N>`、`tool:gh_pr_write:<N>`、解決した親 chain の `tool:gh_issue_write:<親番号>`、ログ追記先 2 件、`tool:git_write`）が追記され、検証マーカー（`session-approved.verified`）が書かれる。hook はこのマーカーが有効な間だけ session-approved を参照する
+        - `OK`（exit 0）: 固定の後続 entry（`tool:gh_issue_write:<N>`、`tool:gh_pr_write:<N>`、解決した親 chain の `tool:gh_issue_write:<親番号>`、ログ追記先 2 件、`tool:git_write`）が追記され、検証マーカー（`session-approved.verified`）が書かれる。hook はこのマーカーが有効な間だけ session-approved を参照する。同時に配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL・push 関連設定・タグとサブモジュールの有無）が `session-paths.sh delivery-snapshot` のパスに read-only で固定され、キー名だけの要約が stderr に出る。ユーザーへは Step 3 の開始前に、この要約（キー名と有無のみ。URL・タグ名・設定元パスは含めない）をチャットで報告する
         - `NG: ...`（exit 1）: 理由に従って session-approved を Write で書き直し、再実行する。最大 3 回で、各回の結果を短く報告する
         - `STOP: ...`（exit 3）: 3 回連続 NG、承認範囲ブロック自体が不正、またはリポジトリ外のパスが必要な場合。作業を止めて報告し、plan の変更は Step 2 から再承認を得る
         - exit 2（環境・入力不備）: スキップせず報告する
     - 注: マーカーは検証スクリプトだけが書く（直接 Write すると hook が block する）。マーカー検証後の session-approved は write-once で、書き換えると hook は参照をやめて確認プロンプトに戻る。スコープ変更が必要な場合はこの Step に戻り、ユーザーの許可を得てから承認範囲ブロックと session-approved を書き直して再検証すること。
-    - **issue が元から作成済みだった場合のみ**: `/work` G-2 の「GitHub・push の確認結果」とその根拠を除いた調査結果・作業プランを対象 issue にコメントする（`gh issue comment <N> --repo <承認済み repository>`）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
+    - **issue が元から作成済みだった場合のみ**: `/work` G-2 の「GitHub・push の確認結果」とその根拠を除いた調査結果・作業プランを対象 issue にコメントする（`gh issue comment <N> --repo <観測済み repository>`）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
     - 通常モードでは approved plan の作業ブランチを作成または切り替える。delegated worker mode でも、plan 承認後に payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成する（別 worktree は作らない）
     - 作業ブランチ切替後、Claude Code だけが Git の返した branch name を使い、`/rename <作業ブランチ名>` と同じ結果になるよう更新する。Codex CLI はスキップし、失敗しても実装を止めない:
       ```bash
@@ -164,12 +162,12 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
     - ユーザーの質問・変更に対応する
 
 #### Step 3: 実行
-3.0 逸脱時の停止規則（実装中は常に有効）:
+3.0 逸脱時の停止規則（Phase 1 の実装中のみ有効。Phase 2 以降には適用しない）:
     - 承認済みプランの**方法・スコープ・完了条件**のいずれかに従えない、または従わない方が良いと判断した場合は、実装を止めてユーザーに報告し、再承認（必要なら Step 2 に戻って session-approved を再書き込み）を得てから続ける。事後報告で済ませない。
     - ユーザー決定事項（Step 2）に反する方法への変更も同様に停止対象とする。
     - 作業の規模・検証の難しさ・リスクの高さは、方法を黙って変更・代替する理由にならない。困難ならそのまま報告して判断を仰ぐ。
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
-    - ログ追記: 実装中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、作業ブランチ上で該当ログへ追記する。Phase 2・Phase 3 でも同じ契約に従う（merge 前の head は変えない）。
+    - ログ追記: 実装中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、作業ブランチ上で該当ログへ追記する。merge 前の head は変えない。Phase 2 以降の異常は本規則ではなく「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
 
 3.1 作業プランに従って実装を行う
 
@@ -227,8 +225,8 @@ mkdir -p "<上記で得た絶対パス>"
 
 PR 本文・タイトルの準備後、追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）。完了後はユーザー確認なしで即座に `/git-pr` を自動実行する。
 
-`/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP の復旧（`/init-docs` documentation-only mode の実行）は `/docs-sync` が所有し、必ず実行される。
-承認の範囲内なら、`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。PR の head repository を含め、承認済みの「GitHub・push の確認結果」全体を非公開の引き継ぎとして渡す。
+`/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP の復旧（`/init-docs` documentation-only mode の実行）は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される（plan の承認対象ではなく固定動作）。部分完了・失敗時は「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
+承認の範囲内なら、`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。`/git-pr` は push と PR 作成の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら書き込み前に停止して報告する（再承認は求めない）。スナップショットは session dir の非公開ファイルで、issue・PR・コミット・ログには転記しない。
 Phase 3 へ進む。
 
 delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups（Phase 2 で `task-phase2: auto stash` を作成した場合は stash 名と復元方法 `git stash pop` も含む）を implementation handoff として `/task-manager` へ返し、merge せず待機する。
@@ -258,7 +256,7 @@ Ready PR 作成の通知を受けた**親エージェント**が、レビュー�
   - サブエージェントを起動できない場合、またはそれ自身がサブエージェントとして起動された場合は、Phase 3 を実行せず Ready PR の handoff（PR URL、head SHA、issue、検証結果）を返して終了する。レビューと merge は、サブエージェントを起動できる親が `/review-merge` で行う。
 - standalone: 既存 PR に対しては `/review-merge`（`commands/review-merge.md`）がこの Phase を親として実行する
 - delegated worker mode: `/task-manager`（worker は Ready PR handoff を返して待機するだけで、この Phase を実行しない）
-- 修正は既存 PR ブランチへの commit/push のみで行う。PR の作り直しや `/git-pr` の再実行はしない（PR 番号・レビュー履歴・issue リンクを保つため）。通常モードでは親自身が修正する。delegated mode では `/task-manager` が同じ worker を指摘つきで再開して修正させる。
+- 修正は既存 PR ブランチへの commit/push のみで行い、push の直前に `check-delivery-snapshot.sh` を実行して `OK` 以外なら push せず停止して報告する。PR の作り直しや `/git-pr` の再実行はしない（PR 番号・レビュー履歴・issue リンクを保つため）。通常モードでは親自身が修正する。delegated mode では `/task-manager` が同じ worker を指摘つきで再開して修正させる。
 
 #### レビュー用サブエージェント
 
@@ -315,7 +313,18 @@ findings:   # changes_requested の場合のみ
 2. `gh pr merge <PR> --squash --match-head-commit <reviewed_head_sha>` を実行し、`gh pr view <PR> --json state,mergedAt` で MERGED を確認する。force push・branch protection の回避・最新 main の自動 conflict 解決は行わない。conflict・merge 失敗の場合は merge せず理由を報告して終了する。
 3. ローカル main へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外は `git checkout main && git pull --ff-only origin main` を実行する。Phase 3 は stash を作らず、作業ツリーの状態を決める責務を持たない（dirty の扱いは `/work` のゲートが所有する）ため、dirty を理由に停止しない。取り込みの失敗は想定外（フロー上の不具合を示す）であり、その場合も停止せず「merge 済み・ローカル main 未同期」と実行すべきコマンド（`git checkout main && git pull --ff-only origin main`）を報告するだけにする。
 4. 作業ブランチの削除は行わない（破壊的操作禁止）。
-5. merge 成功後、`commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。plan で承認済みの親 chain の番号だけを close し、確認は挟まない。delegated mode では `/task-manager` が各 issue の merge 後に呼ぶ。close-issue の失敗・未 close は merge 結果に影響せず、最終報告 G に事実のまま含める。merge していない場合は呼ばない。
+5. merge 成功後、`commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。検証スクリプトが解決して session-approved に追記した親 chain の番号だけを close し、確認は挟まない。delegated mode では `/task-manager` が各 issue の merge 後に呼ぶ。close-issue の失敗・未 close は merge 結果に影響せず、最終報告 G に事実のまま含める。merge していない場合は呼ばない。
+
+---
+
+### Phase 2 以降・リポジトリ外操作の異常時（停止して報告）
+
+Phase 2 以降は固定の workflow 定義に従う。Step 3.0 の再承認規則は Phase 1 の実装中だけに適用し、ここには適用しない。
+
+- Phase 2・Phase 3 で異常が起きた場合（`/docs-sync` の停止・失敗、HARD STOP 復旧の部分完了・失敗、`/git-pr` の失敗、検証 NG、承認済みの remote・ref・送信範囲からの逸脱、merge・CI の失敗など）は、再承認を求めず、処理を止めて事実をユーザーへ報告する。
+- リポジトリ外の操作が必要になった場合も、実行せず停止して報告し、ワークスペース統括レベルの委譲（各リポジトリ専属エージェント経由）で行うようユーザーへ案内する。
+- リモート書き込み（`/git-pr` の push・PR 作成、Phase 3 の修正 push）の直前に `check-delivery-snapshot.sh` が `OK` 以外を返した場合（配送先の不一致、スナップショットなし、scope 不一致）も、再承認を求めず停止して報告する。出力はキー名だけで、値は表示・転記しない。
+- 停止・ミスは `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って記録する。
 
 ---
 

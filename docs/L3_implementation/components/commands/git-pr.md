@@ -17,14 +17,18 @@ Step 1: セッション temp ディレクトリの特定
 Step 2: PR タイトルの準備（temp ファイルまたは git log から生成）
 Step 3: PR body の準備（temp ファイルまたは diff から生成）
 Step 4: docs sync 結果の追記（pr-docs-sync-result.md があれば body 末尾に追加）
-Step 5: git push
-Step 6: gh pr create（ready for review）
+Step 5: git push（`/task` 経由では直前に check-delivery-snapshot.sh）
+Step 6: gh pr create（ready for review。`/task` 経由では直前に check-delivery-snapshot.sh）
 Step 7: 結果報告（PR URL。ここでフロー完結）
 ```
 
 根拠: `components/commands/git-pr.md:12-64`
 
 ## 主要な判定ロジック
+
+### 配送先スナップショットの比較（issue #517）
+
+`/task` から呼ばれた場合、push と `gh pr create` の直前に `check-delivery-snapshot.sh` が verifier の固定したスナップショットと現在値を機械的に比較する。`OK` 以外（不一致・スナップショットなし・scope 不一致）は書き込み前に停止し、再承認を求めず呼び出し元へ報告する。standalone 呼び出しにはスナップショットがないため比較しない。
 
 ### SESSION_TMP_DIR の導出
 

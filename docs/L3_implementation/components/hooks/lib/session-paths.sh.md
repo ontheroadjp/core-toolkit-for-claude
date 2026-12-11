@@ -13,6 +13,7 @@
 - `session-approved`: `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同一の formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で session-approved ファイルの絶対パスを返す
 - `session-tmp-dir`: `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下のセッション temp ディレクトリの絶対パスを返す
 - `session-verified`: `session-approved` と同じ場所の検証マーカー（`<session-approved>.verified`、issue #516）の絶対パス。`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` override にも追従する
+- `delivery-snapshot`: 配送先スナップショット（`<session-approved>.verified.delivery-snapshot`、issue #517）の絶対パス。マーカーのパス接頭辞を共有するため、hook のマーカー保護（Write は block、Edit は確認）がそのまま及ぶ
 - `approved-scope`: Phase 1 承認範囲ブロック `<session-tmp-dir>/approved-scope.txt` の絶対パス（AI が書き `verify-session-approved.sh` が読む）
 - それ以外（引数なし・不明な引数）: 使い方を stderr に出力して exit 1
 
@@ -55,6 +56,7 @@
 
 ## 変更履歴（git log より自動生成）
 
-- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 6085a27 refactor(#422): separate project and global installation (#423)

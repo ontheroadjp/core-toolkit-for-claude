@@ -31,7 +31,7 @@ workflow や skill 内の `commands/<name>.md` は toolkit のコマンド仕様
 - **task-manager.md**: `/work` から検証済み2〜3 issueを受ける internal orchestrator。delegated `/task` workers の plan approval を独立管理し、worker の Ready PR handoff 後は親として `task.md` Phase 3 のサブエージェントレビュー（最大3回）・squash merge・ローカル main 取り込みを入力順に行い、stateを `/work`へ返す。
 - **task.md**: ordinary/delegated共通のissue-specific実装フロー。delegated modeは `/work` contextを再利用し、同じworkerがplanからdocs同期・Ready PRまで進み handoff して待機する（レビュー・merge・parent cleanup は行わない）。通常モードでは Ready PR 作成後に親エージェントとして Phase 3（サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）まで実行する。
 - **review-merge.md**: 任意の既存 PR（`/task` 以外で作成した PR を含む）を、`task.md` Phase 3 と同じルール（新規コンテキストのサブエージェントレビュー最大3回 → approve なら squash merge → ローカル main 取り込み）で処理するスタンドアロン入口。`/review-merge #N` の明示呼び出し自体が merge 承認。`/work` のルーティングには組み込まない。
-- **close-issue.md**: issue を close し、native sub-issue の親の sub-issue が全て closed なら親 chain も close するスタンドアロン command。判定は GitHub API の sub-issue 状態のみ。`review-merge.md` と `task.md` Phase 3 の merge 後に呼ばれる（task-manager は各 issue の merge 後）。親 chain の番号は呼び出し元 plan が `tool:gh_issue_write:<親番号>` として事前承認する（hook 変更なし）。`/work` のルーティングには組み込まない。
+- **close-issue.md**: issue を close し、native sub-issue の親の sub-issue が全て closed なら親 chain も close するスタンドアロン command。判定は GitHub API の sub-issue 状態のみ。`review-merge.md` と `task.md` Phase 3 の merge 後に呼ばれる（task-manager は各 issue の merge 後）。親 chain の番号は、`/task` では `verify-session-approved.sh` が解決して `tool:gh_issue_write:<親番号>` を session-approved に固定 entry として追記し、`/review-merge` は自身で解決して含める（hook 変更なし）。`/work` のルーティングには組み込まない。
 - **patch.md**: ドキュメント変更を伴わない軽微な修正に特化。issue/PR 不要。branch + commit → ユーザーが main へマージ。スコープが広がった場合は /task へエスカレーション。
 - **docs-sync.md**: git diff を事実として docs を最小更新する。HARD STOP 時は /init-docs の documentation-only mode を自動実行し、完了後に同期を再開する。push・Ready PR 作成は /git-pr が担う。L0（`docs/L0_concept/`）には書き込まず、L0 相当の記述を検知した場合は候補を `docs/.ai/l0_candidates.md` に積んで /concept-maker の実行を案内するに留める。
 - **init-docs.md**: repo の実態把握と設計ドキュメント再構築。重い初期化。docs-sync が説明不能になった時点でここに戻る。L0（`docs/L0_concept/`）は存在しない場合のみ新規作成し、既に存在する場合は再実行時も一切変更しない。
@@ -46,7 +46,7 @@ workflow や skill 内の `commands/<name>.md` は toolkit のコマンド仕様
 - task フローのコミット形式: `<type>(#<issue number>): <short description>` (Conventional Commits)
 - ワークスペースのクリーン化は stash で行う（破壊的操作禁止）
 - git diff が事実。AI の要約・解釈は補助情報にとどめる
-- **承認済みプランからの逸脱**: 承認済みの方法・範囲・完了条件に従えない場合は、事後報告ではなく作業を止めて再承認を得る。規模・検証の難しさ・リスクは方法を黙って変える理由にならない。ユーザーが対話で選んだ内容はプランと issue に記録する。逸脱・未達は PR 本文と最終報告の先頭で、事実のとおりに報告する
+- **承認済みプランからの逸脱（Phase 1 の実装中のみ）**: 実装中に承認済みの方法・範囲・完了条件に従えない場合は、事後報告ではなく作業を止めて再承認を得る。Phase 2 以降の異常とリポジトリ外操作は再承認の対象ではなく、停止して報告する（`commands/task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。規模・検証の難しさ・リスクは方法を黙って変える理由にならない。ユーザーが対話で選んだ内容はプランと issue に記録する。逸脱・未達は PR 本文と最終報告の先頭で、事実のとおりに報告する
 
 ## テンプレートの場所
 

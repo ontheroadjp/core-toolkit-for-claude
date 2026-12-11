@@ -130,6 +130,9 @@ assert_eq "$out" "/tmp/claude-code-kit/sid3/${KEY_A}" \
 out=$(run_in "$REPO_A" "${base_env[@]}" bash "$SCRIPT" session-verified)
 assert_eq "$out" "${TMP_DIR}/state/sessions/sid1/${KEY_A}/session-approved.verified" \
     'session-verified: marker sits beside the per-repo session-approved'
+out=$(run_in "$REPO_A" "${base_env[@]}" bash "$SCRIPT" delivery-snapshot)
+assert_eq "$out" "${TMP_DIR}/state/sessions/sid1/${KEY_A}/session-approved.verified.delivery-snapshot" \
+    'delivery-snapshot: sits beside the marker so the hook marker protection covers it (issue #517)'
 out=$(run_in "$REPO_A" env CLAUDE_CODE_KIT_SESSION_ID="sid1" \
       CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="${TMP_DIR}/explicit-file" \
       bash "$SCRIPT" session-verified)

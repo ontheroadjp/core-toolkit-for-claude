@@ -45,7 +45,7 @@
 
 ## GitHub・push の確認結果
 
-承認対象の GitHub・push 範囲を含むプランを issue ごとに提示する。worker または親の書き込み範囲に変更がある場合も、同じ issue の承認ゲートを使う。
+Phase 1 の内容と承認範囲ブロックだけのプランを issue ごとに提示する。GitHub・push の確認結果は plan 項目ではなく実行直前確認の契約で、worker または親の書き込みが承認範囲から外れる場合は書き込み前に停止して報告する（#517）。
 
 根拠: `components/commands/task-manager.md:115-123`
 
@@ -65,7 +65,7 @@
 - 完全直列のため、3 issue バッチの wall time は概ね 1 issue の 3 倍。並行による短縮はしない。
 - cross-session resume、distributed lock、persistent batch state、final batch docs PR は持たない。
 
-- レビュアー入力に評価誘導の注記を加えない。worker の handoff にある承認済みプランからの逸脱・未達は `/work` への報告の先頭に事実のまま含め、逸脱が必要になった worker は停止して対象 issue の再承認を得る（`task.md` Step 3.0）。
+- レビュアー入力に評価誘導の注記を加えない。worker の handoff にある承認済みプランからの逸脱・未達は `/work` への報告の先頭に事実のまま含め、Phase 1 の実装中に逸脱が必要になった worker は停止して対象 issue の再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
 
 ## 変更履歴（git log より自動生成）
 

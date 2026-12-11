@@ -31,7 +31,10 @@ manifest に記録されない untracked path は、worktree 内でも実際の�
 
 ## 変更履歴（git log より自動生成）
 
-- cd2fe5f feat(#505): report workflow state in Slack notifications
+- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
+- 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
+- 7a3ca7d feat(#519): allow /work batches with blocked-by resolved within input order (#520)
+- e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - 1883482 feat(#486): retire the hazard-scan analysis and hazard triage command (#500)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)

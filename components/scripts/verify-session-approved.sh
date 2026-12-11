@@ -193,8 +193,22 @@ while IFS= read -r entry; do
 done < <(emit_fixed_entries)
 printf '# appended by verify-session-approved.sh (fixed later-phase entries)\n%s' "$additions" >> "$APPROVED_FILE"
 
-APPROVED_SHA="$(sha256_of < "$APPROVED_FILE")"
+# Delivery-target snapshot (issue #517): captured read-only once, bound to the approved
+# scope hash, and stored beside the marker. The marker is written after it, so a valid
+# marker implies the snapshot exists. Values are redacted (no URL credentials, tag names
+# or config source paths); an unresolved fact is stored as `unresolved` and makes the
+# later check stop instead of failing the verifier.
+SNAPSHOT_FILE="$(bash "$SESSION_PATHS" delivery-snapshot)"
+CHECK_SCRIPT="$(dirname "$_SCRIPT")/check-delivery-snapshot.sh"
+[ -f "$CHECK_SCRIPT" ] || die "check-delivery-snapshot.sh not found at $CHECK_SCRIPT"
 umask 077
+snapshot_tmp="${SNAPSHOT_FILE}.tmp.$$"
+{ printf 'scope_sha256=%s\n' "$SCOPE_SHA"; bash "$CHECK_SCRIPT" --emit; } > "$snapshot_tmp"
+mv -f -- "$snapshot_tmp" "$SNAPSHOT_FILE"
+chmod 600 "$SNAPSHOT_FILE" 2>/dev/null || true
+printf 'delivery snapshot captured (keys: %s)\n' "$(sed -n 's/^\([a-z_0-9]*\)=.*/\1/p' "$SNAPSHOT_FILE" | grep -vx scope_sha256 | paste -sd, -)" >&2
+
+APPROVED_SHA="$(sha256_of < "$APPROVED_FILE")"
 marker_tmp="${MARKER_FILE}.tmp.$$"
 printf 'scope_sha256=%s\napproved_sha256=%s\n' "$SCOPE_SHA" "$APPROVED_SHA" > "$marker_tmp"
 mv -f -- "$marker_tmp" "$MARKER_FILE"

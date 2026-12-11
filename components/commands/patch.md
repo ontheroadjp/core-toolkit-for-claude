@@ -31,7 +31,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 以下を提示してユーザーの明確な許可を得る:
 
 - 変更内容サマリ
-- GitHub・push の確認結果: `/work` G-2 の共有契約に従う。通常の patch はリモート書き込み予定なしと明記し、task へ移行した場合はそのプランに予定操作を含める。
+- GitHub・push の確認結果: `/work` G-2 の共有契約に従う。通常の patch はリモート書き込み予定なしと明記し、task へ移行した場合は task の実行直前確認（`/work` G-2）に従う。
 - 利用ツール: `tool:git_write`（git add / commit / stash / checkout 等）
 - 新規作成ファイル（絶対パス）
 - 編集ファイル（絶対パス）
