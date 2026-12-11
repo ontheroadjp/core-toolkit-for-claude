@@ -14,13 +14,13 @@
 
 ## 変更履歴（git log より自動生成）
 
-- b6c2de9 feat(#488): remove the token-usage log, hook, and analyzer
+- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
+- 526573e feat(#489): remove the access log hooks and analyzer (#502)
+- 324d1c8 feat(#488): remove the token-usage log, hook, and analyzer (#501)
 - 1883482 feat(#486): retire the hazard-scan analysis and hazard triage command (#500)
 - f5538de feat(#485): log only blocked auto-approve decisions and retire the analyzer (#497)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - a972576 feat(#492): set blocked_by dependencies in new-issue batches (#495)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
-- 85d9414 feat(#475): complete standalone init-docs through merge and local sync (#476)
-- 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
-- 42bb4eb feat(#461): report agent instructions result at end of install (#462)

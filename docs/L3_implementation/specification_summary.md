@@ -257,7 +257,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/scripts/test-link-worktree-untracked.sh:1-208`
 
-`tests/scripts/test-verify-session-approved.sh` は verifier の通過・拒否・STOP・マーカー・固定 entry と hook の参照可否を検証する。`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path と通常 worktree の status を保持する。
+`tests/scripts/test-check-delivery-snapshot.sh` は配送先スナップショットの取得（資格情報・タグ名・ローカルパスを保存しない）・一致・各種不一致の停止（キー名のみ出力）・hook による Write block を検証する（issue #517）。`tests/scripts/test-verify-session-approved.sh` は verifier の通過・拒否・STOP・マーカー・固定 entry と hook の参照可否を検証する。`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path と通常 worktree の status を保持する。
 
 根拠: `tests/scripts/test-rename-thread.sh:1-48`, `tests/scripts/test-worktree-status.sh:1-95`
 
@@ -273,9 +273,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `scripts/aggregate_native_logs.py:1-17`, `docs/L3_implementation/scripts/aggregate_native_logs.py.md`
 
-`components/scripts/verify-session-approved.sh <issue番号>` は `/task` が承認後に呼ぶ verifier である（issue #516）。session-approved を承認範囲ブロックと照合し（未知カテゴリ・相対パス・glob・`..`・`.git`・リポジトリ外・余剰/欠落を拒否）、通過時に `tool:git_write`・`tool:gh_issue_write:<N>`・`tool:gh_pr_write:<N>`・read-only で解決した親 chain・ログ追記先 2 件を追記し、`approved_sha256` を束縛した検証マーカーを書く。NG は `NG:`（exit 1）、STOP は `STOP:`（exit 3、3回連続 NG・承認範囲ブロック不正）、環境不備は exit 2。
+`components/scripts/verify-session-approved.sh <issue番号>` は `/task` が承認後に呼ぶ verifier である（issue #516）。session-approved を承認範囲ブロックと照合し（未知カテゴリ・相対パス・glob・`..`・`.git`・リポジトリ外・余剰/欠落を拒否）、通過時に `tool:git_write`・`tool:gh_issue_write:<N>`・`tool:gh_pr_write:<N>`・read-only で解決した親 chain・ログ追記先 2 件を追記し、`approved_sha256` を束縛した検証マーカーを書く。NG は `NG:`（exit 1）、STOP は `STOP:`（exit 3、3回連続 NG・承認範囲ブロック不正）、環境不備は exit 2。通過時には配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL（資格情報除去）・push 関連設定・タグとサブモジュールの有無）も `session-approved.verified.delivery-snapshot` に read-only で固定する（承認範囲ブロックの sha256 に束縛、mode 0600、未解決項目は `unresolved`、issue #517）。`components/scripts/check-delivery-snapshot.sh` は `/git-pr` の push・PR 作成の直前と Phase 3 の修正 push の直前に現在値と比較し、不一致・スナップショットなし・scope 不一致・未解決なら再承認を求めずキー名だけを出して停止（exit 3）する。`install.sh` は他の workflow scripts と同様に `.claude/scripts/`・`.codex/scripts/` へ symlink する。
 
-根拠: `components/scripts/verify-session-approved.sh:1-202`
+根拠: `components/scripts/verify-session-approved.sh:1-216`, `components/scripts/check-delivery-snapshot.sh:1-147`
 
 `components/scripts/link-worktree-untracked.sh` は `components/commands/work-multi.md` から呼ばれる lazy linker である。`prepare <source>` は source worktree と空 manifest を session tmp directory に記録する。`link <relative-path>` は `.git`・`.claude`・absolute path・parent traversal を拒否し、source 側が `??`/`!!` として報告する path だけを current worktree に link する。同じ source target は冪等に扱い、成功した path は manifest に一度だけ記録する。`components/scripts/worktree-status.sh` はこの manifest を使い、`??`/`!!` の完全一致または親 directory の entry だけを除外して残りの porcelain status を返す。manifest が空または不在なら通常の status を返す。
 

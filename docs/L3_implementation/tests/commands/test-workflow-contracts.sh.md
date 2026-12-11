@@ -22,6 +22,7 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
+- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
 - 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
@@ -31,7 +32,6 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 4e52078 feat: install agent assets per project (#417)
-- abe4573 feat(#410): consolidate the shared work-run event contract into work.md (#411)
 
 ## Plan-deviation coverage
 

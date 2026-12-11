@@ -24,7 +24,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- 4531d0e chore(#517): install check-delivery-snapshot.sh with the other workflow scripts
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - 9ccb8df fix(#512): prune stale hook registrations on install (#513)
 - 9b5bac0 feat(#508): remove broken toolkit symlinks on install (#509)
 - 526573e feat(#489): remove the access log hooks and analyzer (#502)
@@ -33,4 +34,3 @@
 - 42bb4eb feat(#461): report agent instructions result at end of install (#462)
 - 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 599b670 feat(#420): append agent instructions to the target repo CLAUDE.md/AGENTS.md in install.sh (#421)

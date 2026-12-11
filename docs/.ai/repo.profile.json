@@ -34,6 +34,7 @@
     "test:rename-thread": "bash tests/scripts/test-rename-thread.sh",
     "test:worktree-status": "bash tests/scripts/test-worktree-status.sh",
     "test:verify-session-approved": "bash tests/scripts/test-verify-session-approved.sh",
+    "test:check-delivery-snapshot": "bash tests/scripts/test-check-delivery-snapshot.sh",
     "test:analysis-scripts": "uv run --locked pytest tests/scripts/",
     "install:global": "./install_global.sh",
     "test:install-global": "bash tests/install/test-global-install.sh",

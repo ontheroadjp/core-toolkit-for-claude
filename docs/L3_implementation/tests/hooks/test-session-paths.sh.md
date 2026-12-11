@@ -39,7 +39,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - e7d5698 fix(#316): resolve session paths via hooks/lib/session-paths.sh to survive worktree-isolated harness guard

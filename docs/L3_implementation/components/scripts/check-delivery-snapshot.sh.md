@@ -34,4 +34,4 @@ URL は取得した文字列を比較し正規化しない（`ssh://` と scp �
 
 ## 変更履歴（git log より自動生成）
 
-（このコミット前のため履歴なし）
+- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes

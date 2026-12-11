@@ -48,4 +48,5 @@ AI が Write で書いた session-approved が、ユーザーが plan ととも�
 
 ## 変更履歴（git log より自動生成）
 
-- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
