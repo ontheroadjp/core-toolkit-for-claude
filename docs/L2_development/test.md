@@ -114,14 +114,14 @@ bash tests/scripts/test-rename-thread.sh
 
 ## Log analysis script tests
 
-`pyproject.toml` と `uv.lock` は開発用 pytest の依存関係を固定し、`uv sync --locked` は ignore 対象の `.venv/` を作成する。`tests/scripts/` はaccess analyzerのパース・集計ロジックをprivacy-safeな合成log fixtureで検証するpytestテストである。
+`pyproject.toml` と `uv.lock` は開発用 pytest の依存関係を固定し、`uv sync --locked` は ignore 対象の `.venv/` を作成する。`tests/scripts/` はnative log aggregator のパース・集計ロジックをprivacy-safeな合成log fixtureで検証するpytestテストである。
 
 ```bash
 uv sync --locked
 uv run --locked pytest tests/scripts/
 ```
 
-根拠: `tests/scripts/test_analyze_access.py`, `tests/scripts/conftest.py`
+根拠: `tests/scripts/test_aggregate_native_logs.py`, `tests/scripts/conftest.py`
 
 ## Site build verification
 

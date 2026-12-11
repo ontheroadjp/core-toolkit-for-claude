@@ -88,12 +88,6 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 
 根拠: `components/commands/triage-issues.md:1-178`
 
-## analyze flows
-
-`analyze-access.md` は repository-local な月次ログを Python 集計 script で読み、KPI / Evidence / Key Findings / Proposals / Opinions / Risks and Unknowns と HTML report を生成する。対象月は `--month YYYY-MM`、全期間は `--all`、省略時は最新月である。
-
-根拠: `components/commands/analyze-access.md:16-87`, `scripts/lib/analyze_common.py:30-77`
-
 ## ローカル・CI コマンド
 
 | コマンド | 用途 | 根拠 |
@@ -106,7 +100,6 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 | `cd site && npm run docs:dev` | VitePress dev server | `site/package.json:4-8` |
 | `cd site && npm run docs:build` | VitePress build。CI でも実行 | `site/package.json:4-8`, `.github/workflows/deploy.yml:35-37` |
 | `cd site && npm run docs:preview` | built site preview | `site/package.json:4-8` |
-| `python3 scripts/analyze_access.py --all` | access logs の全期間集計 | `components/commands/analyze-access.md:27-35` |
 | `shellcheck -x $(find ...)` | CI と同じ除外条件で全 shell script を lint | `.github/workflows/shellcheck.yml:8-18` |
 | `bash tests/hooks/test-approval-hooks.sh` | hook safety contract | `tests/hooks/test-approval-hooks.sh` |
 | `bash tests/hooks/test-session-paths.sh` | session path resolution contract | `tests/hooks/test-session-paths.sh` |

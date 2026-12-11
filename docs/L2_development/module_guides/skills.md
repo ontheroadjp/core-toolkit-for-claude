@@ -42,7 +42,6 @@ skills/
 | `close-issue/` | `components/commands/close-issue.md` | issue と親 chain の close |
 | `new-issue/` | `components/commands/new-issue.md` | issue 生成 |
 | `triage-issues/` | `components/commands/triage-issues.md` | issue トリアージ |
-| `analyze-access/` | `components/commands/analyze-access.md` | access log の evidence-driven analysis |
 | `git-commit/` | `components/commands/git-commit.md` | コミット作成 |
 | `git-pr/` | `components/commands/git-pr.md` | push と PR 作成 |
 | `concept-maker/` | `components/commands/concept-maker.md` | ユーザー承認済み L0 candidate の処理 |

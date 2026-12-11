@@ -35,25 +35,11 @@
         "matcher": "",
         "hooks": [{
           "type": "command",
-          "command": "bash ~/.claude/hooks/log-access-prompt.sh"
-        }]
-      },
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
           "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
         }]
       }
     ],
     "PostToolUse": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/log-access-tool.sh"
-        }]
-      },
       {
         "matcher": "",
         "hooks": [{
@@ -75,7 +61,6 @@
       {
         "matcher": "",
         "hooks": [
-          { "type": "command", "command": "bash ~/.claude/hooks/log-access-stop.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/cleanup-session.sh" },
           { "type": "command", "command": "bash ~/.claude/hooks/tmux-agent-status.sh ✅" }
         ]
@@ -110,13 +95,9 @@
 
 按会话记录 token 使用量的 hook 与 `/analyze-token-usage` 已移除。请改用每周聚合查看 token 趋势：`python3 scripts/aggregate_native_logs.py` 会按 ISO 周将 token 数、缓存比例、会话数和轮次追加到 `logs/native-weekly/summary.jsonl`。如果之前的安装在 `.claude/settings.local.json`（或 `.codex/hooks.json`）中注册了 `log-token-usage.sh`，请手动删除该 Stop 条目；重新运行 `install.sh` 不会删除它。
 
-### log-access-*.sh
+### 访问日志（已移除的 `log-access-*.sh`）
 
-记录 `/work` 会话的用户提示、文件访问顺序和修改文件。
-
-- `log-access-prompt.sh`：保存当前用户提示
-- `log-access-tool.sh`：按工作流阶段跟踪 Read/Glob/Grep/Edit/Write
-- `log-access-stop.sh`：在会话停止时写入待处理的访问日志
+访问日志 hook（`log-access-prompt.sh`、`log-access-tool.sh`、`log-access-stop.sh`）和 `/analyze-access` 已被移除。如果之前的安装已将它们注册到 `.claude/settings.local.json`（或 `.codex/hooks.json`），请手动删除这些 UserPromptSubmit、PostToolUse 和 Stop 条目；重新运行 `install.sh` 不会删除它们。
 
 ### cleanup-session.sh
 
