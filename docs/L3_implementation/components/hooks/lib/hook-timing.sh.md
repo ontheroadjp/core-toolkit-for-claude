@@ -34,4 +34,5 @@
 
 ## 変更履歴（git log より自動生成）
 
-- a565c97 feat(#252): add hook execution-time aggregation to /analyze-* commands
+- b6c2de9 feat(#488): remove the token-usage log, hook, and analyzer
+- 6085a27 refactor(#422): separate project and global installation (#423)
