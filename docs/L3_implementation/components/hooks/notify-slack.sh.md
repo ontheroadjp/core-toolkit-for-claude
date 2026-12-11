@@ -11,7 +11,8 @@ Claude Code と Codex の通知をローカルの notify-server に送る。Slac
 1. `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` から小文字の16進数64桁の共有トークンを1行で読み取る。末尾の改行1つを許容し、NUL を含むファイルや形式不正、読み取り失敗では通知をスキップする。
 2. stdin の単一の JSON オブジェクトから `hook_event_name`、`cwd`、`session_id`、`message` を取り出す。`hook_event_name` は空でない文字列を必須とし、ほかの3項目は文字列、null、省略を許容する。入力がこの形式に合わない場合は通知をスキップする。リポジトリ名、Git ブランチ、短縮セッション ID と通知内容を整形する。
 3. インストール先のパスから `service` を `Claude Code` または `Codex` とし、整形した `text` と、`cwd` 末尾のディレクトリ名を `repo` として JSON で送る。ディレクトリ名が空、`unknown`、空白のみ、または200文字を超える場合は、notify-server が 400 を返さないよう `repo` キー自体を送らない。`repo` は Slack 本文には含まれず、サーバー側の `logs/relay.jsonl` に記録される。
-4. `127.0.0.1` の `/notify` に Bearer トークン付きで POST する。ポートは `NOTIFY_PORT` で指定でき、既定値は `8787`。
+4. `TMUX_DASHBOARD_BASE_URL` と `TMUX_PANE` が有効なら、Node.js の標準 URL パーサーでペイン詳細ページの URL を組み立て、`pane_url` に含める。ベース URL に `/pane/` と URL エンコード済みのペイン ID を追加する。たとえば、`%42` は `https://<dashboard-host>/pane/%2542` のようになる。ベース URL は HTTP(S) のオリジンと任意のパスを指定できる。認証情報、クエリ、フラグメントは使用できない。いずれかの値が未設定または不正な場合や、Node.js が利用できない場合は `pane_url` を省略する。
+5. `127.0.0.1` の `/notify` に Bearer トークン付きで POST する。ポートは `NOTIFY_PORT` で指定でき、既定値は `8787`。
 
 根拠: `components/hooks/notify-slack.sh`
 
@@ -35,10 +36,8 @@ Claude Code と Codex の通知をローカルの notify-server に送る。Slac
 
 ## 変更履歴（git log より自動生成）
 
-- 1d5cef9 fix(#505): normalize summaries and ignore HTML preformatted examples
-- f4dbabb fix(#505): prioritize active subagents and filter sensitive excerpts
-- 9f55c57 fix(#505): resolve notification hook ShellCheck findings
-- cd2fe5f feat(#505): report workflow state in Slack notifications
+- 77d0ba1 feat(#531): include tmux pane URL in Slack notifications
+- e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - 8d8d8c1 feat: send repo field from notify-slack hook (#481)
 - 3cfde7d feat(#479): relay notification hooks through notify-server (#480)
 - 6085a27 refactor(#422): separate project and global installation (#423)

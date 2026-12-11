@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+unset TMUX_PANE TMUX_DASHBOARD_BASE_URL
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPT="${REPO_DIR}/components/hooks/notify-slack.sh"
@@ -79,6 +80,40 @@ send_event '{"hook_event_name":"Stop","last_assistant_message":67,"background_ta
 expect_text 'malformed optional fields fall back to ended response' '.text | startswith("ℹ️ Response ended\n")'
 send_event '{"hook_event_name":"Stop","last_assistant_message":"Plan presented.\n\n[workflow-status:approval] Review #42 to continue.\n"}'
 expect_text 'explicit approval carries its context' '.text | startswith("🔔 Approval needed\nReview #42 to continue.\n")'
+TMUX_PANE=%42 TMUX_DASHBOARD_BASE_URL=https://localhost/tmux%20dashboard/ send_event \
+    '{"hook_event_name":"Notification","notification_type":"permission_prompt"}'
+expect_text 'approval preserves the percent-encoded base path' \
+    '.pane_url == "https://localhost/tmux%20dashboard/pane/%2542" and (.text | startswith("🔔 Approval needed\n"))'
+TMUX_PANE=%7 TMUX_DASHBOARD_BASE_URL=http://localhost:3000 send_event \
+    '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status:complete] Finished."}' "$TMP_DIR/.codex/hooks/notify-slack.sh"
+expect_text 'Codex completion carries the encoded link and preserves the port' \
+    '.pane_url == "http://localhost:3000/pane/%257" and .service == "Codex" and (.text | startswith("✅ Work complete\n"))'
+TMUX_PANE=%7 TMUX_DASHBOARD_BASE_URL='http://[::1]:3000' send_event '{"hook_event_name":"Stop"}'
+expect_text 'a compressed IPv6 host carries the encoded link' '.pane_url == "http://[::1]:3000/pane/%257"'
+TMUX_PANE=%7 TMUX_DASHBOARD_BASE_URL='HTTPS://localhost/dash:prod' send_event '{"hook_event_name":"Stop"}'
+expect_text 'a mixed-case scheme and a colon in the path carry the encoded link' \
+    '.pane_url == "https://localhost/dash:prod/pane/%257"'
+TMUX_PANE=%42 send_event '{"hook_event_name":"Stop"}'
+expect_text 'a pane alone does not add a link' 'has("pane_url") | not'
+TMUX_DASHBOARD_BASE_URL=https://localhost send_event '{"hook_event_name":"Stop"}'
+expect_text 'the dashboard URL alone does not add a link' 'has("pane_url") | not'
+TMUX_PANE='%42/wrong' TMUX_DASHBOARD_BASE_URL=https://localhost send_event '{"hook_event_name":"Stop"}'
+expect_text 'an invalid pane does not suppress the notification' '(has("pane_url") | not) and (.text | startswith("ℹ️ Response ended\n"))'
+printf -v invalid_ipv4 'http://%s.%s.%s.%s' 999 999 999 999
+for invalid_base in 'https://user@localhost' 'https://@localhost' 'https://localhost/?query=yes' \
+    'https://localhost/#fragment' 'https://localhost:65536' \
+    'https://localhost/tmux%2x' 'https://[:::]' 'https://[1:2:3:4:5:6:7::8]' \
+    'https://localhost/<|>' 'https://localhost\unwanted' 'https:///localhost' 'ftp://localhost' "$invalid_ipv4"; do
+    TMUX_PANE=%42 TMUX_DASHBOARD_BASE_URL="$invalid_base" send_event '{"hook_event_name":"Stop"}'
+    expect_text "invalid dashboard URL omits the link ($invalid_base)" 'has("pane_url") | not'
+done
+mkdir -p "$TMP_DIR/no-node"
+printf '#!/bin/bash\nexit 127\n' > "$TMP_DIR/no-node/node"
+chmod +x "$TMP_DIR/no-node/node"
+TMUX_PANE=%7 TMUX_DASHBOARD_BASE_URL=https://localhost PATH="$TMP_DIR/no-node:$PATH" \
+    send_event '{"hook_event_name":"Stop"}'
+expect_text 'a missing Node.js leaves the notification intact' \
+    '(has("pane_url") | not) and (.text | startswith("ℹ️ Response ended\n"))'
 send_event '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status:answer] Pick the branch."}'
 expect_text 'explicit answer wait carries its context' '.text | startswith("💬 Answer needed\nPick the branch.\n")'
 send_event '{"hook_event_name":"Stop","last_assistant_message":"[workflow-status:subagent] Reviewing #42."}' "$TMP_DIR/.codex/hooks/notify-slack.sh"
