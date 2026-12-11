@@ -39,3 +39,8 @@
 
 - GitHub に親を自動 close する設定は確認できなかった（REST API に sub-issue の read endpoint があるのみで、repo 設定にも該当項目がない）。
 - plan 作成後に親 chain が変わった場合、承認外の番号は close しない。
+
+## 変更履歴（git log より自動生成）
+
+- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
