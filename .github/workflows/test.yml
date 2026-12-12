@@ -19,6 +19,9 @@ jobs:
       - name: Run notify-slack hook test
         run: bash tests/hooks/test-notify-slack.sh
 
+      - name: Run tmux-agent-status hook test
+        run: bash tests/hooks/test-tmux-agent-status.sh
+
       - name: Run session paths test
         run: bash tests/hooks/test-session-paths.sh
 

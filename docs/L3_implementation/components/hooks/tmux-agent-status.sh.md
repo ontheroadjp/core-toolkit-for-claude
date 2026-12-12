@@ -4,20 +4,21 @@
 
 `components/hooks/tmux-agent-status.sh` は Claude Code / Codex hook から呼び出され、現在の tmux window 名の先頭に AI agent の状態アイコンを付ける補助スクリプトである。
 
-引数に表示したいアイコンを 1 つ受け取る。引数なしで呼び出すと「クリアモード」としてプレフィックスを除去し、アイコンなしの素の window 名に戻す。tmux 外では何も出力せず終了する。
+引数に表示したいアイコンを 1 つ受け取る。引数なしで呼び出すと「クリアモード」としてプレフィックスを除去し、アイコンなしの素の window 名に戻す。引数 `auto` では hook の stdin JSON からアイコンを自分で決める（Slack 通知のアイコンに揃える）。tmux 外では何も出力せず終了する。
 
-根拠: `components/hooks/tmux-agent-status.sh:1-11`
+根拠: `components/hooks/tmux-agent-status.sh:1-18`
 
 ## 動作概要
 
 1. 第 1 引数からアイコンを取得する（省略可）。
 2. `$TMUX` が未設定の場合は tmux 外とみなし終了する。
-3. `$TMUX_PANE` がある場合は tmux command の対象として指定する。
-4. 現在の window 名を取得する。
-5. 既知の状態 prefix（`✅ `, `🔵 `, `🔴 `）が先頭に積まれている限り除去する。
-6. アイコンが指定されている場合は `${EMOJI} ${CLEAN}` で rename-window する。引数なしの場合は `${CLEAN}` のみで rename-window する（クリアモード）。
+3. 第 1 引数が `auto` の場合は stdin の hook JSON からアイコンを決める（後述）。決められなければ window 名を変えず終了する。
+4. `$TMUX_PANE` がある場合は tmux command の対象として指定する。
+5. 現在の window 名を取得する。
+6. 既知の状態 prefix（`✅ `, `🔵 `, `🔴 `, `🔔 `, `💬 `, `⏳ `）が先頭に積まれている限り除去する。`🔴` は旧登録が残した prefix を戻すために残している。
+7. アイコンが指定されている場合は `${EMOJI} ${CLEAN}` で rename-window する。引数なしの場合は `${CLEAN}` のみで rename-window する（クリアモード）。
 
-根拠: `components/hooks/tmux-agent-status.sh:9-35`
+根拠: `components/hooks/tmux-agent-status.sh:17-67`
 
 ## 主要な判定ロジック
 
@@ -25,33 +26,54 @@
 
 `$TMUX` が空の場合は `exit 0` する。hook は tmux 外でも実行され得るため、通常の AI session を邪魔しない。
 
-根拠: `components/hooks/tmux-agent-status.sh:10`
+根拠: `components/hooks/tmux-agent-status.sh:18`
+
+### `auto` モード（Slack 通知のアイコンに揃える）
+
+`jq` で stdin の JSON を読み、`hook_event_name` ごとにアイコンを決める。`jq` がない、JSON が不正、対応するアイコンがないイベントでは window 名を変えない。
+
+| 契機 | アイコン |
+|---|---|
+| Notification: `elicitation_dialog` / `elicitation_url_dialog` / `agent_needs_input` | 💬 |
+| Notification: 上記以外のタイプ | 🔔 |
+| Stop: 最後の非空行が `[workflow-status:approval] <要約>` | 🔔 |
+| Stop: `[workflow-status:answer] <要約>` | 💬 |
+| Stop: `[workflow-status:subagent] <要約>` | ⏳ |
+| Stop: `[workflow-status:complete] <要約>` | ✅ |
+| Stop: 状態行なし（応答終了） | ✅ |
+| Stop: `background_tasks` に実行中・待機中の subagent があり、状態が complete または状態行なし | ⏳ |
+
+作業中の 🔵 は Slack に対応する通知がないため、`PreToolUse` などは従来どおり明示引数で登録する。応答終了の ✅ も従来の tmux アイコンを維持する。
+
+重要な設計判断: 状態名とアイコンの対応は `notify-slack.sh` の `stop_status` と同じ語彙を持つが、`notify-slack.sh` を呼び出さず、このスクリプトに自己完結で複製している。hook どうしを依存させないためである。複製するのは状態名の判定だけで、要約の整形や秘匿情報フィルタは持たない。状態行はコードフェンスや `<pre>` を考慮せず、最後の非空行だけを見る（`notify-slack.sh` より単純）。状態名の語彙を変える場合は両方を更新する。
+
+根拠: `components/hooks/tmux-agent-status.sh:8-40`, `tests/hooks/test-tmux-agent-status.sh`
 
 ### 対象 pane の固定
 
 `$TMUX_PANE` が存在する場合は `tmux display-message` と `tmux rename-window` に `-t "$TMUX_PANE"` を渡す。複数 client/session がある場合でも、hook を起動した pane が属する window を対象にするためである。
 
-根拠: `components/hooks/tmux-agent-status.sh:12-17`
+根拠: `components/hooks/tmux-agent-status.sh:42-47`
 
 ### prefix の正規化
 
 既知の状態 prefix を while loop で繰り返し除去する。これにより `🔴 ✅ zsh` のように過去の状態が複数積まれた window 名でも、次回更新時に単一 prefix へ戻る。
 
-根拠: `components/hooks/tmux-agent-status.sh:19-28`
+根拠: `components/hooks/tmux-agent-status.sh:49-61`
 
 ### クリアモード（引数なし）
 
 `$EMOJI` が空の場合は prefix を除去した `$CLEAN` だけで `rename-window` する。プロセス終了時に window 名からアイコンを消すために使う。以前は引数なしを「何もしない」として exit していたが、プロセス終了後のクリアが必要になったため変更した。
 
-根拠: `components/hooks/tmux-agent-status.sh:30-34`
+根拠: `components/hooks/tmux-agent-status.sh:63-67`
 
 ## 統合ポイント
 
 `install.sh` が Claude Code と Codex の hook 設定にこのスクリプトを登録する。主な意味づけは以下である。
 
 - `UserPromptSubmit` / `PreToolUse` / `PostToolUse`: `🔵`（処理中）
-- `Notification`: `🔴`（ツール許可待ち）
-- `Stop`: `✅`（ターン完了、次の入力待ち）
+- Claude Code の `Notification` と `Stop`: `auto`（Slack 通知のアイコンに揃える）。`Notification` は matcher で `idle_prompt` を除外する
+- Codex の `Notification`: `🔴`（許可待ち）、`Stop`: `✅`（ターン完了）。`auto` は使わず従来の明示アイコンのまま
 - プロセス終了: 引数なし呼び出し（クリア）
 
 シェルラッパーでプロセス終了時に引数なしで呼び出す:
@@ -60,7 +82,7 @@ claude() { command claude "$@"; bash ~/.claude/hooks/tmux-agent-status.sh 2>/dev
 codex()  { command codex  "$@"; bash ~/.claude/hooks/tmux-agent-status.sh 2>/dev/null; }
 ```
 
-根拠: `install.sh:69-110`
+根拠: `install.sh:103-140`
 
 ## 注意事項・既知の制限
 
@@ -70,7 +92,7 @@ codex()  { command codex  "$@"; bash ~/.claude/hooks/tmux-agent-status.sh 2>/dev
 
 claude/codex を Ctrl+C で中断した場合、シェルラッパーの後続コマンドが走らないことがある。その場合はアイコンが残る（許容範囲）。
 
-根拠: `components/hooks/tmux-agent-status.sh:31-35`
+根拠: `components/hooks/tmux-agent-status.sh:63-67`
 
 ## 変更履歴（git log より自動生成）
 
