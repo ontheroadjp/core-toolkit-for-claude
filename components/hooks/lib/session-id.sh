@@ -14,6 +14,16 @@ session_id_hash_key() {
     fi
 }
 
+# True when the running hook script was started through a Codex install path
+# (.codex/hooks/<name>.sh, the same test auto-approve-readonly.sh uses). CODEX_THREAD_ID
+# is not passed to hook processes, so the invoked path is the only reliable signal.
+session_id_is_codex_hook() {
+    case "$0" in
+        .codex/hooks/*|*/.codex/hooks/*) return 0 ;;
+    esac
+    return 1
+}
+
 # Resolves the current session id. $1 is an optional raw PreToolUse/Stop hook payload
 # JSON string; omit it when calling from a context with no hook payload.
 #
@@ -21,7 +31,9 @@ session_id_hash_key() {
 #   1. CLAUDE_CODE_KIT_SESSION_ID    - test/override hook
 #   2. CLAUDE_CODE_SESSION_ID        - Claude Code's own session id env var, present in
 #                                      both the hook process and any Bash-tool-invoked shell
-#   3. payload.session_id            - Claude Code hook payload (hook context only)
+#   3. payload.session_id            - hook payload (hook context only); in a Codex hook
+#                                      (see session_id_is_codex_hook) it is hashed to
+#                                      codex-<hash> so it matches step 5 on the Bash-tool side
 #   4. hash of payload.transcript_path (hook context only)
 #   5. hash of CODEX_THREAD_ID       - Codex CLI
 #   6. process-<PPID> fallback (weak; callers must treat this as unresolved)
@@ -31,6 +43,11 @@ session_id_resolve() {
     [ -z "$session_id" ] && session_id="${CLAUDE_CODE_SESSION_ID:-}"
     if [ -z "$session_id" ] && [ -n "$payload" ]; then
         session_id=$(printf '%s' "$payload" | jq -r '.session_id // empty')
+        # A Codex hook gets no CODEX_THREAD_ID, but payload.session_id equals it and the
+        # Bash tool names its state codex-<hash(CODEX_THREAD_ID)>; match that name (issue #541).
+        if [ -n "$session_id" ] && session_id_is_codex_hook; then
+            session_id="codex-$(session_id_hash_key "$session_id")"
+        fi
     fi
     if [ -z "$session_id" ] && [ -n "$payload" ]; then
         transcript_path=$(printf '%s' "$payload" | jq -r '.transcript_path // empty')

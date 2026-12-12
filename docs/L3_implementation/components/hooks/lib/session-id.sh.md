@@ -12,7 +12,7 @@
 
 1. `CLAUDE_CODE_KIT_SESSION_ID`（テスト/上書き用）
 2. `CLAUDE_CODE_SESSION_ID`（Claude Code のセッション ID。hook プロセスだけでなく Bash tool が実行するシェルにも渡る）
-3. `payload.session_id`（hook 文脈のみ。`payload` 引数を渡した場合）
+3. `payload.session_id`（hook 文脈のみ。`payload` 引数を渡した場合）。Codex の hook（起動パスが `.codex/hooks/` 配下）では `codex-<sha256[:16]>` に変換する（下記）
 4. `payload.transcript_path` のハッシュ（hook 文脈のみ）
 5. `CODEX_THREAD_ID` のハッシュ
 6. `process-<PPID>` フォールバック（弱い。呼び出し側は「未解決」として扱う）
@@ -22,6 +22,12 @@
 根拠: `components/hooks/lib/session-id.sh:4-38`
 
 ## 重要な設計判断
+
+### Codex の hook では payload.session_id を `codex-<hash>` に変換する理由（issue #541）
+
+Codex の hook プロセスには `CODEX_THREAD_ID` が渡らない（`codex exec` で実測。`CODEX_MANAGED_*` のみ）。一方、Codex の Stop hook の payload には `session_id` があり、モデルのシェルツールの `CODEX_THREAD_ID` と同じ値になる。変換しないと、hook は生の ID（手順3）、Bash ツールは `codex-<hash(CODEX_THREAD_ID)>`（手順5）を使い、`cleanup-session.sh` の削除と `auto-approve-readonly.sh` の session-approved 参照が別名のディレクトリを見て空振りする（`codex-*` の残骸が積み上がった原因）。
+
+Codex の hook かどうかは、起動スクリプトのパス（`$0`）が `.codex/hooks/*` かで判定する（`session_id_is_codex_hook`）。環境変数は hook に渡らず、`CODEX_MANAGED_BY_NPM` などは導入方法に依存するため使わない。判定できない場合は生の ID のままで、削除と承認が空振りするだけの安全側に倒れる。Claude Code 側は `CLAUDE_CODE_SESSION_ID`（手順2）が先に使われるため、挙動は変わらない。
 
 ### `CLAUDE_CODE_SESSION_ID` を優先順位に追加した理由（issue #210）
 
@@ -54,5 +60,6 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 1bab5c8 fix(#541): resolve the Codex hook session id to the same name the Bash tool uses
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 6085a27 refactor(#422): separate project and global installation (#423)

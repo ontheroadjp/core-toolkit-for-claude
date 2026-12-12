@@ -128,3 +128,18 @@ impact: 要約と通常の抜粋の正規化を共通化し、HTML の pre 要�
 preventable_by: none
 improvement: 通知の全入力経路で整形と秘匿判定の順序を確認し、Markdown と HTML のコード例をテストする。
 status: addressed(#505)
+
+### 2026-12-12-01 実機確認用の codex exec が作業中セッションの承認状態を削除した
+date: 2026-12-12
+agent: 親
+workflow: task
+step: task Phase 1 Step 3 実装中の実機確認（Phase 2 の /git-pr の直前に発覚）
+issue_pr: #541
+category: tool_misuse
+detected_by: hook
+what_happened: Codex の Stop hook の動作確認で、修正後の cleanup-session.sh を Stop hook に指定した codex exec を実行し、応答を [workflow-status:complete] で終わらせた。codex exec は作業中の Claude Code セッションの CLAUDE_CODE_SESSION_ID を継承しており、状態の保存先を切り替えたのはモデルのシェル側だけで hook 側ではなかったため、hook は作業中セッションの実際の状態ディレクトリを解決して削除した。session-approved、検証マーカー、配送先スナップショットが消え、/git-pr が check-delivery-snapshot.sh で停止した。
+root_cause: 文脈不足
+impact: 承認手順の再実行（ユーザーの許可を得て実施）。実装とテストの結果には影響しなかった。
+preventable_by: none
+improvement: 削除や書き込みを伴う hook を別プロセスで実機確認するときは、起動前に CLAUDE_CODE_SESSION_ID と CLAUDE_CODE_KIT_SESSION_ID を外し、保存先と一時領域の環境変数を hook を起動するプロセス自体に渡す。読み取りだけのプローブで確認できる場合は、削除を伴う hook を使わない。
+status: open

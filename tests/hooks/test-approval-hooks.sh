@@ -1617,6 +1617,44 @@ if [ ! -d "$kept" ]; then
     exit 1
 fi
 
+# A Codex Stop hook gets payload.session_id but no CODEX_THREAD_ID, while the Bash tool
+# names its state codex-<hash(CODEX_THREAD_ID)>; cleanup must hit that same directory (issue #541).
+CODEX_THREAD="codex-thread-fixture-0001"
+CODEX_STATE_ID="codex-$(printf '%s' "$CODEX_THREAD" | sha256sum | cut -c1-16)"
+CODEX_CLEANUP_DIR="${TMP_DIR}/.codex/hooks"
+mkdir -p "$CODEX_CLEANUP_DIR" "${REPO_STATE_ROOT}/sessions/${CODEX_STATE_ID}/${REPO_KEY}" \
+    "${REPO_STATE_ROOT}/sessions/${CODEX_THREAD}/${REPO_KEY}" \
+    "${REPO_STATE_ROOT}/sessions/keep-session/${REPO_KEY}"
+ln -sf "$CLEANUP_HOOK" "${CODEX_CLEANUP_DIR}/cleanup-session.sh"
+printf 'x' > "${REPO_STATE_ROOT}/sessions/${CODEX_STATE_ID}/${REPO_KEY}/session-approved"
+printf 'x' > "${REPO_STATE_ROOT}/sessions/${CODEX_THREAD}/${REPO_KEY}/session-approved"
+run_codex_cleanup() { # $1 = hook script to run
+    jq -cn --arg session_id "$CODEX_THREAD" '{session_id:$session_id,last_assistant_message:"[workflow-status:complete] Done."}' \
+        | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID \
+            CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
+            bash "$1"
+}
+run_codex_cleanup "${CODEX_CLEANUP_DIR}/cleanup-session.sh"
+if [ -e "${REPO_STATE_ROOT}/sessions/${CODEX_STATE_ID}" ]; then
+    printf 'Codex cleanup must remove the Bash-tool-side state dir %s\n' "$CODEX_STATE_ID" >&2
+    exit 1
+fi
+if [ ! -d "${REPO_STATE_ROOT}/sessions/${CODEX_THREAD}" ] || [ ! -d "${REPO_STATE_ROOT}/sessions/keep-session" ]; then
+    printf 'Codex cleanup must not touch the raw-id dir or other sessions\n' >&2
+    exit 1
+fi
+# The same payload through the Claude install path keeps the raw id (Claude behavior unchanged).
+mkdir -p "${REPO_STATE_ROOT}/sessions/${CODEX_STATE_ID}/${REPO_KEY}"
+run_codex_cleanup "$CLEANUP_HOOK"
+if [ -e "${REPO_STATE_ROOT}/sessions/${CODEX_THREAD}" ]; then
+    printf 'Claude-path cleanup must still resolve payload.session_id as is\n' >&2
+    exit 1
+fi
+if [ ! -d "${REPO_STATE_ROOT}/sessions/${CODEX_STATE_ID}" ]; then
+    printf 'Claude-path cleanup must not hash payload.session_id\n' >&2
+    exit 1
+fi
+
 # --- verification marker (issue #516) ---
 # session-approved is consulted only while a valid marker exists beside it.
 VERIFY_FILE="${TMP_DIR}/verify-marker-session-approved"
