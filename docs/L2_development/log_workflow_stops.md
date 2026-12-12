@@ -67,3 +67,17 @@ avoidance_idea: プラン作成時に、docs-sync が更新しがちな索引系
 user_action: ユーザーは追加の更新を承認した。hook を通す手順は取らず、編集は別経路で適用した（log_ai_mistakes.md の同日 01 を参照）。
 resumed: yes
 status: open
+
+### 2026-12-12-01 ユーザー承認後の session-approved の範囲拡張が hook に拒否された
+date: 2026-12-12
+workflow: task
+stopped_at: docs-sync Phase 2 の更新対象特定後の session-approved 再書き込み
+issue_pr: #545
+stop_type: hook_block
+stop_reason: 検証マーカーが有効な間、hook は session-approved の内容が既存より広がる書き込みを一律にブロックする。task.md の Step 2 の注記は、ユーザーの許可後に承認範囲ブロックと session-approved を書き直して再検証すると定めているが、hook にこの経路はない。ユーザーは範囲拡張を承認していたが、書き込みは2回とも拒否された。
+was_necessary: unclear
+could_avoid_by: hook
+avoidance_idea: ユーザー承認後の範囲拡張を、検証スクリプト経由で行える手順にする。例: 承認範囲ブロックの更新後に verify-session-approved.sh がマーカーを無効化し、session-approved を未検証扱いで書き直せるようにする。または task.md の Step 2 の注記を、実行できる手順に合わせて修正する（log_ai_mistakes.md の 2026-12-12-05 を参照）。
+user_action: ユーザーは、session-approved を迂回せず、範囲内の1ファイルだけを更新して進める選択をした。範囲外の2ファイルは別の /work で後追いする。
+resumed: partial
+status: open

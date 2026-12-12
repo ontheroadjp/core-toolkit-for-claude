@@ -137,6 +137,9 @@ assert_contains "$SHARED_CLAUDE" '承認済みプランからの逸脱（Phase 1
 assert_contains "$TASK_MANAGER" '評価を誘導する注記を加えない' 'task-manager forbids steering notes in the reviewer input'
 assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR template has a deviations section'
 assert_contains "$SHARED_CLAUDE" '承認済みプランからの逸脱' 'shared CLAUDE.md carries the deviation principle'
+assert_contains "$TASK" 'CI ワークフローの全コマンドを PR 作成前にローカルで実行する' 'task runs every CI workflow command locally before PR creation'
+assert_contains "$TASK" 'CI ワークフロー（`.github/workflows/*.yml` の `run:`）が実行するコマンドを全件含める' 'task plan lists every CI workflow command as validation'
+assert_contains "$TASK" '`docs/L2_development/module_guides/` 配下）を更新候補として調査し' 'task investigates index and listing files as update candidates when adding files'
 
 if ((failures > 0)); then
   printf '\n%d workflow contract test(s) failed.\n' "$failures"
