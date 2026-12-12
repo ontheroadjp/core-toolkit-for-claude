@@ -50,7 +50,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - a972576 feat(#492): set blocked_by dependencies in new-issue batches (#495)

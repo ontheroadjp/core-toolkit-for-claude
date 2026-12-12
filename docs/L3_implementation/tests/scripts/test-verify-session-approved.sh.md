@@ -46,6 +46,7 @@ negative control として、両 repository に同じ `CLAUDE_CODE_KIT_SESSION_D
 
 ## 変更履歴（git log より自動生成）
 
-- f3ee808 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 2173254 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case (#525)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)

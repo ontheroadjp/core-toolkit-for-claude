@@ -54,5 +54,6 @@ AI が Write で書いた session-approved が、ユーザーが plan ととも�
 
 ## 変更履歴（git log より自動生成）
 
-- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)

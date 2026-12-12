@@ -52,7 +52,8 @@ standalone は plan 承認を持たず、ユーザーの作業ツリーを変更
 
 ## 変更履歴（git log より自動生成）
 
-- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)

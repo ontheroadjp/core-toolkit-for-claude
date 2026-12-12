@@ -28,7 +28,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
 - 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
 - 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - 2173254 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case (#525)
@@ -37,8 +38,6 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
-- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
-
 ## Approval-scope separation coverage
 
 #548 の責務分離契約を検証する。`task.md` が docs-sync の更新対象（索引・一覧）をプランへ含めさせないこと、検証後の session-approved を書き直す手順（`task.md`・`patch.md`）が残っていないこと、`docs-sync.md` が `/task` の session-approved を参照も変更もしないことと自身のタスクリストを「docs-sync タスクリスト」と呼ぶことを固定文字列で確認する。

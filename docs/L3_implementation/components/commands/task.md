@@ -78,7 +78,8 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 ## 変更履歴（git log より自動生成）
 
-- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
 - 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
 - 5c9799c chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only (#530)
 - 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
@@ -87,4 +88,3 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
-- c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)

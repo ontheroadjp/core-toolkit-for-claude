@@ -57,15 +57,16 @@ G-2 で GitHub の操作先と予定ブランチ、全 push URL と設定元、�
 
 ## 変更履歴（git log より自動生成）
 
-- 9f38b0d feat(#477): approve GitHub and push scope with work plans
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
+- 7a3ca7d feat(#519): allow /work batches with blocked-by resolved within input order (#520)
+- e5ce646 feat(#505): report workflow state in Slack notifications (#506)
+- 1883482 feat(#486): retire the hazard-scan analysis and hazard triage command (#500)
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 4e52078 feat: install agent assets per project (#417)
-- 72a11b5 feat(#400): unify work entry point (#402)
-- bf1692f feat(#363): add narrowed-read verification principle and track offset/limit usage (#364)
-- cf6fcba #360 Align /work heading wording and (A)/(B) investigation references (#361)
-
 ## ミス・停止ログへの自動追記（共有契約）
 
 AI が `/work` の実行中に、ミスと想定外の停止を各 repository の `docs/L2_development/log_ai_mistakes.md`・`log_workflow_stops.md` へ自動で追記するための共有契約を定義する（issue #471）。ログは後で分析し、ミスと不要な停止を減らす skill 改善に使うことが目的で、人間は読むだけで書かない。

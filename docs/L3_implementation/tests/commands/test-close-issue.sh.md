@@ -27,6 +27,7 @@ CI の `.github/workflows/test.yml` には登録されていない（他の comm
 
 ## 変更履歴（git log より自動生成）
 
-- 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)

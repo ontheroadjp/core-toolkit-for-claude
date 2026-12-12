@@ -25,5 +25,6 @@ command と skill に別々の workflow を持たせず仕様差分を防ぐ。�
 
 ## 変更履歴（git log より自動生成）
 
-- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
