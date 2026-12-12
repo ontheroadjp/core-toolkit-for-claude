@@ -2,7 +2,7 @@
 
 ## 対象
 
-このリポジトリには Bash で直接実行する shell tests が17本、pytest で実行する Python tests が `tests/scripts/` にある。`tests/hooks/test-approval-hooks.sh`・`test-notify-slack.sh`・`test-session-paths.sh`、`tests/scripts/test-verify-session-approved.sh`・`test-check-delivery-snapshot.sh`、`tests/commands/test-workflow-contracts.sh` と全shell scriptへのShellCheckはCI実行されるが、他のcommand contract tests・installer tests・pytestは現状ローカル検証のみである。
+このリポジトリには Bash で直接実行する shell tests が18本、pytest で実行する Python tests が `tests/scripts/` にある。`tests/hooks/test-approval-hooks.sh`・`test-notify-slack.sh`・`test-tmux-agent-status.sh`・`test-session-paths.sh`、`tests/scripts/test-verify-session-approved.sh`・`test-check-delivery-snapshot.sh`、`tests/commands/test-workflow-contracts.sh` と全shell scriptへのShellCheckはCI実行されるが、他のcommand contract tests・installer tests・pytestは現状ローカル検証のみである。
 
 根拠: `tests/commands/*.sh`（7本）, `tests/hooks/*.sh`（2本）, `tests/install/*.sh`（2本）, `tests/scripts/*.sh`（4本）, `tests/scripts/test_*.py`（4本）, `site/package.json:4-8`, `.github/workflows/deploy.yml:17-52`, `.github/workflows/test.yml:1-32`
 
@@ -23,6 +23,14 @@ bash tests/hooks/test-notify-slack.sh
 ```
 
 根拠: `tests/hooks/test-notify-slack.sh`, `.github/workflows/test.yml:19-21`
+
+`tests/hooks/test-tmux-agent-status.sh`（CI の `approval-hooks` job で実行）は偽 tmux を使い、`tmux-agent-status.sh` が window 名へ付けるアイコンを検証する。明示アイコンの付与と既知 prefix の置換、`auto` モードでの Notification タイプ別（🔔・💬）と Stop の workflow 状態別（🔔・💬・⏳・✅）のアイコン選択、実行中 subagent の優先、対応するアイコンがないイベント・不正な JSON・tmux 外での無変更を確認する。
+
+```bash
+bash tests/hooks/test-tmux-agent-status.sh
+```
+
+根拠: `tests/hooks/test-tmux-agent-status.sh`, `.github/workflows/test.yml:22-23`
 
 `tests/hooks/test-session-paths.sh`（CI の `approval-hooks` job で実行）は session-approved / session temp path の既定値（repository 別 `<repo-key>`、repository 外は exit 1）、環境変数 override、symlink 経由の helper 解決、不正引数の拒否を検証する。
 
@@ -142,6 +150,6 @@ CI は Node.js 24 と `site/package-lock.json` を使う。
 ## Coverage と未確認事項
 
 - coverage collection と threshold の定義は存在しない。
-- `test-approval-hooks.sh`・`test-notify-slack.sh`・`test-session-paths.sh`・`test-verify-session-approved.sh`・`test-check-delivery-snapshot.sh`・`test-workflow-contracts.sh` の6本は CI に登録されている。他の11本の shell tests と pytest は CI に登録されていない。ただし全shell testsはShellCheck対象である。
+- `test-approval-hooks.sh`・`test-notify-slack.sh`・`test-tmux-agent-status.sh`・`test-session-paths.sh`・`test-verify-session-approved.sh`・`test-check-delivery-snapshot.sh`・`test-workflow-contracts.sh` の7本は CI に登録されている。他の11本の shell tests と pytest は CI に登録されていない。ただし全shell testsはShellCheck対象である。
 - 2026-08-21 の `/init-docs` 実行では `tests/commands/test-workflow-contracts.sh` の2 assertion が失敗した。`components/commands/task.md` から `/rename` 手順を削除した実装（commit `4f0953a`）に対し、同 test が `/rename` と installed helper の呼び出しを引き続き要求しているためである。確認・修正対象: `tests/commands/test-workflow-contracts.sh:43-46`, `components/commands/task.md`。
 - 上記を変更する場合は `site/package.json` または `.github/workflows/` の実体を更新し、この文書も再観測する。

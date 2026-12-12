@@ -275,6 +275,64 @@ for f in "$d/.gitignore" "$d/.claude/settings.local.json" "$d/.codex/hooks.json"
   test "$a" = "$(md5sum <"$f")" || { printf 'FAIL: %s changed on reinstall\n' "$f" >&2; exit 1; }
 done
 
+# Notification hooks skip idle_prompt, tmux status uses auto, and older registrations are migrated once.
+NOT_IDLE='^(?!idle_prompt$).*'
+# shellcheck disable=SC2016 # The literal $CLAUDE_PROJECT_DIR is what the registrations contain.
+SLACK_CMD='bash "$CLAUDE_PROJECT_DIR/.claude/hooks/notify-slack.sh"'
+# shellcheck disable=SC2016
+TMUX_AUTO_CMD='bash "$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh" auto'
+# shellcheck disable=SC2016
+OLD_BELL_CMD='bash "$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh" 🔴'
+# shellcheck disable=SC2016
+OLD_DONE_CMD='bash "$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh" ✅'
+assert_hook_matcher() { # settings file, event, command, expected matcher
+  jq -e --arg e "$2" --arg c "$3" --arg m "$4" '[.hooks[$e][] | select(.hooks[0].command == $c) | .matcher] == [$m]' "$1" >/dev/null \
+    || { printf 'FAIL: %s %s matcher is not %s in %s\n' "$2" "$3" "$4" "$1" >&2; exit 1; }
+}
+assert_hook_absent() { # settings file, event, command
+  if jq -e --arg e "$2" --arg c "$3" '[(.hooks[$e] // [])[].hooks[].command] | any(. == $c)' "$1" >/dev/null; then
+    printf 'FAIL: %s still registers %s in %s\n' "$2" "$3" "$1" >&2; exit 1
+  fi
+}
+# The matcher is a JavaScript regex in Claude Code: it must skip idle_prompt and keep every other type.
+jq -en --arg m "$NOT_IDLE" '("idle_prompt" | test($m)) == false and ("permission_prompt" | test($m)) and ("elicitation_dialog" | test($m)) and ("idle_prompt_x" | test($m))' >/dev/null \
+  || { printf 'FAIL: idle_prompt matcher does not select the intended notification types\n' >&2; exit 1; }
+d=$(fresh_project hook-matchers); (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
+settings="$d/.claude/settings.local.json"
+assert_hook_matcher "$settings" Notification "$SLACK_CMD" "$NOT_IDLE"
+assert_hook_matcher "$settings" Notification "$TMUX_AUTO_CMD" "$NOT_IDLE"
+assert_hook_matcher "$settings" Stop "$TMUX_AUTO_CMD" ''
+assert_hook_matcher "$settings" Stop "$SLACK_CMD" ''
+assert_hook_absent "$settings" Notification "$OLD_BELL_CMD"
+assert_hook_absent "$settings" Stop "$OLD_DONE_CMD"
+# Codex keeps its explicit icons and the catch-all matcher.
+assert_hook_matcher "$d/.codex/hooks.json" Notification 'bash .codex/hooks/notify-slack.sh' ''
+assert_hook_matcher "$d/.codex/hooks.json" Notification 'bash .codex/hooks/tmux-agent-status.sh 🔴' ''
+assert_hook_matcher "$d/.codex/hooks.json" Stop 'bash .codex/hooks/tmux-agent-status.sh ✅' ''
+# An install from before this change (catch-all matcher, explicit 🔴 / ✅) is migrated; user hooks stay.
+jq --arg slack "$SLACK_CMD" --arg bell "$OLD_BELL_CMD" --arg finished "$OLD_DONE_CMD" '
+  .hooks.Notification = [
+    {matcher: "", hooks: [{type: "command", command: $slack}]},
+    {matcher: "", hooks: [{type: "command", command: $bell}]},
+    {matcher: "custom", hooks: [{type: "command", command: "bash ./my-notify.sh"}]}]
+  | .hooks.Stop |= (map(select(.hooks[0].command | contains("tmux-agent-status.sh") | not))
+      + [{matcher: "", hooks: [{type: "command", command: $finished}]}])' "$settings" >"$settings.new" && mv "$settings.new" "$settings"
+(cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
+assert_hook_matcher "$settings" Notification "$SLACK_CMD" "$NOT_IDLE"
+assert_hook_matcher "$settings" Notification "$TMUX_AUTO_CMD" "$NOT_IDLE"
+assert_hook_matcher "$settings" Notification 'bash ./my-notify.sh' 'custom'
+assert_hook_matcher "$settings" Stop "$TMUX_AUTO_CMD" ''
+assert_hook_absent "$settings" Notification "$OLD_BELL_CMD"
+assert_hook_absent "$settings" Stop "$OLD_DONE_CMD"
+cp "$settings" "$TMP_DIR/settings.migrated"
+(cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
+cmp -s "$TMP_DIR/settings.migrated" "$settings" || { printf 'FAIL: migrated hooks changed on rerun\n' >&2; exit 1; }
+# A matcher update never touches a group that also holds another hook.
+jq --arg slack "$SLACK_CMD" '.hooks.Notification += [{matcher: "shared", hooks: [{type: "command", command: "bash ./other.sh"}, {type: "command", command: $slack}]}]' "$settings" >"$settings.new" && mv "$settings.new" "$settings"
+(cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
+jq -e '[.hooks.Notification[] | select(.matcher == "shared")] | length == 1' "$settings" >/dev/null \
+  || { printf 'FAIL: a shared hook group was rewritten\n' >&2; exit 1; }
+
 # End-of-install report: each outcome appears on the expected stream and Installation complete. stays last.
 assert_last_line() { test "$(tail -n 1 "$1/stdout.log")" = 'Installation complete.' || { printf 'FAIL: completion is not the last line in %s\n' "$1" >&2; exit 1; }; }
 report_case() { # name initial-file selection

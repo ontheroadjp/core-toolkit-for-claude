@@ -200,11 +200,11 @@ Stop hook。`components/hooks/lib/session-id.sh` を source してセッショ�
 
 ### `components/hooks/tmux-agent-status.sh`
 
-Standalone helper called by Claude Code / Codex hooks to display AI agent status as an emoji prefix on the current tmux window title. Takes one optional argument (🔵, 🔴, or ✅); when called with no argument, enters clear mode — strips the emoji prefix and renames the window to the clean name without adding a new emoji. Silently exits when `$TMUX` is unset (no-op outside tmux). Uses `$TMUX_PANE` when available to target the current pane's window, strips repeated known status prefixes before setting the new one, and treats `tmux rename-window` failure as a silent no-op. Registered as independent entries in `install.sh` via `configure_claude_hooks` / `configure_codex_hooks`.
+Standalone helper called by Claude Code / Codex hooks to display AI agent status as an emoji prefix on the current tmux window title. Takes one optional argument (🔵, 🔴, ✅, or `auto`); with `auto` it reads the hook JSON from stdin and picks the same icon as the Slack notification (🔔 approval/notification, 💬 answer, ⏳ waiting for subagents, ✅ complete or plain response end; working 🔵 is unchanged); when called with no argument, enters clear mode — strips the emoji prefix and renames the window to the clean name without adding a new emoji. Silently exits when `$TMUX` is unset (no-op outside tmux). Uses `$TMUX_PANE` when available to target the current pane's window, strips repeated known status prefixes before setting the new one, and treats `tmux rename-window` failure as a silent no-op. Registered as independent entries in `install.sh` via `configure_claude_hooks` / `configure_codex_hooks`.
 
-Semantic mapping: `UserPromptSubmit` / `PreToolUse` / `PostToolUse` → 🔵 (executing or execution resuming), `Notification` → 🔴 (permission/input needed), `Stop` → ✅ (turn complete, ready for next input). `PreToolUse` and `PostToolUse` are included so permission/input acknowledgements that do not emit `UserPromptSubmit` can still return the tmux prefix to executing state. The installer registers this helper in each agent’s project-local hook settings; it accepts no argument to clear the prefix.
+Semantic mapping: `UserPromptSubmit` / `PreToolUse` / `PostToolUse` → 🔵 (executing or execution resuming), Claude Code `Notification` and `Stop` → `auto` (Codex keeps explicit 🔴 for `Notification` and ✅ for `Stop`). `PreToolUse`-style events keep 🔵; the installer excludes `idle_prompt` from the Claude `Notification` hooks by matcher. `PreToolUse` and `PostToolUse` are included so permission/input acknowledgements that do not emit `UserPromptSubmit` can still return the tmux prefix to executing state. The installer registers this helper in each agent’s project-local hook settings; it accepts no argument to clear the prefix.
 
-根拠: `components/hooks/tmux-agent-status.sh:1-35`, `install.sh:61-110`
+根拠: `components/hooks/tmux-agent-status.sh:1-68`, `install.sh:63-142`
 
 ### `components/hooks/notify-slack.sh`
 
@@ -265,7 +265,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Install and Status Line
 
-`install.sh` は commands、hooks、scripts、skills、templates を Claude/Codex の target へ symlink し、`components/CLAUDE.md` を対象 repo の `CLAUDE.md` へ BEGIN/END マーカー付きブロックとして作成・置換・追記する（既存内容は保持、symlink も保持、#420）。agent 選択メニューはなく両 agent を常に導入し、`AGENTS.md` は `CLAUDE.md` への symlink として作成する（通常ファイル・別 symlink は不変で `ACTION REQUIRED:`、#535）。hook 登録は `jq` 不在時に省略する。登録後に、参照先スクリプトが存在しない toolkit 形式の hook 登録（削除済み hook の残骸）を `settings.local.json`・`hooks.json` から除去する（#512）。`install_global.sh` は独立した入口で `components_global/` の status line を選択した agent のユーザー環境へ導入する。
+`install.sh` は commands、hooks、scripts、skills、templates を Claude/Codex の target へ symlink し、`components/CLAUDE.md` を対象 repo の `CLAUDE.md` へ BEGIN/END マーカー付きブロックとして作成・置換・追記する（既存内容は保持、symlink も保持、#420）。agent 選択メニューはなく両 agent を常に導入し、`AGENTS.md` は `CLAUDE.md` への symlink として作成する（通常ファイル・別 symlink は不変で `ACTION REQUIRED:`、#535）。hook 登録は `jq` 不在時に省略する。Claude Code の `Notification` hook は matcher `^(?!idle_prompt$).*` で登録して `idle_prompt` を除外し、同じ command が登録済みなら matcher を更新し、旧 `🔴`／`✅` の tmux 登録を削除する（#537）。登録後に、参照先スクリプトが存在しない toolkit 形式の hook 登録（削除済み hook の残骸）を `settings.local.json`・`hooks.json` から除去する（#512）。`install_global.sh` は独立した入口で `components_global/` の status line を選択した agent のユーザー環境へ導入する。
 
 `components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、settings に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は既存 TOML の他設定を維持しながら `[tui].status_line` を `context-used`, `used-tokens`, `five-hour-limit`, `weekly-limit` へ冪等更新する。Codex は取得不能な項目を表示時に省略する。
 

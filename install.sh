@@ -61,10 +61,25 @@ remove_hook_registrations() {
 }
 
 add_hook() {
-  local settings_file=$1 event=$2 matcher=$3 command=$4 current
+  local settings_file=$1 event=$2 matcher=$3 command=$4 current updated
   current="$(cat "$settings_file")"
-  if printf '%s' "$current" | jq -e --arg event "$event" --arg command "$command" '[(.hooks[$event] // [])[] | .hooks[]?.command] | any(. == $command)' >/dev/null; then return; fi
+  if printf '%s' "$current" | jq -e --arg event "$event" --arg command "$command" '[(.hooks[$event] // [])[] | .hooks[]?.command] | any(. == $command)' >/dev/null; then
+    # Already registered: only bring the matcher up to date. Groups that also hold other hooks are left alone.
+    updated="$(printf '%s' "$current" | jq --arg event "$event" --arg matcher "$matcher" --arg command "$command" \
+      '.hooks[$event] |= map(if (.hooks | length) == 1 and .hooks[0].command == $command then .matcher = $matcher else . end)')"
+    [ "$updated" = "$(printf '%s' "$current" | jq .)" ] || printf '%s\n' "$updated" >"$settings_file"
+    return
+  fi
   printf '%s' "$current" | jq --arg event "$event" --arg matcher "$matcher" --arg command "$command" '.hooks[$event] = ((.hooks[$event] // []) + [{"matcher": $matcher, "hooks": [{"type": "command", "command": $command}]}])' >"$settings_file"
+}
+
+# Drop one obsolete registration (exact event + command) that earlier installs wrote, and any group it leaves empty.
+remove_hook() {
+  local settings_file=$1 event=$2 command=$3 current updated
+  current="$(cat "$settings_file")"
+  updated="$(printf '%s' "$current" | jq --arg event "$event" --arg command "$command" \
+    'if .hooks[$event] then .hooks[$event] |= (map(.hooks |= map(select(.command != $command))) | map(select((.hooks | length) > 0))) else . end')"
+  [ "$updated" = "$(printf '%s' "$current" | jq .)" ] || printf '%s\n' "$updated" >"$settings_file"
 }
 
 # Drop registrations whose hook script no longer exists (e.g. hooks the toolkit stopped shipping).
@@ -97,11 +112,15 @@ configure_claude_hooks() {
   add_hook "$settings_file" PreToolUse '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔵"
   add_hook "$settings_file" UserPromptSubmit '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔵"
   add_hook "$settings_file" PostToolUse '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔵"
-  add_hook "$settings_file" Notification '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/notify-slack.sh\""
-  add_hook "$settings_file" Notification '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔴"
+  # idle_prompt fires ~60s after Stop; excluding it by matcher avoids a duplicate Slack message and a ✅ -> 🔴 overwrite.
+  local not_idle='^(?!idle_prompt$).*'
+  add_hook "$settings_file" Notification "$not_idle" "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/notify-slack.sh\""
+  add_hook "$settings_file" Notification "$not_idle" "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" auto"
+  remove_hook "$settings_file" Notification "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" 🔴"
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/cleanup-session.sh\""
   add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/notify-slack.sh\""
-  add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" ✅"
+  add_hook "$settings_file" Stop '' "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" auto"
+  remove_hook "$settings_file" Stop "bash \"\$CLAUDE_PROJECT_DIR/.claude/hooks/tmux-agent-status.sh\" ✅"
   # shellcheck disable=SC2016 # Match the literal $CLAUDE_PROJECT_DIR the registrations contain.
   prune_stale_hooks "$settings_file" '^bash "\$CLAUDE_PROJECT_DIR/(\.claude/hooks/[^"]+\.sh)"'
 }
