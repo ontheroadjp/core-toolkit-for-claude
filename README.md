@@ -204,6 +204,7 @@ scripts/                      Python scripts used by this repository
 docs/                         /init-docs generated L0-L3 design docs
 site/                         VitePress documentation site
 tests/                        verification scripts
+diagnostics/                  temporary investigation notes and opt-in debug logs (tmux-agent-status)
 install.sh                    project-local asset installer
 install_global.sh             global component installer
 CLAUDE.md                     this repository's own project-local AI operating guidance

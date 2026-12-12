@@ -43,6 +43,8 @@ Slack には、検知できた承認待ち・回答待ち・子エージェン�
 
 Claude Code では、Stop の約60秒後に発火する `idle_prompt` の Notification を `install.sh` の登録（matcher `^(?!idle_prompt$).*`）で除外している。これにより Slack の2通目の通知と、tmux ウィンドウ名の ✅ から 🔴 への上書きが起きない。`tmux-agent-status.sh` は `auto` で呼ばれると、Notification と Stop の JSON から Slack 通知と同じアイコン（承認待ち 🔔、回答待ち 💬、子エージェント待ち ⏳、完了 ✅）を選ぶ。作業中の 🔵 と、状態行のない応答終了の ✅ は従来どおりで、Codex の登録は明示アイコン（🔴・✅）のまま。
 
+**一時的な診断ログ（issue #543）:** 別 window のアイコンが書き換わる症状の原因を特定するため、`tmux-agent-status.sh` は環境変数 `TMUX_AGENT_STATUS_DEBUG=1` のときだけ `diagnostics/tmux-agent-status/debug.log` に1行追記する（`TMUX_PANE`・対象 window・親プロセスなど）。ディレクトリがなければ何も書かず、失敗してもアイコン更新は止めない。原因判明後に削除する前提で、調査の経緯と読み方は `diagnostics/tmux-agent-status/README.md` にある。
+
 ## 承認フローの概要（auto-approve-readonly.sh）
 
 ```
