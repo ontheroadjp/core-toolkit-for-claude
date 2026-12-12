@@ -90,6 +90,18 @@ expect_title 'a running subagent does not override an approval request' '🔔 wo
 run_hook '🔵 work' "$(stop_event '[workflow-status:complete] Done.' '[{"type":"subagent","status":"completed"}]')" auto
 expect_title 'a finished subagent does not change the check mark' '✅ work'
 
+# The shared workflow-status helper is found through absolute and relative install symlinks (as install.sh links the hooks).
+mkdir -p "$TMP_DIR/abs/hooks" "$TMP_DIR/rel/hooks"
+ln -s "$SCRIPT" "$TMP_DIR/abs/hooks/tmux-agent-status.sh"
+ln -s "$(realpath --relative-to="$TMP_DIR/rel/hooks" "$SCRIPT")" "$TMP_DIR/rel/hooks/tmux-agent-status.sh"
+for kind in abs rel; do
+    SYMLINK_SCRIPT="$TMP_DIR/$kind/hooks/tmux-agent-status.sh"
+    rm -f "$TMP_DIR/out"
+    printf '%s' "$(stop_event '[workflow-status:answer] Which branch?')" | TMUX=/tmp/fake,1,0 TMUX_PANE=%1 FAKE_WINDOW='🔵 work' \
+        CAPTURE="$TMP_DIR/out" PATH="$TMP_DIR/bin:$PATH" bash "$SYMLINK_SCRIPT" auto
+    expect_title "auto resolves the helper through a $kind symlink" '💬 work'
+done
+
 # Events and payloads without a mapped icon leave the window alone.
 run_hook '🔵 work' '{"hook_event_name":"PostToolUse"}' auto
 expect_untouched 'unmapped events do not rename the window'

@@ -10,7 +10,7 @@
 #   Notification: elicitation_dialog / elicitation_url_dialog / agent_needs_input => 💬, others => 🔔
 #   Stop: [workflow-status:approval] => 🔔, answer => 💬, subagent => ⏳, complete => ✅,
 #         no status line => ✅; a running/pending subagent turns complete (or no status) into ⏳
-# The state names are duplicated from notify-slack.sh on purpose: the hooks stay independent.
+# The Stop state comes from lib/workflow-status.sh (shared with cleanup-session.sh); notify-slack.sh keeps its own parser.
 
 set -euo pipefail
 
@@ -19,24 +19,36 @@ EMOJI="${1:-}"
 
 if [[ "$EMOJI" == "auto" ]]; then
     command -v jq >/dev/null 2>&1 || exit 0
-    EMOJI=$(jq -r '
-        def status_state:
-            ((.last_assistant_message | strings // "") | gsub("\r"; "") | split("\n")
-             | map(select(test("\\S"))) | last // "") as $line
-            | ([$line | capture("^\\[workflow-status:(?<state>approval|answer|subagent|complete)\\] (?<summary>[^\\r\\n]+)$")][0].state);
-        def child_pending:
-            any(.background_tasks | arrays | .[];
-                objects | .type == "subagent" and (.status == "running" or .status == "pending"));
-        if .hook_event_name == "Notification" then
-            if (.notification_type | IN("elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"))
-            then "💬" else "🔔" end
-        elif .hook_event_name == "Stop" then
-            status_state as $state
-            | if child_pending and ($state == null or $state == "complete") then "⏳"
-              else {approval: "🔔", answer: "💬", subagent: "⏳", complete: "✅"}[$state // ""] // "✅" end
-        else "" end
-    ' 2>/dev/null) || exit 0
-    [[ -z "$EMOJI" ]] && exit 0
+    SCRIPT_PATH="${BASH_SOURCE[0]}"
+    if [[ -L "$SCRIPT_PATH" ]]; then
+        LINK_TARGET="$(readlink "$SCRIPT_PATH")"
+        case "$LINK_TARGET" in
+            /*) SCRIPT_PATH="$LINK_TARGET" ;;
+            *) SCRIPT_PATH="$(dirname "$SCRIPT_PATH")/$LINK_TARGET" ;;
+        esac
+    fi
+    WORKFLOW_STATUS_LIB="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)/lib/workflow-status.sh"
+    [[ -f "$WORKFLOW_STATUS_LIB" ]] || exit 0
+    # shellcheck source=components/hooks/lib/workflow-status.sh
+    . "$WORKFLOW_STATUS_LIB"
+    PAYLOAD=$(cat)
+    case "$(printf '%s' "$PAYLOAD" | jq -r '.hook_event_name // empty' 2>/dev/null)" in
+        Notification)
+            case "$(printf '%s' "$PAYLOAD" | jq -r '.notification_type // empty')" in
+                elicitation_dialog|elicitation_url_dialog|agent_needs_input) EMOJI="💬" ;;
+                *) EMOJI="🔔" ;;
+            esac
+            ;;
+        Stop)
+            case "$(workflow_stop_state "$PAYLOAD")" in
+                approval) EMOJI="🔔" ;;
+                answer) EMOJI="💬" ;;
+                subagent) EMOJI="⏳" ;;
+                *) EMOJI="✅" ;;
+            esac
+            ;;
+        *) exit 0 ;;
+    esac
 fi
 
 TARGET=()

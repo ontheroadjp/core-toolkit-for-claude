@@ -91,9 +91,10 @@ run_auto_codex_legacy_pre_tool_use() {
             bash "$codex_hook"
 }
 
+# The Stop cleanup only acts when the turn ends with [workflow-status:complete]; $2 overrides the message.
 run_cleanup() {
-    local session_id="$1"
-    jq -cn --arg session_id "$session_id" '{session_id:$session_id}' \
+    local session_id="$1" message="${2-[workflow-status:complete] Finished.}"
+    jq -cn --arg session_id "$session_id" --arg message "$message" '{session_id:$session_id,last_assistant_message:$message}' \
         | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID \
             -u CODEX_THREAD_ID \
             CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
@@ -1553,11 +1554,54 @@ mkdir -p "${REPO_STATE_ROOT}/sessions/${REPO_SID}/${OTHER_REPO_KEY}" \
     "${REPO_STATE_ROOT}/sessions/keep-session/${REPO_KEY}"
 printf 'x' > "${REPO_STATE_ROOT}/sessions/${REPO_SID}/${OTHER_REPO_KEY}/session-approved"
 printf 'x' > "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}/pr-body.md"
+run_repo_cleanup() { # optional last_assistant_message (default: workflow complete)
+    jq -cn --arg session_id "$REPO_SID" --arg message "${1-[workflow-status:complete] Finished.}" \
+        '{session_id:$session_id,last_assistant_message:$message}' \
+        | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID \
+            -u CLAUDE_CODE_KIT_SESSION_DIR -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE \
+            CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
+            bash "$CLEANUP_HOOK"
+}
+# A Stop that is not a completed workflow keeps the whole session state (issue #539).
+for pause_message in \
+    '[workflow-status:approval] Review the plan.' \
+    '[workflow-status:answer] Which branch?' \
+    '[workflow-status:subagent] Reviewer is checking.' \
+    'No status line here.' \
+    ''; do
+    run_repo_cleanup "$pause_message"
+    if [ ! -f "${REPO_STATE_ROOT}/sessions/${REPO_SID}/${OTHER_REPO_KEY}/session-approved" ]; then
+        printf 'Cleanup must keep session state for a non-complete Stop: %s\n' "$pause_message" >&2
+        exit 1
+    fi
+done
 jq -cn --arg session_id "$REPO_SID" '{session_id:$session_id}' \
     | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID \
         -u CLAUDE_CODE_KIT_SESSION_DIR -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE \
         CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
         bash "$CLEANUP_HOOK"
+if [ ! -f "${REPO_STATE_ROOT}/sessions/${REPO_SID}/${OTHER_REPO_KEY}/session-approved" ]; then
+    printf 'Cleanup must keep session state when the Stop payload has no message\n' >&2
+    exit 1
+fi
+printf '%s' 'not json' \
+    | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID \
+        CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
+        bash "$CLEANUP_HOOK"
+if [ ! -f "${REPO_STATE_ROOT}/sessions/${REPO_SID}/${OTHER_REPO_KEY}/session-approved" ]; then
+    printf 'Cleanup must keep session state for an unparsable payload\n' >&2
+    exit 1
+fi
+# A running subagent keeps the state even when the response says complete.
+jq -cn --arg session_id "$REPO_SID" '{session_id:$session_id,last_assistant_message:"[workflow-status:complete] Done.",background_tasks:[{type:"subagent",status:"running"}]}' \
+    | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID \
+        CLAUDE_CODE_KIT_STATE_HOME="$REPO_STATE_ROOT" CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
+        bash "$CLEANUP_HOOK"
+if [ ! -f "${REPO_STATE_ROOT}/sessions/${REPO_SID}/${OTHER_REPO_KEY}/session-approved" ]; then
+    printf 'Cleanup must keep session state while a subagent is running\n' >&2
+    exit 1
+fi
+run_repo_cleanup
 if [ ! -f "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}/pr-body.md" ]; then
     printf "Cleanup must not delete tmp handoff files\n" >&2
     exit 1

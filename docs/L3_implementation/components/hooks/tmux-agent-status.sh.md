@@ -12,13 +12,13 @@
 
 1. 第 1 引数からアイコンを取得する（省略可）。
 2. `$TMUX` が未設定の場合は tmux 外とみなし終了する。
-3. 第 1 引数が `auto` の場合は stdin の hook JSON からアイコンを決める（後述）。決められなければ window 名を変えず終了する。
+3. 第 1 引数が `auto` の場合は、共通 helper を読み込み、stdin の hook JSON からアイコンを決める（後述）。決められなければ window 名を変えず終了する。
 4. `$TMUX_PANE` がある場合は tmux command の対象として指定する。
 5. 現在の window 名を取得する。
 6. 既知の状態 prefix（`✅ `, `🔵 `, `🔴 `, `🔔 `, `💬 `, `⏳ `）が先頭に積まれている限り除去する。`🔴` は旧登録が残した prefix を戻すために残している。
 7. アイコンが指定されている場合は `${EMOJI} ${CLEAN}` で rename-window する。引数なしの場合は `${CLEAN}` のみで rename-window する（クリアモード）。
 
-根拠: `components/hooks/tmux-agent-status.sh:17-67`
+根拠: `components/hooks/tmux-agent-status.sh:17-80`
 
 ## 主要な判定ロジック
 
@@ -45,27 +45,27 @@
 
 作業中の 🔵 は Slack に対応する通知がないため、`PreToolUse` などは従来どおり明示引数で登録する。応答終了の ✅ も従来の tmux アイコンを維持する。
 
-重要な設計判断: 状態名とアイコンの対応は `notify-slack.sh` の `stop_status` と同じ語彙を持つが、`notify-slack.sh` を呼び出さず、このスクリプトに自己完結で複製している。hook どうしを依存させないためである。複製するのは状態名の判定だけで、要約の整形や秘匿情報フィルタは持たない。状態行はコードフェンスや `<pre>` を考慮せず、最後の非空行だけを見る（`notify-slack.sh` より単純）。状態名の語彙を変える場合は両方を更新する。
+重要な設計判断: Stop の状態判定（最後の非空行の状態行と、実行中・待機中の subagent による上書き）は共通 helper `components/hooks/lib/workflow-status.sh` の `workflow_stop_state` に任せ、`cleanup-session.sh` と共有する。helper は symlink 経由の呼び出しでも見つかるよう、このスクリプト自身の symlink を解決して `lib/` を探す（絶対・相対どちらの symlink も可）。helper が見つからない、または `jq` がない場合は window 名を変えない。Notification のタイプ判定はこのスクリプトに持つ。`notify-slack.sh` は要約の整形も行うため独自のパーサを持ち、状態名の語彙を変える場合は helper と `notify-slack.sh` の両方を更新する。
 
-根拠: `components/hooks/tmux-agent-status.sh:8-40`, `tests/hooks/test-tmux-agent-status.sh`
+根拠: `components/hooks/tmux-agent-status.sh:8-52`, `components/hooks/lib/workflow-status.sh`, `tests/hooks/test-tmux-agent-status.sh`
 
 ### 対象 pane の固定
 
 `$TMUX_PANE` が存在する場合は `tmux display-message` と `tmux rename-window` に `-t "$TMUX_PANE"` を渡す。複数 client/session がある場合でも、hook を起動した pane が属する window を対象にするためである。
 
-根拠: `components/hooks/tmux-agent-status.sh:42-47`
+根拠: `components/hooks/tmux-agent-status.sh:54-59`
 
 ### prefix の正規化
 
 既知の状態 prefix を while loop で繰り返し除去する。これにより `🔴 ✅ zsh` のように過去の状態が複数積まれた window 名でも、次回更新時に単一 prefix へ戻る。
 
-根拠: `components/hooks/tmux-agent-status.sh:49-61`
+根拠: `components/hooks/tmux-agent-status.sh:61-73`
 
 ### クリアモード（引数なし）
 
 `$EMOJI` が空の場合は prefix を除去した `$CLEAN` だけで `rename-window` する。プロセス終了時に window 名からアイコンを消すために使う。以前は引数なしを「何もしない」として exit していたが、プロセス終了後のクリアが必要になったため変更した。
 
-根拠: `components/hooks/tmux-agent-status.sh:63-67`
+根拠: `components/hooks/tmux-agent-status.sh:75-79`
 
 ## 統合ポイント
 
@@ -92,7 +92,7 @@ codex()  { command codex  "$@"; bash ~/.claude/hooks/tmux-agent-status.sh 2>/dev
 
 claude/codex を Ctrl+C で中断した場合、シェルラッパーの後続コマンドが走らないことがある。その場合はアイコンが残る（許容範囲）。
 
-根拠: `components/hooks/tmux-agent-status.sh:63-67`
+根拠: `components/hooks/tmux-agent-status.sh:75-79`
 
 ## 変更履歴（git log より自動生成）
 
