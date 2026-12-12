@@ -70,7 +70,7 @@ G-2 で GitHub の操作先と予定ブランチ、全 push URL と設定元、�
 
 AI が `/work` の実行中に、ミスと想定外の停止を各 repository の `docs/L2_development/log_ai_mistakes.md`・`log_workflow_stops.md` へ自動で追記するための共有契約を定義する（issue #471）。ログは後で分析し、ミスと不要な停止を減らす skill 改善に使うことが目的で、人間は読むだけで書かない。
 
-- 承認: `/task`・`/patch` の plan の固定の最終項目として開示し、plan 承認が追記の承認を兼ねる。追記先 2 ファイルは session-approved に含める。
+- 承認: `/task`・`/patch` の plan の固定の最終項目として開示し、plan 承認が追記の承認を兼ねる。追記先 2 ファイルは作業リポジトリ内であり、session-approved には含めない（session-approved は Phase 1 Step 3 のガードだけ。#550）。
 - 書き込み場所: 作業ブランチ上で追記し、通常の commit に含める。PR 作成後の merge 前は head を変えない（`--match-head-commit` と reviewed head を保つため）。
 - 記録しない場面: 作業ブランチが無い場面（Phase 0 の停止、plan 承認前、`main` 上、merge 済みの後）は、ファイルに追記せず最終報告に事実を明記して追記用の `/work` 実行を提案する。mutation 前に何も変更しない Phase 0 の不変条件を損なわないため。
 - best-effort: 追記の失敗は gate・routing・approval・merge・停止判断を変えない。fail-open の方針。

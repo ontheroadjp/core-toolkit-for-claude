@@ -22,7 +22,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 - handed-off evidence の再読は `missing evidence`、`stale evidence`、`base drift` の path/range/reason を記録した場合だけ許可する。
 - delegated mode は `task.md`・`coding-*.md` を payload の絶対パス（`Command root`）から読み、ファイルシステム探索をしない。
-- plan approval 前に file edit を行わず、承認範囲ブロック（Phase 1 の `file:` と必須 `tool:` のみ）と session-approved を書き、`verify-session-approved.sh <N>` で検証する（issue #516）。OK なら固定の後続 entry の追記と検証マーカーの書き込みが行われる。NG は最大3回まで再生成して再実行し、3回 NG・承認範囲ブロック不正・リポジトリ外パスが必要な場合は STOP して報告し、plan 変更は Step 2 から再承認する。
+- plan approval 前に file edit を行わず、承認範囲ブロック（Phase 1 の `file:` と必須 `tool:` のみ）と session-approved を書き、`verify-session-approved.sh` で検証する（issue #516。#550 で issue 番号と Phase 2 以降の固定 entry を廃止）。OK なら検証マーカーが書かれる。Phase 2 の開始時（Step 0）に `release` でマーカーだけを外す。Phase 1 の範囲変更はユーザー再承認後に `amend` を使う。NG は最大3回まで再生成して再実行し、3回 NG・承認範囲ブロック不正・リポジトリ外パスが必要な場合は STOP して報告し、plan 変更は Step 2 から再承認する。
 - delegated worker は `/task-manager` 経由で issue-specific plan approval を受け、同じ worker が Ready PR まで継続し、以降のレビュー・merge は親が行う。
 - 通常モードも delegated mode も、plan 承認後に worker が作業ブランチを作る。通常モードは approved plan の slug、delegated mode は payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）を根にする。別 worktree は作らず、branch の付け替えもしない。
 - reusable evidence は `validated_head_sha`、`validated_base_sha`（latest `origin/main`）、exact `full` scope、exact validation plan、`success` outcome をすべて持つ場合だけ生成する。head/base drift、失敗、targeted-only result は evidence に昇格しない。
@@ -59,7 +59,7 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 - delegated mode でも plan の approval は issue ごとに必須で、`/task-manager` は他 worker の gate と束ねずに relay する。Ready PR の人間承認ゲートはサブエージェントレビューに置き換えられた。
 - worker はレビュー起動、merge、ローカル main 取り込み、parent workspace cleanup、stash restoration を行わない。
-- 親 chain の事前承認（issue #491、#517 で変更）: 対象 issue の親・祖先は plan 項目ではなく、`verify-session-approved.sh` が read のみで解決し `tool:gh_issue_write:<親番号>` を session-approved に固定 entry として追記する。Phase 3 の merge 成功後、親エージェント（batch は `/task-manager`）が `commands/close-issue.md` を実行し、結果を最終報告 G に含める。失敗は merge 結果に影響しない。
+- 親 chain の事前承認（issue #491、#517 で変更）: 対象 issue の親・祖先は plan 項目ではない。#550 で verifier による解決・追記をやめ、Phase 3 の merge 成功後に親エージェントが read のみで解決して close-issue に渡す。Phase 3 の merge 成功後、親エージェント（batch は `/task-manager`）が `commands/close-issue.md` を実行し、結果を最終報告 G に含める。失敗は merge 結果に影響しない。
 - 判定は6観点の `criteria` 必須で、欠落は形式不正（1回消費）。reviewed_head_sha 不一致の再試行は連続2回まで、3回目 approve 後の head ずれは停止。merge 前は CI check が存在すれば全 success 必須（failure・pending は merge しない。pending 待機は上限つき、check 0件でもワークフローがあれば再確認して0件なら停止。ローカルテスト代替は CI 不在時のみ）。Phase 3 は stash を作らない。Phase 2 のガードが作る `task-phase2: auto stash` は `/work` の復元対象外で自動復元されないため、作成した場合は最終報告（項目 H）または delegated mode の handoff に stash 名と復元方法（`git stash pop`）を記載する。
 - Phase 1（Step 3）の実装中の承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0。Phase 2 以降には適用しない、#517）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。親はレビュアー入力に評価誘導の注記を加えない。レビュー観点2は範囲超過に加え、方法の置換・未達も検出し（判定フォーマットは6行のまま）、PR 本文冒頭の `Deviations from the approved plan` と diff の整合も確認する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 レビュー観点・最終報告
 - 検証は変更に関係するテストだけで済ませない（#545）。Step 2 の検証方法に CI ワークフロー（`.github/workflows/*.yml` の `run:`。無ければ `docs/.ai/repo.profile.json` の test コマンド）の全コマンドを含め、Step 3.2 で PR 作成前にローカル実行する。実行できないものは理由を記録して未達／代替として扱い、Step 3.0 に従う。根拠: `components/commands/task.md:107`, `components/commands/task.md:179`
@@ -72,7 +72,7 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 ## ミス・停止ログへの自動追記
 
-ログ追記は Step 2 の plan 項目ではない（#517）。session-approved の追記先 2 ファイルの絶対パスは `verify-session-approved.sh` が固定 entry として追加する。Step 3.0 と Phase 2・3 の停止・ミスは `components/commands/work.md` の共有契約に従って作業ブランチ上で追記する。最終報告には項目 I（追記した件数と、追記できなかった事象）を置く。契約本体は `work.md` が正本。
+ログ追記は Step 2 の plan 項目ではない（#517）。追記先 2 ファイルは作業リポジトリ内で、session-approved には含めない（#550）。Step 3.0 と Phase 2・3 の停止・ミスは `components/commands/work.md` の共有契約に従って作業ブランチ上で追記する。最終報告には項目 I（追記した件数と、追記できなかった事象）を置く。契約本体は `work.md` が正本。
 
 根拠: `components/commands/task.md:132`, `components/commands/task.md:175`
 

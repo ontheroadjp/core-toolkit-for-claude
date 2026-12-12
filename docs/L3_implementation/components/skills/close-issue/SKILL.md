@@ -12,7 +12,7 @@ command specification を読み、再解釈せずに実行する。
 
 ## 重要な設計判断
 
-command と skill に別々の workflow を持たせず仕様差分を防ぐ。確認を挟まず、plan で承認済みの番号以外は close せず報告する。
+command と skill に別々の workflow を持たせず仕様差分を防ぐ。確認を挟まず、呼び出し元が merge 後に解決して渡した番号以外は close せず報告する（#550。以前は plan で承認済みの番号）。
 
 ## 統合ポイント
 

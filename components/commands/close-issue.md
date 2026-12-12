@@ -12,7 +12,7 @@ issue を close し、native sub-issue の親 issue の sub-issue が全て clos
 - 対象 issue 自身と親子関係のない issue の close、および親の close 候補の抽出は GitHub API の sub-issue 状態だけで決める。LLM の判断・推測は入れない。
 - 例外として、親 issue を実際に close するかどうかは、親の完了条件の確認結果で決める（下記「親の完了条件チェック」）。sub-issue が全て closed になっただけでは親を close しない。
 - 明示的な `/close-issue` 呼び出し（呼び出し元 command からの呼び出しを含む）自体が close の承認である。完了条件が全て達成されている親を close する前にユーザー確認を挟まない。達成されていない親は close せず保留する。
-- 親 issue の close は、呼び出し元が事前に承認範囲へ含めた番号に限る。`/task` では `verify-session-approved.sh` が対象 issue の親 chain（親・祖先 issue の番号）を GitHub API（read のみ）で解決し、`tool:gh_issue_write:<親番号>` を session-approved に固定 entry として追記する（plan 項目ではない）。`/review-merge` は PR 処理の開始時に同様に解決して session-approved に含める（`tool:gh_issue_write:<N>` は対象番号 N のみを承認する既存の hook 仕様で足りる。hook は変更せず、承認範囲は解決した番号に限る）。close 時に確認プロンプトは出ない。
+- 親 issue の close は、呼び出し元が merge 後に解決して渡した親 chain の番号に限る。呼び出し元（`/task` Phase 3 と `/review-merge`）は、対象 issue の親・祖先 issue の番号を GitHub API（read のみ）で解決する。session-approved は Phase 1 のガードだけで、親 chain の番号を含めない（issue #550）。close の確認は auto mode 運用を前提とし、hook の番号スコープ分岐は変更しない。
 - 判定は読み取りのみの `gh api`（`gh api` の GET）で行う。close 以外の書き込みはしない。
 
 ## 決定表
@@ -109,7 +109,6 @@ done
 
 ## 親 chain の事前承認（呼び出し元の節）
 
-- `/task` では `verify-session-approved.sh` が親 chain を解決して追記する（plan には書かない）。以降の手順は `/review-merge` 等、呼び出し元が自分で解決する場合の手順である。
-- 呼び出し元（`/review-merge`）は、`gh api repos/:owner/:repo/issues/<N>/parent` を対象 issue から親がなくなるまで辿って親・祖先 issue の番号を解決し（read のみ）、「親 chain: #P1, #P2」（なければ none）として扱う。
-- 解決した各番号を `tool:gh_issue_write:<番号>` として session-approved に含める。含まれていない番号は承認されない。
+- 呼び出し元（`/task` Phase 3、`/review-merge`）は、`gh api repos/:owner/:repo/issues/<N>/parent` を対象 issue から親がなくなるまで辿って親・祖先 issue の番号を解決し（read のみ）、「親 chain: #P1, #P2」（なければ none）として扱う。
+- 解決した番号だけを close-issue に渡す。渡されていない番号は承認されない（session-approved には含めない）。
 - 解決後に親 chain が変わり、`CLOSE` 行が承認済み番号の外を指す場合は、その close を実行せず番号を報告する。

@@ -110,7 +110,7 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
 - 利用ツール（Phase 1 の承認範囲）:
     - `tool:git_write`（git add / commit / switch / branch 等） — 必須
     - `tool:gh_label_write` — 必須（新規ラベル作成の承認範囲。作成しない場合も列挙する）
-    - `tool:gh_issue_write` / `tool:gh_pr_write` / 親 chain / ログ追記先は plan に含めない。Phase 2 以降の固定 entry として検証スクリプトが追加する
+    - `tool:gh_issue_write` / `tool:gh_pr_write` / 親 chain / ログ追記先は plan にも session-approved にも含めない。session-approved は Phase 1 Step 3 のガードだけで、Phase 2 以降はその責務外である
 - 新規作成ファイル（絶対パス）— プラン本文で言及した実装ファイル・テストファイルを漏れなく転記する
 - 編集ファイル（絶対パス）— 同上
 - タスクリスト（以下を必ず含む）
@@ -126,7 +126,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 
 ※ Step 3 実行前に調査結果・作業プランをユーザーに提示し、明確な許可を得ること（必須）。delegated worker mode は `/task-manager` に plan を返し、同 workflow が issue-specific approval を relay する
 
-ユーザーから OK が出た場合、`tool:gh_issue_write:<N>` に使う N（対象 issue 番号）を session-approved 書き込み前に確定させる必要があるため（issue #297: 番号スコープ化に伴い、書き込みより後に番号が判明する順序は成立しない）、以下の順序で進める:
+ユーザーから OK が出た場合、以下の順序で進める（対象 issue 番号 N は commit・コメント・PR で使う。session-approved には含めない）:
     - **issue が未作成の場合**（Step 0 で issue 番号がなかった場合）:
         - `commands/new-issue.md` を Read し、**Step 4〜Step 5 のみ**実行して issue を作成する
             - 現在の GitHub repository（`gh repo view` で観測し `--repo` で固定する。スナップショットは未作成）と新規ラベル作成の承認範囲を委譲先に渡す。issue の本文を作る際は `/work` G-2 の「GitHub・push の確認結果」とその根拠を除く
@@ -135,7 +135,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
             - Step 6（引き継ぎ案内）はスキップする
             - **issue 内容のユーザー確認は行わない**（プラン承認で確定済みのため）
         - 作成した issue 番号を以降の起点（N）とする
-        - 注: この `gh issue create` 呼び出しの時点では session-approved がまだ存在しないため、通常の確認プロンプトに従う（1 回限り。番号スコープ化のトレードオフ）
+        - 注: この `gh issue create` は session-approved の対象外であり、通常の権限判定に従う（auto mode 運用では確認は出ない）
     - **issue が作成済みの場合**（ユーザーから issue 番号を受け取っていた場合）: Step 0 で確定した issue 番号を N とする
     - 以下の Bash コマンドで session-approved ファイルの正確なパスを解決する（`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す。共有ファイル経由では取得しない — 複数セッション同時実行時の混線を避けるため。brace expansion や代入への command substitution をコマンド自体に含めないことで worktree 隔離セッションでの harness 拒否を避ける、issue #316）:
         - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-approved`
@@ -145,12 +145,12 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
       出力された1行の絶対パスを以降 `SESSION_APPROVED_FILE` として扱う。コマンドが失敗した場合（hook が未実行でセッション ID が解決できないケース）はスキップして Step 3 へ進む。
     - 承認範囲ブロックを書く: Write ツールで `bash .claude/hooks/lib/session-paths.sh approved-scope`（Codex CLI は `.codex/...`）が返す絶対パスに、plan でユーザーが承認した Phase 1 の entry だけを1行1エントリで書く。許可される entry は `file:<絶対パス>`（新規作成・編集ファイル、Step 3.2 の L3 per-file doc）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない（検証スクリプトが固定テンプレートで追加する）
     - Write ツールで上記 `SESSION_APPROVED_FILE` に session-approved を作成する。内容は承認範囲ブロックと同じ entry（1行1エントリ）
-    - 検証する: `bash .claude/scripts/verify-session-approved.sh <N>`（Codex CLI は `.codex/scripts/...`。N は確定した issue 番号）を実行する。結果は1行で返る:
-        - `OK`（exit 0）: 固定の後続 entry（`tool:gh_issue_write:<N>`、`tool:gh_pr_write:<N>`、解決した親 chain の `tool:gh_issue_write:<親番号>`、ログ追記先 2 件、`tool:git_write`）が追記され、検証マーカー（`session-approved.verified`）が書かれる。hook はこのマーカーが有効な間だけ session-approved を参照する。同時に配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL・push 関連設定・タグとサブモジュールの有無）が `session-paths.sh delivery-snapshot` のパスに read-only で固定され、キー名だけの要約が stderr に出る。ユーザーへは Step 3 の開始前に、この要約（キー名と有無のみ。URL・タグ名・設定元パスは含めない）をチャットで報告する
+    - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。結果は1行で返る:
+        - `OK`（exit 0）: 検証マーカー（`session-approved.verified`）が書かれる（承認範囲ブロックに `tool:git_write` がなければ追記する。Phase 2 以降の entry は追加しない）。hook はこのマーカーが有効な間だけ session-approved を参照する。同時に配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL・push 関連設定・タグとサブモジュールの有無）が `session-paths.sh delivery-snapshot` のパスに read-only で固定され、キー名だけの要約が stderr に出る。ユーザーへは Step 3 の開始前に、この要約（キー名と有無のみ。URL・タグ名・設定元パスは含めない）をチャットで報告する
         - `NG: ...`（exit 1）: 理由に従って session-approved を Write で書き直し、再実行する。最大 3 回で、各回の結果を短く報告する
         - `STOP: ...`（exit 3）: 3 回連続 NG、承認範囲ブロック自体が不正、またはリポジトリ外のパスが必要な場合。作業を止めて報告し、plan の変更は Step 2 から再承認を得る
         - exit 2（環境・入力不備）: スキップせず報告する
-    - 注: マーカーは検証スクリプトだけが書く（直接 Write すると hook が block する）。マーカー検証後の session-approved は write-once で、書き換えると hook は参照をやめて確認プロンプトに戻る。session-approved と承認範囲ブロックは Phase 1 の実装範囲だけを表し、Phase 2 以降（`/docs-sync`・`/git-pr`・Phase 3）はこれらを変更せず、拡張も必要としない。Phase 1 の実装中に範囲を広げる必要が生じた場合は Step 3.0 に従う（書き直して再検証する手順はない）。
+    - 注: マーカーは検証スクリプトだけが書く（直接 Write すると hook が block する）。マーカー検証後の session-approved は write-once で、書き換えると hook は参照をやめて確認プロンプトに戻る。session-approved と承認範囲ブロックは Phase 1 の実装範囲だけを表し、Phase 2 以降（`/docs-sync`・`/git-pr`・Phase 3）はこれらを変更せず、拡張も必要としない。Phase 2 の開始時に `verify-session-approved.sh release` でマーカーを外し、Phase 1 のガードを終了する（配送先スナップショットは残る）。Phase 1 の実装中に範囲を広げる必要が生じた場合は Step 3.0 に従う（session-approved を Write で書き直す手順はない。再承認後は `amend` を使う）。
     - **issue が元から作成済みだった場合のみ**: `/work` G-2 の「GitHub・push の確認結果」とその根拠を除いた調査結果・作業プランを対象 issue にコメントする（`gh issue comment <N> --repo <観測済み repository>`）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
     - 通常モードでは approved plan の作業ブランチを作成または切り替える。delegated worker mode でも、plan 承認後に payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成する（別 worktree は作らない）
     - 作業ブランチ切替後、Claude Code だけが Git の返した branch name を使い、`/rename <作業ブランチ名>` と同じ結果になるよう更新する。Codex CLI はスキップし、失敗しても実装を止めない:
@@ -167,7 +167,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 この Step の責務は実装である。更新してよいドキュメントは 3.2 の L3 per-file doc のみで、README.md・その他 docs/* は一切更新しない（Phase 2 Step 2 の `/docs-sync` の責務）。
 
 3.0 逸脱時の停止規則（Phase 1 の実装中のみ有効。Phase 2 以降には適用しない）:
-    - 承認済みプランの**方法・スコープ・完了条件**のいずれかに従えない、または従わない方が良いと判断した場合は、実装を止めてユーザーに報告し、ユーザーの再承認を得てから続ける。session-approved は書き換えない（write-once）。承認後は変更後のプランを提示し直して新しい作業範囲を確定し、実装範囲に追加が必要なファイルはユーザーへの報告に含める。この規則は Phase 1 の実装範囲にだけ適用し、`/docs-sync` が見つける docs 更新は対象外である。事後報告で済ませない。
+    - 承認済みプランの**方法・スコープ・完了条件**のいずれかに従えない、または従わない方が良いと判断した場合は、実装を止めてユーザーに報告し、ユーザーの再承認を得てから続ける。session-approved は Write で書き換えない（write-once）。再承認後は、変更後のプランを提示し直して新しい作業範囲を確定し、新しい承認範囲ブロックを Write ツールで書いたうえで `bash .claude/scripts/verify-session-approved.sh amend`（Codex CLI は `.codex/scripts/...`）を実行する。`amend` は承認範囲ブロックから session-approved を作り直して再検証し、配送先スナップショットを取り直す。`amend` はユーザーの再承認後にだけ実行し、hook の自動承認対象ではない（通常の権限確認に従う）。実装範囲に追加が必要なファイルはユーザーへの報告に含める。この規則は Phase 1 の実装範囲にだけ適用し、`/docs-sync` が見つける docs 更新は対象外である。事後報告で済ませない。
     - ユーザー決定事項（Step 2）に反する方法への変更も同様に停止対象とする。
     - 作業の規模・検証の難しさ・リスクの高さは、方法を黙って変更・代替する理由にならない。困難ならそのまま報告して判断を仰ぐ。
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
@@ -203,6 +203,10 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 - ワークスペースがクリーンであること
     - Claude Code では `bash .claude/scripts/worktree-status.sh`、Codex CLI では `bash .codex/scripts/worktree-status.sh` の出力を使用する。ヘルパーは worktree 隔離セッションの current session manifest に記録された自己作成 symlink（完全一致または親ディレクトリ一致）のみを自動除外し、それ以外の差分はそのまま返す
     - 除外後もクリーンでない場合: `git stash push -m "task-phase2: auto stash"` で退避してから進む
+
+#### Step 0. Phase 1 のガードの終了
+
+ガード確認の直後に、`bash .claude/scripts/verify-session-approved.sh release`（Codex CLI は `.codex/scripts/...`）を実行する。検証マーカーだけが外れ、session-approved は以降参照されない。配送先スナップショットは残り、`check-delivery-snapshot.sh` はマーカーの有無に依存しない。実行できない・失敗した場合は報告して停止する（Phase 2 以降の異常として扱う）。
 
 #### Step 1. PR 本文・タイトルの準備
 
@@ -322,7 +326,7 @@ findings:   # changes_requested の場合のみ
 2. `gh pr merge <PR> --squash --match-head-commit <reviewed_head_sha>` を実行し、`gh pr view <PR> --json state,mergedAt` で MERGED を確認する。force push・branch protection の回避・最新 main の自動 conflict 解決は行わない。conflict・merge 失敗の場合は merge せず理由を報告して終了する。
 3. ローカル main へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外は `git checkout main && git pull --ff-only origin main` を実行する。Phase 3 は stash を作らず、作業ツリーの状態を決める責務を持たない（dirty の扱いは `/work` のゲートが所有する）ため、dirty を理由に停止しない。取り込みの失敗は想定外（フロー上の不具合を示す）であり、その場合も停止せず「merge 済み・ローカル main 未同期」と実行すべきコマンド（`git checkout main && git pull --ff-only origin main`）を報告するだけにする。
 4. 作業ブランチの削除は行わない（破壊的操作禁止）。
-5. merge 成功後、`commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。検証スクリプトが解決して session-approved に追記した親 chain の番号だけを close し、確認は挟まない。delegated mode では `/task-manager` が各 issue の merge 後に呼ぶ。close-issue の失敗・未 close は merge 結果に影響せず、最終報告 G に事実のまま含める。merge していない場合は呼ばない。
+5. merge 成功後、`commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。close 直前に `gh api repos/:owner/:repo/issues/<N>/parent` で親・祖先の番号を解決し（read のみ）、その番号だけを close-issue に渡して close する。確認は挟まない。delegated mode では `/task-manager` が各 issue の merge 後に呼ぶ。close-issue の失敗・未 close は merge 結果に影響せず、最終報告 G に事実のまま含める。merge していない場合は呼ばない。
 
 ---
 

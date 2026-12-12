@@ -1,17 +1,29 @@
 #!/usr/bin/env bash
-# Verify the AI-written session-approved against the user-approved Phase 1 scope block,
-# append the fixed later-phase entries, and write the verification marker (issue #516).
+# Verify the AI-written session-approved against the user-approved Phase 1 scope block
+# and write the verification marker (issue #516). session-approved and the marker guard
+# Phase 1 Step 3 only (issue #550): later phases add nothing to them.
 #
-# Usage: verify-session-approved.sh <issue-number>
+# Usage: verify-session-approved.sh [verify|<issue-number>]   verify (the number is ignored)
+#        verify-session-approved.sh release                   end the Phase 1 guard
+#        verify-session-approved.sh amend                     re-verify a user-re-approved scope
 #
 # Inputs (resolved through hooks/lib/session-paths.sh for the current repository):
 #   approved-scope   Phase 1 entries the user approved with the plan
-#   session-approved the file the AI wrote with the Write tool
+#   session-approved the file the AI wrote with the Write tool (amend regenerates it)
 # Output: one result line on stdout.
-#   OK ...          exit 0  session-approved verified, fixed entries appended, marker written
+#   OK ...          exit 0  verified and marker written (release: marker removed)
 #   NG: <reason>    exit 1  retryable; regenerate session-approved and run again
-#   STOP: <reason>  exit 3  stop and report (plan change, outside-repo path, or 3 consecutive NG)
+#   STOP: <reason>  exit 3  stop and report (plan change, outside-repo path, 3 consecutive NG,
+#                           or verify after release)
 #   exit 2          usage / environment error (message on stderr)
+#
+# release  removes only the marker and leaves a `.released` record; the delivery snapshot stays
+#          because check-delivery-snapshot.sh does not depend on the marker. After release a plain
+#          verify is refused, so session-approved cannot be rewritten wider and re-verified.
+# amend    is the only way to change the scope of a verified (or released) session. The AI runs it
+#          only after the user re-approved the revised plan; it is not in the hook allowlist, so it
+#          reaches the normal permission prompt. It rebuilds session-approved from the approved-scope
+#          block, re-verifies, recaptures the snapshot and appends one audit line to `.amend-log`.
 set -euo pipefail
 
 MAX_ATTEMPTS=3
@@ -29,10 +41,16 @@ sha256_of() {
     fi
 }
 
-[ $# -eq 1 ] || die 'usage: verify-session-approved.sh <issue-number>'
-ISSUE_NUMBER="$1"
-case "$ISSUE_NUMBER" in
-    ''|*[!0-9]*) die 'issue number must be a positive integer' ;;
+MODE=verify
+if [ $# -gt 1 ]; then
+    die 'usage: verify-session-approved.sh [verify|<issue-number>|release|amend]'
+fi
+case "${1:-verify}" in
+    verify) MODE=verify ;;
+    release) MODE=release ;;
+    amend) MODE=amend ;;
+    ''|*[!0-9]*) die 'usage: verify-session-approved.sh [verify|<issue-number>|release|amend]' ;;
+    *) MODE=verify ;; # a numeric argument is accepted for compatibility and ignored
 esac
 
 _SCRIPT="${BASH_SOURCE[0]}"
@@ -46,15 +64,40 @@ SCOPE_FILE="$(bash "$SESSION_PATHS" approved-scope)"
 TMP_DIR="$(bash "$SESSION_PATHS" session-tmp-dir)"
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die 'not inside a git repository'
 ATTEMPTS_FILE="${APPROVED_FILE}.attempts"
+RELEASED_FILE="${APPROVED_FILE}.released"
+AMEND_LOG="${APPROVED_FILE}.amend-log"
+
+if [ "$MODE" = release ]; then
+    if [ -f "$RELEASED_FILE" ] && [ ! -L "$RELEASED_FILE" ]; then
+        printf 'OK: already released\n'
+        exit 0
+    fi
+    if [ ! -f "$MARKER_FILE" ] || [ -L "$MARKER_FILE" ]; then
+        printf 'OK: nothing to release (no verification marker)\n'
+        exit 0
+    fi
+    umask 077
+    released_tmp="${RELEASED_FILE}.tmp.$$"
+    grep -E '^scope_sha256=' "$MARKER_FILE" > "$released_tmp" || printf 'scope_sha256=unknown\n' > "$released_tmp"
+    mv -f -- "$released_tmp" "$RELEASED_FILE"
+    rm -f -- "$MARKER_FILE" "$ATTEMPTS_FILE"
+    printf 'OK: released; marker removed, delivery snapshot kept\n'
+    exit 0
+fi
 
 [ -f "$SCOPE_FILE" ] || die "approved-scope block not found: $SCOPE_FILE"
-[ -f "$APPROVED_FILE" ] || die "session-approved not found: $APPROVED_FILE"
+[ "$MODE" = amend ] || [ -f "$APPROVED_FILE" ] || die "session-approved not found: $APPROVED_FILE"
 { [ ! -L "$SCOPE_FILE" ] && [ ! -L "$APPROVED_FILE" ]; } || die 'symlinked scope/session-approved files are refused'
 
 SCOPE_SHA="$(sha256_of < "$SCOPE_FILE")"
 
+if [ "$MODE" = verify ] && [ -f "$RELEASED_FILE" ]; then
+    printf 'STOP: the Phase 1 guard was released in this session; a changed scope needs the user re-approval and verify-session-approved.sh amend\n'
+    exit 3
+fi
+
 # Already verified for the current content: idempotent success.
-if [ -f "$MARKER_FILE" ] && [ ! -L "$MARKER_FILE" ]; then
+if [ "$MODE" = verify ] && [ -f "$MARKER_FILE" ] && [ ! -L "$MARKER_FILE" ]; then
     current_sha="$(sha256_of < "$APPROVED_FILE")"
     if grep -qxF "approved_sha256=${current_sha}" "$MARKER_FILE" \
         && grep -qxF "scope_sha256=${SCOPE_SHA}" "$MARKER_FILE"; then
@@ -63,38 +106,16 @@ if [ -f "$MARKER_FILE" ] && [ ! -L "$MARKER_FILE" ]; then
     fi
 fi
 
-# --- fixed later-phase entries (single template) -------------------------------
-LOG_MISTAKES="${REPO_ROOT}/docs/L2_development/log_ai_mistakes.md"
-LOG_STOPS="${REPO_ROOT}/docs/L2_development/log_workflow_stops.md"
-
-resolve_parent_chain() {
-    local current="$ISSUE_NUMBER" parent depth=0
-    while [ "$depth" -lt 10 ]; do
-        parent="$(gh api "repos/:owner/:repo/issues/${current}/parent" --jq '.number' 2>/dev/null || true)"
-        case "$parent" in
-            ''|*[!0-9]*) break ;;
-        esac
-        printf '%s\n' "$parent"
-        current="$parent"
-        depth=$((depth + 1))
-    done
-}
-
+# --- fixed entry (single template) --------------------------------------------
+# Phase 1 only: the scope block already requires tool:git_write; it is appended when absent.
 emit_fixed_entries() {
-    local parent
     printf '%s\n' 'tool:git_write'
-    printf 'tool:gh_issue_write:%s\n' "$ISSUE_NUMBER"
-    printf 'tool:gh_pr_write:%s\n' "$ISSUE_NUMBER"
-    while IFS= read -r parent; do
-        [ -n "$parent" ] && printf 'tool:gh_issue_write:%s\n' "$parent"
-    done < <(resolve_parent_chain)
-    printf 'file:%s\n' "$LOG_MISTAKES" "$LOG_STOPS"
 }
 
 # --- validation ----------------------------------------------------------------
 # validate_line <line> -> prints a reason and returns 1 when the entry is not allowed.
-# Inputs may only carry `file:<absolute path>` and the plain tool categories; numbered
-# gh_* categories are added by the fixed template, never accepted from the AI.
+# Inputs may only carry `file:<absolute path>` and the plain Phase 1 tool categories;
+# numbered gh_* categories are never accepted (later phases are outside this guard).
 validate_line() {
     local line="$1" path norm
     case "$line" in
@@ -119,15 +140,13 @@ validate_line() {
     case "$norm" in
         "$REPO_ROOT/.git"|"$REPO_ROOT/.git/"*) printf 'path inside .git: %s' "$line"; return 1 ;;
     esac
-    if [ "$norm" = "$APPROVED_FILE" ] || [ "$norm" = "$MARKER_FILE" ] || [ "$norm" = "$ATTEMPTS_FILE" ]; then
+    if [ "$norm" = "$APPROVED_FILE" ] || [ "$norm" = "$MARKER_FILE" ] || [ "$norm" = "$ATTEMPTS_FILE" ] \
+        || [ "$norm" = "$RELEASED_FILE" ] || [ "$norm" = "$AMEND_LOG" ]; then
         printf 'session control file is not a valid entry: %s' "$line"; return 1
     fi
     case "$norm" in
         "$REPO_ROOT"/?*|"$TMP_DIR"/?*) return 0 ;;
     esac
-    if [ "$norm" = "$LOG_MISTAKES" ] || [ "$norm" = "$LOG_STOPS" ]; then
-        return 0
-    fi
     printf 'path outside the current repository: %s' "$line"
     return 1
 }
@@ -150,6 +169,23 @@ while IFS= read -r line; do
     fi
 done < <(normalized_set "$SCOPE_FILE")
 [ -z "$scope_errors" ] || stop "approved-scope block is invalid (plan change needed, re-approval from Step 2): ${scope_errors}"
+
+# amend: the user re-approved a revised plan. Drop the old guard state, rebuild session-approved
+# from the (valid) scope block, and fall through to the normal verification and marker writing.
+if [ "$MODE" = amend ]; then
+    umask 077
+    old_sha="none"
+    for state_file in "$MARKER_FILE" "$RELEASED_FILE"; do
+        if [ -f "$state_file" ] && [ ! -L "$state_file" ]; then
+            old_sha="$(sed -n 's/^scope_sha256=//p' "$state_file" | head -n 1)"
+            break
+        fi
+    done
+    printf '%s old_scope=%s new_scope=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${old_sha:-unknown}" "$SCOPE_SHA" >> "$AMEND_LOG"
+    rm -f -- "$MARKER_FILE" "$RELEASED_FILE" "$ATTEMPTS_FILE"
+    normalized_set "$SCOPE_FILE" > "${APPROVED_FILE}.tmp.$$"
+    mv -f -- "${APPROVED_FILE}.tmp.$$" "$APPROVED_FILE"
+fi
 
 # attempt counter, bound to the scope hash so a re-approved plan starts over
 attempts=0
@@ -186,12 +222,12 @@ if [ -n "$errors" ]; then
     exit 1
 fi
 
-# 3. append the fixed later-phase entries (skipping ones already present) and write the marker.
+# 3. append the fixed entry (skipping it when already present) and write the marker.
 additions=""
 while IFS= read -r entry; do
     grep -qxF -- "$entry" "$APPROVED_FILE" || additions="${additions}${entry}"$'\n'
 done < <(emit_fixed_entries)
-printf '# appended by verify-session-approved.sh (fixed later-phase entries)\n%s' "$additions" >> "$APPROVED_FILE"
+[ -z "$additions" ] || printf '# appended by verify-session-approved.sh (fixed entry)\n%s' "$additions" >> "$APPROVED_FILE"
 
 # Delivery-target snapshot (issue #517): captured read-only once, bound to the approved
 # scope hash, and stored beside the marker. The marker is written after it, so a valid
@@ -213,4 +249,4 @@ marker_tmp="${MARKER_FILE}.tmp.$$"
 printf 'scope_sha256=%s\napproved_sha256=%s\n' "$SCOPE_SHA" "$APPROVED_SHA" > "$marker_tmp"
 mv -f -- "$marker_tmp" "$MARKER_FILE"
 rm -f -- "$ATTEMPTS_FILE"
-printf 'OK: verified; fixed entries appended; marker %s\n' "$MARKER_FILE"
+printf 'OK: verified; marker %s\n' "$MARKER_FILE"

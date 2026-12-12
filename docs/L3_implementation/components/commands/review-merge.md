@@ -22,7 +22,7 @@
 
 根拠: `components/commands/review-merge.md:18-64`
 
-- 親 chain の事前承認: 開始時に PR の issue 番号から親・祖先を read のみで解決し、宣言に含める。明示呼び出しが承認で、各番号を `tool:gh_issue_write:<番号>` として session-approved に含める。squash merge 成功後に `commands/close-issue.md` を実行し、結果を最終報告に含める（失敗は merge 結果に影響しない）（issue #491）。
+- 親 chain の事前承認: 開始時に PR の issue 番号から親・祖先を read のみで解決し、宣言に含める。明示呼び出しが承認で、解決した番号だけを close-issue に渡す（session-approved には含めない。#550）。squash merge 成功後に `commands/close-issue.md` を実行し、結果を最終報告に含める（失敗は merge 結果に影響しない）（issue #491）。
 
 根拠: `components/commands/review-merge.md:30-31,60-68`
 

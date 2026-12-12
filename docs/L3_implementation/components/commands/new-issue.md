@@ -17,7 +17,7 @@
 - template root は実行 agent ごとに切り替える。Claude Code は `~/.claude/templates`、Codex CLI は `~/.codex/templates` を `TEMPLATES_DIR` とし、`${TEMPLATES_DIR}/issue.md` を利用する。
 - Step 3 の選択肢 [3]（親子issue として分割）を選んだ場合、親子関係は GitHub の native sub-issue だけで管理する。親issue本文は親の目的・全体の完了条件・子issueに共通する制約を記載する。親の `Done Criteria` は必須で、子issueが全て closed になるだけでは満たされない検証可能な項目とする（`/close-issue` が親を close する前に1項目ずつ確認するため。issue #510）。子issue一覧や GitHub task list 記法（`- [ ] #<子issue番号>`）は記載しない。
 - Step 5 では親issueを先に作成し、次に子issueを全件作成して、各子issueを親issueの native sub-issue として紐付ける。親子関係は native sub-issue を source of truth とするため、子issueへの親参照コメントは投稿しない。
-- Step 4（issue #301）: ラベル選定（既存ラベル選定 or 新規ラベル案の準備）はドラフト提示より前に行う。standalone 起動時は、全ドラフト（タイトル・本文）と選定・提案ラベルをまとめて一度に提示し、単一の承認で「ドラフト内容」「ラベル（採用/新規作成）」「`gh issue create` の実行」をまとめて認可する。承認後、session-approved に `tool:gh_issue_write:0`（`create` は N を検査しないためプレースホルダで機能する）、新規ラベルが必要な場合は `tool:gh_label_write` も書き込み、以降の `gh issue create`/`gh label create` の実行確認を不要にする。
+- Step 4（issue #301）: ラベル選定（既存ラベル選定 or 新規ラベル案の準備）はドラフト提示より前に行う。standalone 起動時は、全ドラフト（タイトル・本文）と選定・提案ラベルをまとめて一度に提示し、単一の承認で「ドラフト内容」「ラベル（採用/新規作成）」「`gh issue create` の実行」をまとめて認可する。承認後の `gh issue create` / `gh label create` は通常の権限判定に従い、session-approved は書かない・参照しない（standalone でも使えるため。#550）。
 - `components/commands/task.md` が Step 4〜5 のみを呼び出す経路（issue 自動生成）では、task.md 自身のプラン承認・session-approved 書き込みと二重にならないよう、この「提示・単一承認」を丸ごとスキップする。委譲時の issue・label 操作はプランの承認済み repository を明示する。新規ラベルはプランで承認済みの場合に作成し、未承認で適切な既存ラベルもない場合はラベルを付けない。
 - 依存関係（issue #492）: 複数 issue のバッチ（親子・単体分割とも）では、Step 4 で各ドラフトが技術的依存のみを `blocked by`（理由つき）として宣言し、ドラフト・ラベルと同じ単一承認で提示・認可する。Step 5 では全 issue 作成と native sub-issue 紐付けの後に `gh issue edit <blocked> --add-blocked-by <blocker>` で native `blocked_by` を設定する。設定失敗時は作成済み issue を rollback せず、残りの設定を続行して失敗した関係を Step 6 で報告する。本文・コメントへのフォールバックはしない。
 
@@ -36,11 +36,11 @@
 - optional caller: `components/commands/task.md`（Step 4〜5 のみを呼び出す issue 自動生成経路）
 - template: `${TEMPLATES_DIR}/issue.md`
 - GitHub: `gh label list`, `gh label create`, `gh issue create`、native sub-issue の親子紐付け、`gh issue edit --add-blocked-by`
-- session-approved: `components/hooks/lib/session-paths.sh session-approved` で解決したパスへ `tool:gh_issue_write:<N>`（および必要な場合 `tool:gh_label_write`）を書き込み、`components/hooks/auto-approve-readonly.sh` の `check_session_approved` が参照する
+- session-approved: 使わない（#550。`/task` Phase 1 Step 3 のガードだけ）
 
 ## 注意事項・既知の制限
 
-- session-approved は書き込み1回限りで、書き換えて再検証する手順はない（#548）
+- session-approved は書き込まない（#550）
 
 - scope 分割はユーザー決定が必須
 - issue title/body は英語

@@ -43,6 +43,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 #548 の責務分離契約を検証する。`task.md` が docs-sync の更新対象（索引・一覧）をプランへ含めさせないこと、検証後の session-approved を書き直す手順（`task.md`・`patch.md`）が残っていないこと、`docs-sync.md` が `/task` の session-approved を参照も変更もしないことと自身のタスクリストを「docs-sync タスクリスト」と呼ぶことを固定文字列で確認する。
 
+#550 の契約も検証する。`task.md` が session-approved を Phase 1 Step 3 のガードに限定し、Phase 2 開始時の `release` と再承認後の `amend`（hook の自動承認対象外）を定めること、verifier に番号渡しがないこと、`patch.md` が verifier を通して `release` すること、`new-issue.md` が session-approved を書かない・参照しないこと、`close-issue.md`・`review-merge.md` が親 chain を session-approved に含めないこと、verifier スクリプトが Phase 2 以降の entry と親 chain 解決を持たず `release`・`amend` を持つことを固定文字列で確認する。
+
 ## Plan-deviation coverage
 
 #463 の逸脱防止契約（停止・再承認、ユーザー決定事項、完了条件照合、評価誘導注記の禁止、観点2、PR テンプレート、共有 CLAUDE.md）の固定文字列を検証する。#517 以降は、Step 3.0 が Phase 1 限定であること、Phase 2 以降・リポジトリ外操作の停止・報告節が1つあること、Step 2 から親 chain と HARD STOP 時のドキュメント同期の注記が除かれていること、共有 CLAUDE.md が Phase 1 限定の原則を持つことを検証する。#498 では、HARD STOP 時のドキュメント同期が必須でありスキップ・代替が禁止されること（docs-sync.md と task.md）の固定文字列も検証する。
