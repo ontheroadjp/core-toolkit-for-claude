@@ -28,7 +28,9 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- 800c57b refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps
+- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
+- 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - 2173254 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case (#525)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
@@ -36,8 +38,6 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
-- 5dd8ef3 fix(#443): remove additional-changes prompt before docs-sync in /task (#444)
-- 6085a27 refactor(#422): separate project and global installation (#423)
 
 ## Approval-scope separation coverage
 

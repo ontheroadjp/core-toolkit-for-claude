@@ -108,7 +108,8 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ## 変更履歴（git log より自動生成）
 
-- 800c57b refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps
+- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)

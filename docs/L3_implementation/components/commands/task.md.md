@@ -30,13 +30,13 @@ helper が manifest を解決できない場合、workspace status は未フィ�
 
 ## 変更履歴（git log より自動生成）
 
-- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
-- 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
+- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
+- 5c9799c chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only (#530)
+- 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
-- 6ff841c feat(#484): remove the work-run observability feature (#496)
-- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
-- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)

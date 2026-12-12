@@ -50,7 +50,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - a972576 feat(#492): set blocked_by dependencies in new-issue batches (#495)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)

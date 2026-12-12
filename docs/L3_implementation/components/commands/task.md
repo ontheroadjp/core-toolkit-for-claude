@@ -29,7 +29,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 根拠: `components/commands/task.md:43-57`, `components/commands/task.md:132-159`, `components/commands/task.md:232-245`
 
-調査・プランには、対象 repository が定めた docs 配置とディレクトリ内 README の扱いを含める。新規ファイル・テンプレート・command を追加する変更では、`/docs-sync` が更新しがちな索引・一覧（`README.md`、`docs/L1_project/repository_structure.md`、`docs/L2_development/module_guides/` 配下）も更新候補として Step 1 で洗い出し、Step 2 の変更対象に含める（承認後に範囲を広げると hook にブロックされるため。#545）。 根拠: `components/commands/task.md:90-91`, `components/commands/task.md:107`。
+調査・プランには、対象 repository が定めた docs 配置とディレクトリ内 README の扱いを含める。README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務であり、プランの変更対象に含めない。プランに含める docs は変更対象ファイルに対応する L3 per-file doc だけである（#548）。 根拠: `components/commands/task.md:90-91`, `components/commands/task.md:107`。
 
 ## 重要な設計判断
 
@@ -78,7 +78,8 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 ## 変更履歴（git log より自動生成）
 
-- e49343e feat(#545): require full CI command run and index-file candidates in task.md
+- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
 - 5c9799c chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only (#530)
 - 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
@@ -87,4 +88,3 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
-- 6ff841c feat(#484): remove the work-run observability feature (#496)
