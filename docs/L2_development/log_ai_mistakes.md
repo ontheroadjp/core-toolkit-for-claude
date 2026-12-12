@@ -188,3 +188,18 @@ impact: amend が1回必要になった。push 前だったため、リモート
 preventable_by: doc
 improvement: commands/git-commit.md に、セッションの attribution 指示に従ってコミット末尾へ共著者行を付ける手順を追記する。
 status: open
+
+### 2026-12-12-05 変更したテストファイルの L3 per-file doc をプランの変更対象に含めず、docs-sync で範囲外の更新が必要になった
+date: 2026-12-12
+agent: 親
+workflow: task
+step: task Phase 1 Step 1（L3 per-file doc の確認）と Step 2（プラン策定）
+issue_pr: #545
+category: plan_deviation
+detected_by: self
+what_happened: task.md の Step 1 は、変更対象ファイルごとに対応する L3 per-file doc を確認すると定めている。変更した task.md の L3 doc は確認してプランに含めたが、変更した tests/commands/test-workflow-contracts.sh の L3 doc は確認せず、プランの変更対象から漏らした。docs-sync が Phase 2 で、このテストの L3 doc と specification_summary.md の更新が必要だと判明した。どちらも session-approved の範囲外だった。
+root_cause: 仕様に従わなかった
+impact: ユーザーに範囲追加の承認を求める必要が生じた。hook が範囲拡張を拒否したため（log_workflow_stops.md の 2026-12-12-01 を参照）、この2ファイルは今回の PR では更新できなかった。
+preventable_by: skill_change
+improvement: task.md の Step 1 で、変更対象のテストファイルを含む全ファイルの L3 per-file doc を、一覧にして確認する手順を明記する。docs-sync が更新しがちな specification_summary.md の該当節も、更新候補としてプランに含める。
+status: open

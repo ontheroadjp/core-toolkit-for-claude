@@ -78,7 +78,8 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 ## 変更履歴（git log より自動生成）
 
-- ff9b20f chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only
+- e49343e feat(#545): require full CI command run and index-file candidates in task.md
+- 5c9799c chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only (#530)
 - 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
@@ -87,4 +88,3 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
-- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
