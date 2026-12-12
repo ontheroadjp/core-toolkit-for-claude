@@ -22,11 +22,11 @@ core-toolkit-for-claude/
 ├── site/                        # VitePress documentation site
 ├── components/skills/           # Codex skill wrappers
 ├── tests/                       # hook などの検証 scripts
-├── diagnostics/                 # 一時的な調査ディレクトリ（tmux-agent-status の README と opt-in debug.log）
+├── diagnostics/                 # gitignore 済みの machine-local な一時調査ディレクトリ（tmux-agent-status の README と opt-in debug.log）
 └── components/templates/        # issue / PR / README / AI log templates
 ```
 
-根拠: `rg --files -uu`, `diagnostics/tmux-agent-status/README.md`, `.github/workflows/deploy.yml:1-53`, `.github/workflows/shellcheck.yml:1-19`, `site/package.json:1-14`, `README.md`（Repository Structure）, issue #365
+根拠: `rg --files -uu`, `.gitignore`, `.github/workflows/deploy.yml:1-53`, `.github/workflows/shellcheck.yml:1-19`, `site/package.json:1-14`, `README.md`（Repository Structure）, issue #365
 
 ## ディレクトリ責務
 

@@ -69,17 +69,17 @@
 
 ### 診断ログ（一時的・issue #543）
 
-> **原因の調査が終わったら削除する一時機能である。** 調査の経緯・仮説・読み方は `diagnostics/tmux-agent-status/README.md` に置く。
+> **原因の調査が終わったら削除する一時機能である。** 調査の経緯・仮説・読み方は `diagnostics/tmux-agent-status/README.md` に置く。このディレクトリは git 管理外（`.gitignore`）で、使うマシンのローカルにだけ存在する。
 
 「別 window のエージェントが window 0 のアイコンを書き換える」症状の原因を、実環境の発生例から特定するための opt-in ログ。環境変数 `TMUX_AGENT_STATUS_DEBUG=1` のときだけ、`rename-window` の直前に `debug_log` が `<toolkit repo>/diagnostics/tmux-agent-status/debug.log` へ1行追記する。
 
 - 記録項目: 時刻、`TMUX_PANE`（空なら `<unset>`）、`-t` に指定したペイン（指定なしは `none`）、実際に書き換わる window（`index:name (window_id)`）、親プロセスの PID とコマンド名、作業ディレクトリ、渡された引数、付けるアイコン。
-- 保存先はスクリプトの実体（`readlink -f`）から `../../diagnostics/tmux-agent-status` を辿って決める。symlink 経由でも toolkit 本体に書く。ディレクトリが存在しなければ作らず、何も書かない。
+- 保存先はスクリプトの実体（`readlink -f`）から `../../diagnostics/tmux-agent-status` を辿って決める。symlink 経由でも toolkit 本体に書く。ディレクトリが存在しなければ作らず、何も書かない（git 管理外なので、使う側が `mkdir -p diagnostics/tmux-agent-status` で作る）。
 - 約100KB を超えたら古い行を切り詰め（直近300行を残す）、最新行は保持する。
 - ベストエフォートで、失敗（書き込み不可、ディレクトリなし、`ps`・`tmux` の失敗）はアイコン更新を止めない。環境変数がなければ何もせず、挙動は変わらない。
-- `debug.log` は `.gitignore` の `diagnostics/tmux-agent-status/*.log` で除外される。
+- ディレクトリ全体（`README.md` と `debug.log`）が `.gitignore` の `diagnostics/tmux-agent-status/` で除外される。
 
-重要な設計判断: ログ保存先を `logs/` ではなく専用ディレクトリにしたのは、後続のエージェントが README（症状・テスト履歴・仮説）をログと同じ場所で読めるようにするため（ユーザー指定）。ログの有効化をコード変更ではなく環境変数にしたのは、通常運用の挙動と速度を変えずに、再発した時点で採取できるようにするため。
+重要な設計判断: ログ保存先を `logs/` ではなく専用ディレクトリにしたのは、後続のエージェントが README（症状・テスト履歴・仮説）をログと同じ場所で読めるようにするため（ユーザー指定）。README も含めてディレクトリ全体を git 管理外にしたのはユーザーの決定で、契約テスト（`tests/commands/test-workflow-contracts.sh` の「ルート以外の README.md を置かない」検査）が `--exclude-standard` で除外済みファイルを対象にしないことを利用している。調査メモはこのマシンのログと一体の情報なので、他のクローンへ配る必要がない。ログの有効化をコード変更ではなく環境変数にしたのは、通常運用の挙動と速度を変えずに、再発した時点で採取できるようにするため。
 
 根拠: `components/hooks/tmux-agent-status.sh:15-37`, `components/hooks/tmux-agent-status.sh:99`, `.gitignore`, `diagnostics/tmux-agent-status/README.md`
 

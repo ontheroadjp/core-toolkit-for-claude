@@ -13,7 +13,7 @@
 # The Stop state comes from lib/workflow-status.sh (shared with cleanup-session.sh); notify-slack.sh keeps its own parser.
 #
 # TEMPORARY DIAGNOSTIC (issue #543, remove once the cause is found): with TMUX_AGENT_STATUS_DEBUG=1 each
-# rename is logged to <toolkit repo>/diagnostics/tmux-agent-status/debug.log. See that directory's README.md.
+# rename is logged to <toolkit repo>/diagnostics/tmux-agent-status/debug.log. The directory is gitignored and machine-local (create it by hand); see its README.md.
 
 set -euo pipefail
 
