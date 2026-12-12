@@ -19,6 +19,7 @@
     "lint:shellcheck": "shellcheck -x $(find . -not -path \"./node_modules/*\" -not -path \"./site/node_modules/*\" -not -path \"./.git/*\" -iname \"*.sh\")",
     "test:approval-hooks": "bash tests/hooks/test-approval-hooks.sh",
     "test:notify-slack": "bash tests/hooks/test-notify-slack.sh",
+    "test:tmux-agent-status": "bash tests/hooks/test-tmux-agent-status.sh",
     "test:session-paths": "bash tests/hooks/test-session-paths.sh",
     "test:mtg": "bash tests/commands/test-mtg.sh",
     "test:coding-guidelines": "bash tests/commands/test-coding-guidelines.sh",
@@ -116,7 +117,8 @@
         "runtime": "ubuntu-latest, timeout-minutes: 10",
         "commands": [
           "bash tests/hooks/test-approval-hooks.sh",
-          "bash tests/hooks/test-notify-slack.sh"
+          "bash tests/hooks/test-notify-slack.sh",
+          "bash tests/hooks/test-tmux-agent-status.sh"
         ],
         "purpose": "Run the PreToolUse approval hook safety test suite and the notify-slack hook test"
       }

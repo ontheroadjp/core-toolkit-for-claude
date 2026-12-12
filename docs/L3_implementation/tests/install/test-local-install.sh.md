@@ -10,13 +10,17 @@
 
 管理ブロックの冪等性マトリクス（新規・マーカーあり・マーカーなし旧ブロック・CRLF/末尾空白・END 欠落・END が BEGIN より前・ブロック複数・入れ子・symlink）を各2回実行し、2回目以降で md5 が不変であること、不整合ケースは入力と同一で警告が出て install が継続することを検証する。hook 設定・`.gitignore` の再実行不変も確認する。
 
+Claude Code の Notification hook が matcher `^(?!idle_prompt$).*` で登録され（`idle_prompt` だけを除外し他タイプは通すことを jq の正規表現でも確認）、Stop の tmux hook が `auto`、旧登録（`🔴`・`✅`）が残らないこと、Codex は `matcher: ''` と明示アイコンのままであることを確認する。旧形式（catch-all matcher と旧 tmux 登録）からの移行、移行後の再実行不変、ユーザー独自 hook と他 hook と同居する group の `matcher` が変わらないことも検証する（issue #537）。
+
 終了時の報告は、created / appended / updated / unchanged（stdout）、不整合・`components/CLAUDE.md` 不在（stderr の `ACTION REQUIRED:`、終了コード 0）、Codex の `AGENTS.md` を stdout/stderr 別に検証し、`Installation complete.` が最終行であることも確認する。
 
 `scripts/verify-session-approved.sh` と `scripts/check-delivery-snapshot.sh`（issue #517）が Claude Code・Codex CLI の `scripts/` に symlink されることも確認する（issue #516）。
 
 ## 変更履歴（git log より自動生成）
 
-- 4531d0e chore(#517): install check-delivery-snapshot.sh with the other workflow scripts
+- 720313d fix(#537): skip idle_prompt in Notification hooks and align tmux icons with Slack
+- 0cee701 feat(#535): install both agents and symlink AGENTS.md to CLAUDE.md (#536)
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - 9ccb8df fix(#512): prune stale hook registrations on install (#513)
 - 9b5bac0 feat(#508): remove broken toolkit symlinks on install (#509)
@@ -24,5 +28,3 @@
 - 42bb4eb feat(#461): report agent instructions result at end of install (#462)
 - 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 599b670 feat(#420): append agent instructions to the target repo CLAUDE.md/AGENTS.md in install.sh (#421)
-- ee19232 feat(#418): ignore installed toolkit assets in the project .gitignore

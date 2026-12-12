@@ -17,7 +17,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 | `PreToolUse` | `auto-approve-readonly.sh`, `guard-destructive-cmd.sh` | ツール呼び出し前の承認・ブロック判定 |
 | `PostToolUse` | `tmux-agent-status.sh` | ツール実行後のステータス更新 |
 | `UserPromptSubmit` | `tmux-agent-status.sh` | ユーザー入力受信時のステータス更新 |
-| `Notification` | `notify-slack.sh`, `tmux-agent-status.sh` | 権限要求・通知発生時の Slack 通知とステータス更新 |
+| `Notification` | `notify-slack.sh`, `tmux-agent-status.sh` | 権限要求・通知発生時の Slack 通知とステータス更新（`idle_prompt` を除く。Claude Code のみ） |
 | `Stop` | `cleanup-session.sh`, `notify-slack.sh`, `tmux-agent-status.sh` | 応答完了時のクリーンアップ、Slack 通知、ステータス更新 |
 
 ## ファイル一覧
@@ -28,7 +28,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 | `guard-destructive-cmd.sh` | PreToolUse hook。`lib/approval-safety.sh` を使って破壊的 Bash コマンドをブロックする wrapper |
 | `cleanup-session.sh` | Stop hook。`sessions/<sid>/`（repository 別 `<repo-key>/session-approved` を含む）を再帰削除する。session tmp は削除しない |
 | `notify-slack.sh` | Claude Code と Codex の承認待ち・応答終了・ワークフローの状態をローカルの notify-server 経由で Slack に通知 |
-| `tmux-agent-status.sh` | tmux ウィンドウタイトルに AI エージェントの状態を表示 |
+| `tmux-agent-status.sh` | tmux ウィンドウタイトルに AI エージェントの状態を表示。`auto` では Slack 通知と同じアイコン（🔔・💬・⏳・✅）を hook の JSON から選ぶ |
 | `lib/` | hook 間で共有する helper 関数ライブラリ |
 
 ## Slack 通知の設定
@@ -40,6 +40,8 @@ Slack 通知の末尾にペイン詳細 URL を付けるには、tmux 内で Cla
 既存のフック登録とシンボリックリンクは引き続き使用できる。Slack Webhook URL は notify-server 側で設定する。旧フック用の `CLAUDE_CODE_KIT_WAIT_NOTIFY_SLACK_WEBHOOK_URL` は削除できる。
 
 Slack には、検知できた承認待ち・回答待ち・子エージェント待ち・作業完了を見出しで表示する。通常の `Stop` では「Response ended」と、取得できた応答の短い抜粋が表示される。`/work` と `/review-merge` の親は確認済みの状態を応答の末尾に明示する。通知の仕様は [notify-slack.sh](../../L3_implementation/components/hooks/notify-slack.sh.md) を参照。
+
+Claude Code では、Stop の約60秒後に発火する `idle_prompt` の Notification を `install.sh` の登録（matcher `^(?!idle_prompt$).*`）で除外している。これにより Slack の2通目の通知と、tmux ウィンドウ名の ✅ から 🔴 への上書きが起きない。`tmux-agent-status.sh` は `auto` で呼ばれると、Notification と Stop の JSON から Slack 通知と同じアイコン（承認待ち 🔔、回答待ち 💬、子エージェント待ち ⏳、完了 ✅）を選ぶ。作業中の 🔵 と、状態行のない応答終了の ✅ は従来どおりで、Codex の登録は明示アイコン（🔴・✅）のまま。
 
 ## 承認フローの概要（auto-approve-readonly.sh）
 
@@ -70,6 +72,8 @@ tmux ステータス表示を手動で呼ぶ場合は、対象リポジトリ ro
 
 ```bash
 bash .claude/hooks/tmux-agent-status.sh ✅
+# hook の JSON から Slack 通知と同じアイコンを選ぶ（標準入力に JSON を渡す）:
+echo '{"hook_event_name":"Notification","notification_type":"permission_prompt"}' | bash .claude/hooks/tmux-agent-status.sh auto
 # Codex CLI:
 bash .codex/hooks/tmux-agent-status.sh ✅
 ```

@@ -26,7 +26,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 369b924 feat(#535): install both agents and symlink AGENTS.md to CLAUDE.md
+- 720313d fix(#537): skip idle_prompt in Notification hooks and align tmux icons with Slack
+- 0cee701 feat(#535): install both agents and symlink AGENTS.md to CLAUDE.md (#536)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - 9ccb8df fix(#512): prune stale hook registrations on install (#513)
@@ -35,4 +36,3 @@
 - 324d1c8 feat(#488): remove the token-usage log, hook, and analyzer (#501)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 42bb4eb feat(#461): report agent instructions result at end of install (#462)
-- 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)

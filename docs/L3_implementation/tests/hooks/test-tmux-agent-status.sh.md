@@ -12,3 +12,7 @@ tmux を偽コマンドに差し替え、`components/hooks/tmux-agent-status.sh`
 実行方法は [テストガイド](../../../L2_development/test.md) を参照。
 
 根拠: `tests/hooks/test-tmux-agent-status.sh`
+
+## 変更履歴（git log より自動生成）
+
+- 720313d fix(#537): skip idle_prompt in Notification hooks and align tmux icons with Slack

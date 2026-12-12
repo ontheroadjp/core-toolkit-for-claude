@@ -96,7 +96,5 @@ claude/codex を Ctrl+C で中断した場合、シェルラッパーの後続�
 
 ## 変更履歴（git log より自動生成）
 
-- 15e9c5c fix(#181): remap Stop hook to ✅ and add clear mode to tmux-agent-status.sh
-- 8105003 fix(#173): fix tmux agent status transitions
-- 612b51e fix(#154): replace tmux-agent-status emojis for better terminal visibility
-- 544e1ad docs: sync documentation
+- 720313d fix(#537): skip idle_prompt in Notification hooks and align tmux icons with Slack
+- 6085a27 refactor(#422): separate project and global installation (#423)
