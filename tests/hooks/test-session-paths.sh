@@ -149,6 +149,33 @@ else
     printf 'PASS: %s\n' 'session-verified outside a repository exits non-zero'
 fi
 
+# --- Codex: hook side and Bash-tool side name the same session (issue #541) ---
+# The Bash tool only has CODEX_THREAD_ID; a Codex hook only has payload.session_id (same value).
+CODEX_THREAD="codex-thread-fixture-0001"
+bash_side=$(run_in "$REPO_A" env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID \
+    -u CLAUDE_CODE_KIT_SESSION_DIR -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE \
+    CODEX_THREAD_ID="$CODEX_THREAD" CLAUDE_CODE_KIT_STATE_HOME="${TMP_DIR}/state" \
+    bash "$SCRIPT" session-approved)
+mkdir -p "${TMP_DIR}/.codex/hooks" "${TMP_DIR}/.claude/hooks"
+for agent_dir in .codex .claude; do
+    # shellcheck disable=SC2016  # the probe script must expand $(cat) itself, not this shell
+    printf '%s\n' '#!/usr/bin/env bash' \
+        ". \"${REPO_DIR}/components/hooks/lib/session-id.sh\"" \
+        'session_id_resolve "$(cat)"' > "${TMP_DIR}/${agent_dir}/hooks/resolve-probe.sh"
+done
+payload=$(jq -cn --arg id "$CODEX_THREAD" '{session_id:$id}')
+codex_hook_id=$(printf '%s' "$payload" | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID \
+    bash "${TMP_DIR}/.codex/hooks/resolve-probe.sh")
+assert_eq "${TMP_DIR}/state/sessions/${codex_hook_id}/${KEY_A}/session-approved" "$bash_side" \
+    'codex: hook-side session id (payload.session_id) matches the Bash-tool-side state path'
+claude_hook_id=$(printf '%s' "$payload" | env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID \
+    bash "${TMP_DIR}/.claude/hooks/resolve-probe.sh")
+assert_eq "$claude_hook_id" "$CODEX_THREAD" \
+    'claude: a hook outside .codex/hooks keeps payload.session_id as is'
+env_hook_id=$(printf '%s' "$payload" | env -u CLAUDE_CODE_KIT_SESSION_ID -u CODEX_THREAD_ID CLAUDE_CODE_SESSION_ID="env-sid" \
+    bash "${TMP_DIR}/.codex/hooks/resolve-probe.sh")
+assert_eq "$env_hook_id" "env-sid" 'codex path: CLAUDE_CODE_SESSION_ID still wins over payload.session_id'
+
 # --- unknown / missing mode exits non-zero with a usage message ---
 if bash "$SCRIPT" 2>/dev/null; then
     printf 'FAIL: %s\n' 'missing mode should exit non-zero'
