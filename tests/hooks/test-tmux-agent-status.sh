@@ -11,7 +11,11 @@ mkdir -p "$TMP_DIR/bin"
 cat > "$TMP_DIR/bin/tmux" <<'F'
 #!/bin/bash
 case "$1" in
-  display-message) printf '%s\n' "$FAKE_WINDOW" ;;
+  display-message)
+    case "$*" in
+      *window_index*) printf '%s\n' "${FAKE_TARGET:-0:work (@0)}" ;;
+      *) printf '%s\n' "$FAKE_WINDOW" ;;
+    esac ;;
   rename-window) printf '%s' "${@: -1}" > "$CAPTURE" ;;
 esac
 F
@@ -114,5 +118,50 @@ expect_untouched 'empty stdin does not rename the window'
 rm -f "$TMP_DIR/out"
 printf '%s' '{"hook_event_name":"Notification"}' | env -u TMUX FAKE_WINDOW=work CAPTURE="$TMP_DIR/out" PATH="$TMP_DIR/bin:$PATH" bash "$SCRIPT" auto
 expect_untouched 'outside tmux nothing is renamed'
+
+# TEMPORARY DIAGNOSTIC (issue #543): the opt-in debug log. Run a copy laid out like the toolkit so the
+# log lands in the temp tree, never in the real repository.
+DBG_ROOT="$TMP_DIR/dbg"
+DBG_LOG="$DBG_ROOT/diagnostics/tmux-agent-status/debug.log"
+mkdir -p "$DBG_ROOT/components/hooks" "$DBG_ROOT/diagnostics/tmux-agent-status"
+cp "$SCRIPT" "$DBG_ROOT/components/hooks/tmux-agent-status.sh"
+run_debug() { # env assignments are passed through "$@" before the emoji
+    rm -f "$TMP_DIR/out"
+    env -u TMUX_PANE TMUX=/tmp/fake,1,0 FAKE_WINDOW='🔵 work' FAKE_TARGET='4:work (@4)' CAPTURE="$TMP_DIR/out" \
+        PATH="$TMP_DIR/bin:$PATH" "$@" bash "$DBG_ROOT/components/hooks/tmux-agent-status.sh" ✅
+}
+
+run_debug TMUX_PANE=%7
+expect_title 'without the debug variable the rename still happens' '✅ work'
+check 'without the debug variable no log is written' "$([ ! -e "$DBG_LOG" ] && echo ok)"
+
+run_debug TMUX_PANE=%7 TMUX_AGENT_STATUS_DEBUG=1
+expect_title 'with the debug variable the rename still happens' '✅ work'
+line=$(cat "$DBG_LOG" 2>/dev/null || true)
+for field in 'tmux_pane=%7' 'target_pane=%7' 'target="4:work (@4)"' 'ppid=' 'parent=' 'cwd=' 'arg="✅"' 'emoji="✅"' 'ts='; do
+    check "debug log records $field" "$(printf '%s' "$line" | grep -qF -- "$field" && echo ok)"
+done
+check 'debug log has exactly one line per call' "$([ "$(wc -l <"$DBG_LOG")" -eq 1 ] && echo ok)"
+
+rm -f "$DBG_LOG"
+run_debug TMUX_AGENT_STATUS_DEBUG=1
+line=$(cat "$DBG_LOG" 2>/dev/null || true)
+check 'an empty TMUX_PANE is recorded as <unset>' "$(printf '%s' "$line" | grep -qF 'tmux_pane=<unset>' && echo ok)"
+check 'no -t target is recorded as none' "$(printf '%s' "$line" | grep -qF 'target_pane=none' && echo ok)"
+
+# Past about 100KB the oldest lines are dropped and the newest line is kept.
+head -c 110000 /dev/zero | tr '\0' 'x' | fold -w 100 >"$DBG_LOG"
+run_debug TMUX_PANE=%7 TMUX_AGENT_STATUS_DEBUG=1
+check 'an oversized debug log is truncated' "$([ "$(wc -c <"$DBG_LOG")" -lt 102400 ] && echo ok)"
+check 'truncation keeps the newest line' "$(tail -n 1 "$DBG_LOG" | grep -qF 'tmux_pane=%7' && echo ok)"
+
+# Best effort: a missing diagnostic directory or an unwritable log never blocks or creates anything.
+rm -rf "$DBG_ROOT/diagnostics"
+run_debug TMUX_PANE=%7 TMUX_AGENT_STATUS_DEBUG=1
+expect_title 'a missing diagnostic directory does not block the rename' '✅ work'
+check 'a missing diagnostic directory is not created' "$([ ! -e "$DBG_ROOT/diagnostics" ] && echo ok)"
+mkdir -p "$DBG_LOG"
+run_debug TMUX_PANE=%7 TMUX_AGENT_STATUS_DEBUG=1
+expect_title 'an unwritable debug log does not block the rename' '✅ work'
 
 [ "$failures" -eq 0 ]

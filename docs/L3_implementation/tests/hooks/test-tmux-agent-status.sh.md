@@ -9,6 +9,7 @@ tmux を偽コマンドに差し替え、`components/hooks/tmux-agent-status.sh`
 - `auto` の Stop: 最後の非空行の `[workflow-status:approval|answer|subagent|complete]` が 🔔・💬・⏳・✅ になる。状態行なし・メッセージなしは ✅。CRLF の状態行も解釈する。要約なしの状態行は無視する。実行中の subagent は complete と状態行なしを ⏳ にするが、approval は上書きしない。完了済みの subagent は影響しない。
 - 共通 helper `components/hooks/lib/workflow-status.sh` が、絶対パス・相対パスのどちらの install symlink 経由で呼ばれても見つかること。
 - 対応するアイコンがないイベント、不正な JSON、空の stdin、tmux 外では window 名を変更しない。
+- 診断ログ（一時的・issue #543）: スクリプトを一時ディレクトリへコピーして検証する（リポジトリ本体の `diagnostics/` には書かない）。偽 tmux は `window_index` を含む `display-message` に `FAKE_TARGET` を返す。環境変数なしではログを書かない。有効時は必要な項目を1行で記録し、`TMUX_PANE` が空なら `tmux_pane=<unset>`・`target_pane=none` になる。約100KB 超で古い行を切り詰め最新行を残す。診断ディレクトリがない場合は作らず、ログが書けなくてもアイコン更新は止めない。原因判明後は診断ログとともにこのテストを削除する。
 
 実行方法は [テストガイド](../../../L2_development/test.md) を参照。
 

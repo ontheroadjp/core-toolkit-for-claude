@@ -11,11 +11,35 @@
 #   Stop: [workflow-status:approval] => 🔔, answer => 💬, subagent => ⏳, complete => ✅,
 #         no status line => ✅; a running/pending subagent turns complete (or no status) into ⏳
 # The Stop state comes from lib/workflow-status.sh (shared with cleanup-session.sh); notify-slack.sh keeps its own parser.
+#
+# TEMPORARY DIAGNOSTIC (issue #543, remove once the cause is found): with TMUX_AGENT_STATUS_DEBUG=1 each
+# rename is logged to <toolkit repo>/diagnostics/tmux-agent-status/debug.log. See that directory's README.md.
 
 set -euo pipefail
 
 EMOJI="${1:-}"
+ARG="$EMOJI"
 [[ -z "${TMUX:-}" ]] && exit 0
+
+# TEMPORARY DIAGNOSTIC (issue #543): best-effort, never affects the rename. Does nothing unless
+# TMUX_AGENT_STATUS_DEBUG=1 and the diagnostic directory already exists next to the real script.
+debug_log() {
+    [[ "${TMUX_AGENT_STATUS_DEBUG:-}" == "1" ]] || return 0
+    local real dir log target parent
+    real=$(readlink -f "${BASH_SOURCE[0]}") || return 0
+    dir="$(dirname "$real")/../../diagnostics/tmux-agent-status"
+    [[ -d "$dir" ]] || return 0
+    log="$dir/debug.log"
+    target=$(tmux display-message "${TARGET[@]}" -p '#{window_index}:#{window_name} (#{window_id})' 2>/dev/null) || target="<unavailable>"
+    parent=$(ps -o comm= -p "$PPID" 2>/dev/null) || parent="<unknown>"
+    printf 'ts=%s tmux_pane=%s target_pane=%s target="%s" ppid=%s parent="%s" cwd="%s" arg="%s" emoji="%s"\n' \
+        "$(date '+%Y-%m-%dT%H:%M:%S%z')" "${TMUX_PANE:-<unset>}" "${TARGET[1]:-none}" "$target" \
+        "$PPID" "$parent" "$PWD" "$ARG" "$EMOJI" >>"$log" || return 0
+    # Keep the file small: past about 100KB, drop the oldest lines.
+    if [[ "$(wc -c <"$log")" -gt 102400 ]]; then
+        tail -n 300 "$log" >"$log.tmp" && mv "$log.tmp" "$log"
+    fi
+}
 
 if [[ "$EMOJI" == "auto" ]]; then
     command -v jq >/dev/null 2>&1 || exit 0
@@ -71,6 +95,8 @@ while :; do
     esac
     [[ "$CLEAN" == "$PREVIOUS" ]] && break
 done
+
+debug_log 2>/dev/null || true
 
 if [[ -z "$EMOJI" ]]; then
     tmux rename-window "${TARGET[@]}" "${CLEAN}" >/dev/null 2>&1 || exit 0
