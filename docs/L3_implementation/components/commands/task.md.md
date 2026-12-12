@@ -16,6 +16,8 @@ Phase 1 で調査、プラン承認、issue 作成、実装、テスト、L3 doc
 
 G-2 と Phase 2 の self-created symlink 判定を同じヘルパーに委譲する。前者と後者で manifest 照合の実装・解釈が分岐しないようにするため。
 
+プラン承認と session-approved・承認範囲ブロックは Phase 1 の実装範囲だけを表す（#548）。README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務で、プランの変更対象に含めない。プランに含める docs は、変更ファイルに対応する L3 per-file doc だけである。マーカー検証後の session-approved は write-once で、書き直して再検証する手順はない。Phase 1 の実装中に範囲を逸脱する場合は Step 3.0 に従って停止し、ユーザーの再承認を得る。Phase 2 以降は session-approved の拡張を必要としない（作業リポジトリ内の Edit・Write は hook が自動承認する）。
+
 ## 統合ポイント
 
 - 呼び出し元: `components/commands/work.md`
@@ -28,13 +30,13 @@ helper が manifest を解決できない場合、workspace status は未フィ�
 
 ## 変更履歴（git log より自動生成）
 
-- bb13873 feat(#517): fix a delivery-target snapshot in the verifier and compare it before remote writes
-- 56ebb95 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1
+- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
+- 5c9799c chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only (#530)
+- 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
-- 6ff841c feat(#484): remove the work-run observability feature (#496)
-- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
-- 3891009 feat(#477): approve GitHub and push scope with work plans (#478)

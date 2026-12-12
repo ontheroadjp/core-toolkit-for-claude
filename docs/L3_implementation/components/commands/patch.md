@@ -122,7 +122,7 @@ issue draft の `${TEMPLATES_DIR}/issue.md` は実行 agent に応じ、Claude C
 
 ## 注意事項
 
-- session-approved への追記は hook がブロックするため、Step 2 で全スコープを確定させてから 1 度だけ書き込む
+- session-approved への追記は hook がブロックするため、Step 2 で全スコープを確定させてから 1 度だけ書き込む。書き換えて再検証する手順はなく、スコープ変更が必要になった場合は停止してユーザーに報告し、同じプランの再承認を得る（#548）
 - patch フローに issue・PR は不要。ユーザーが手動で ff-merge する設計（軽量さを保つため）
 - session ID は `${STATE_ROOT}/current-session-approved-path`（共有ポインタファイル）を経由せず、`components/hooks/lib/session-paths.sh session-approved` から直接導出する（issue #210。複数セッション同時実行時の混線を防ぐため。issue #316 で inline スニペットから `session-paths.sh` 呼び出しへ変更）
 
@@ -134,7 +134,8 @@ Step 2 の plan 確認は、固定の最終項目として `log_ai_mistakes.md` 
 
 ## 変更履歴（git log より自動生成）
 
-- ff9b20f chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only
+- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- 5c9799c chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only (#530)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)

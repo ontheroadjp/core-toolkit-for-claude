@@ -88,7 +88,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 - 未確認事項が残る場合はユーザーに報告し、確定するまで Step 2 に進まない
 - delegated worker mode では project-wide handoff を引き継ぎ、issue-specific な不足だけを補完する。再読理由と supplemental evidence を plan に記録する
 - 対象 repository が詳細 docs の配置やディレクトリ内 README の扱いを定めている場合は、その方針と正本を変更対象の調査・プランに含める。
-- 新規ファイル・テンプレート・command を追加する変更では、`/docs-sync` が更新しがちな索引・一覧（`README.md`、`docs/L1_project/repository_structure.md`、`docs/L2_development/module_guides/` 配下）を更新候補として調査し、実在して更新が必要になり得るものを Step 2 の変更対象に含める。承認後に範囲を広げると hook にブロックされるため、プラン作成前に洗い出す。
+- README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務であり、plan の変更対象に含めない。plan に含める docs は、変更対象ファイルに対応する L3 per-file doc（次項）だけである。
 - 変更対象ファイルが確定したら、各ファイルに対応する L3 per-file doc を確認し、存在する場合は必ず Read する:
     - 対応パス: `docs/L3_implementation/<変更対象ファイルのパス>.md`（例: `commands/task.md` → `docs/L3_implementation/commands/task.md`）
     - L3 per-file doc はファイルの現状スナップショットと設計意図を記録したもの
@@ -103,7 +103,7 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
 - 完了条件
 - ユーザー決定事項（ユーザーが対話の中で明示的に選んだ方法・方針・範囲。選択肢と選択結果をそのまま記録する。なければ `none`）
 - 変更前 / 変更後の状態（Before / After）
-- 変更対象（最小単位。Step 1 で洗い出した索引・一覧の更新候補を含める）
+- 変更対象（最小単位。Phase 1 で更新する実装・テスト・L3 per-file doc のみ。README.md・その他 docs/* は含めない）
 - 想定される影響とリスク
 - 検証方法（成功条件。CI ワークフロー（`.github/workflows/*.yml` の `run:`）が実行するコマンドを全件含める。ワークフローがない場合は `docs/.ai/repo.profile.json` の test コマンドを使う）
 - ロールバック方針
@@ -150,7 +150,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
         - `NG: ...`（exit 1）: 理由に従って session-approved を Write で書き直し、再実行する。最大 3 回で、各回の結果を短く報告する
         - `STOP: ...`（exit 3）: 3 回連続 NG、承認範囲ブロック自体が不正、またはリポジトリ外のパスが必要な場合。作業を止めて報告し、plan の変更は Step 2 から再承認を得る
         - exit 2（環境・入力不備）: スキップせず報告する
-    - 注: マーカーは検証スクリプトだけが書く（直接 Write すると hook が block する）。マーカー検証後の session-approved は write-once で、書き換えると hook は参照をやめて確認プロンプトに戻る。スコープ変更が必要な場合はこの Step に戻り、ユーザーの許可を得てから承認範囲ブロックと session-approved を書き直して再検証すること。
+    - 注: マーカーは検証スクリプトだけが書く（直接 Write すると hook が block する）。マーカー検証後の session-approved は write-once で、書き換えると hook は参照をやめて確認プロンプトに戻る。session-approved と承認範囲ブロックは Phase 1 の実装範囲だけを表し、Phase 2 以降（`/docs-sync`・`/git-pr`・Phase 3）はこれらを変更せず、拡張も必要としない。Phase 1 の実装中に範囲を広げる必要が生じた場合は Step 3.0 に従う（書き直して再検証する手順はない）。
     - **issue が元から作成済みだった場合のみ**: `/work` G-2 の「GitHub・push の確認結果」とその根拠を除いた調査結果・作業プランを対象 issue にコメントする（`gh issue comment <N> --repo <観測済み repository>`）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
     - 通常モードでは approved plan の作業ブランチを作成または切り替える。delegated worker mode でも、plan 承認後に payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成する（別 worktree は作らない）
     - 作業ブランチ切替後、Claude Code だけが Git の返した branch name を使い、`/rename <作業ブランチ名>` と同じ結果になるよう更新する。Codex CLI はスキップし、失敗しても実装を止めない:
@@ -167,7 +167,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 この Step の責務は実装である。更新してよいドキュメントは 3.2 の L3 per-file doc のみで、README.md・その他 docs/* は一切更新しない（Phase 2 Step 2 の `/docs-sync` の責務）。
 
 3.0 逸脱時の停止規則（Phase 1 の実装中のみ有効。Phase 2 以降には適用しない）:
-    - 承認済みプランの**方法・スコープ・完了条件**のいずれかに従えない、または従わない方が良いと判断した場合は、実装を止めてユーザーに報告し、再承認（必要なら Step 2 に戻って session-approved を再書き込み）を得てから続ける。事後報告で済ませない。
+    - 承認済みプランの**方法・スコープ・完了条件**のいずれかに従えない、または従わない方が良いと判断した場合は、実装を止めてユーザーに報告し、ユーザーの再承認を得てから続ける。session-approved は書き換えない（write-once）。承認後は変更後のプランを提示し直して新しい作業範囲を確定し、実装範囲に追加が必要なファイルはユーザーへの報告に含める。この規則は Phase 1 の実装範囲にだけ適用し、`/docs-sync` が見つける docs 更新は対象外である。事後報告で済ませない。
     - ユーザー決定事項（Step 2）に反する方法への変更も同様に停止対象とする。
     - 作業の規模・検証の難しさ・リスクの高さは、方法を黙って変更・代替する理由にならない。困難ならそのまま報告して判断を仰ぐ。
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。

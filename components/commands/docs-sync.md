@@ -8,6 +8,7 @@
 - 判断の根拠: `git diff main...HEAD`（事実）+ セッション temp の `pr-body.md`（補助）
 - 作業完了後、docs sync 結果をセッション temp の `pr-docs-sync-result.md` に書き出す
 - push・PR 作成は `/git-pr` が担う
+- **`/task` の session-approved・承認範囲ブロック・検証マーカーを参照も変更もしない**。これらは Phase 1 の実装範囲だけを表す。docs-sync が編集してよい範囲は自身のタスクリストと「ユーザー確認の要否判定」だけで決まり、承認済みプランに載っていない docs・README.md の更新が必要でも `/task` の再承認や session-approved の書き直しは要らない
 - レビュー・マージは人間が行う
 
 ---
@@ -159,8 +160,8 @@
 ### Phase 3: docs・README.md 最小更新 + L3 変更履歴更新
 
 #### Step 1: docs/* および README.md の最小更新
-- 作業プランに従って docs/* および README.md の最小更新を行う
-- 作業プラン外の変更は絶対に行わない
+- docs-sync タスクリスト（Phase 2 で確定したもの）に従って docs/* および README.md の最小更新を行う
+- docs-sync タスクリスト（Phase 2 で確定したもの）外の変更は絶対に行わない
 - 完了後、更新内容をユーザーに報告する
 
 #### Step 2: L3 per-file doc の変更履歴セクション更新
