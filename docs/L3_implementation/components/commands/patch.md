@@ -42,7 +42,7 @@ work.md の調査結果を引き継ぎ、プラン確認に必要な情報が不
 - 新規作成・編集ファイルの絶対パス
 
 ユーザーから OK が出た後:
-1. `bash ~/.claude/hooks/lib/session-paths.sh session-approved`（Codex: `~/.codex/...`）で自セッションの `session-approved` パスを直接導出し、`tool:git_write` と対象ファイルの絶対パスを書き込む（1 度だけ）。以前はこの解決式をインライン展開していたが、worktree 隔離セッションで harness に拒否されるため `components/hooks/lib/session-paths.sh` 経由に置き換えた（issue #316。詳細は `docs/L3_implementation/components/hooks/lib/session-paths.sh.md`）
+1. `bash ~/.claude/hooks/lib/session-paths.sh session-approved`（Codex: `~/.codex/...`）で自セッションの `session-approved` パスを直接導出し、承認範囲ブロック（`approved-scope`）と同じ内容（`tool:git_write` と対象ファイルの絶対パス）を書き込んで `verify-session-approved.sh` で検証する（#550。以前は検証を通さず書き込むだけで、マーカーがないため hook に参照されなかった）。コミット後の Phase 3 で `release` する。以前はこの解決式をインライン展開していたが、worktree 隔離セッションで harness に拒否されるため `components/hooks/lib/session-paths.sh` 経由に置き換えた（issue #316。詳細は `docs/L3_implementation/components/hooks/lib/session-paths.sh.md`）
 
 根拠: `components/commands/patch.md:21-40`
 
@@ -122,19 +122,20 @@ issue draft の `${TEMPLATES_DIR}/issue.md` は実行 agent に応じ、Claude C
 
 ## 注意事項
 
-- session-approved への追記は hook がブロックするため、Step 2 で全スコープを確定させてから 1 度だけ書き込む。書き換えて再検証する手順はなく、スコープ変更が必要になった場合は停止してユーザーに報告し、同じプランの再承認を得る（#548）
+- session-approved への追記は hook がブロックするため、Step 2 で全スコープを確定させてから 1 度だけ書き込む。Write では書き換えず、スコープ変更が必要になった場合は停止してユーザーに報告し、再承認後に `verify-session-approved.sh amend` を使う（#548、#550）
 - patch フローに issue・PR は不要。ユーザーが手動で ff-merge する設計（軽量さを保つため）
 - session ID は `${STATE_ROOT}/current-session-approved-path`（共有ポインタファイル）を経由せず、`components/hooks/lib/session-paths.sh session-approved` から直接導出する（issue #210。複数セッション同時実行時の混線を防ぐため。issue #316 で inline スニペットから `session-paths.sh` 呼び出しへ変更）
 
 ## ミス・停止ログへの自動追記
 
-Step 2 の plan 確認は、固定の最終項目として `log_ai_mistakes.md` / `log_workflow_stops.md` への追記を毎回提示し、承認が追記の承認を兼ねる。追記先 2 ファイルは session-approved に含める。実行中のミス・停止は `patch/<slug>` 上で追記し、通常の commit に含める。契約本体は `components/commands/work.md` の共有契約が正本。
+Step 2 の plan 確認は、固定の最終項目として `log_ai_mistakes.md` / `log_workflow_stops.md` への追記を毎回提示し、承認が追記の承認を兼ねる。追記先 2 ファイルは作業リポジトリ内であり、session-approved には含めない。実行中のミス・停止は `patch/<slug>` 上で追記し、通常の commit に含める。契約本体は `components/commands/work.md` の共有契約が正本。
 
 根拠: `components/commands/patch.md:39`, `components/commands/patch.md:79`
 
 ## 変更履歴（git log より自動生成）
 
-- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
 - 5c9799c chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only (#530)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)

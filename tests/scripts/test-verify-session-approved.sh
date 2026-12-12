@@ -24,16 +24,14 @@ mkdir -p "$WORK"
 git -C "$WORK" init -q
 REPO="$(cd "$WORK" && git rev-parse --show-toplevel)"
 
-# Fake gh: issue 516 has parent 514, 514 has parent 400, everything else has none.
+# Fake gh: records calls. The verifier must not resolve parent issues any more (Phase 1 only, issue #550).
 FAKE_BIN="${TMP_DIR}/bin"
+GH_CALLS="${TMP_DIR}/gh-calls"
 mkdir -p "$FAKE_BIN"
-cat > "${FAKE_BIN}/gh" <<'GH'
+cat > "${FAKE_BIN}/gh" <<GH
 #!/usr/bin/env bash
-case "$*" in
-    *"issues/516/parent"*) echo 514 ;;
-    *"issues/514/parent"*) echo 400 ;;
-    *) exit 1 ;;
-esac
+echo "\$*" >> "${GH_CALLS}"
+exit 1
 GH
 chmod +x "${FAKE_BIN}/gh"
 
@@ -52,7 +50,7 @@ new_session() {
     MARKER="${APPROVED}.verified"
     SCOPE="$(cd "$WORK" && bash "${REPO_DIR}/components/hooks/lib/session-paths.sh" approved-scope)"
     mkdir -p "$(dirname "$APPROVED")" "$(dirname "$SCOPE")"
-    rm -f "$APPROVED" "$MARKER" "$SCOPE" "${APPROVED}.attempts"
+    rm -f "$APPROVED" "$MARKER" "$SCOPE" "${APPROVED}.attempts" "${APPROVED}.released" "${APPROVED}.amend-log" "${MARKER}.delivery-snapshot"
 }
 
 # write_files <scope-content> <approved-content>
@@ -61,10 +59,10 @@ write_files() {
     printf '%s\n' "$2" > "$APPROVED"
 }
 
-# verify <issue> -> sets OUT and RC
+# verify [arg] -> sets OUT and RC (arg: an issue number, release or amend)
 verify() {
     RC=0
-    OUT="$(cd "$WORK" && PATH="${FAKE_BIN}:${PATH}" bash "$SCRIPT" "$1" 2>/dev/null)" || RC=$?
+    OUT="$(cd "$WORK" && PATH="${FAKE_BIN}:${PATH}" bash "$SCRIPT" "$@" 2>/dev/null)" || RC=$?
 }
 
 assert_absent() { if [ ! -e "$1" ]; then pass "$2"; else fail "$2"; fi; }
@@ -87,27 +85,102 @@ assert_eq "$(stat -c '%a' "$MARKER")" "600" 'pass: marker is mode 0600'
 assert_present "${MARKER}.delivery-snapshot" 'pass: delivery snapshot written beside the marker (issue #517)'
 assert_eq "$(sed -n 's/^scope_sha256=//p' "${MARKER}.delivery-snapshot")" "$(sha "$SCOPE")" 'pass: delivery snapshot binds the approved-scope hash'
 
-# --- fixed later-phase entry template ---
-expected=$'file:'"${REPO}"$'/src/a.md\ntool:git_write\n# appended by verify-session-approved.sh (fixed later-phase entries)\ntool:gh_issue_write:516\ntool:gh_pr_write:516\ntool:gh_issue_write:514\ntool:gh_issue_write:400\nfile:'"${REPO}"$'/docs/L2_development/log_ai_mistakes.md\nfile:'"${REPO}"$'/docs/L2_development/log_workflow_stops.md'
-assert_eq "$(cat "$APPROVED")" "$expected" 'template: fixed entries (git/issue/pr/parent chain/logs) appended exactly once, git_write not duplicated'
+# --- Phase 1 only: nothing is appended, gh is never called (issue #550) ---
+assert_eq "$(cat "$APPROVED")" "$PHASE1" 'template: no Phase 2+ entries are appended (git_write not duplicated)'
+assert_eq "$(grep -c 'parent' "$GH_CALLS" 2>/dev/null || true)" "0" 'template: no parent chain resolution (the snapshot only reads the repository view)'
 
 # --- idempotent re-run ---
 verify 516
 assert_eq "$RC" "0" 'rerun: already-verified session exits 0'
 assert_contains "$OUT" 'already verified' 'rerun: reports already verified'
-assert_eq "$(cat "$APPROVED")" "$expected" 'rerun: does not append again'
+assert_eq "$(cat "$APPROVED")" "$PHASE1" 'rerun: does not append again'
 
 # --- tampering after verification is not silently accepted ---
 printf 'tool:gh_label_write\n' >> "$APPROVED"
 verify 516
 assert_eq "$RC" "1" 'tamper: edited session-approved is re-checked and rejected'
 
-# --- no parent: only own entries ---
+# --- the issue number is optional (patch has none) ---
 new_session
 write_files "$PHASE1" "$PHASE1"
-verify 777
-assert_eq "$RC" "0" 'no-parent: issue without parent passes'
-assert_eq "$(grep -c '^tool:gh_issue_write:' "$APPROVED")" "1" 'no-parent: only the issue entry is appended'
+verify
+assert_eq "$RC" "0" 'no-number: verify without an issue number passes'
+assert_present "$MARKER" 'no-number: marker written'
+
+# --- the fixed git_write entry is appended when the scope block omitted it ---
+new_session
+write_files 'file:'"${REPO}"'/src/a.md' 'file:'"${REPO}"'/src/a.md'
+verify
+assert_eq "$RC" "0" 'fixed: scope without git_write passes'
+assert_contains "$(cat "$APPROVED")" 'tool:git_write' 'fixed: git_write appended as the only fixed entry'
+
+# --- release: marker removed, snapshot kept, plain re-verify refused ---
+new_session
+write_files "$PHASE1" "$PHASE1"
+verify
+verify release
+assert_eq "$RC" "0" 'release: exits 0'
+assert_contains "$OUT" 'released' 'release: reports released'
+assert_absent "$MARKER" 'release: marker removed'
+assert_present "${MARKER}.delivery-snapshot" 'release: delivery snapshot kept'
+assert_present "${APPROVED}.released" 'release: released record written'
+assert_eq "$(cat "$APPROVED")" "$PHASE1" 'release: session-approved untouched'
+verify release
+assert_contains "$OUT" 'already released' 'release: idempotent'
+write_files "${PHASE1}"$'\nfile:'"${REPO}/src/wider.md" "${PHASE1}"$'\nfile:'"${REPO}/src/wider.md"
+verify
+assert_eq "$RC" "3" 'release: a widened scope cannot be verified again without amend'
+assert_contains "$OUT" 'amend' 'release: the STOP message points to amend'
+assert_absent "$MARKER" 'release: no marker after the refused verify'
+assert_eq "$(grep -c 'session-verified' "${REPO_DIR}/components/scripts/check-delivery-snapshot.sh" || true)" "0" 'release: the snapshot check does not depend on the marker'
+
+# --- release without a marker is a harmless no-op ---
+new_session
+write_files "$PHASE1" "$PHASE1"
+verify release
+assert_eq "$RC" "0" 'release: without a marker exits 0'
+assert_contains "$OUT" 'nothing to release' 'release: without a marker reports nothing to release'
+assert_absent "${APPROVED}.released" 'release: without a marker leaves no released record'
+
+# --- amend: user re-approved a revised scope ---
+WIDER="${PHASE1}"$'\nfile:'"${REPO}/src/wider.md"
+new_session
+write_files "$PHASE1" "$PHASE1"
+verify
+old_scope_sha="$(sha "$SCOPE")"
+printf '%s\n' "$WIDER" > "$SCOPE"
+verify amend
+assert_eq "$RC" "0" 'amend: verified session accepts a re-approved scope'
+assert_eq "$(sed -n 's/^scope_sha256=//p' "$MARKER")" "$(sha "$SCOPE")" 'amend: marker binds the new scope hash'
+assert_eq "$(sed -n 's/^approved_sha256=//p' "$MARKER")" "$(sha "$APPROVED")" 'amend: marker binds the regenerated session-approved'
+assert_contains "$(cat "$APPROVED")" 'src/wider.md' 'amend: session-approved rebuilt from the scope block'
+assert_contains "$(cat "${APPROVED}.amend-log")" "old_scope=${old_scope_sha}" 'amend: audit line records the old scope hash'
+assert_contains "$(cat "${APPROVED}.amend-log")" "new_scope=$(sha "$SCOPE")" 'amend: audit line records the new scope hash'
+assert_eq "$(wc -l < "${APPROVED}.amend-log")" "1" 'amend: exactly one audit line'
+assert_present "${MARKER}.delivery-snapshot" 'amend: delivery snapshot recaptured'
+assert_eq "$(sed -n 's/^scope_sha256=//p' "${MARKER}.delivery-snapshot")" "$(sha "$SCOPE")" 'amend: snapshot binds the new scope hash'
+
+# amend after release restores a guard for the re-approved scope
+new_session
+write_files "$PHASE1" "$PHASE1"
+verify
+verify release
+printf '%s\n' "$WIDER" > "$SCOPE"
+verify amend
+assert_eq "$RC" "0" 'amend: works after release'
+assert_present "$MARKER" 'amend: marker written after release'
+assert_absent "${APPROVED}.released" 'amend: released record cleared'
+
+# an invalid scope block stops amend and leaves the previous guard intact
+new_session
+write_files "$PHASE1" "$PHASE1"
+verify
+before_marker="$(cat "$MARKER")"
+printf 'file:relative/path.md\n' > "$SCOPE"
+verify amend
+assert_eq "$RC" "3" 'amend: invalid scope block exits 3'
+assert_eq "$(cat "$MARKER")" "$before_marker" 'amend: invalid scope block leaves the marker untouched'
+assert_absent "${APPROVED}.amend-log" 'amend: invalid scope block writes no audit line'
 
 # --- rejection classes (retryable NG, exit 1, marker not written) ---
 expect_ng() {
@@ -126,6 +199,7 @@ expect_ng 'extra entry' "$PHASE1" "${PHASE1}"$'\nfile:'"${REPO}/src/extra.md" 'e
 expect_ng 'missing entry' "$PHASE1" 'tool:git_write' 'missing entries'
 expect_ng 'unknown category' "$PHASE1" "${PHASE1}"$'\ntool:rm_rf' 'unknown or non-Phase-1 category'
 expect_ng 'numbered gh category from the AI' "$PHASE1" "${PHASE1}"$'\ntool:gh_issue_write:5' 'unknown or non-Phase-1 category'
+expect_ng 'Phase 2+ log file entry' "$PHASE1" "${PHASE1}"$'\nfile:/outside/log.md' 'path outside the current repository'
 expect_ng 'malformed entry' "$PHASE1" "${PHASE1}"$'\nrandom text' 'malformed entry'
 expect_ng 'relative path' "$PHASE1" "${PHASE1}"$'\nfile:src/rel.md' 'relative path'
 expect_ng 'glob path' "$PHASE1" "${PHASE1}"$'\nfile:'"${REPO}"'/src/*.md' 'glob or expansion'
@@ -168,8 +242,8 @@ printf 'tool:git_write\n' > "$APPROVED"
 verify 516
 assert_eq "$RC" "2" 'env: missing approved-scope exits 2'
 write_files "$PHASE1" "$PHASE1"
-RC=0; (cd "$WORK" && bash "$SCRIPT" >/dev/null 2>&1) || RC=$?
-assert_eq "$RC" "2" 'env: missing issue number exits 2'
+RC=0; (cd "$WORK" && bash "$SCRIPT" 1 2 >/dev/null 2>&1) || RC=$?
+assert_eq "$RC" "2" 'env: too many arguments exit 2'
 RC=0; (cd "$WORK" && bash "$SCRIPT" abc >/dev/null 2>&1) || RC=$?
 assert_eq "$RC" "2" 'env: non-numeric issue number exits 2'
 mkdir -p "${TMP_DIR}/no-repo"
@@ -241,13 +315,10 @@ conc_worker() {
     ) &
 }
 
-# conc_expected_approved <repo> <issue> [parent...] -> the exact final session-approved content
+# conc_expected_approved <repo> -> the exact final session-approved content
 conc_expected_approved() {
-    local repo="$1" issue="$2" parent out
-    shift 2
-    out=$'file:'"${repo}"$'/src/a.md\ntool:git_write\n# appended by verify-session-approved.sh (fixed later-phase entries)\ntool:gh_issue_write:'"${issue}"$'\ntool:gh_pr_write:'"${issue}"
-    for parent in "$@"; do out="${out}"$'\ntool:gh_issue_write:'"${parent}"; done
-    printf '%s' "${out}"$'\nfile:'"${repo}"$'/docs/L2_development/log_ai_mistakes.md\nfile:'"${repo}"$'/docs/L2_development/log_workflow_stops.md'
+    local repo="$1"
+    printf '%s' $'file:'"${repo}"$'/src/a.md\ntool:git_write'
 }
 
 # conc_check_repo <repo> <other-repo> <expected-approved> <sid> <result-file>
@@ -277,8 +348,8 @@ conc_round() {
     : > "$barrier"
     wait
     CONC_VIOLATIONS="$(
-        conc_check_repo "$CONC_A" "$CONC_B" "$(conc_expected_approved "$CONC_A" "$CONC_ISSUE_A" 514 400)" "$sid" "$ra"
-        conc_check_repo "$CONC_B" "$CONC_A" "$(conc_expected_approved "$CONC_B" "$CONC_ISSUE_B")" "$sid" "$rb"
+        conc_check_repo "$CONC_A" "$CONC_B" "$(conc_expected_approved "$CONC_A")" "$sid" "$ra"
+        conc_check_repo "$CONC_B" "$CONC_A" "$(conc_expected_approved "$CONC_B")" "$sid" "$rb"
     )"
 }
 

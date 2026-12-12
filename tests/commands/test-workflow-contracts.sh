@@ -10,6 +10,10 @@ TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
 PATCH="$REPO_DIR/components/commands/patch.md"
 GIT_PR="$REPO_DIR/components/commands/git-pr.md"
 WORK="$REPO_DIR/components/commands/work.md"
+NEW_ISSUE="$REPO_DIR/components/commands/new-issue.md"
+CLOSE_ISSUE="$REPO_DIR/components/commands/close-issue.md"
+REVIEW_MERGE="$REPO_DIR/components/commands/review-merge.md"
+VERIFIER="$REPO_DIR/components/scripts/verify-session-approved.sh"
 
 failures=0
 
@@ -146,6 +150,21 @@ assert_not_contains "$TASK" '承認範囲ブロックと session-approved を書
 assert_not_contains "$PATCH" '再書き込みすること' 'patch has no rewrite instruction for session-approved'
 assert_contains "$DOCS_SYNC" '参照も変更もしない' 'docs-sync neither reads nor changes the task session-approved scope'
 assert_contains "$DOCS_SYNC" 'docs-sync タスクリスト' 'docs-sync names its own task list distinctly from the approved plan'
+assert_contains "$TASK" 'session-approved は Phase 1 Step 3 のガードだけで、Phase 2 以降はその責務外である' 'task limits session-approved to the Phase 1 Step 3 guard'
+assert_contains "$TASK" 'verify-session-approved.sh release' 'task releases the Phase 1 guard at the start of Phase 2'
+assert_contains "$TASK" 'verify-session-approved.sh amend' 'task re-verifies a re-approved Phase 1 scope with amend'
+assert_contains "$TASK" '`amend` はユーザーの再承認後にだけ実行し、hook の自動承認対象ではない' 'task runs amend only after user re-approval and keeps it outside the hook allowlist'
+assert_not_contains "$TASK" 'verify-session-approved.sh <N>' 'task no longer passes an issue number to the verifier'
+assert_contains "$PATCH" 'verify-session-approved.sh`' 'patch runs the verifier so its session-approved is guarded'
+assert_contains "$PATCH" 'verify-session-approved.sh release' 'patch releases the Phase 1 guard before reporting'
+assert_contains "$NEW_ISSUE" 'session-approved を書き込まない・参照しない' 'new-issue neither writes nor reads session-approved'
+assert_not_contains "$NEW_ISSUE" 'tool:gh_issue_write:0' 'new-issue no longer writes the gh_issue_write placeholder entry'
+assert_not_contains "$CLOSE_ISSUE" '`verify-session-approved.sh` が' 'close-issue does not rely on the verifier for the parent chain'
+assert_not_contains "$REVIEW_MERGE" '`tool:gh_issue_write:<番号>` として session-approved に含める' 'review-merge does not put parent numbers into session-approved'
+assert_not_contains "$VERIFIER" 'tool:gh_pr_write' 'verifier appends no Phase 2+ pr entry'
+assert_not_contains "$VERIFIER" 'resolve_parent_chain' 'verifier no longer resolves the parent chain'
+assert_contains "$VERIFIER" 'release)' 'verifier has the release subcommand'
+assert_contains "$VERIFIER" 'amend)' 'verifier has the amend subcommand'
 
 if ((failures > 0)); then
   printf '\n%d workflow contract test(s) failed.\n' "$failures"

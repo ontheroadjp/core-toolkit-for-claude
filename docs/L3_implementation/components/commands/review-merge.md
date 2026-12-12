@@ -22,7 +22,7 @@
 
 根拠: `components/commands/review-merge.md:18-64`
 
-- 親 chain の事前承認: 開始時に PR の issue 番号から親・祖先を read のみで解決し、宣言に含める。明示呼び出しが承認で、各番号を `tool:gh_issue_write:<番号>` として session-approved に含める。squash merge 成功後に `commands/close-issue.md` を実行し、結果を最終報告に含める（失敗は merge 結果に影響しない）（issue #491）。
+- 親 chain の事前承認: 開始時に PR の issue 番号から親・祖先を read のみで解決し、宣言に含める。明示呼び出しが承認で、解決した番号だけを close-issue に渡す（session-approved には含めない。#550）。squash merge 成功後に `commands/close-issue.md` を実行し、結果を最終報告に含める（失敗は merge 結果に影響しない）（issue #491）。
 
 根拠: `components/commands/review-merge.md:30-31,60-68`
 
@@ -52,7 +52,8 @@ standalone は plan 承認を持たず、ユーザーの作業ツリーを変更
 
 ## 変更履歴（git log より自動生成）
 
-- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)

@@ -102,7 +102,7 @@ Step 1 で得た情報をもとに、以下のうち未確定の項目を 1 件�
 
 #### 提示・単一承認
 
-**`/task` から Step 4〜Step 5 のみを実行する場合（issue 番号未確定時の自動生成経路）は、この「提示・単一承認」を丸ごとスキップし、直接 Step 5 へ進む。** `commands/task.md` 側のプラン承認と session-approved の管理を再利用する。受け取った repository の scope を `/work` G-2 に従って書き込み直前に確認する。新規ラベルはプランで承認済みの場合に限り `gh label create --repo <承認済み repository>` で作成する。適切な既存ラベルがなく新規作成が承認されていない場合は、ラベルを付けずに issue を作成する。
+**`/task` から Step 4〜Step 5 のみを実行する場合（issue 番号未確定時の自動生成経路）は、この「提示・単一承認」を丸ごとスキップし、直接 Step 5 へ進む。** `commands/task.md` 側のプラン承認を再利用する（session-approved は書かない）。受け取った repository の scope を `/work` G-2 に従って書き込み直前に確認する。新規ラベルはプランで承認済みの場合に限り `gh label create --repo <承認済み repository>` で作成する。適切な既存ラベルがなく新規作成が承認されていない場合は、ラベルを付けずに issue を作成する。
 
 standalone 起動（`/new-issue` を直接呼んだ場合）はここで以下を**まとめて一度に**提示する:
 
@@ -120,16 +120,7 @@ standalone 起動（`/new-issue` を直接呼んだ場合）はここで以下�
     - 選定した既存ラベル、または新規ラベルの作成
     - `gh issue create` の実行
 
-承認を得た場合、以下の Bash コマンドで session-approved ファイルの正確なパスを解決する（`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す）:
-- Claude Code: `bash .claude/hooks/lib/session-paths.sh session-approved`
-- Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-approved`
-- 注: session-approved / session tmp は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved / session tmp を使う処理はスキップする（issue #515）
-
-出力された1行の絶対パスに、Write ツールで以下を書き込む（1行1エントリ）:
-- `tool:gh_issue_write:0`（N は `gh issue create` を承認させるためのプレースホルダ。`create` は対象番号を持たず N の値を検査しないため、issue 番号が未確定なこの時点でも機能する）
-- 新規ラベルの作成が承認された場合のみ: `tool:gh_label_write`
-
-注: session-approved はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする（書き換えて再検証する手順はない）。
+注: `/new-issue` は単独でも使えるため、session-approved を書き込まない・参照しない（session-approved は `/task` Phase 1 Step 3 のガードだけで、issue #550）。`gh issue create` と新規ラベル作成は通常の権限判定に従う（auto mode 運用では確認は出ない）。
 
 新規ラベルの作成が承認された場合、ここで作成する（承認は上記の一括承認に含まれるため再確認しない）:
 ```bash

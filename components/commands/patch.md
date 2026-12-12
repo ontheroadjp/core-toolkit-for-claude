@@ -44,11 +44,10 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
         - 注: session-approved は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved を使う処理はスキップする（issue #515）
 
       出力された1行の絶対パスを以降 `SESSION_APPROVED_FILE` として扱う。コマンドが失敗した場合（hook が未実行でセッション ID が解決できないケース）はスキップして Step 3 へ進む。
-    - Write ツールで上記で取得したパスに session-approved ファイルを作成する。内容（1行1エントリ）:
-        - `tool:git_write`
-        - 新規作成・編集ファイルの絶対パス（例: `file:/abs/path/to/file.md`）
-        - ログ追記先の絶対パス 2 つ（`file:<repo root>/docs/L2_development/log_ai_mistakes.md`、`file:<repo root>/docs/L2_development/log_workflow_stops.md`）
-    - 注: `session-approved` はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする。書き換えて再検証する手順はない。スコープ変更が必要になった場合は作業を止めてユーザーに報告し、同じプランの再承認を得てから進める。
+    - 承認範囲ブロックを書く: Write ツールで `bash .claude/hooks/lib/session-paths.sh approved-scope`（Codex CLI は `.codex/...`）が返す絶対パスに、プランでユーザーが承認した entry だけを1行1エントリで書く。許可される entry は `tool:git_write` と、新規作成・編集ファイルの絶対パス（`file:/abs/path/to/file.md`）のみ。相対パス・glob・リポジトリ外のパスは書かない
+    - Write ツールで上記で取得したパスに session-approved ファイルを作成する。内容は承認範囲ブロックと同じ entry（1行1エントリ）
+    - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。`OK` なら検証マーカーが書かれ、hook がこの session-approved を参照する。`NG: ...` は理由に従って session-approved を Write で書き直して再実行する（最大 3 回）。`STOP: ...` と exit 2 は作業を止めて報告する（詳細は `commands/task.md` Phase 1 Step 2）
+    - 注: 検証後の `session-approved` は write-once で、Write では書き換えない。実行中にスコープを追加しようとすると hook がブロックする。スコープ変更が必要になった場合は作業を止めてユーザーに報告し、再承認を得たうえで新しい承認範囲ブロックを書き、`verify-session-approved.sh amend` を実行する（`amend` は hook の自動承認対象ではなく、通常の権限確認に従う）。
     - Step 3 へ進む
 
 ユーザーから質問や変更があった場合:
@@ -84,6 +83,8 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 ---
 
 ### Phase 3: 報告
+
+最後のコミットの後、`bash .claude/scripts/verify-session-approved.sh release`（Codex CLI は `.codex/scripts/...`）で Phase 1 のガードを終了する。失敗した場合は報告に含める。
 
 ユーザーに以下を報告する:
 

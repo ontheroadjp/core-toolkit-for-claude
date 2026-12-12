@@ -12,7 +12,7 @@ command specification を読み、再解釈せずに実行する。
 
 ## 重要な設計判断
 
-command と skill に別々の workflow を持たせず仕様差分を防ぐ。確認を挟まず、plan で承認済みの番号以外は close せず報告する。
+command と skill に別々の workflow を持たせず仕様差分を防ぐ。確認を挟まず、呼び出し元が merge 後に解決して渡した番号以外は close せず報告する（#550。以前は plan で承認済みの番号）。
 
 ## 統合ポイント
 
@@ -25,5 +25,6 @@ command と skill に別々の workflow を持たせず仕様差分を防ぐ。�
 
 ## 変更履歴（git log より自動生成）
 
-- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)

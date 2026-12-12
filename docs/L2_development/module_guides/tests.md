@@ -76,7 +76,7 @@ bash tests/scripts/test-link-worktree-untracked.sh
 
 ## test-verify-session-approved.sh
 
-`components/scripts/verify-session-approved.sh` の通過・拒否・STOP・マーカー・固定 entry テンプレートと、マーカーを介した hook の参照可否を一時 git リポジトリで検証する（issue #516）。同一 session id の2つの repository を同時に処理し、session-approved・マーカー・approved-scope・tmp が混ざらないこと（分離を外すと検出されること）も検証する（issue #524）。このテストは偽 `gh` を使い、CI の `approval-hooks` job で実行される。
+`components/scripts/verify-session-approved.sh` の通過・拒否・STOP・マーカー、Phase 2 以降の entry を追記しないこと、`release`・`amend`、issue 番号なしの検証（issue #550）と、マーカーを介した hook の参照可否を一時 git リポジトリで検証する（issue #516）。同一 session id の2つの repository を同時に処理し、session-approved・マーカー・approved-scope・tmp が混ざらないこと（分離を外すと検出されること）も検証する（issue #524）。このテストは偽 `gh` を使い、CI の `approval-hooks` job で実行される。
 
 ```bash
 bash tests/scripts/test-verify-session-approved.sh

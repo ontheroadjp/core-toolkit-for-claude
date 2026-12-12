@@ -31,7 +31,7 @@
 5. headRefOid を full SHA で取得して固定し、最初の `reviewed_head_sha` 候補とする。以降の head ずれの扱いは task.md に従う。
 6. issue 番号は PR 本文の `Closes` / `Fixes` / `Resolves` から取得する。なければ「issue なし」とし、観点 1 の完了条件と観点 2 の範囲は PR タイトル・本文の記述を基準にする。承認済みプランがない旨をレビュアーに明示する。
 7. docs/L3_implementation が repo に存在しない場合、観点 4 は `ok` で理由に「L3 なし（N/A）」と書く。criteria の6行は常に必須で、task.md の判定フォーマットを変えない。
-8. 親 chain の事前承認: 手順 6 の issue 番号から、`gh api repos/:owner/:repo/issues/<N>/parent` を親がなくなるまで辿って親・祖先 issue の番号を解決する（read のみ）。開始時の宣言（「approve なら squash merge まで進む」）に「merge 後に `commands/close-issue.md` で #N と親 chain #P1, #P2 を close し得る」ことを含める。明示呼び出しが承認であり、解決した各番号を `tool:gh_issue_write:<番号>` として session-approved に含める。ここに含まれない番号は close しない。issue なしの場合は呼ばない
+8. 親 chain の事前承認: 手順 6 の issue 番号から、`gh api repos/:owner/:repo/issues/<N>/parent` を親がなくなるまで辿って親・祖先 issue の番号を解決する（read のみ）。開始時の宣言（「approve なら squash merge まで進む」）に「merge 後に `commands/close-issue.md` で #N と親 chain #P1, #P2 を close し得る」ことを含める。明示呼び出しが承認であり、解決した番号だけを close-issue に渡す（session-approved には含めない）。ここに含まれない番号は close しない。issue なしの場合は呼ばない
 9. ミス・停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」のうち、作業ブランチがない場面の扱い（契約 7）だけを適用する。standalone は plan 承認を持たず、ユーザーの作業ツリーを変更しないため、ファイルへは追記せず、最終報告に事象を事実のまま含めて追記用の `/work` 実行を提案する。
 10. 作業ツリーは呼び出したユーザーの所有物であり、stash を含め一切変更しない。`git status --porcelain` が空でなければ、変更を加えずに停止し「作業ツリーを clean にしてから再実行する」よう報告する（changes_requested 修正での PR ブランチへの checkout もこの clean を前提とする）。
 

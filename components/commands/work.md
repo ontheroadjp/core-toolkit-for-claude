@@ -13,7 +13,7 @@
 `/work` 配下で動く全 command（`/task`・`/patch`・`/task-manager`・`/review-merge`）は、次の契約に従って AI 自身がログへ追記する。各 command は自分がこの節を参照していることと、自分に固有の発生ポイントだけを持ち、以下を再記述しない。
 
 1. **対象ファイル。** 実行中の repository の `docs/L2_development/log_ai_mistakes.md`（AI のミス）と `docs/L2_development/log_workflow_stops.md`（完了せず停止した場所と理由）。各 repository が自分のログを持つ。人間は読むだけで書かない。AI が `/work` の実行中に自動で追記する。
-2. **承認。** `/task`・`/patch` は plan の固定の最終項目として「ミスが起きたら `log_ai_mistakes.md` に、想定外の停止が起きたら `log_workflow_stops.md` に追記します」を毎回提示する。plan 承認がこの追記の承認を兼ねる。追記のたびの再確認はしない。2 ファイルの絶対パスを session-approved に `file:` として含める。
+2. **承認。** `/task`・`/patch` は plan の固定の最終項目として「ミスが起きたら `log_ai_mistakes.md` に、想定外の停止が起きたら `log_workflow_stops.md` に追記します」を毎回提示する。plan 承認がこの追記の承認を兼ねる。追記のたびの再確認はしない。session-approved は Phase 1 Step 3 のガードだけを表すため、ログ追記先の 2 ファイルは含めない（作業リポジトリ内の編集は通常の権限判定で通る）。
 3. **トリガー。** ミス: AI のミスで、自己検知・ユーザー指摘・レビュアー指摘・CI や hook の指摘で発覚したもの。停止: 想定外の停止、失敗による停止、不要だった確認・承認要求。設計どおりの承認待ち、正常な完了、ユーザーの方針変更は記録しない。
 4. **書き方。** 各ログ冒頭の運用ルール・固定キー・語彙に従う。事実のみ書き、憶測は書かない。個人情報・秘密情報・ユーザー固有の絶対パスを書かない。同じ事象を重複して記録しない。ミスが停止の原因なら両方に記録し、互いの見出しを参照する。
 5. **追記のしかた。** ファイルが無ければ `${TEMPLATES_DIR}/log_ai_mistakes.md`・`${TEMPLATES_DIR}/log_workflow_stops.md` から `docs/L2_development/` に作る。`## エントリ` の末尾に追記する。既存エントリは編集・削除しない。最初の追記時に限り、雛形の「（まだありません…）」行は削除してよい。
@@ -158,7 +158,7 @@ stash_state:
 非 main branch の再開は次で開始位置を決める。
 
 1. 未コミット変更がある: task Phase 1 から継続
-2. `git log main..HEAD --oneline` が1件以上かつ clean: PR body または commit `(#N)` から issue を特定し、task Phase 1 Step 2 で session-approved を再作成後、Step 3 を飛ばして Phase 2 へ進む
+2. `git log main..HEAD --oneline` が1件以上かつ clean: PR body または commit `(#N)` から issue を特定し、Step 3 を飛ばして Phase 2 へ進む（Phase 1 のガードはすでに終了しているため、session-approved は再作成しない）
 3. その他: task Phase 1 から継続
 
 開始 phase と理由を報告し、再開時はユーザー許可を得てから続ける。

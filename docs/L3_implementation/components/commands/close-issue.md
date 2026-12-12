@@ -24,7 +24,7 @@
 ## 重要な設計判断
 
 - close 対象の抽出はスクリプトと API 状態で決め、LLM に任せない。ただし親を実際に close するかどうかは、親の完了条件チェック（本文の `## Done Criteria` を項目ごとに「達成 / 未達 / 判定不能」へ分類し、根拠を残す）で決める。全項目が達成の場合だけ close し、未達・判定不能・完了条件なしは保留して報告する。子 issue が全て closed でも親の目的が満たされているとは限らないためである。テスト（`tests/commands/test-close-issue.sh`）は command 内のスクリプトを抽出して mock `gh` で実行するため、spec と検証対象が乖離しない。
-- 親 close は事前に session-approved へ含めた番号に限る。`/task` では `verify-session-approved.sh` が親 chain を read のみの API で解決して `tool:gh_issue_write:<番号>` を固定 entry として追記し、`/review-merge` は自身で解決して含める。既存 hook が番号一致で承認するため hook は変更せず、承認範囲は解決した番号に限る（#517）。
+- 親 close は呼び出し元（`/task` Phase 3、`/review-merge`）が merge 後に read のみの API で解決して渡した番号に限る。session-approved は Phase 1 のガードだけで、親 chain の番号を含めない（#550。#517 で verifier が追記していた固定 entry を廃止）。hook の番号スコープ分岐は変更しない（別 issue）。
 - close-issue の失敗・未 close は merge 結果に影響させない。
 
 根拠: `components/commands/close-issue.md:10-16`, `components/commands/close-issue.md:95-114`
@@ -42,5 +42,7 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 89f4af3 feat(#510): check parent Done Criteria before closing it in close-issue
+- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
+- 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
