@@ -38,4 +38,4 @@
 
 ## 変更履歴（git log より自動生成）
 
-（このファイルはまだコミットされていません。コミット後に `/docs-sync` が更新します。）
+- 63c5b32 fix(#539): delete session approval state only when the workflow reports complete

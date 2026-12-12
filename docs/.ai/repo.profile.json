@@ -20,6 +20,7 @@
     "test:approval-hooks": "bash tests/hooks/test-approval-hooks.sh",
     "test:notify-slack": "bash tests/hooks/test-notify-slack.sh",
     "test:tmux-agent-status": "bash tests/hooks/test-tmux-agent-status.sh",
+    "test:workflow-status": "bash tests/hooks/test-workflow-status.sh",
     "test:session-paths": "bash tests/hooks/test-session-paths.sh",
     "test:mtg": "bash tests/commands/test-mtg.sh",
     "test:coding-guidelines": "bash tests/commands/test-coding-guidelines.sh",
@@ -118,7 +119,8 @@
         "commands": [
           "bash tests/hooks/test-approval-hooks.sh",
           "bash tests/hooks/test-notify-slack.sh",
-          "bash tests/hooks/test-tmux-agent-status.sh"
+          "bash tests/hooks/test-tmux-agent-status.sh",
+          "bash tests/hooks/test-workflow-status.sh"
         ],
         "purpose": "Run the PreToolUse approval hook safety test suite and the notify-slack hook test"
       }

@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-`components/hooks/auto-approve-readonly.sh` の shell verification。Claude PreToolUse と Codex PermissionRequest の常時許可、session-approved、複合 command、write mode、destructive block、session temp、cleanup、working repo dynamic defense を positive / negative の両面から検証する。
+`components/hooks/auto-approve-readonly.sh` の shell verification。Claude PreToolUse と Codex PermissionRequest の常時許可、session-approved、複合 command、write mode、destructive block、session temp、cleanup（`[workflow-status:complete]` の Stop だけが session state を削除し、承認待ち・回答待ち・subagent 待ち・状態行なし・不正な payload・実行中の subagent がある Stop では残ること、issue #539）、working repo dynamic defense を positive / negative の両面から検証する。
 
 根拠: `tests/hooks/test-approval-hooks.sh:1-40`, `docs/L3_implementation/components/hooks/auto_approve_readonly.md`
 
@@ -50,7 +50,8 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 
 ## 変更履歴（git log より自動生成）
 
-- cdd2bb9 feat(#516): add session-approved verifier with verification marker and hook check
+- 63c5b32 fix(#539): delete session approval state only when the workflow reports complete
+- 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 1883482 feat(#486): retire the hazard-scan analysis and hazard triage command (#500)
 - f5538de feat(#485): log only blocked auto-approve decisions and retire the analyzer (#497)
@@ -59,4 +60,3 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 - 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)
 - 9fc5b9a feat(#401): add structured work run observability (#403)
-- c42aae6 #352 Auto-approve WIP squash resets (#353)

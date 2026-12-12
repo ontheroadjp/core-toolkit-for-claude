@@ -18,7 +18,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 | `PostToolUse` | `tmux-agent-status.sh` | ツール実行後のステータス更新 |
 | `UserPromptSubmit` | `tmux-agent-status.sh` | ユーザー入力受信時のステータス更新 |
 | `Notification` | `notify-slack.sh`, `tmux-agent-status.sh` | 権限要求・通知発生時の Slack 通知とステータス更新（`idle_prompt` を除く。Claude Code のみ） |
-| `Stop` | `cleanup-session.sh`, `notify-slack.sh`, `tmux-agent-status.sh` | 応答完了時のクリーンアップ、Slack 通知、ステータス更新 |
+| `Stop` | `cleanup-session.sh`, `notify-slack.sh`, `tmux-agent-status.sh` | 応答完了時の Slack 通知とステータス更新。`cleanup-session.sh` は `[workflow-status:complete]` で終わるターンだけ session state を削除する |
 
 ## ファイル一覧
 
@@ -26,7 +26,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 |---|---|
 | `auto-approve-readonly.sh` | PreToolUse hook。Read・読み取り専用 Bash・session-approved カテゴリ（検証マーカーが有効な場合のみ参照）を自動承認。作業 repo 内の Write/Edit/apply_patch は条件付き WIP commit 後に承認 |
 | `guard-destructive-cmd.sh` | PreToolUse hook。`lib/approval-safety.sh` を使って破壊的 Bash コマンドをブロックする wrapper |
-| `cleanup-session.sh` | Stop hook。`sessions/<sid>/`（repository 別 `<repo-key>/session-approved` を含む）を再帰削除する。session tmp は削除しない |
+| `cleanup-session.sh` | Stop hook。応答が `[workflow-status:complete]` で終わり、実行中の subagent がいないときだけ、`sessions/<sid>/`（repository 別 `<repo-key>/session-approved`・検証マーカー・配送先スナップショットを含む）を再帰削除する。それ以外の Stop では何も削除しない。session tmp は削除しない |
 | `notify-slack.sh` | Claude Code と Codex の承認待ち・応答終了・ワークフローの状態をローカルの notify-server 経由で Slack に通知 |
 | `tmux-agent-status.sh` | tmux ウィンドウタイトルに AI エージェントの状態を表示。`auto` では Slack 通知と同じアイコン（🔔・💬・⏳・✅）を hook の JSON から選ぶ |
 | `lib/` | hook 間で共有する helper 関数ライブラリ |

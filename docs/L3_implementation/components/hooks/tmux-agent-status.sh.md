@@ -96,5 +96,6 @@ claude/codex を Ctrl+C で中断した場合、シェルラッパーの後続�
 
 ## 変更履歴（git log より自動生成）
 
-- 720313d fix(#537): skip idle_prompt in Notification hooks and align tmux icons with Slack
+- 63c5b32 fix(#539): delete session approval state only when the workflow reports complete
+- 4129dc8 fix(#537): skip idle_prompt in Notification hooks and align tmux icons with Slack (#538)
 - 6085a27 refactor(#422): separate project and global installation (#423)

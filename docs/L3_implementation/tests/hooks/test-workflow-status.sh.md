@@ -12,3 +12,7 @@
 実行方法は [テストガイド](../../../L2_development/test.md) を参照。CI の `approval-hooks` job で実行される。
 
 根拠: `tests/hooks/test-workflow-status.sh`, `.github/workflows/test.yml`
+
+## 変更履歴（git log より自動生成）
+
+- 63c5b32 fix(#539): delete session approval state only when the workflow reports complete

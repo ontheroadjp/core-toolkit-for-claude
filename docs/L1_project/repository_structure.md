@@ -43,9 +43,9 @@ Codex 用 skill wrapper を置く。各 `SKILL.md` は対応する command markd
 
 ### `components/hooks/`
 
-Claude Code / Codex hook scripts と共有 helper を置く。現在存在する hook は `auto-approve-readonly.sh`, `cleanup-session.sh`, `guard-destructive-cmd.sh`, `notify-slack.sh`, `tmux-agent-status.sh` の 5 本である。`components/hooks/lib/approval-safety.sh` は PreToolUse Bash safety checks を共有する helper である。
+Claude Code / Codex hook scripts と共有 helper を置く。現在存在する hook は `auto-approve-readonly.sh`, `cleanup-session.sh`, `guard-destructive-cmd.sh`, `notify-slack.sh`, `tmux-agent-status.sh` の 5 本である。`components/hooks/lib/approval-safety.sh` は PreToolUse Bash safety checks を、`components/hooks/lib/workflow-status.sh` は Stop の workflow 状態判定（`cleanup-session.sh` と `tmux-agent-status.sh` が使う）を共有する helper である。
 
-根拠: `components/hooks/` 実体一覧, `components/hooks/lib/approval-safety.sh`, `install.sh:13-28,149-175`, `docs/L2_development/module_guides/hooks.md`
+根拠: `components/hooks/` 実体一覧, `components/hooks/lib/approval-safety.sh`, `components/hooks/lib/workflow-status.sh`, `install.sh:13-28,149-175`, `docs/L2_development/module_guides/hooks.md`
 
 ### `tests/`
 

@@ -178,6 +178,12 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 根拠: `components/hooks/lib/session-id.sh:1-46`, `docs/L3_implementation/components/hooks/lib/session-id.sh.md`
 
+### `components/hooks/lib/workflow-status.sh`
+
+`components/hooks/cleanup-session.sh` と `components/hooks/tmux-agent-status.sh` が共有する Stop の workflow 状態判定 helper（`workflow_stop_state`）。`last_assistant_message` の最後の非空行の `[workflow-status:<state>] <要約>` から `approval`・`answer`・`subagent`・`complete` を読み、実行中・待機中の subagent があれば `complete` と状態行なしを `subagent` にする。判定できない場合（状態行なし、不正な JSON、`jq` なし）は `none`。`cleanup-session.sh` は `complete` のときだけ session state を削除し、`tmux-agent-status.sh auto` は状態ごとに 🔔・💬・⏳・✅ を選ぶ。`notify-slack.sh` は独自のパーサを持つため、状態名の語彙を変える場合は両方を更新する（issue #539）。
+
+根拠: `components/hooks/lib/workflow-status.sh:1-36`, `docs/L3_implementation/components/hooks/lib/workflow-status.sh.md`, `tests/hooks/test-workflow-status.sh`
+
 ### `components/hooks/lib/session-paths.sh`
 
 `components/commands/task.md`・`patch.md`・`docs-sync.md`・`git-pr.md`が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-verified|session-tmp-dir|approved-scope>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。session state は repository 別で、repo-key（`<basename>-<hash8>`）は `session-id.sh` の `repo_key_resolve "$PWD"` が `git rev-parse --show-toplevel` から導出し、repository 外では exit 1 となる（issue #515）。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-verified` は検証マーカー（`<session-approved>.verified`）、`approved-scope` は session tmp 配下の承認範囲ブロック `approved-scope.txt`（issue #516）、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
@@ -192,9 +198,9 @@ PreToolUse Bash guard の互換 wrapper。Bash 以外は何も出力せず終了
 
 ### `components/hooks/cleanup-session.sh`
 
-Stop hook。`components/hooks/lib/session-id.sh` を source してセッション ID を解決し、現在の hook セッションに対応する `sessions/<session-id>/`（repository 別 `<repo-key>/session-approved` を含む）を再帰削除する（`STATE_ROOT/sessions` 配下限定・symlink 非追従・他セッションは保持。issue #515）。SESSION_TMP_DIR（`/tmp/claude-code-kit/<session-id>/<repo-key>/`）は削除しない。Stop hook はターン終了ごとに発火するため、スキル間（`/task` → `/docs-sync` → `/git-pr`）で temp ファイルが消えてしまう問題を避けるためである。SESSION_TMP_DIR の保持期間と削除時期は host OS の `/tmp` policy に依存し、repository からは確定できない。
+Stop hook。応答が `[workflow-status:complete]` で終わり実行中の subagent がいない（共通 helper `workflow_stop_state` が `complete` を返す）場合に限り、`components/hooks/lib/session-id.sh` を source してセッション ID を解決し、現在の hook セッションに対応する `sessions/<session-id>/`（repository 別 `<repo-key>/session-approved` を含む）を再帰削除する（`STATE_ROOT/sessions` 配下限定・symlink 非追従・他セッションは保持。issue #515）。SESSION_TMP_DIR（`/tmp/claude-code-kit/<session-id>/<repo-key>/`）は削除しない。Stop hook はターン終了ごとに発火するため、スキル間（`/task` → `/docs-sync` → `/git-pr`）で temp ファイルが消えてしまう問題を避けるためである。SESSION_TMP_DIR の保持期間と削除時期は host OS の `/tmp` policy に依存し、repository からは確定できない。
 
-根拠: `components/hooks/cleanup-session.sh:1-24`
+根拠: `components/hooks/cleanup-session.sh:1-47`
 
 詳細（生成される中間ファイルと削除タイミング全体）: `docs/L3_implementation/intermediate-files.md`
 
