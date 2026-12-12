@@ -159,5 +159,5 @@ CI は Node.js 24 と `site/package-lock.json` を使う。
 
 - coverage collection と threshold の定義は存在しない。
 - `test-approval-hooks.sh`・`test-notify-slack.sh`・`test-tmux-agent-status.sh`・`test-workflow-status.sh`・`test-session-paths.sh`・`test-verify-session-approved.sh`・`test-check-delivery-snapshot.sh`・`test-workflow-contracts.sh` の8本は CI に登録されている。他の13本の shell tests と pytest は CI に登録されていない。ただし全shell testsはShellCheck対象である。
-- 2026-08-21 の `/init-docs` 実行では `tests/commands/test-workflow-contracts.sh` の2 assertion が失敗した。`components/commands/task.md` から `/rename` 手順を削除した実装（commit `4f0953a`）に対し、同 test が `/rename` と installed helper の呼び出しを引き続き要求しているためである。確認・修正対象: `tests/commands/test-workflow-contracts.sh:43-46`, `components/commands/task.md`。
+- 2026-12-12 の `/init-docs` 実行では `bash tests/commands/test-workflow-contracts.sh` が全 assertion で PASS した（2026-08-21 に記録していた `/rename` 関連の2 assertion 失敗は解消済み）。
 - 上記を変更する場合は `site/package.json` または `.github/workflows/` の実体を更新し、この文書も再観測する。

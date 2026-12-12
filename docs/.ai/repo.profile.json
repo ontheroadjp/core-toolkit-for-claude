@@ -120,9 +120,13 @@
           "bash tests/hooks/test-approval-hooks.sh",
           "bash tests/hooks/test-notify-slack.sh",
           "bash tests/hooks/test-tmux-agent-status.sh",
-          "bash tests/hooks/test-workflow-status.sh"
+          "bash tests/hooks/test-workflow-status.sh",
+          "bash tests/hooks/test-session-paths.sh",
+          "bash tests/scripts/test-verify-session-approved.sh",
+          "bash tests/scripts/test-check-delivery-snapshot.sh",
+          "bash tests/commands/test-workflow-contracts.sh"
         ],
-        "purpose": "Run the PreToolUse approval hook safety test suite and the notify-slack hook test"
+        "purpose": "Run the PreToolUse approval hook safety suite, hook/helper tests, session-state script tests and the workflow contract test"
       }
     ]
   },
