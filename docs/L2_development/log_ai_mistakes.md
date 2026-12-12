@@ -143,3 +143,48 @@ impact: 承認手順の再実行（ユーザーの許可を得て実施）。実
 preventable_by: none
 improvement: 削除や書き込みを伴う hook を別プロセスで実機確認するときは、起動前に CLAUDE_CODE_SESSION_ID と CLAUDE_CODE_KIT_SESSION_ID を外し、保存先と一時領域の環境変数を hook を起動するプロセス自体に渡す。読み取りだけのプローブで確認できる場合は、削除を伴う hook を使わない。
 status: open
+
+### 2026-12-12-02 PR 作成前に CI が実行するテスト一式を流さず、契約テストの失敗を CI で初めて知った
+date: 2026-12-12
+agent: 親
+workflow: task
+step: task Phase 1 Step 3.2 の検証から Phase 2 の PR 作成前
+issue_pr: #543 / PR #544
+category: other
+detected_by: ci
+what_happened: ローカルでは tests/hooks/test-tmux-agent-status.sh と ShellCheck だけを実行して PR を作成した。CI の approval-hooks が、tests/commands/test-workflow-contracts.sh の「ルート以外の README.md が存在しない」検査で失敗した。CI が実行するコマンドは .github/workflows/test.yml にあり、docs/.ai/repo.profile.json の commands にも test コマンドが列挙されていた。
+root_cause: 仕様の曖昧さ
+impact: 修正 commit と push、レビューの2回目、ユーザーへの方針確認が追加で必要になった。
+preventable_by: skill_change
+improvement: commands/task.md の Phase 1 Step 3.2 の検証で、変更に関係するテストだけでなく、CI ワークフローが実行する全コマンドをローカルで実行することを求める。
+status: open
+
+### 2026-12-12-03 docs-sync でルート以外の README を禁じるリポジトリ方針との衝突に気づきながら、ユーザーに報告しなかった
+date: 2026-12-12
+agent: 親
+workflow: docs-sync
+step: docs-sync Phase 2（ディレクトリ内 README の方針確認）
+issue_pr: #543 / PR #544
+category: misreport
+detected_by: ci
+what_happened: docs-sync の Phase 2 は、docs/ 集約方針を持つリポジトリでは、既存の方針違反を検出したら報告すると定めている。ユーザーの指示で追加した diagnostics/tmux-agent-status/README.md が、README.md をルートにのみ置く CLAUDE.md の方針に反すると認識しながら、ユーザーに報告せず PR を作成した。後に CI の契約テストが同じ違反で失敗した。
+root_cause: 仕様に従わなかった
+impact: 報告漏れにより、PR 作成後に方針の確認と修正が必要になった。
+preventable_by: skill_change
+improvement: commands/docs-sync.md の Phase 2 で、方針違反を検出した場合は PR 作成の前に停止してユーザーへ提示する手順として明確化する。
+status: open
+
+### 2026-12-12-04 最初のコミットに共著者行を付け忘れ、amend で修正した
+date: 2026-12-12
+agent: 親
+workflow: task
+step: git-commit 手順 6（コミット実行）
+issue_pr: #543
+category: other
+detected_by: self
+what_happened: セッションから指定されたコミット末尾の Co-Authored-By 行を付けずに最初のコミットを作成した。直後に気づいて、push 前のそのコミットを amend した。続く docs: sync documentation のコミットには最初から付けた。
+root_cause: 文脈不足
+impact: amend が1回必要になった。push 前だったため、リモートへの影響はなかった。
+preventable_by: doc
+improvement: commands/git-commit.md に、セッションの attribution 指示に従ってコミット末尾へ共著者行を付ける手順を追記する。
+status: open
