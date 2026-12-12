@@ -19,3 +19,6 @@ __pycache__/
 site/node_modules/
 site/.vitepress/dist/
 site/.vitepress/cache/
+
+# TEMPORARY DIAGNOSTIC (issue #543): machine-local investigation dir (README.md + debug.log), remove with the diagnostic
+diagnostics/tmux-agent-status/

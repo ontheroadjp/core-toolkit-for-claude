@@ -24,7 +24,7 @@ bash tests/hooks/test-notify-slack.sh
 
 根拠: `tests/hooks/test-notify-slack.sh`, `.github/workflows/test.yml:19-21`
 
-`tests/hooks/test-tmux-agent-status.sh`（CI の `approval-hooks` job で実行）は偽 tmux を使い、`tmux-agent-status.sh` が window 名へ付けるアイコンを検証する。明示アイコンの付与と既知 prefix の置換、`auto` モードでの Notification タイプ別（🔔・💬）と Stop の workflow 状態別（🔔・💬・⏳・✅）のアイコン選択、実行中 subagent の優先、対応するアイコンがないイベント・不正な JSON・tmux 外での無変更を確認する。
+`tests/hooks/test-tmux-agent-status.sh`（CI の `approval-hooks` job で実行）は偽 tmux を使い、`tmux-agent-status.sh` が window 名へ付けるアイコンを検証する。明示アイコンの付与と既知 prefix の置換、`auto` モードでの Notification タイプ別（🔔・💬）と Stop の workflow 状態別（🔔・💬・⏳・✅）のアイコン選択、実行中 subagent の優先、対応するアイコンがないイベント・不正な JSON・tmux 外での無変更を確認する。一時的な診断ログ（issue #543）については、環境変数なしでは書かないこと、必要な項目の記録、`TMUX_PANE` が空のときの `<unset>`、約100KB 超での切り詰め、ディレクトリなし・書き込み不可でもアイコン更新が止まらないことを、一時ディレクトリへコピーしたスクリプトで確認する。
 
 ```bash
 bash tests/hooks/test-tmux-agent-status.sh
