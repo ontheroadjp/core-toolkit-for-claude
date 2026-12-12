@@ -92,7 +92,7 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 
 | コマンド | 用途 | 根拠 |
 |---|---|---|
-| `./install.sh` | agent 選択、repository-local symlink/hook settings | `install.sh` |
+| `./install.sh` | 両 agent（Claude Code・Codex CLI）の repository-local symlink/hook settings、`AGENTS.md` → `CLAUDE.md` symlink | `install.sh` |
 | `./install_global.sh` | 独立した global components の導入 | `install_global.sh` |
 | `./components_global/scripts/setup_statusline_for_claude.sh` | Claude statusline symlink と settings 登録 | `components_global/scripts/setup_statusline_for_claude.sh:6-57` |
 | `./components_global/scripts/setup_statusline_for_codex.sh` | Codex TUI status line の冪等設定 | `components_global/scripts/setup_statusline_for_codex.sh:6-93` |

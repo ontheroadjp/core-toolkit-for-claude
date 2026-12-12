@@ -9,7 +9,7 @@ template の実体はこのディレクトリに保持する。コマンド仕�
 - Claude Code: `<target-repository>/.claude/templates/*.md`
 - Codex CLI: `<target-repository>/.codex/templates/*.md`
 
-通常は対象 repository root で `./install.sh` を実行し、選択した agent の installed path に symlink を作成する。手動設定は不要である。
+通常は対象 repository root で `./install.sh` を実行し、`.claude/` と `.codex/` の両方の installed path に symlink を作成する。手動設定は不要である。
 
 ## ファイル一覧
 

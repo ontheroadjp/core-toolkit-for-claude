@@ -200,6 +200,23 @@ ensure_agent_instructions() {
   esac
 }
 
+ensure_agents_symlink() {
+  local link="$PROJECT_ROOT/AGENTS.md"
+  # Codex reads AGENTS.md; keep it as a link to CLAUDE.md so one managed block serves both agents.
+  if [ -L "$link" ]; then
+    [ "$(readlink "$link")" = CLAUDE.md ] && return 0
+    printf 'ACTION REQUIRED: AGENTS.md is a symlink to %s, not CLAUDE.md; left untouched. Point it at CLAUDE.md manually if Codex CLI should read the same instructions.\n' "$(readlink "$link")" >&2
+    return 0
+  fi
+  if [ -e "$link" ]; then
+    printf 'ACTION REQUIRED: AGENTS.md is a regular file; left untouched. Replace it with a symlink to CLAUDE.md (ln -sf CLAUDE.md AGENTS.md) after merging its content into CLAUDE.md.\n' >&2
+    return 0
+  fi
+  [ -e "$PROJECT_ROOT/CLAUDE.md" ] || return 0
+  ln -s CLAUDE.md "$link"
+  printf 'Agent instructions: created AGENTS.md as a symlink to CLAUDE.md.\n'
+}
+
 install_claude() {
   local target="$PROJECT_ROOT/.claude"
   remove_broken_toolkit_links_in "$target"
@@ -211,7 +228,6 @@ install_claude() {
   link_directory "$TOOLKIT_ROOT/components/templates" "$target/templates" '*.md'
   ensure_gitignore_entries .claude settings.local.json
   configure_claude_hooks
-  ensure_agent_instructions CLAUDE.md
 }
 
 install_codex() {
@@ -225,14 +241,11 @@ install_codex() {
   link_directory "$TOOLKIT_ROOT/components/templates" "$target/templates" '*.md'
   ensure_gitignore_entries .codex hooks.json
   configure_codex_hooks
-  ensure_agent_instructions AGENTS.md
 }
 
-printf '%s\n' 'Select an agent to install:' '  1) Claude Code' '  2) Codex CLI'
-read -r -p 'Selection: ' selection
-case "$selection" in
-  1) install_claude ;;
-  2) install_codex ;;
-  *) printf '%s\n' 'ERROR: Choose 1 or 2.' >&2; exit 1 ;;
-esac
+install_claude
+install_codex
+# Run last so the instruction report is the final output before the completion line.
+ensure_agent_instructions CLAUDE.md
+ensure_agents_symlink
 printf '%s\n' 'Installation complete.'

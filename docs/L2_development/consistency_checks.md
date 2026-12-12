@@ -73,7 +73,7 @@ CI 定義は `.github/workflows/` に3件存在する。shell tests 17本のう�
 - README の Features は26 command のうち内部委譲用を含む全 command を列挙する。
 - repository root に license file は存在しないため、根拠のない license 名は README に記載しない。
 - `AGENTS.md` は `CLAUDE.md`（project-local）への symlink であり、このリポジトリで作業する両 agent は project-local な AI 運用情報を参照する。
-- 配布用指示は `components/CLAUDE.md` に保持し、`install.sh` が対象 repository の `CLAUDE.md` または `AGENTS.md` に管理ブロックとして追加・更新する。既存内容と symlink は保持する。マーカーなしは追記、整合した1組は内部のみ書換、不整合（END 欠落・複数ブロック等）は警告してファイルを変更しない。終了時に `Agent instructions: ...`（stdout）または `ACTION REQUIRED: ...`（stderr、不整合・`components/CLAUDE.md` 不在）で結果を1行報告し、終了コードは変えない（`install.sh:127-215`）。
+- 配布用指示は `components/CLAUDE.md` に保持し、`install.sh` が対象 repository の `CLAUDE.md` にだけ管理ブロックとして追加・更新し、`AGENTS.md` は `CLAUDE.md` への symlink として作成する（通常ファイルや別の場所への symlink は変更せず `ACTION REQUIRED:` を出す）。既存内容と symlink は保持する。マーカーなしは追記、整合した1組は内部のみ書換、不整合（END 欠落・複数ブロック等）は警告してファイルを変更しない。終了時に `Agent instructions: ...`（stdout）または `ACTION REQUIRED: ...`（stderr、不整合・`components/CLAUDE.md` 不在）で結果を1行報告し、終了コードは変えない（`install.sh:127-215`）。
 - local tooling のバージョンは環境と観測時点に依存する。
 
 根拠: `components/templates/readme.md:5-21`, `README.md`, `readlink AGENTS.md` の結果 `CLAUDE.md`, `CLAUDE.md:95-106`, `docs/.ai/repo.profile.json`（`deploy.claude_md`, `deploy.codex_agents_md`）, issue #365

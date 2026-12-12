@@ -20,7 +20,9 @@ printf '{"hooks":{},"statusLine":{"command":"bash ~/.claude/statusline.sh"}}\n' 
 mkdir -p "$TEST_HOME/.codex"
 printf '[tui]\nstatus_line = ["context-used", "used-tokens", "five-hour-limit", "weekly-limit"]\n' >"$TEST_HOME/.codex/config.toml"
 
-if HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" </dev/null >/dev/null 2>&1; then
+# Run from a subdirectory of a repository: the installer must refuse anything but the repository root.
+mkdir -p "$PROJECT_ROOT/subdir"
+if (cd "$PROJECT_ROOT/subdir" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" </dev/null >/dev/null 2>&1); then
   printf 'FAIL: installer accepted a non-root invocation\n' >&2
   exit 1
 fi
@@ -47,8 +49,8 @@ ln -s "$TOOLKIT_ROOT/commands/README.md" "$PROJECT_ROOT/.codex/commands/README.m
 ln -s "$TOOLKIT_ROOT/components/templates/README.md" "$PROJECT_ROOT/.codex/templates/README.md"
 printf 'user guide\n' > "$TMP_DIR/custom-guide.md"
 ln -s "$TMP_DIR/custom-guide.md" "$PROJECT_ROOT/.codex/skills/README.md"
-printf '2\n' | (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
-printf '2\n' | (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+(cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+(cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
 test ! -L "$PROJECT_ROOT/.codex/commands/README.md"
 test ! -L "$PROJECT_ROOT/.codex/templates/README.md"
 test "$(readlink "$PROJECT_ROOT/.codex/skills/README.md")" = "$TMP_DIR/custom-guide.md"
@@ -59,7 +61,7 @@ ln -s "$TOOLKIT_ROOT/components/hooks/lib/gone.sh" "$PROJECT_ROOT/.codex/hooks/l
 ln -s "$TMP_DIR/not-existing.md" "$PROJECT_ROOT/.codex/commands/foreign-broken.md"
 ln -s "$TMP_DIR/custom-guide.md" "$PROJECT_ROOT/.codex/commands/foreign-valid.md"
 printf 'plain\n' >"$PROJECT_ROOT/.codex/commands/plain.md"
-printf '2\n' | (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+(cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
 test ! -L "$PROJECT_ROOT/.codex/commands/gone.md"
 test ! -L "$PROJECT_ROOT/.codex/hooks/lib/gone.sh"
 test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-broken.md")" = "$TMP_DIR/not-existing.md"
@@ -116,7 +118,7 @@ jq -n '{hooks: {
   Stop: [
     {matcher: "", hooks: [{type: "command", command: "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/log-token-usage.sh\""}]},
     {matcher: "", hooks: [{type: "command", command: "bash ./my-hook.sh"}]}]}}' >"$CLAUDE_PROJECT/.claude/settings.local.json"
-PRUNE_OUT=$(printf '1\n' | (cd "$CLAUDE_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh"))
+PRUNE_OUT=$( (cd "$CLAUDE_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh") )
 # shellcheck disable=SC2016 # Match the literal $CLAUDE_PROJECT_DIR in the reported command.
 grep -Fq 'Removed stale hook registration: bash "$CLAUDE_PROJECT_DIR/.claude/hooks/log-access-tool.sh"' <<<"$PRUNE_OUT"
 # shellcheck disable=SC2016
@@ -130,7 +132,7 @@ jq -e '[.hooks.Stop[].hooks[].command] | any(. == "bash ./my-hook.sh")' "$CLAUDE
 jq -e '[.hooks.PostToolUse[].hooks[].command] | any(contains("tmux-agent-status.sh"))' "$CLAUDE_PROJECT/.claude/settings.local.json" >/dev/null
 # A second run neither prunes nor changes anything.
 cp "$CLAUDE_PROJECT/.claude/settings.local.json" "$TMP_DIR/settings.local.before"
-RERUN_OUT=$(printf '1\n' | (cd "$CLAUDE_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh"))
+RERUN_OUT=$( (cd "$CLAUDE_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh") )
 cmp -s "$TMP_DIR/settings.local.before" "$CLAUDE_PROJECT/.claude/settings.local.json"
 if grep -Fq 'Removed stale hook registration' <<<"$RERUN_OUT"; then
   printf 'FAIL: rerun reported stale hook removal\n' >&2
@@ -158,8 +160,10 @@ test "$(git -C "$CLAUDE_PROJECT" status --porcelain --untracked-files=all -- .cl
 IGNORED_PROJECT="$TMP_DIR/ignored-project"
 git init -q "$IGNORED_PROJECT"
 printf '.claude/\n' >"$IGNORED_PROJECT/.gitignore"
-printf '1\n' | (cd "$IGNORED_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
-test "$(cat "$IGNORED_PROJECT/.gitignore")" = '.claude/'
+(cd "$IGNORED_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+# Already-ignored .claude paths add nothing; only the Codex entries are appended.
+test "$(head -n 1 "$IGNORED_PROJECT/.gitignore")" = '.claude/'
+if grep -q '^\.claude/' <(tail -n +2 "$IGNORED_PROJECT/.gitignore"); then printf 'FAIL: .claude entries were added to an ignored project\n' >&2; exit 1; fi
 
 printf 'Local installer tests passed.\n'
 
@@ -169,31 +173,44 @@ END_MARK='<!-- END core-toolkit-for-claude (install.sh) -->'
 INSTR_PROJECT="$TMP_DIR/instructions-project"
 git init -q "$INSTR_PROJECT"
 printf '# Existing rules\nkeep me\n' >"$INSTR_PROJECT/CLAUDE.md"
-printf '1\n' | (cd "$INSTR_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
-printf '1\n' | (cd "$INSTR_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+(cd "$INSTR_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+(cd "$INSTR_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
 assert_line_count "$INSTR_PROJECT/CLAUDE.md" '# Existing rules' 1
 assert_line_count "$INSTR_PROJECT/CLAUDE.md" 'keep me' 1
 assert_line_count "$INSTR_PROJECT/CLAUDE.md" "$BEGIN_MARK" 1
 assert_line_count "$INSTR_PROJECT/CLAUDE.md" "$END_MARK" 1
 grep -Fq '/work' "$INSTR_PROJECT/CLAUDE.md"
-test ! -e "$INSTR_PROJECT/AGENTS.md"
-
-# Codex writes AGENTS.md; a symlinked AGENTS.md must stay a symlink to CLAUDE.md.
-ln -s CLAUDE.md "$INSTR_PROJECT/AGENTS.md"
-printf '2\n' | (cd "$INSTR_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+# Both agents are installed; AGENTS.md is created as a symlink to CLAUDE.md and never holds its own block.
 test -L "$INSTR_PROJECT/AGENTS.md"
+test "$(readlink "$INSTR_PROJECT/AGENTS.md")" = CLAUDE.md
+test -d "$INSTR_PROJECT/.claude/commands" && test -d "$INSTR_PROJECT/.codex/commands"
 assert_line_count "$INSTR_PROJECT/CLAUDE.md" "$BEGIN_MARK" 1
 
-# A new project without any instruction file gets one created.
+# A new project without any instruction file gets CLAUDE.md created and AGENTS.md linked to it.
 NEW_PROJECT="$TMP_DIR/new-instructions-project"
 git init -q "$NEW_PROJECT"
-printf '2\n' | (cd "$NEW_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
-assert_line_count "$NEW_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
-test ! -e "$NEW_PROJECT/CLAUDE.md"
+(cd "$NEW_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+assert_line_count "$NEW_PROJECT/CLAUDE.md" "$BEGIN_MARK" 1
+test "$(readlink "$NEW_PROJECT/AGENTS.md")" = CLAUDE.md
+
+# An existing regular-file AGENTS.md and a foreign symlink are left untouched with ACTION REQUIRED.
+REG_PROJECT="$TMP_DIR/regular-agents-project"
+git init -q "$REG_PROJECT"
+printf 'own agents rules\n' >"$REG_PROJECT/AGENTS.md"
+(cd "$REG_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$REG_PROJECT/stderr.log" >/dev/null)
+test ! -L "$REG_PROJECT/AGENTS.md"
+test "$(cat "$REG_PROJECT/AGENTS.md")" = 'own agents rules'
+grep -Fq 'ACTION REQUIRED: AGENTS.md is a regular file' "$REG_PROJECT/stderr.log"
+FOREIGN_PROJECT="$TMP_DIR/foreign-agents-project"
+git init -q "$FOREIGN_PROJECT"
+ln -s other.md "$FOREIGN_PROJECT/AGENTS.md"
+(cd "$FOREIGN_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$FOREIGN_PROJECT/stderr.log" >/dev/null)
+test "$(readlink "$FOREIGN_PROJECT/AGENTS.md")" = other.md
+grep -Fq 'ACTION REQUIRED: AGENTS.md is a symlink to other.md' "$FOREIGN_PROJECT/stderr.log"
 
 # Idempotency matrix: every case is installed twice and must not change after the first run.
 # Malformed marker layouts must stay byte-identical to the input and only warn.
-instr_install() { printf '1\n' | (cd "$1" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$1/stderr.log" >"$1/stdout.log"); }
+instr_install() { (cd "$1" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$1/stderr.log" >"$1/stdout.log"); }
 fresh_project() { local d="$TMP_DIR/$1"; git init -q "$d"; printf '%s' "$d"; }
 BLOCK_FILE="$TMP_DIR/block.md"
 { printf '%s\n' "$BEGIN_MARK"; cat "$TOOLKIT_ROOT/components/CLAUDE.md"; printf '%s\n' "$END_MARK"; } >"$BLOCK_FILE"
@@ -250,11 +267,11 @@ check_idempotent two-blocks "$TMP_DIR/two.md" malformed
 check_idempotent nested "$TMP_DIR/nested.md" malformed
 # Symlinked AGENTS.md -> CLAUDE.md: both agents installed twice, one block, link kept.
 d=$(fresh_project idem-symlink); printf 'x\n' >"$d/CLAUDE.md"; ln -s CLAUDE.md "$d/AGENTS.md"
-for sel in 1 2 1 2; do printf '%s\n' "$sel" | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); done
+for _ in 1 2 3 4; do (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); done
 test -L "$d/AGENTS.md"; assert_line_count "$d/CLAUDE.md" "$BEGIN_MARK" 1
 # Hooks and .gitignore stay idempotent across reinstalls.
 for f in "$d/.gitignore" "$d/.claude/settings.local.json" "$d/.codex/hooks.json"; do
-  a=$(md5sum <"$f"); printf '1\n' | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); printf '2\n' | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
+  a=$(md5sum <"$f"); (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
   test "$a" = "$(md5sum <"$f")" || { printf 'FAIL: %s changed on reinstall\n' "$f" >&2; exit 1; }
 done
 
@@ -275,10 +292,10 @@ assert_last_line "$d"
 d=$(report_case inconsistent "$TMP_DIR/noend.md")
 assert_report "$d" stderr 'ACTION REQUIRED: CLAUDE.md was NOT modified because the markers are inconsistent'
 assert_report "$d" stderr 'Fix it manually'
-assert_no_report "$d" stdout 'Agent instructions:'; assert_last_line "$d"
-# Codex reports AGENTS.md.
-d=$(fresh_project report-codex); printf '2\n' | (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$d/stderr.log" >"$d/stdout.log")
-assert_report "$d" stdout 'Agent instructions: created AGENTS.md with'
+assert_no_report "$d" stdout 'the core-toolkit-for-claude block'; assert_last_line "$d"
+# The AGENTS.md symlink creation is reported too.
+d=$(fresh_project report-codex); (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$d/stderr.log" >"$d/stdout.log")
+assert_report "$d" stdout 'Agent instructions: created AGENTS.md as a symlink to CLAUDE.md.'
 # Missing components/CLAUDE.md: skipped with ACTION REQUIRED, exit code stays 0.
 FAKE_TOOLKIT="$TMP_DIR/fake-toolkit"; mkdir -p "$FAKE_TOOLKIT/components"
 cp "$TOOLKIT_ROOT/install.sh" "$FAKE_TOOLKIT/install.sh"
@@ -286,7 +303,7 @@ for item in "$TOOLKIT_ROOT"/components/*; do
   [ "$(basename "$item")" = CLAUDE.md ] || ln -s "$item" "$FAKE_TOOLKIT/components/$(basename "$item")"
 done
 d=$(fresh_project report-skipped)
-printf '1\n' | (cd "$d" && HOME="$TEST_HOME" bash "$FAKE_TOOLKIT/install.sh" 2>"$d/stderr.log" >"$d/stdout.log")
+(cd "$d" && HOME="$TEST_HOME" bash "$FAKE_TOOLKIT/install.sh" 2>"$d/stderr.log" >"$d/stdout.log")
 assert_report "$d" stderr 'ACTION REQUIRED: skipped CLAUDE.md because components/CLAUDE.md was not found.'
 test ! -e "$d/CLAUDE.md"; assert_last_line "$d"
 

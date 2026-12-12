@@ -1,6 +1,6 @@
 # Project-local スクリプトの利用ガイド
 
-`components/scripts/` は対象リポジトリごとにインストールする shell スクリプトを保持する。`install.sh` は選択した agent の `.claude/scripts/` または `.codex/scripts/` にリンクする。根拠: `install.sh`, `components/scripts/`。
+`components/scripts/` は対象リポジトリごとにインストールする shell スクリプトを保持する。`install.sh` は `.claude/scripts/` と `.codex/scripts/` の両方にリンクする。根拠: `install.sh`, `components/scripts/`。
 
 | スクリプト | 用途 |
 |---|---|

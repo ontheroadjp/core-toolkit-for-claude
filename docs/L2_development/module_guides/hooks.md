@@ -4,7 +4,7 @@ Claude Code および Codex CLI の hook scripts を置くディレクトリ。
 
 ## 仕組み
 
-`install.sh` が選択した agent の対象リポジトリにある `.claude/hooks/` または `.codex/hooks/` に各 `.sh` ファイルを symlink し、
+`install.sh` が対象リポジトリの `.claude/hooks/` と `.codex/hooks/` の両方に各 `.sh` ファイルを symlink し、
 同じ対象リポジトリの `.claude/settings.local.json`（Claude 用）または `.codex/hooks.json`（Codex 用）に hook エントリを登録する。
 
 Claude Code は hook イベント発生時に登録された script を実行し、script の JSON 出力によって
