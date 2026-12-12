@@ -158,7 +158,7 @@ Claude Code では PreToolUse、Codex CLI では PermissionRequest で動く共�
 
 session-approved は検証マーカー（`session-approved.verified`）が存在し `approved_sha256` が現在の内容と一致する間だけ参照され（issue #516）、無効なら repository 未解決時と同じく通常の確認プロンプトへ fall back する。マーカーパスへの Write は block、Edit は確認、`rm` は自動承認しない。
 
-セッション ID 解決は `components/hooks/lib/session-id.sh` を source して行う（`components/hooks/cleanup-session.sh` と共有）。優先順位は `CLAUDE_CODE_KIT_SESSION_ID` → `CLAUDE_CODE_SESSION_ID`（Claude Code のセッション ID env var） → payload の `session_id` → payload の `transcript_path` hash → `CODEX_THREAD_ID` hash → `process-<PPID>` fallback。承認ファイルの解決結果を通知するグローバル共有ポインタファイル（旧 `current-session-approved-path`）は issue #210 で廃止済み。
+セッション ID 解決は `components/hooks/lib/session-id.sh` を source して行う（`components/hooks/cleanup-session.sh` と共有）。優先順位は `CLAUDE_CODE_KIT_SESSION_ID` → `CLAUDE_CODE_SESSION_ID`（Claude Code のセッション ID env var） → payload の `session_id`（Codex の hook では `codex-<hash>` に変換し、Bash tool 側の `CODEX_THREAD_ID` hash と同じ名前にする。issue #541） → payload の `transcript_path` hash → `CODEX_THREAD_ID` hash → `process-<PPID>` fallback。承認ファイルの解決結果を通知するグローバル共有ポインタファイル（旧 `current-session-approved-path`）は issue #210 で廃止済み。
 
 安全性が実行時変数に依存する危険操作（例: `rm -f "$VAR"`）は、hook がコマンドテキストを実行せずに値を検証できないため、read-only な解決ステップ → リテラル値埋め込みという2段階（resolve-then-embed、`CLAUDE.md` に規約化）に分けることをエージェントに求める。hook はリテラル引数のみを `is_rm_protected_path`/`is_in_working_repo` と照合する（issue #248, #250）。
 
@@ -174,7 +174,7 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 ### `components/hooks/lib/session-id.sh`
 
-`components/hooks/auto-approve-readonly.sh` と `components/hooks/cleanup-session.sh` が共有するセッション ID 解決 helper（`session_id_resolve`/`session_id_sanitize`/`session_id_hash_key`）。両ファイルに重複していたロジックを一本化した。`components/commands/*.md` は任意のユーザープロジェクトディレクトリで実行されるためこのファイルを `source` しない。以前は同じ解決式を各 `components/commands/*.md` にインライン展開していたが、この式自体（brace expansion・代入への command substitution）が `/work-multi` の worktree 隔離セッションで harness に拒否されていたため、現在は `components/hooks/lib/session-paths.sh` 経由で間接的に再利用する（issue #316）。
+`components/hooks/auto-approve-readonly.sh` と `components/hooks/cleanup-session.sh` が共有するセッション ID 解決 helper（`session_id_resolve`/`session_id_sanitize`/`session_id_hash_key`/`session_id_is_codex_hook`）。両ファイルに重複していたロジックを一本化した。`components/commands/*.md` は任意のユーザープロジェクトディレクトリで実行されるためこのファイルを `source` しない。以前は同じ解決式を各 `components/commands/*.md` にインライン展開していたが、この式自体（brace expansion・代入への command substitution）が `/work-multi` の worktree 隔離セッションで harness に拒否されていたため、現在は `components/hooks/lib/session-paths.sh` 経由で間接的に再利用する（issue #316）。
 
 根拠: `components/hooks/lib/session-id.sh:1-46`, `docs/L3_implementation/components/hooks/lib/session-id.sh.md`
 

@@ -20,7 +20,7 @@ session ID の解決は `components/hooks/lib/session-id.sh` の `session_id_res
 
 1. `CLAUDE_CODE_KIT_SESSION_ID`
 2. `CLAUDE_CODE_SESSION_ID`（Claude Code のセッション ID。hook プロセスだけでなく、Bash tool が実行するシェルにも渡る）
-3. payload の `session_id`
+3. payload の `session_id`（Codex の hook では `codex-<hash>` に変換する。Codex の hook には `CODEX_THREAD_ID` が渡らず、Bash tool 側の手順5と同じ名前に揃えるため。issue #541）
 4. payload の `transcript_path` を hash 化した ID
 5. `CODEX_THREAD_ID` を hash 化した ID
 6. `process-<PPID>` fallback

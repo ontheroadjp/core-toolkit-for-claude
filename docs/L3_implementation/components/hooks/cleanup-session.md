@@ -26,7 +26,7 @@ SESSION_TMP_DIR（`/tmp/claude-code-kit/<SESSION_ID>/<repo-key>/`）は削除し
 ```
 1. CLAUDE_CODE_KIT_SESSION_ID 環境変数
 2. CLAUDE_CODE_SESSION_ID 環境変数（Claude Code のセッション ID）
-3. payload JSON の session_id（Claude Code が UUID で提供）
+3. payload JSON の session_id（Claude Code が UUID で提供）。Codex の hook（`.codex/hooks/` 経由）では `codex-<sha256sum 先16文字>` に変換する（Bash tool 側の手順5と同じ名前になる。issue #541）
 4. transcript_path の sha256sum 先16文字
 5. CODEX_THREAD_ID の sha256sum 先16文字
 6. fallback: process-${PPID:-$$}（弱い。session-approved を書かない）

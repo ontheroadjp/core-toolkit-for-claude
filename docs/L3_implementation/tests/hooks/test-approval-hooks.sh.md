@@ -50,7 +50,8 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 
 ## 変更履歴（git log より自動生成）
 
-- 63c5b32 fix(#539): delete session approval state only when the workflow reports complete
+- 1bab5c8 fix(#541): resolve the Codex hook session id to the same name the Bash tool uses
+- a8c8049 fix(#539): delete session approval state only when the workflow reports complete (#540)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 1883482 feat(#486): retire the hazard-scan analysis and hazard triage command (#500)
@@ -59,4 +60,3 @@ isolated `TMP_DIR` 上での直接実行による静的検証であり、実際�
 - a972576 feat(#492): set blocked_by dependencies in new-issue batches (#495)
 - 471b3a6 fix(#439): avoid WIP commits on main (#440)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 9fc5b9a feat(#401): add structured work run observability (#403)

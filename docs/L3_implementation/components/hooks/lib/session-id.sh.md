@@ -60,5 +60,6 @@ Codex の hook かどうかは、起動スクリプトのパス（`$0`）が `.c
 
 ## 変更履歴（git log より自動生成）
 
-- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 1bab5c8 fix(#541): resolve the Codex hook session id to the same name the Bash tool uses
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - 6085a27 refactor(#422): separate project and global installation (#423)

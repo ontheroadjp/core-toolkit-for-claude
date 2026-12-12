@@ -24,7 +24,7 @@ hook scripts 間で共有する Bash helper 関数ライブラリ。
 優先順位:
 1. `CLAUDE_CODE_KIT_SESSION_ID`（テスト/上書き用）
 2. `CLAUDE_CODE_SESSION_ID`（Claude Code が設定するセッション ID。hook プロセスだけでなく、Bash tool が実行するシェルにも見える）
-3. `payload.session_id`（hook 文脈のみ）
+3. `payload.session_id`（hook 文脈のみ）。Codex の hook（起動パスが `.codex/hooks/` 配下）では `codex-<sha256[:16]>` に変換する。Codex の hook には `CODEX_THREAD_ID` が渡らず、Bash tool 側が手順5で `CODEX_THREAD_ID` から作る名前と一致させるため
 4. `payload.transcript_path` のハッシュ（hook 文脈のみ）
 5. `CODEX_THREAD_ID` のハッシュ
 6. `process-<PPID>` フォールバック（弱い。呼び出し側は「未解決」として扱うこと）
