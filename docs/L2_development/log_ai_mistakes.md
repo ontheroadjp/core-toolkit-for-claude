@@ -82,7 +82,7 @@ root_cause: 文脈不足
 impact: docs-sync の途中で承認待ちが発生した。session-approved の再書き込みが hook にブロックされ、2026-12-09-01（本ログ）と log_workflow_stops.md の 2026-12-09-01 の事象につながった。
 preventable_by: skill_change
 improvement: task.md の Step 1 または Step 2 で、新規ファイルや新しいテンプレート・command を追加する変更では、README.md、docs/L1_project/repository_structure.md、docs/L2_development/module_guides 配下の索引・一覧を更新候補として調査し、プランの変更対象と session-approved に含める。
-status: open
+status: addressed(#545)
 
 ### 2026-12-11-01 通知フックの初回コミットに ShellCheck 指摘が残った
 date: 2026-12-11
@@ -157,7 +157,7 @@ root_cause: 仕様の曖昧さ
 impact: 修正 commit と push、レビューの2回目、ユーザーへの方針確認が追加で必要になった。
 preventable_by: skill_change
 improvement: commands/task.md の Phase 1 Step 3.2 の検証で、変更に関係するテストだけでなく、CI ワークフローが実行する全コマンドをローカルで実行することを求める。
-status: open
+status: addressed(#545)
 
 ### 2026-12-12-03 docs-sync でルート以外の README を禁じるリポジトリ方針との衝突に気づきながら、ユーザーに報告しなかった
 date: 2026-12-12

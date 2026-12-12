@@ -29,7 +29,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 
 根拠: `components/commands/task.md:43-57`, `components/commands/task.md:132-159`, `components/commands/task.md:232-245`
 
-調査・プランには、対象 repository が定めた docs 配置とディレクトリ内 README の扱いを含める。 根拠: `components/commands/task.md:100`。
+調査・プランには、対象 repository が定めた docs 配置とディレクトリ内 README の扱いを含める。新規ファイル・テンプレート・command を追加する変更では、`/docs-sync` が更新しがちな索引・一覧（`README.md`、`docs/L1_project/repository_structure.md`、`docs/L2_development/module_guides/` 配下）も更新候補として Step 1 で洗い出し、Step 2 の変更対象に含める（承認後に範囲を広げると hook にブロックされるため。#545）。 根拠: `components/commands/task.md:90-91`, `components/commands/task.md:107`。
 
 ## 重要な設計判断
 
@@ -62,6 +62,7 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - 親 chain の事前承認（issue #491、#517 で変更）: 対象 issue の親・祖先は plan 項目ではなく、`verify-session-approved.sh` が read のみで解決し `tool:gh_issue_write:<親番号>` を session-approved に固定 entry として追記する。Phase 3 の merge 成功後、親エージェント（batch は `/task-manager`）が `commands/close-issue.md` を実行し、結果を最終報告 G に含める。失敗は merge 結果に影響しない。
 - 判定は6観点の `criteria` 必須で、欠落は形式不正（1回消費）。reviewed_head_sha 不一致の再試行は連続2回まで、3回目 approve 後の head ずれは停止。merge 前は CI check が存在すれば全 success 必須（failure・pending は merge しない。pending 待機は上限つき、check 0件でもワークフローがあれば再確認して0件なら停止。ローカルテスト代替は CI 不在時のみ）。Phase 3 は stash を作らない。Phase 2 のガードが作る `task-phase2: auto stash` は `/work` の復元対象外で自動復元されないため、作成した場合は最終報告（項目 H）または delegated mode の handoff に stash 名と復元方法（`git stash pop`）を記載する。
 - Phase 1（Step 3）の実装中の承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0。Phase 2 以降には適用しない、#517）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。親はレビュアー入力に評価誘導の注記を加えない。レビュー観点2は範囲超過に加え、方法の置換・未達も検出し（判定フォーマットは6行のまま）、PR 本文冒頭の `Deviations from the approved plan` と diff の整合も確認する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 レビュー観点・最終報告
+- 検証は変更に関係するテストだけで済ませない（#545）。Step 2 の検証方法に CI ワークフロー（`.github/workflows/*.yml` の `run:`。無ければ `docs/.ai/repo.profile.json` の test コマンド）の全コマンドを含め、Step 3.2 で PR 作成前にローカル実行する。実行できないものは理由を記録して未達／代替として扱い、Step 3.0 に従う。根拠: `components/commands/task.md:107`, `components/commands/task.md:179`
 - Phase 2 は Step 1（PR 本文・タイトルの準備）、Step 2（ドキュメントの更新 = `/docs-sync` の実行）、Step 3（PR の作成 = `/git-pr` の実行）に分かれる（#527）。Step 2 の `/docs-sync` は必ず実行し、HARD STOP と判定されると `/init-docs` documentation-only mode が必ず（AI 判断で省略・代替せず）広範囲の docs 更新を自動実行する（issue #498）。#517 以降は Step 2 の plan 注記ではなく Phase 2 の固定動作で、部分完了・失敗は「Phase 2 以降・リポジトリ外操作の異常時（停止して報告）」節に従う。この節は Phase 2/3 の異常とリポジトリ外操作（ワークスペース統括レベルの委譲を案内）を再承認なしの停止・報告として1箇所に集約する。Step 2 の plan は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみ。根拠: `components/commands/task.md` Step 2 / Phase 2 以降の異常時の節
 - レビューが3回通らない場合は merge せず、理由を最終報告に含めて終了する。merge は `--match-head-commit` でレビュー済み head に固定し、conflict は自動解決しない。
 - Step 2 は「プラン案策定」で、AI が提示するプランは案であり、ユーザー承認で初めて確定する（#529）。

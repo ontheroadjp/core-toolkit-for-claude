@@ -88,6 +88,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 - 未確認事項が残る場合はユーザーに報告し、確定するまで Step 2 に進まない
 - delegated worker mode では project-wide handoff を引き継ぎ、issue-specific な不足だけを補完する。再読理由と supplemental evidence を plan に記録する
 - 対象 repository が詳細 docs の配置やディレクトリ内 README の扱いを定めている場合は、その方針と正本を変更対象の調査・プランに含める。
+- 新規ファイル・テンプレート・command を追加する変更では、`/docs-sync` が更新しがちな索引・一覧（`README.md`、`docs/L1_project/repository_structure.md`、`docs/L2_development/module_guides/` 配下）を更新候補として調査し、実在して更新が必要になり得るものを Step 2 の変更対象に含める。承認後に範囲を広げると hook にブロックされるため、プラン作成前に洗い出す。
 - 変更対象ファイルが確定したら、各ファイルに対応する L3 per-file doc を確認し、存在する場合は必ず Read する:
     - 対応パス: `docs/L3_implementation/<変更対象ファイルのパス>.md`（例: `commands/task.md` → `docs/L3_implementation/commands/task.md`）
     - L3 per-file doc はファイルの現状スナップショットと設計意図を記録したもの
@@ -102,9 +103,9 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
 - 完了条件
 - ユーザー決定事項（ユーザーが対話の中で明示的に選んだ方法・方針・範囲。選択肢と選択結果をそのまま記録する。なければ `none`）
 - 変更前 / 変更後の状態（Before / After）
-- 変更対象（最小単位）
+- 変更対象（最小単位。Step 1 で洗い出した索引・一覧の更新候補を含める）
 - 想定される影響とリスク
-- 検証方法（成功条件）
+- 検証方法（成功条件。CI ワークフロー（`.github/workflows/*.yml` の `run:`）が実行するコマンドを全件含める。ワークフローがない場合は `docs/.ai/repo.profile.json` の test コマンドを使う）
 - ロールバック方針
 - 利用ツール（Phase 1 の承認範囲）:
     - `tool:git_write`（git add / commit / switch / branch 等） — 必須
@@ -175,7 +176,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 3.1 作業プランに従って実装を行う
 
 3.2 実装完了後:
-    - 承認済みプランに従って検証する。PR 作成前に、完了条件を1項目ずつ「達成 / 未達 / 代替」に分類し、各項目の根拠（実行したコマンドと結果、対応する diff 箇所など）を記録する。未達・代替があれば Step 3.0 に従い停止して再承認を得る。生成物を出力するスクリプトを変更した場合は、生成物が最新かも確認する。
+    - 承認済みプランに従って検証する。PR 作成前に、完了条件を1項目ずつ「達成 / 未達 / 代替」に分類し、各項目の根拠（実行したコマンドと結果、対応する diff 箇所など）を記録する。未達・代替があれば Step 3.0 に従い停止して再承認を得る。生成物を出力するスクリプトを変更した場合は、生成物が最新かも確認する。変更に関係するテストだけで済ませず、承認済みプランの検証方法に含めた CI ワークフローの全コマンドを PR 作成前にローカルで実行する。実行できないコマンドは、理由を記録して「未達」または「代替」として扱う。
     - 実装レビューの確認を待たずに以下を実行する（L3 per-file doc 以外のドキュメントは更新しない）。追加修正が必要になった場合は同じ PR にコミットを追加する。
         - 変更した各ソースファイルに対応する L3 per-file doc を作成または更新する:
             - パス: `docs/L3_implementation/<変更したファイルのパス>.md`（例: `commands/task.md` → `docs/L3_implementation/commands/task.md`）
