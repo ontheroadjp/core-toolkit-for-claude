@@ -129,7 +129,7 @@ standalone 起動（`/new-issue` を直接呼んだ場合）はここで以下�
 - `tool:gh_issue_write:0`（N は `gh issue create` を承認させるためのプレースホルダ。`create` は対象番号を持たず N の値を検査しないため、issue 番号が未確定なこの時点でも機能する）
 - 新規ラベルの作成が承認された場合のみ: `tool:gh_label_write`
 
-注: session-approved はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする。
+注: session-approved はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする（書き換えて再検証する手順はない）。
 
 新規ラベルの作成が承認された場合、ここで作成する（承認は上記の一括承認に含まれるため再確認しない）:
 ```bash

@@ -122,7 +122,7 @@ issue draft の `${TEMPLATES_DIR}/issue.md` は実行 agent に応じ、Claude C
 
 ## 注意事項
 
-- session-approved への追記は hook がブロックするため、Step 2 で全スコープを確定させてから 1 度だけ書き込む
+- session-approved への追記は hook がブロックするため、Step 2 で全スコープを確定させてから 1 度だけ書き込む。書き換えて再検証する手順はなく、スコープ変更が必要になった場合は停止してユーザーに報告し、同じプランの再承認を得る（#548）
 - patch フローに issue・PR は不要。ユーザーが手動で ff-merge する設計（軽量さを保つため）
 - session ID は `${STATE_ROOT}/current-session-approved-path`（共有ポインタファイル）を経由せず、`components/hooks/lib/session-paths.sh session-approved` から直接導出する（issue #210。複数セッション同時実行時の混線を防ぐため。issue #316 で inline スニペットから `session-paths.sh` 呼び出しへ変更）
 

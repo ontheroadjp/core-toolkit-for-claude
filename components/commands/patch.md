@@ -48,7 +48,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
         - `tool:git_write`
         - 新規作成・編集ファイルの絶対パス（例: `file:/abs/path/to/file.md`）
         - ログ追記先の絶対パス 2 つ（`file:<repo root>/docs/L2_development/log_ai_mistakes.md`、`file:<repo root>/docs/L2_development/log_workflow_stops.md`）
-    - 注: `session-approved` はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする。スコープ変更が必要な場合はこの Step に戻り、ユーザーの許可を得てから再書き込みすること。
+    - 注: `session-approved` はこの Step で 1 度だけ書き込む。実行中にスコープを追加しようとすると hook がブロックする。書き換えて再検証する手順はない。スコープ変更が必要になった場合は作業を止めてユーザーに報告し、同じプランの再承認を得てから進める。
     - Step 3 へ進む
 
 ユーザーから質問や変更があった場合:

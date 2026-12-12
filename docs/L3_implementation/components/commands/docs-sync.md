@@ -51,7 +51,7 @@ Phase 4: 最終報告（L0 候補ありの案内を含む）
 
 4 つのステップで構成される:
 
-**Step 1**: docs/* および README.md の最小更新（作業プランに従い、プラン外の変更は禁止）
+**Step 1**: docs/* および README.md の最小更新（docs-sync タスクリストに従い、リスト外の変更は禁止）
 
 **Step 2**: L3 per-file doc の変更履歴セクション更新
 - Phase 1 で取得したファイル一覧から `docs/` 配下を除くソースファイルを対象とする
@@ -100,6 +100,7 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ## 注意事項
 
+- `/task` の session-approved・承認範囲ブロック・検証マーカーを参照も変更もしない（#548）。編集してよい範囲は docs-sync 自身のタスクリストと「ユーザー確認の要否判定」だけで決まる。実装前に承認された作業プランとは別物なので、前者を「docs-sync タスクリスト」と呼ぶ
 - `docs/L3_implementation/` 配下のファイルは Phase 3 Step 2 の L3 変更履歴更新の対象外（自己参照ループを防ぐ）
 - push・PR 作成は行わない（`/git-pr` が担う）
 - HARD STOP 時は `/init-docs` の documentation-only mode を必ず自動実行し（スキップ・代替は禁止。停止してよいのは部分完了・失敗時のみ）、完了後は commit・結果書き出しへ復帰する

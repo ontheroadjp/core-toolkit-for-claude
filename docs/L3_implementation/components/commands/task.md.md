@@ -16,6 +16,8 @@ Phase 1 で調査、プラン承認、issue 作成、実装、テスト、L3 doc
 
 G-2 と Phase 2 の self-created symlink 判定を同じヘルパーに委譲する。前者と後者で manifest 照合の実装・解釈が分岐しないようにするため。
 
+プラン承認と session-approved・承認範囲ブロックは Phase 1 の実装範囲だけを表す（#548）。README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務で、プランの変更対象に含めない。プランに含める docs は、変更ファイルに対応する L3 per-file doc だけである。マーカー検証後の session-approved は write-once で、書き直して再検証する手順はない。Phase 1 の実装中に範囲を逸脱する場合は Step 3.0 に従って停止し、ユーザーの再承認を得る。Phase 2 以降は session-approved の拡張を必要としない（作業リポジトリ内の Edit・Write は hook が自動承認する）。
+
 ## 統合ポイント
 
 - 呼び出し元: `components/commands/work.md`

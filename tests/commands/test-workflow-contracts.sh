@@ -139,7 +139,13 @@ assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR templa
 assert_contains "$SHARED_CLAUDE" '承認済みプランからの逸脱' 'shared CLAUDE.md carries the deviation principle'
 assert_contains "$TASK" 'CI ワークフローの全コマンドを PR 作成前にローカルで実行する' 'task runs every CI workflow command locally before PR creation'
 assert_contains "$TASK" 'CI ワークフロー（`.github/workflows/*.yml` の `run:`）が実行するコマンドを全件含める' 'task plan lists every CI workflow command as validation'
-assert_contains "$TASK" '`docs/L2_development/module_guides/` 配下）を更新候補として調査し' 'task investigates index and listing files as update candidates when adding files'
+assert_not_contains "$TASK" '`/docs-sync` が更新しがちな索引' 'task plan no longer asks to pre-list docs-sync index targets'
+assert_contains "$TASK" 'README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務であり、plan の変更対象に含めない' 'task keeps docs-sync targets out of the Phase 1 plan'
+assert_not_contains "$TASK" 'session-approved を再書き込み' 'task has no instruction to rewrite session-approved after verification'
+assert_not_contains "$TASK" '承認範囲ブロックと session-approved を書き直して再検証' 'task has no rewrite-and-reverify procedure for session-approved'
+assert_not_contains "$PATCH" '再書き込みすること' 'patch has no rewrite instruction for session-approved'
+assert_contains "$DOCS_SYNC" '参照も変更もしない' 'docs-sync neither reads nor changes the task session-approved scope'
+assert_contains "$DOCS_SYNC" 'docs-sync タスクリスト' 'docs-sync names its own task list distinctly from the approved plan'
 
 if ((failures > 0)); then
   printf '\n%d workflow contract test(s) failed.\n' "$failures"
