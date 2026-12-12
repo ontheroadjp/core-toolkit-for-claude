@@ -15,9 +15,9 @@ ${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/session-
 
 **作成:** `/task` Phase 1 Step 2 または `/patch` Step 2（ユーザーがプランを承認したタイミング）
 **削除:**
-- `components/hooks/cleanup-session.sh`（Stop hook）— ターン終了ごとに削除し、空になったディレクトリを `rmdir` で除去
+- `components/hooks/cleanup-session.sh`（Stop hook）— 応答が `[workflow-status:complete]` で終わり実行中の subagent がいないターンの終了時だけ削除する（issue #539。それ以外の Stop では残す）
 
-`components/commands/work.md` G-0 は issue #261 以降 `session-approved` を削除・空書き込みしない。Stop hook が正常に削除した absent 状態を維持し、次の実承認内容を初回 write として扱わせるためである。
+`components/commands/work.md` G-0 は issue #261 以降 `session-approved` を削除・空書き込みしない。Stop hook が前回の workflow 完了時に削除した absent 状態を維持し、次の実承認内容を初回 write として扱わせるためである。
 
 **目的:** auto-approve-readonly hook がこのファイルの内容（許可ツールカテゴリ・ファイルパス）を読み、承認済みスコープ内の操作を自動許可する。
 

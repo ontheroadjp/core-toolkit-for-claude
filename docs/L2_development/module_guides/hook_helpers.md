@@ -9,6 +9,7 @@ hook scripts 間で共有する Bash helper 関数ライブラリ。
 | `approval-safety.sh` | PreToolUse hook で使う破壊的操作検出 helper |
 | `session-id.sh` | セッション ID 解決 helper |
 | `session-paths.sh` | `commands/*.md` から直接実行するセッションパス解決 CLI（issue #316） |
+| `workflow-status.sh` | Stop の payload から workflow 状態（`approval`・`answer`・`subagent`・`complete`・`none`）を判定する helper（issue #539） |
 
 ## session-id.sh
 
@@ -108,3 +109,25 @@ if [ -n "$reason" ]; then
     exit 0
 fi
 ```
+
+## workflow-status.sh
+
+`cleanup-session.sh` と `tmux-agent-status.sh`（`auto` モードの Stop）が `source` で読み込む共有 helper。シェルオプションは設定しない。
+
+**`workflow_stop_state [payload]`**
+
+Stop の payload JSON から、`approval` / `answer` / `subagent` / `complete` / `none` のいずれか1つを標準出力へ出す。
+
+- 状態は `last_assistant_message` の最後の非空行（CR は除去）にある `[workflow-status:<state>] <要約>`（要約が空でないもの）から読む。
+- `background_tasks` に実行中・待機中の subagent があるときは、`complete` と状態行なしを `subagent` にする。`approval`・`answer` は上書きしない。
+- `jq` がない、payload が不正、状態行がない場合は `none`（`cleanup-session.sh` は削除せず、`tmux-agent-status.sh` は ✅）になる。
+
+状態行の書式と語彙は `commands/work.md` の「Slack 通知に渡す状態」と `notify-slack.sh` に対応する。`notify-slack.sh` は要約の整形もするため独自のパーサを持つ。語彙を変える場合は helper と `notify-slack.sh` の両方を更新する。
+
+```bash
+# hook script 内で source する
+. "${REPO_DIR}/components/hooks/lib/workflow-status.sh"
+[ "$(workflow_stop_state "$payload")" = complete ] || exit 0
+```
+
+詳細: [workflow-status.sh](../../L3_implementation/components/hooks/lib/workflow-status.sh.md)

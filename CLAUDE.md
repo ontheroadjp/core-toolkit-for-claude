@@ -17,7 +17,7 @@ site は `site/` 配下で npm を使う。npm を利用する際は最初に `n
 
 ## Local Tooling Environment
 
-Observed by /init-docs on 2026-12-11:
+Observed by /init-docs on 2026-12-12:
 - gh: 2.102.0
 - gh auth: logged in to github.com; active account available for repository operations
 - node: v24.16.0

@@ -39,7 +39,7 @@ tests/
 | session temp 配下の Write/Edit 承認 | セッション temp ディレクトリ内の書き込みが承認されることを確認 |
 | session temp 範囲外のフォールバック | temp 範囲外パスはユーザー確認へ戻ることを確認 |
 | symlink 解決 | symlink 先が temp 外の場合はフォールバックすることを確認 |
-| cleanup hook の動作 | Stop 時に `session-approved` が削除されることを確認 |
+| cleanup hook の動作 | `[workflow-status:complete]` で終わる Stop では session state が削除され、承認待ち・回答待ち・subagent 待ち・状態行なし・不正な payload・実行中の subagent がある Stop では残ることを確認 |
 | write-effect/ambiguous のフォールバック | 分類不能なコマンドがユーザー確認へ戻ることを確認 |
 | guard-destructive-cmd.sh の JSON 出力 | JSON block decision が正しく出力されることを確認 |
 | working repo 動的防御 | repo 内 Write/Edit/apply_patch・rm -rf が承認または WIP commit されることを確認 |

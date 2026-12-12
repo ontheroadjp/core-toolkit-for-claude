@@ -2,21 +2,22 @@
 
 ## 目的・役割
 
-`components/hooks/cleanup-session.sh` は Stop hook として登録されるスクリプトで、ターン終了時に `session-approved` ファイルを削除する。
+`components/hooks/cleanup-session.sh` は Stop hook として登録されるスクリプトで、workflow が完了したターンの終了時に `session-approved`・検証マーカー・配送先スナップショットを含むセッション state を削除する。
 
-Stop hook は Claude が出力を返すたびに（ターン終了ごとに）発火する。セッション全体の終了のみを検知するわけではない。
+Stop hook は Claude が出力を返すたびに（ターン終了ごとに）発火する。セッション全体の終了のみを検知するわけではないため、`[workflow-status:complete]` で終わるターンだけを削除の契機にする（issue #539）。
 
-根拠: `components/hooks/cleanup-session.sh:1-2`
+根拠: `components/hooks/cleanup-session.sh:1-5`, `components/hooks/cleanup-session.sh:20-21`
 
 ## 動作の概要
 
-1. 共有 helper の `session_id_resolve()` でセッション ID を導出する
-2. `sessions/<SESSION_ID>/`（repository 別サブディレクトリ `<repo-key>/session-approved` を含む state 全体）を再帰削除する。削除対象は `STATE_ROOT/sessions/` 配下に限定し、SESSION_ID が空なら何もせず、symlink は辿らず unlink のみ行う（issue #515）。他セッションの state は削除しない
-3. `CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` 明示指定時はそのファイルも削除する
+1. 共通 helper `workflow_stop_state`（`components/hooks/lib/workflow-status.sh`）で Stop の payload から状態を求める。`complete` 以外（`approval`・`answer`・`subagent`・`none`）は何も削除せず終了する
+2. 共有 helper の `session_id_resolve()` でセッション ID を導出する
+3. `sessions/<SESSION_ID>/`（repository 別サブディレクトリ `<repo-key>/session-approved` を含む state 全体）を再帰削除する。削除対象は `STATE_ROOT/sessions/` 配下に限定し、SESSION_ID が空なら何もせず、symlink は辿らず unlink のみ行う（issue #515）。他セッションの state は削除しない
+4. `CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` 明示指定時はそのファイルも削除する
 
 SESSION_TMP_DIR（`/tmp/claude-code-kit/<SESSION_ID>/<repo-key>/`）は削除しない。保持期間と削除時期は host OS の `/tmp` policy に委ねる。
 
-根拠: `components/hooks/cleanup-session.sh:15-24`
+根拠: `components/hooks/cleanup-session.sh:20-47`
 
 ## SESSION_ID 導出ロジック
 
@@ -33,7 +34,7 @@ SESSION_TMP_DIR（`/tmp/claude-code-kit/<SESSION_ID>/<repo-key>/`）は削除し
 
 詳細は `docs/L3_implementation/components/hooks/lib/session-id.sh.md` を参照。
 
-根拠: `components/hooks/cleanup-session.sh:7-16`, `components/hooks/lib/session-id.sh`
+根拠: `components/hooks/cleanup-session.sh:7-24`, `components/hooks/lib/session-id.sh`
 
 ## 重要な設計判断
 
@@ -43,9 +44,11 @@ Stop hook はターン終了ごとに発火するため、`/task` → `/docs-syn
 
 `cleanup-session.sh` 自体は SESSION_TMP_DIR を削除しない。host OS が実際にいつ削除するかは repository から確定できず、OS の `/tmp` policy を確認する必要がある。session ID ごとに directory を分離する仕様は `components/commands/task.md` などの command workflow が担う。
 
-### session-approved を削除する理由
+### workflow が完了したときだけ削除する理由（issue #539）
 
-`session-approved` には `/work` フローで承認されたツールカテゴリとファイルパスが記録される。ターン終了後も残すと後続ターンへ承認状態が残存するため、Stop hook が削除する。`components/commands/work.md` の G-0 は issue #261 以降このファイルへ触れず、通常時は Stop hook による absent 状態を前提とする。
+`session-approved` には `/work` フローで承認されたツールカテゴリとファイルパスが、検証マーカーと配送先スナップショットは `/task` Phase 1 Step 2 で作られ、Phase 2 の `/git-pr` まで使われる。Stop は毎ターン発火するため、以前の「Stop のたびに削除」では、ユーザーへの確認・未達の報告・長い処理の待機などで途中の Stop が入ると、スナップショットごと消えて `/git-pr` が停止した。スナップショットは承認時点の配送先との比較が目的なので、後で取り直すことはできない。
+
+そこで、親が `[workflow-status:complete]` を最終行に書いたターン（tmux の完了アイコン・Slack の完了通知と同じ契機。実行中の subagent がいれば `subagent` 扱いで対象外）の Stop だけで削除する。状態行を書き忘れると削除されないが、安全側（削除が遅れるだけ）である。状態行は AI が書くため偽装され得るが、起きるのは承認状態が消えることだけである。complete に到達しないまま終わったセッション（kill など）の state は削除されず残る（時間ベースの掃除は別 issue）。`components/commands/work.md` の G-0 は issue #261 以降このファイルへ触れず、通常時は Stop hook による absent 状態を前提とする。
 
 ## 統合ポイント
 
@@ -56,7 +59,7 @@ Stop hook はターン終了ごとに発火するため、`/task` → `/docs-syn
 
 ## 注意事項
 
-- Stop hook はターン終了ごとに発火する（セッション終了専用ではない）
+- Stop hook はターン終了ごとに発火する（セッション終了専用ではない）。complete 以外のターンでは何もしない
 - fallback (`process-${PPID}`) は弱い識別子であり、対応する process-scoped path が削除対象になる
 - `rmdir` は空ディレクトリのみ削除。sessions ディレクトリに他のセッションのファイルが残っていれば失敗するが、`|| true` で無視する
 - issue #210 により `${STATE_ROOT}/current-session-approved-path`（グローバル共有ポインタファイル）への書き込みは廃止された。詳細は `docs/L3_implementation/components/hooks/auto_approve_readonly.md` の「グローバル共有ポインタファイルの廃止」を参照

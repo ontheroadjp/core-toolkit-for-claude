@@ -1,5 +1,8 @@
 #!/bin/bash
-# Stop hook: delete the current AI session approval file and temp directory
+# Stop hook: delete the current AI session approval state once the workflow reports complete.
+# Stop fires at the end of every turn, so state that /task keeps across turns (session-approved,
+# its verification marker, the delivery snapshot) is removed only when the turn ends with
+# [workflow-status:complete]; any other Stop leaves it in place.
 set -euo pipefail
 
 payload=$(cat)
@@ -11,6 +14,11 @@ REPO_DIR="$(cd "$(dirname "$_SCRIPT")/../.." && pwd)"
 
 # shellcheck source=components/hooks/lib/session-id.sh
 . "${REPO_DIR}/components/hooks/lib/session-id.sh"
+# shellcheck source=components/hooks/lib/workflow-status.sh
+. "${REPO_DIR}/components/hooks/lib/workflow-status.sh"
+
+# Only a completed workflow ends the approval state; every other Stop is a pause inside it.
+[ "$(workflow_stop_state "$payload")" = complete ] || exit 0
 
 STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state}/claude-code-kit}"
 SESSION_ID="$(session_id_resolve "$payload")"
