@@ -84,13 +84,13 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 Choose either or both independent installers:
 
 ```bash
-./install.sh         # Install project-local Claude Code or Codex CLI assets
+./install.sh         # Install project-local Claude Code and Codex CLI assets
 ./install_global.sh  # Install selected global components (currently status lines)
 ```
 
-Run `install.sh` from the root of the target Git repository and select Claude Code or Codex CLI. It symlinks commands, hooks, project workflow scripts, skills, and templates from `components/` into that repository's `.claude/` or `.codex/` directory, registers project-local hooks when `jq` is available, and adds generated paths to `.gitignore`. It does not modify home-directory configuration.
+Run `install.sh` from the root of the target Git repository (no agent selection). It installs both Claude Code and Codex CLI assets: it symlinks commands, hooks, project workflow scripts, skills, and templates from `components/` into that repository's `.claude/` and `.codex/` directory, registers project-local hooks when `jq` is available, and adds generated paths to `.gitignore`. It does not modify home-directory configuration.
 
-The installer writes `components/CLAUDE.md` as a managed block into the target `CLAUDE.md` (Claude) or `AGENTS.md` (Codex). Existing content and symlinks are preserved, and reinstalling replaces the block. If the BEGIN/END markers are inconsistent (missing END, multiple blocks, etc.), the file is left untouched with a warning; a legacy copy without markers is not detected and the block is appended again. At the end of the install, one line reports what happened to the file (created / appended / updated / unchanged on stdout; `ACTION REQUIRED:` on stderr when the markers are inconsistent or `components/CLAUDE.md` is missing). The exit code is unchanged. Workflow references to `commands/*.md` resolve through the selected agent's project-local `.claude/commands/` or `.codex/commands/` directory.
+The installer writes `components/CLAUDE.md` as a managed block into the target `CLAUDE.md` only, and creates `AGENTS.md` as a symlink to `CLAUDE.md` for Codex CLI when it does not exist (an existing regular-file or foreign-symlink `AGENTS.md` is left untouched with an `ACTION REQUIRED:` message on stderr). Existing content and symlinks are preserved, and reinstalling replaces the block. If the BEGIN/END markers are inconsistent (missing END, multiple blocks, etc.), the file is left untouched with a warning; a legacy copy without markers is not detected and the block is appended again. At the end of the install, one line reports what happened to the file (created / appended / updated / unchanged on stdout; `ACTION REQUIRED:` on stderr when the markers are inconsistent or `components/CLAUDE.md` is missing). The exit code is unchanged. Workflow references to `commands/*.md` resolve through each agent's project-local `.claude/commands/` or `.codex/commands/` directory.
 
 After updating the toolkit, run `install.sh` again in each target repository to replace symlinks to the previous layout. Restart the agent to discover installed commands and skills. Global links and hook registrations from older installations are not automatically removed; inspect those user settings separately before removing obsolete entries.
 

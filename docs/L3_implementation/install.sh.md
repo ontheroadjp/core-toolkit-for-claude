@@ -24,7 +24,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 4531d0e chore(#517): install check-delivery-snapshot.sh with the other workflow scripts
+- 369b924 feat(#535): install both agents and symlink AGENTS.md to CLAUDE.md
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - 9ccb8df fix(#512): prune stale hook registrations on install (#513)
 - 9b5bac0 feat(#508): remove broken toolkit symlinks on install (#509)
@@ -33,4 +34,3 @@
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 42bb4eb feat(#461): report agent instructions result at end of install (#462)
 - 8431541 fix(#459): make agent instructions install idempotent and non-destructive (#460)
-- 6085a27 refactor(#422): separate project and global installation (#423)

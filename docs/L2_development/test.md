@@ -84,7 +84,7 @@ bash tests/commands/test-new-issue.sh
 
 ## Installer contract test
 
-`tests/install/test-local-install.sh` は isolated HOME と fixture repository に加え、Git の global/system 設定（`XDG_CONFIG_HOME`・`GIT_CONFIG_GLOBAL`・`GIT_CONFIG_NOSYSTEM`）も隔離して、両 agent の project-local assets・hook・既存指示維持・旧 symlink 更新・再実行の冪等性を検証する。`tests/install/test-global-install.sh` は独立した global status line 導入、旧リンク更新、project 設定と home 設定の相互非干渉を確認する。
+`tests/install/test-local-install.sh` は isolated HOME と fixture repository に加え、Git の global/system 設定（`XDG_CONFIG_HOME`・`GIT_CONFIG_GLOBAL`・`GIT_CONFIG_NOSYSTEM`）も隔離して、両 agent の project-local assets・hook・既存指示維持・旧 symlink 更新・`AGENTS.md` → `CLAUDE.md` symlink（既存の通常ファイル・別 symlink は不変で警告）・再実行の冪等性を検証する。`tests/install/test-global-install.sh` は独立した global status line 導入、旧リンク更新、project 設定と home 設定の相互非干渉を確認する。
 
 ```bash
 bash tests/install/test-local-install.sh
