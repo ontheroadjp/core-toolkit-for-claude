@@ -86,18 +86,18 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 最後のコミットの後、`bash .claude/scripts/verify-session-approved.sh release`（Codex CLI は `.codex/scripts/...`）で Phase 1 のガードを終了する。失敗した場合は報告に含める。
 
-ユーザーに以下を報告する:
+main に戻る前に `git branch --show-current` で実際の patch ブランチ名を取得し、`git checkout main` で main に戻る。
+
+`/patch` が正常に完了したら、ユーザー向けの最終応答に以下を必ず含める。`/work` から呼ばれた場合も、cleanup 後にユーザーへ返す最終応答に掲載する。
 
 - 変更内容サマリ
-- 必要なユーザー処理:
+- ユーザーが実行する取り込み手順。`patch/<slug>` は取得したブランチ名に置き換え、コピーして実行できるコードブロックで提示する。
     ```bash
     git checkout main
     git merge --ff patch/<slug>
     git push origin main
     git branch -d patch/<slug>
     ```
-
-報告後、`git checkout main` で main に戻る。
 
 ---
 
