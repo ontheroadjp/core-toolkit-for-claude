@@ -36,8 +36,9 @@ assert_absent() {
   fi
 }
 
-assert_contains "$WORK" 'label に `agenda` が完全一致で含まれる場合' 'work requires an exact agenda label match'
-assert_contains "$WORK" '`commands/mtg.md` を Read' 'work delegates agenda issues to mtg'
+assert_contains "$WORK" '単一 issue で label に `agenda` が完全一致で含まれる場合は、この Phase 0 で `commands/mtg.md` を Read してその workflow に委譲する。' 'work delegates a single eligible agenda issue during Phase 0'
+assert_contains "$WORK" '- 複数 issue の入力で、いずれかの issue に `agenda` label が完全一致で含まれる' 'work rejects a batch containing any exact agenda label'
+assert_absent "$WORK" '- exact `agenda` label' 'work has no unconditional agenda rejection that overrides single-issue routing'
 assert_absent "$WORK" 'commands/report-review.md' 'work no longer routes report-review issues'
 
 assert_contains "$MTG" '固定的な段階遷移は強制しません' 'mtg allows non-linear discussion'

@@ -8,6 +8,8 @@
 
 ## 動作概要
 
+`/work` の契約では、完全一致の `agenda` label を持つ単一 issue の Phase 0 での `/mtg` 委譲、複数入力の一括停止、単一 issue まで停止させる旧条件の不在を確認する。
+
 固定文字列の存在・不在を検査し、exact `agenda` label routing、非線形の検討、Facts / Assessment / Opinions / Proposals による詳細化、全コメントの取得、日付・開始時刻・終了時刻を含む議事録、明示指示だけでの `/new-issue`、ユーザーだけによる close を確認する。
 
 根拠: `tests/commands/test-mtg.sh:39-53`
@@ -27,5 +29,7 @@ Markdown workflow は直接実行可能なプログラムではないため、�
 
 ## 変更履歴（git log より自動生成）
 
-- 9f02f04 docs(#347): record mtg minutes
+- 4e8da64 fix(#556): clarify work agenda routing (WORK-02)
+- 6085a27 refactor(#422): separate project and global installation (#423)
+- 10eebde #347 Record mtg minutes and history (#349)
 - 446c4d3 #343 Replace report review with human-led mtg agendas (#345)

@@ -62,7 +62,7 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 次のいずれかが1件でもあれば、issue ごとの理由をすべて報告して invocation 全体を終了する。
 
 - missing / `CLOSED`
-- exact `agenda` label
+- 複数 issue の入力で、いずれかの issue に `agenda` label が完全一致で含まれる（該当 issue ごとに `/mtg #N` を案内する）
 - 入力順の中で解決できない open `blockedBy`（下記「blockedBy の判定」）
 - open sub-issue または本文の未完了 task list child を持つ management issue
 - conflicting branch/worktree/open PR、または他の実装作業が進行中
@@ -81,7 +81,7 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 
 単一の親 issue に runnable child がある場合も親を暗黙に置換しない。open child の `blockedBy.nodes` の全 issue が `CLOSED` の場合だけ runnable とする。各 child の state と未完了 blocker を報告し、入力順で最初の runnable child に対して「次は `/work #<子issue番号>` を実行してください」と案内して終了する。選んだ子 issue の実装、`/task`・`/patch` へのルーティング、ブランチ作成は行わない。子 issue が 0 件の場合に限り、以下の label 判定へ進む。
 
-単一 issue で label に `agenda` が完全一致で含まれる場合は `commands/mtg.md` を Read してその workflow に従い、implementation routing は行わない。複数 issue の1件に agenda があれば batch 全体を停止し、個別の `/mtg #N` 実行を案内する。
+単一 issue で label に `agenda` が完全一致で含まれる場合は、この Phase 0 で `commands/mtg.md` を Read してその workflow に委譲する。Phase 1 と implementation routing には進まない。
 
 `agenda` を含まない全 issue が implementation-ready の場合だけ Phase 1 へ進む。
 

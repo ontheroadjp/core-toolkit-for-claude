@@ -8,6 +8,10 @@
 
 ## 動作の概要
 
+Phase 0 の P-2 で、他の事前検証を通過した単一 issue に `agenda` label が完全一致で含まれる場合は `/mtg` に委譲する。複数 issue の入力に `agenda` が1件でもあれば、該当 issue を報告し、project-wide investigation や変更操作の前に invocation 全体を停止する。
+
+根拠: `components/commands/work.md:56-86`
+
 G-0 で通常 worktree と `EnterWorktree` 作成 worktree を区別して main checkout を安全に扱い、G-1 で repository profile を確認する。G-2 では agent 別に配布された `worktree-status.sh` を実行して workspace 状態を判定する。このヘルパーは通常実行では `git status --porcelain` と同じ結果を返し、隔離 worktree の current session manifest が存在するときだけ、linker が作成した symlink を除外する。issue 番号が指定された場合は、label 判定より先に native `subIssues` と未完了 task list から子 issue を収集し、open かつ native `blockedBy` が全て closed の最初の子 issue を報告して終了する。子 issue は自動実装しない。複数 issue の入力では、open な native `blockedBy` を入力順の位置と照合する。blocker が `CLOSED`、または入力内で blocked issue より前にあれば停止せず（`/task-manager` が直列で先に merge する）、集合外の open blocker・同位置以降の blocker（順序矛盾、循環を含む）は mutation 前に停止して issue ごとに理由を報告する。
 
 根拠: `components/commands/work.md:9-60`
@@ -31,7 +35,8 @@ manifest に記録されない untracked path は、worktree 内でも実際の�
 
 ## 変更履歴（git log より自動生成）
 
-- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 4e8da64 fix(#556): clarify work agenda routing (WORK-02)
+- b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 7a3ca7d feat(#519): allow /work batches with blocked-by resolved within input order (#520)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
@@ -40,4 +45,3 @@ manifest に記録されない untracked path は、worktree 内でも実際の�
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
-- 6085a27 refactor(#422): separate project and global installation (#423)
