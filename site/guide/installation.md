@@ -2,13 +2,13 @@
 
 ## Project-local toolkit
 
-From the target Git repository root, run the toolkit installer and select Claude Code or Codex CLI:
+Run the installer from the target Git repository. It sets up both Claude Code and Codex CLI.
 
 ```bash
 /path/to/core-toolkit-for-claude/install.sh
 ```
 
-The installer links assets from `components/` into the selected project-local `.claude/` or `.codex/` directory and adds shared instructions as a managed block to `CLAUDE.md` or `AGENTS.md`. Existing instruction content is preserved. Re-run the installer in each repository after updating the toolkit to refresh links from the former layout. Restart the agent after installation.
+The installer symlinks project assets from `components/` into `.claude/` and `.codex/`. It updates the managed block in `CLAUDE.md` and creates an `AGENTS.md` symlink to it when absent. Existing independent `AGENTS.md` files or links are preserved. After updating the toolkit, rerun the installer in each project and restart your agent.
 
 ## Optional global components
 

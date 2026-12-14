@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: "Core Toolkit"
-  text: "for Claude"
-  tagline: A structured AI-driven development workflow — from implementation through documentation sync and PR publication.
+  text: "Claude Code & Codex CLI"
+  tagline: Work from a GitHub issue through implementation, documentation sync, and review.
   image:
     src: /hero.png
     alt: Core Toolkit for Claude
@@ -18,19 +18,31 @@ hero:
 
 features:
   - icon: <i class="fa-solid fa-code-branch"></i>
-    title: /work
-    details: Main entry point for all tasks. Gates → investigates → routes to patch or task flow automatically.
-    link: /guide/
-  - icon: <i class="fa-solid fa-file-circle-plus"></i>
-    title: /triage-issues
-    details: Reviews open issues, classifies stale or unclear work, and gets them ready for /work #N.
-    link: /guide/
-  - icon: <i class="fa-solid fa-rotate"></i>
-    title: /docs-sync
-    details: Syncs docs to match implementation using git diff as truth, then publishes the draft PR.
-    link: /developer/
+    title: Skill
+    details: Run /work, prepare issues, and apply shared coding guidelines.
+    link: /guide/#skill
   - icon: <i class="fa-solid fa-shield-halved"></i>
-    title: Hooks
-    details: Auto-approve readonly commands, guard destructive operations, and notify Slack of workflow state.
-    link: /guide/configuration
+    title: Hook
+    details: Manage approvals, session cleanup, and Slack or tmux notifications.
+    link: /guide/configuration#hook
+  - icon: <i class="fa-solid fa-terminal"></i>
+    title: Scripts
+    details: Check workspace state, verify approved work, and summarize native logs.
+    link: /developer/#scripts
+  - icon: <i class="fa-solid fa-file-lines"></i>
+    title: Template
+    details: Start from templates for issues, pull requests, READMEs, and workflow logs.
+    link: /developer/#template
 ---
+
+## The /work workflow {#work}
+
+```text
+/work #123
+/work #123 #456
+```
+
+1. Validate all requested issues before making changes. A single eligible issue labeled `agenda` goes to `/mtg` for discussion.
+2. Load project context once. An explicit implementation issue or a change that requires `docs/` updates goes to `/task`. A small request without an issue or docs changes goes to `/patch`.
+3. Approve the plan before implementation. `/patch` hands off a commit for manual merge. `/task` syncs docs before opening a Ready PR, then the parent agent reviews it with a fresh sub-agent (up to three rounds), squash merges on approval, and updates local `main`.
+4. For two or three issues, `/task-manager` handles each issue in input order and starts the next one after the previous merge. `/work` owns final workspace cleanup.

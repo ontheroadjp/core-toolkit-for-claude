@@ -2,13 +2,13 @@
 
 ## 仓库本地工具包
 
-在目标 Git 仓库根目录运行以下命令，并选择 Claude Code 或 Codex CLI：
+在目标 Git 仓库的根目录中运行安装脚本，即可同时配置 Claude Code 和 Codex CLI。
 
 ```bash
 /path/to/core-toolkit-for-claude/install.sh
 ```
 
-安装器将 `components/` 中的资源链接到目标仓库的 `.claude/` 或 `.codex/`，并将共享指令作为受管理区块写入 `CLAUDE.md` 或 `AGENTS.md`，保留原有内容。更新工具包后，在每个目标仓库中重新运行安装器以更新旧链接，然后重启代理。
+安装脚本将 `components/` 中的项目资源链接到目标仓库的 `.claude/` 和 `.codex/`，并更新 `CLAUDE.md` 中的托管区块。如果 `AGENTS.md` 不存在，则创建指向 `CLAUDE.md` 的符号链接。已有的独立文件或符号链接会保留。更新工具包后，请在每个目标仓库重新运行安装脚本并重启代理。
 
 ## 可选的全局组件
 
