@@ -13,3 +13,7 @@
 既定では Git の管理外にある `logs/skill-improvement/records.jsonl` に分析の進捗、提案、適用、評価を追記する。改善 ID が基準値と実装コミットを結ぶ。効果測定は適用を確認できた時点から始め、比較条件やサンプル数、完了状況も記録する。分析の進捗と適用時点を個別に管理することで、提案から適用までの実行が改善後の値に混ざることを防ぐ。
 
 根拠: `components/skills/skill-improvement/SKILL.md`, `install.sh` の `install_claude` と `install_codex`
+
+## 変更履歴（git log より自動生成）
+
+- cb65d4a feat(#552): add skill improvement workflow

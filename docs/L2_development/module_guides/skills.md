@@ -45,6 +45,7 @@ skills/
 | `git-commit/` | `components/commands/git-commit.md` | コミット作成 |
 | `git-pr/` | `components/commands/git-pr.md` | push と PR 作成 |
 | `concept-maker/` | `components/commands/concept-maker.md` | ユーザー承認済み L0 candidate の処理 |
+| `skill-improvement/` | — | 実行ログから改善案を出し、適用後の効果を記録 |
 | `coding-general/` | `components/commands/coding-general.md` | 言語非依存コーディング原則 |
 | `coding-py/` | `components/commands/coding-py.md` | Python コーディングルール |
 | `coding-js/` | `components/commands/coding-js.md` | JavaScript コーディングルール |
@@ -63,5 +64,7 @@ skills/
 /work
 /task
 ```
+
+`skill-improvement work` のように対象スキル名を指定する。初回は保持されているログを調べ、次回は対象スキルの前回の分析位置から再開する。改善を適用した時点を確認できたら、適用後のログを基準値と比較する。
 
 新しいコマンドを追加した場合は、対応する `skills/<name>/SKILL.md` も作成すること。`install.sh` は `skills/*/` を検出して自動的に symlink する。

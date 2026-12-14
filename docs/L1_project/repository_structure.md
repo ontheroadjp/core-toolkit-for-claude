@@ -20,7 +20,7 @@ core-toolkit-for-claude/
 ├── components/scripts/          # 配布する shell scripts
 ├── scripts/                     # repository で使用する Python scripts
 ├── site/                        # VitePress documentation site
-├── components/skills/           # Codex skill wrappers
+├── components/skills/           # Claude Code / Codex skills
 ├── tests/                       # hook などの検証 scripts
 ├── diagnostics/                 # gitignore 済みの machine-local な一時調査ディレクトリ（tmux-agent-status の README と opt-in debug.log）
 └── components/templates/        # issue / PR / README / AI log templates
@@ -38,7 +38,7 @@ Claude Code / Codex CLI が読む Markdown command 仕様を置く。`work.md` �
 
 ### `components/skills/`
 
-Codex 用 skill wrapper を置く。各 `SKILL.md` は対応する command markdown を Source of Truth として読むことを指示する。
+Claude Code と Codex のスキルを置く。コマンド用の wrapper は対応する command markdown を正本として読み、直接呼び出し型のスキルは自身の `SKILL.md` に手順を持つ。
 
 根拠: `components/skills/init-docs/SKILL.md:1-14`, `components/skills/work/SKILL.md`, `docs/L2_development/module_guides/skills.md`
 
