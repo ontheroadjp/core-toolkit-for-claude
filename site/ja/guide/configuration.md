@@ -1,76 +1,10 @@
 # 設定
 
-## hooks の登録
+## Hook
 
-以下を `~/.claude/settings.json` に追加して Claude Code hooks を有効化します。`jq` が利用可能な場合、`install.sh` が自動で設定します。
+`jq` が利用可能な場合、[プロジェクト用インストーラー](./installation) が Claude Code の hook を `.claude/settings.local.json`、Codex CLI の hook を `.codex/hooks.json` に登録します。Codex CLI ではインストール後に `/hooks` で内容を確認して信頼します。
 
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/auto-approve-readonly.sh"
-        }]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/guard-destructive-cmd.sh"
-        }]
-      },
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
-        }]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
-        }]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
-        }]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔴"
-        }]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          { "type": "command", "command": "bash ~/.claude/hooks/cleanup-session.sh" },
-          { "type": "command", "command": "bash ~/.claude/hooks/tmux-agent-status.sh ✅" }
-        ]
-      }
-    ]
-  }
-}
-```
-
-Codex CLI では、同じイベント構造を `~/.codex/hooks.json` に登録し、コマンドパスは `~/.codex/hooks/*.sh` を使います。インストール後は `/hooks` で hooks を確認し、trust してください。
+承認 hook は Claude Code では `PreToolUse`、Codex CLI では `PermissionRequest` に登録されます。コマンドのガードは両方で `PreToolUse`、セッションの片付けは `Stop` です。
 
 ## Hook リファレンス
 
@@ -107,6 +41,10 @@ Codex CLI では、同じイベント構造を `~/.codex/hooks.json` に登録�
 
 セッション終了時に `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/` 配下（repository 別の `<repo-key>/session-approved` を含む）の現在セッションの承認 state を削除し、承認が次のセッションへ持ち越されたり、同時セッション間で混線したりしないようにします。
 
+### notify-slack.sh
+
+設定済みの場合に、ワークフローの状態を Slack に通知します。
+
 ### tmux-agent-status.sh
 
 tmux ウィンドウタイトルの左端に AI agent のリアルタイム稼働状態を絵文字プレフィックスで表示します。tmux 外では無音で終了します。
@@ -122,20 +60,10 @@ tmux ウィンドウタイトルの左端に AI agent のリアルタイム稼�
 起動直後（フックが発火する前）にも ✅ を表示したい場合は、`~/.zshrc` にシェルラッパー関数を追加します:
 
 ```bash
-claude() { bash ~/.claude/hooks/tmux-agent-status.sh ✅; command claude "$@"; }
-codex()  { bash ~/.claude/hooks/tmux-agent-status.sh ✅; command codex  "$@"; }
+claude() { bash .claude/hooks/tmux-agent-status.sh ✅; command claude "$@"; }
+codex()  { bash .codex/hooks/tmux-agent-status.sh ✅; command codex  "$@"; }
 ```
 
 ## ステータスライン
 
-`./setup_statusline.sh` を実行すると、Claude Code のステータスバーに以下が表示されます:
-
-```
-CTX:35% | 5h:12%(>23:00) | 7d:41%(>06/15 23:00)
-```
-
-- **CTX** — コンテキストウィンドウ使用率
-- **5h** — 5時間レート制限の使用率とリセット時刻
-- **7d** — 7日間レート制限のリセット日時
-
-レート制限データは Claude.ai Pro/Max サブスクライバーのみ利用可能です。
+[グローバルインストーラー](./installation) で Claude Code または Codex CLI を選ぶと、選んだエージェントのステータスラインを設定できます。

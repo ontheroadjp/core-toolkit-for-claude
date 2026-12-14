@@ -2,13 +2,13 @@
 
 ## リポジトリ単位のツールキット
 
-対象 Git リポジトリのルートで次を実行し、Claude Code または Codex CLI を選択します。
+対象 Git リポジトリのルートで実行すると、Claude Code と Codex CLI の両方がセットアップされます。
 
 ```bash
 /path/to/core-toolkit-for-claude/install.sh
 ```
 
-`components/` の資産を対象リポジトリ内の `.claude/` または `.codex/` に symlink し、共通指示を `CLAUDE.md` または `AGENTS.md` の管理ブロックに追加します。既存内容は維持されます。ツールキット更新後は対象リポジトリごとに再実行して旧リンクを更新し、エージェントを再起動してください。
+`components/` の資産を対象リポジトリの `.claude/` と `.codex/` に symlink します。`CLAUDE.md` の管理ブロックを更新し、`AGENTS.md` がなければ `CLAUDE.md` への symlink を作ります。既存の独立した `AGENTS.md` や symlink は保持されます。更新後は対象リポジトリごとに再実行して、エージェントを再起動してください。
 
 ## 任意のグローバル components
 

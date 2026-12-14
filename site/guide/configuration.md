@@ -1,76 +1,10 @@
 # Configuration
 
-## Registering Hooks
+## Hook
 
-Add the following to `~/.claude/settings.json` to activate Claude Code hooks. `install.sh` does this automatically if `jq` is available.
+With `jq` available, [the project installer](./installation) registers Claude Code hooks in `.claude/settings.local.json` and Codex CLI hooks in `.codex/hooks.json`. After setup, review and trust the Codex hooks with `/hooks`.
 
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/auto-approve-readonly.sh"
-        }]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/guard-destructive-cmd.sh"
-        }]
-      },
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
-        }]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
-        }]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
-        }]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔴"
-        }]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          { "type": "command", "command": "bash ~/.claude/hooks/cleanup-session.sh" },
-          { "type": "command", "command": "bash ~/.claude/hooks/tmux-agent-status.sh ✅" }
-        ]
-      }
-    ]
-  }
-}
-```
-
-For Codex CLI, the same event structure is registered in `~/.codex/hooks.json`, using `~/.codex/hooks/*.sh` paths. After installation, review and trust those hooks with `/hooks`.
+The approval hook uses `PreToolUse` in Claude Code and `PermissionRequest` in Codex CLI. Both clients register the command guard under `PreToolUse` and cleanup under `Stop`.
 
 ## Hook Reference
 
@@ -107,6 +41,10 @@ The access-logging hooks (`log-access-prompt.sh`, `log-access-tool.sh`, `log-acc
 
 Deletes the current session's approval state (all repositories) under `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/<repo-key>/session-approved` so approvals do not carry over or mix across concurrent sessions.
 
+### notify-slack.sh
+
+Sends workflow status updates to Slack when configured.
+
 ### tmux-agent-status.sh
 
 Displays real-time AI agent status as an emoji prefix on the current tmux window title. Silently exits when not running inside tmux.
@@ -122,20 +60,10 @@ Displays real-time AI agent status as an emoji prefix on the current tmux window
 To also show ✅ at startup (before any hook fires), add shell wrapper functions to `~/.zshrc`:
 
 ```bash
-claude() { bash ~/.claude/hooks/tmux-agent-status.sh ✅; command claude "$@"; }
-codex()  { bash ~/.claude/hooks/tmux-agent-status.sh ✅; command codex  "$@"; }
+claude() { bash .claude/hooks/tmux-agent-status.sh ✅; command claude "$@"; }
+codex()  { bash .codex/hooks/tmux-agent-status.sh ✅; command codex  "$@"; }
 ```
 
 ## Status Line
 
-After running `./setup_statusline.sh`, the Claude Code status bar shows:
-
-```
-CTX:35% | 5h:12%(>23:00) | 7d:41%(>06/15 23:00)
-```
-
-- **CTX** — context window usage
-- **5h** — 5-hour rate limit usage and reset time
-- **7d** — 7-day rate limit usage reset datetime
-
-Rate limit data is only available for Claude.ai Pro/Max subscribers.
+Use [the global installer](./installation#optional-global-components) and choose Claude Code or Codex CLI to configure the corresponding status line.

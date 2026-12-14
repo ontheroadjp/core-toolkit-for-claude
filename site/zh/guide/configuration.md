@@ -1,76 +1,10 @@
 # 配置
 
-## 注册 Hooks
+## Hook
 
-将以下内容添加到 `~/.claude/settings.json` 以激活 Claude Code hooks。如果 `jq` 可用，`install.sh` 会自动完成此配置。
+如果系统安装了 `jq`，[项目安装脚本](./installation) 会将 Claude Code 的 hook 注册到 `.claude/settings.local.json`，将 Codex CLI 的 hook 注册到 `.codex/hooks.json`。安装后在 Codex CLI 中通过 `/hooks` 查看并信任这些 hook。
 
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/auto-approve-readonly.sh"
-        }]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/guard-destructive-cmd.sh"
-        }]
-      },
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
-        }]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
-        }]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔵"
-        }]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "",
-        "hooks": [{
-          "type": "command",
-          "command": "bash ~/.claude/hooks/tmux-agent-status.sh 🔴"
-        }]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": "",
-        "hooks": [
-          { "type": "command", "command": "bash ~/.claude/hooks/cleanup-session.sh" },
-          { "type": "command", "command": "bash ~/.claude/hooks/tmux-agent-status.sh ✅" }
-        ]
-      }
-    ]
-  }
-}
-```
-
-对于 Codex CLI，同样的事件结构会注册到 `~/.codex/hooks.json`，并使用 `~/.codex/hooks/*.sh` 路径。安装后请用 `/hooks` 检查并信任这些 hooks。
+审批 hook 在 Claude Code 中使用 `PreToolUse`，在 Codex CLI 中使用 `PermissionRequest`。两者均使用 `PreToolUse` 注册命令防护，使用 `Stop` 清理会话。
 
 ## Hook 参考
 
@@ -107,6 +41,10 @@
 
 在会话结束时删除 `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/session-approved` 下当前会话的批准文件，防止批准权限延续到下一个会话或在并发会话之间混用。
 
+### notify-slack.sh
+
+配置后将工作流状态更新发送到 Slack。
+
 ### tmux-agent-status.sh
 
 在 tmux 窗口标题左端以表情符号前缀实时显示 AI agent 状态。在 tmux 外部运行时静默退出。
@@ -122,20 +60,10 @@
 若希望在启动时（任何 hook 触发之前）也显示 ✅，请在 `~/.zshrc` 中添加 shell 包装函数：
 
 ```bash
-claude() { bash ~/.claude/hooks/tmux-agent-status.sh ✅; command claude "$@"; }
-codex()  { bash ~/.claude/hooks/tmux-agent-status.sh ✅; command codex  "$@"; }
+claude() { bash .claude/hooks/tmux-agent-status.sh ✅; command claude "$@"; }
+codex()  { bash .codex/hooks/tmux-agent-status.sh ✅; command codex  "$@"; }
 ```
 
 ## 状态栏
 
-运行 `./setup_statusline.sh` 后，Claude Code 状态栏将显示：
-
-```
-CTX:35% | 5h:12%(>23:00) | 7d:41%(>06/15 23:00)
-```
-
-- **CTX** — 上下文窗口使用率
-- **5h** — 5小时速率限制使用率和重置时间
-- **7d** — 7天速率限制重置日期时间
-
-速率限制数据仅对 Claude.ai Pro/Max 订阅者可用。
+运行[全局安装脚本](./installation)并选择 Claude Code 或 Codex CLI，即可配置对应的状态栏。

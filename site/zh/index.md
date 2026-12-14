@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: "Core Toolkit"
-  text: "for Claude"
-  tagline: 从实现到文档同步和 PR 发布的结构化 AI 驱动开发工作流。
+  text: "Claude Code 与 Codex CLI"
+  tagline: 从检查 GitHub issue 到实现、同步文档和审查 PR 的开发工具包。
   image:
     src: /hero.png
     alt: Core Toolkit for Claude
@@ -18,19 +18,31 @@ hero:
 
 features:
   - icon: <i class="fa-solid fa-code-branch"></i>
-    title: /work
-    details: 所有任务的主入口。门控检查 → 调查 → 自动路由到 patch 或 task 流程。
-    link: /zh/guide/
-  - icon: <i class="fa-solid fa-file-circle-plus"></i>
-    title: /triage-issues
-    details: 审查并分类 open issue，将它们整理到可通过 /work #N 开始的状态。
-    link: /zh/guide/
-  - icon: <i class="fa-solid fa-rotate"></i>
-    title: /docs-sync
-    details: 以 git diff 为事实，最小化更新文档，然后发布草稿 PR。
-    link: /zh/developer/
+    title: Skill
+    details: 使用 /work 实现需求、整理 issue 并遵循通用编码规范。
+    link: /zh/guide/#skill
   - icon: <i class="fa-solid fa-shield-halved"></i>
-    title: Hooks
-    details: 自动批准只读命令、防护破坏性操作、并将工作流状态通知到 Slack。
-    link: /zh/guide/configuration
+    title: Hook
+    details: 处理审批、清理会话，并通过 Slack 或 tmux 通知状态。
+    link: /zh/guide/configuration#hook
+  - icon: <i class="fa-solid fa-terminal"></i>
+    title: Scripts
+    details: 检查工作区状态、验证审批范围并汇总代理的原生日志。
+    link: /zh/developer/#scripts
+  - icon: <i class="fa-solid fa-file-lines"></i>
+    title: Template
+    details: 使用 issue、PR、README 和工作流日志模板。
+    link: /zh/developer/#template
 ---
+
+## /work 的流程 {#work}
+
+```text
+/work #123
+/work #123 #456
+```
+
+1. 在修改前验证输入的全部 issue。满足条件的单个 `agenda` issue 会交给 `/mtg` 进行讨论。
+2. 加载一次项目上下文。明确指定实现 issue 或需要修改 `docs/` 时使用 `/task`。未指定 issue 且无需修改文档的小改动使用 `/patch`。
+3. 方案获批后开始实现。`/patch` 生成供用户合并的提交。`/task` 先同步文档再创建 Ready PR，父代理请新子代理审查，最多三轮。通过后执行 squash merge 并更新本地 `main`。
+4. 输入两到三个 issue 时，`/task-manager` 按输入顺序处理，每次合并后才开始下一项。`/work` 负责最终工作区清理。

@@ -3,7 +3,7 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   base: '/core-toolkit-for-claude/',
   title: 'Core Toolkit for Claude',
-  description: 'A structured AI-driven development workflow for Claude Code',
+  description: 'A GitHub development workflow for Claude Code and Codex CLI',
 
   head: [
     ['link', { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' }],
