@@ -76,9 +76,9 @@ VitePress の公開サイトを置く。`site/package.json` に npm scripts と�
 
 `scripts/` はこのリポジトリで使用する Python スクリプトの配置先であり、用途をログ分析に限定しない。現在の一覧・実行方法は `docs/L2_development/scripts/guides/python_scripts.md` を参照する。
 
-`components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、`~/.claude/settings.json` に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は `~/.codex/config.toml` の `[tui].status_line` を4項目へ冪等更新する。`components_global/scripts/setup_statusline_for_agy.sh` は Agy が利用する rate-limit renderer で、installer は `~/.local/bin/agy-rate-status` へ symlink する。これら status line 以外の assets は対象 repository に local install される。
+`components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、`~/.claude/settings.json` に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は `~/.codex/config.toml` の `[tui].status_line` を4項目へ冪等更新する。これら status line 以外の assets は対象 repository に local install される。
 
-根拠: `components_global/scripts/setup_statusline_for_claude.sh:6-57`, `components_global/scripts/setup_statusline_for_codex.sh:6-93`, `install_global.sh:6-30`, `components_global/scripts/statusline.sh:10-83`
+根拠: `components_global/scripts/setup_statusline_for_claude.sh:6-57`, `components_global/scripts/setup_statusline_for_codex.sh:6-93`, `install_global.sh:6-13`, `components_global/scripts/statusline.sh:10-83`
 
 ### `logs/`
 
@@ -99,7 +99,6 @@ gitignore 済みの machine-local ディレクトリ。現行の出力は `logs/
 | Codex assets | components/commands/hooks/scripts/skills/templates | `<project>/.codex/` | `install.sh` が symlink と local hooks 登録 | `install.sh` |
 | Claude statusline | `components_global/scripts/statusline.sh` | `~/.claude/statusline.sh` | `components_global/scripts/setup_statusline_for_claude.sh` が symlink | `components_global/scripts/setup_statusline_for_claude.sh:6-28` |
 | Codex statusline | `components_global/scripts/setup_statusline_for_codex.sh` | `~/.codex/config.toml` | global installer が専用 script を実行 | `components_global/scripts/setup_statusline_for_codex.sh:1-93` |
-| Agy statusline | `components_global/scripts/setup_statusline_for_agy.sh` | `~/.local/bin/agy-rate-status` | global installer が symlink | `install_global.sh:6-20` |
 | site | `site/.vitepress/dist` | GitHub Pages | GitHub Actions | `.github/workflows/deploy.yml:39-52` |
 
 ## 補足

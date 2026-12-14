@@ -18,7 +18,7 @@ Run the independent global installer from any directory:
 /path/to/core-toolkit-for-claude/install_global.sh
 ```
 
-Select Claude Code, Codex CLI, or Agy. Assets in `components_global/` currently configure status lines. Re-run this installer to update old status-line links. The project installer does not change global configuration, and the global installer does not modify a project.
+Select Claude Code or Codex CLI. Assets in `components_global/` currently configure status lines. Re-run this installer to update old status-line links. The project installer does not change global configuration, and the global installer does not modify a project.
 
 Older global toolkit hooks and links are not removed automatically. Inspect user settings before removing obsolete entries. Codex users should review and trust registered project hooks with `/hooks`.
 

@@ -20,7 +20,7 @@ Codex TUI の native status line を `~/.codex/config.toml` に設定する stan
 
 TOML 編集ロジックは `install.sh` に埋め込まず、この script に集約する。対象 table 以外の行と `[tui]` 内の他 key をそのまま出力することで、利用者の既存設定を維持する。config が symlink の場合は link 自体を置換せず link target へ内容を書き込む。
 
-根拠: `components_global/scripts/setup_statusline_for_codex.sh:15-91`, `install_global.sh:22-30`
+根拠: `components_global/scripts/setup_statusline_for_codex.sh:15-91`, `install_global.sh:6-13`
 
 ## 統合ポイント
 
