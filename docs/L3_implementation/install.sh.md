@@ -2,7 +2,7 @@
 
 ## 目的・役割
 
-対象 Git repository の root で Claude Code と Codex CLI の両方の toolkit 資産を project-local に導入する。agent の選択メニューはなく、引数も対話入力も不要で `install_claude`・`install_codex` を続けて実行する。global components は別の `install_global.sh` が担当する。根拠: `install.sh:5-10`, `install.sh:220-251`, `install_global.sh:22-30`。
+対象 Git repository の root で Claude Code と Codex CLI の両方の toolkit 資産を project-local に導入する。agent の選択メニューはなく、引数も対話入力も不要で `install_claude`・`install_codex` を続けて実行する。global components は別の `install_global.sh` が担当する。根拠: `install.sh:5-10`, `install.sh:220-251`, `install_global.sh:6-13`。
 
 ## 動作と統合
 

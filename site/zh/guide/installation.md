@@ -18,7 +18,7 @@
 /path/to/core-toolkit-for-claude/install_global.sh
 ```
 
-选择 Claude Code、Codex CLI 或 Agy。目前 `components_global/` 中的组件为状态栏配置；重新运行可更新旧状态栏链接。仓库安装器不修改用户目录配置，全局安装器不修改仓库。
+选择 Claude Code 或 Codex CLI。目前 `components_global/` 中的组件为状态栏配置；重新运行可更新旧状态栏链接。仓库安装器不修改用户目录配置，全局安装器不修改仓库。
 
 旧版全局 hook 和链接不会自动删除，请先检查用户设置，再移除不需要的条目。Codex 用户应通过 `/hooks` 检查并信任项目 hook。
 

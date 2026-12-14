@@ -229,12 +229,6 @@
       "source": "components/hooks/",
       "target": "<project>/.codex/hooks/",
       "config": "<project>/.codex/hooks.json"
-    },
-    "agy_statusline": {
-      "method": "symlink + settings registration",
-      "source": "components_global/scripts/setup_statusline_for_agy.sh",
-      "target": "~/.local/bin/agy-rate-status",
-      "installer": "./install_global.sh"
     }
   }
 }

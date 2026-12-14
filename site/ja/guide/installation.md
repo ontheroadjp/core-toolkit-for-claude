@@ -18,7 +18,7 @@
 /path/to/core-toolkit-for-claude/install_global.sh
 ```
 
-Claude Code、Codex CLI、Agy から選択します。現在の `components_global/` の対象は status line です。旧 status line のリンク更新にも再実行します。リポジトリ用インストーラーはホーム設定を変更せず、グローバル用インストーラーはリポジトリを変更しません。
+Claude Code または Codex CLI から選択します。現在の `components_global/` の対象は status line です。旧 status line のリンク更新にも再実行します。リポジトリ用インストーラーはホーム設定を変更せず、グローバル用インストーラーはリポジトリを変更しません。
 
 旧版のグローバル hook やリンクは自動削除しません。不要な設定を削除する前に内容を確認してください。Codex の hook は `/hooks` で確認・信頼します。
 
