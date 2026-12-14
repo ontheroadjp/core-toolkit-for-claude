@@ -18,4 +18,5 @@
 
 ## 変更履歴（git log より自動生成）
 
-- cb65d4a feat(#552): add skill improvement workflow
+- b696619 fix(#554): require approval before implementing skill improvements
+- 9bc3ec7 feat(#552): add skill improvement workflow (#553)
