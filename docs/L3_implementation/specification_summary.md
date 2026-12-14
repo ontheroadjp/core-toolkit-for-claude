@@ -148,7 +148,7 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 
 根拠: `components/skills/init-docs/SKILL.md:1-14`, `components/skills/mtg/SKILL.md`, `components/skills/task-manager/SKILL.md:1-29`, `components/skills/` 実体一覧
 
-`skill-improvement` はスキル名を受け取る直接呼び出し型のスキル。Claude Code と Codex の実行ログを確認し、改善提案と適用前後の指標をローカルに記録する。改善の実装は別セッションの `work` に引き継ぐ。
+`skill-improvement` はスキル名を受け取る直接呼び出し型のスキル。Claude Code と Codex の実行ログから改善案を提示し、ユーザーが承認した範囲と基準値を保存して、同じ会話で `work` を開始する。改善不要なら記録と分析位置を更新せずに終了する。
 
 根拠: `components/skills/skill-improvement/SKILL.md`
 
