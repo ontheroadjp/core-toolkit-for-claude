@@ -68,6 +68,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install ripgrep
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ripgrep
+
       - name: Test work-multi workflow
         run: bash tests/commands/test-work-multi.sh
 

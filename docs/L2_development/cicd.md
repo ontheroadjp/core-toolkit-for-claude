@@ -10,7 +10,7 @@
 
 根拠: `.github/workflows/deploy.yml:1-7`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/test.yml`
 
-`test.yml` の `installer-tests` はローカルとグローバルのインストーラー、および Codex ステータスラインを検証する。`workflow-tests` は `/work-multi` と `/task-manager` を検証する。`site-build` は PR で Node.js 24 を使い、`site/` で `npm ci` と `npm run docs:build` を実行する。
+`test.yml` の `installer-tests` はローカルとグローバルのインストーラー、および Codex ステータスラインを検証する。`workflow-tests` は ripgrep を導入し、`/work-multi` と `/task-manager` を検証する。`site-build` は PR で Node.js 24 を使い、`site/` で `npm ci` と `npm run docs:build` を実行する。
 
 ## 権限と同時実行制御
 
@@ -72,7 +72,7 @@ bash tests/commands/test-work-multi.sh
 bash tests/commands/test-task-manager.sh
 ```
 
-根拠: `.github/workflows/deploy.yml:31-37`, `site/package.json:4-8`, `.github/workflows/shellcheck.yml:15-18`, `.github/workflows/test.yml:15-18`
+根拠: `.github/workflows/deploy.yml:31-37`, `site/package.json:4-8`, `.github/workflows/shellcheck.yml:15-18`, `.github/workflows/test.yml`
 
 ## 未確認事項
 

@@ -128,10 +128,12 @@
           "bash tests/install/test-local-install.sh",
           "bash tests/install/test-global-install.sh",
           "bash tests/install/test-setup-statusline-for-codex.sh",
+          "sudo apt-get update",
+          "sudo apt-get install -y ripgrep",
           "bash tests/commands/test-work-multi.sh",
           "bash tests/commands/test-task-manager.sh",
-          "npm ci (site/, pull requests only)",
-          "npm run docs:build (site/, pull requests only)"
+          "cd site && npm ci",
+          "cd site && npm run docs:build"
         ],
         "purpose": "Run approval hooks, session-state and workflow tests, installer tests, and the pull-request VitePress build"
       }
