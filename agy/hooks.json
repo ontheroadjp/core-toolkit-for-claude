@@ -1,0 +1,64 @@
+{
+  "core-toolkit": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "./hooks/agy-adapter.sh tmux-working"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/agy-adapter.sh guard-destructive"
+          }
+        ]
+      },
+      {
+        "matcher": "run_command|read_file|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/agy-adapter.sh auto-approve"
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/agy-adapter.sh tmux-working"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/agy-adapter.sh tmux-working"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/agy-adapter.sh cleanup-session"
+      },
+      {
+        "type": "command",
+        "command": "./hooks/agy-adapter.sh notify-slack"
+      },
+      {
+        "type": "command",
+        "command": "./hooks/agy-adapter.sh tmux-stop"
+      }
+    ]
+  }
+}
