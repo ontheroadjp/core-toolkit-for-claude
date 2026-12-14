@@ -97,6 +97,8 @@ After updating the toolkit, run `install.sh` again in each target repository to 
 
 Run `install_global.sh` from any directory to select Claude Code or Codex CLI. It currently configures the selected agent's status line in the user environment; it does not install project-local assets. Re-run it to update an old status-line link after moving the toolkit. Codex omits unavailable status items; restart the relevant CLI after changing its configuration.
 
+For Antigravity CLI and App, run the project-local installer first, then follow the [Antigravity setup guide](docs/L2_development/scripts/guides/antigravity.md).
+
 ## Usage
 
 ```text
@@ -203,6 +205,7 @@ components/                   installable toolkit assets
   scripts/                    project workflow shell scripts
 components_global/            global assets (currently status lines)
   templates/                  issue, PR, README, and AI log templates
+agy/                          Antigravity integration installer, hooks, and CLI status line
 scripts/                      Python scripts used by this repository
 docs/                         /init-docs generated L0-L3 design docs
 site/                         VitePress documentation site
