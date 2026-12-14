@@ -138,6 +138,8 @@ CI runs `npm ci` and `npm run docs:build` in `site/` on push to `main` and on ma
 A separate CI workflow runs ShellCheck against every `*.sh` file on push and pull request.
 Another CI workflow runs `tests/hooks/test-approval-hooks.sh`, the notification and status hook tests (`test-notify-slack.sh`, `test-tmux-agent-status.sh`, `test-workflow-status.sh`), and the session-state and workflow-contract suites (`test-session-paths.sh`, `test-verify-session-approved.sh`, `test-check-delivery-snapshot.sh`, `test-workflow-contracts.sh`) on push and pull request.
 
+The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi and task-manager tests. Pull requests also build the VitePress site without deploying it.
+
 Local verification commands:
 
 ```bash
