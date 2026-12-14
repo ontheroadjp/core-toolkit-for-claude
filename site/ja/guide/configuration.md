@@ -57,13 +57,6 @@ tmux ウィンドウタイトルの左端に AI agent のリアルタイム稼�
 | `Notification` | 🔴 | 承認・入力待ち |
 | `Stop` | ✅ | アイドル |
 
-起動直後（フックが発火する前）にも ✅ を表示したい場合は、`~/.zshrc` にシェルラッパー関数を追加します:
-
-```bash
-claude() { bash .claude/hooks/tmux-agent-status.sh ✅; command claude "$@"; }
-codex()  { bash .codex/hooks/tmux-agent-status.sh ✅; command codex  "$@"; }
-```
-
 ## ステータスライン
 
 [グローバルインストーラー](./installation) で Claude Code または Codex CLI を選ぶと、選んだエージェントのステータスラインを設定できます。

@@ -57,13 +57,6 @@ Displays real-time AI agent status as an emoji prefix on the current tmux window
 | `Notification` | 🔴 | Permission / input needed |
 | `Stop` | ✅ | Idle |
 
-To also show ✅ at startup (before any hook fires), add shell wrapper functions to `~/.zshrc`:
-
-```bash
-claude() { bash .claude/hooks/tmux-agent-status.sh ✅; command claude "$@"; }
-codex()  { bash .codex/hooks/tmux-agent-status.sh ✅; command codex  "$@"; }
-```
-
 ## Status Line
 
 Use [the global installer](./installation#optional-global-components) and choose Claude Code or Codex CLI to configure the corresponding status line.

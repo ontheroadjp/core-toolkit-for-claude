@@ -57,13 +57,6 @@
 | `Notification` | 🔴 | 等待许可/输入 |
 | `Stop` | ✅ | 空闲 |
 
-若希望在启动时（任何 hook 触发之前）也显示 ✅，请在 `~/.zshrc` 中添加 shell 包装函数：
-
-```bash
-claude() { bash .claude/hooks/tmux-agent-status.sh ✅; command claude "$@"; }
-codex()  { bash .codex/hooks/tmux-agent-status.sh ✅; command codex  "$@"; }
-```
-
 ## 状态栏
 
 运行[全局安装脚本](./installation)并选择 Claude Code 或 Codex CLI，即可配置对应的状态栏。
