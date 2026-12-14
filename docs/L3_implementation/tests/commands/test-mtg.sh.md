@@ -8,6 +8,8 @@
 
 ## 動作概要
 
+`/work` の契約では、完全一致の `agenda` label を持つ単一 issue の Phase 0 での `/mtg` 委譲、複数入力の一括停止、単一 issue まで停止させる旧条件の不在を確認する。
+
 固定文字列の存在・不在を検査し、exact `agenda` label routing、非線形の検討、Facts / Assessment / Opinions / Proposals による詳細化、全コメントの取得、日付・開始時刻・終了時刻を含む議事録、明示指示だけでの `/new-issue`、ユーザーだけによる close を確認する。
 
 根拠: `tests/commands/test-mtg.sh:39-53`
