@@ -90,6 +90,8 @@ toolkit のルートから実行します。パスを省略すると、インス
 
 インストーラーは既存の JSON 設定を検証してから、グローバルの `skills.json` と `hooks.json` に登録します。CLI の `statusLine` が未設定で、専用ファイル名が空いている場合は `core-toolkit-statusline.sh` を配置します。既存のステータスライン設定と旧版の `statusline.sh` は保持します。
 
+設定ファイルが symlink の場合や、配置先に内容の異なるアダプターがある場合は、設定を書き換える前に停止します。既存の `core-toolkit` フックグループには、配布設定にあるハンドラだけを追加します。
+
 ### 反映と動作確認
 
 1. Antigravity CLI（`agy`）内で以下を実行します：

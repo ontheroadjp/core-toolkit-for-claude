@@ -100,8 +100,7 @@ write_json_atomic() {
     local target="$1"
     local content="$2"
     if [[ "$DRY_RUN" -eq 1 ]]; then
-        echo "[dry-run] Would write $target:"
-        printf '%s\n' "$content"
+        printf '[dry-run] Would update %s\n' "$target"
         return 0
     fi
     mkdir -p "$(dirname "$target")"
@@ -113,7 +112,11 @@ write_json_atomic() {
 
 read_config() {
     local target="$1"
-    if [[ ! -e "$target" && ! -L "$target" ]]; then
+    if [[ -L "$target" || ( -e "$target" && ! -f "$target" ) ]]; then
+        printf 'Error: Configuration path must be a regular file: %s\n' "$target" >&2
+        return 1
+    fi
+    if [[ ! -e "$target" ]]; then
         printf '%s\n' '{}'
         return
     fi
@@ -169,6 +172,38 @@ fi
 statusline_cmd="'${STATUSLINE_DST//\'/\'\\\'\'}'"
 statusline_config="$(jq -cn --arg cmd "$statusline_cmd" '{type:"command", command:$cmd, enabled:true}')"
 
+# A named Antigravity group can contain user-added events and settings. Only
+# add or remove handlers that exactly match entries from the shipped config.
+update_hooks() {
+    jq -cs --arg action "$1" '
+        if length != 2 or (.[1]."core-toolkit" | type != "object") then
+            error("expected a core-toolkit hook group")
+        else
+            .[1]."core-toolkit" as $shipped
+            | .[0]
+            | if $action == "remove" and (has("core-toolkit") | not) then .
+            else
+                ."core-toolkit" |= (
+                    . // {}
+                    | reduce ($shipped | to_entries[]) as $event (.;
+                        .[$event.key] as $current
+                        | if $action == "add" then
+                            .[$event.key] = (($current // []) |
+                                reduce $event.value[] as $handler (.;
+                                    if index($handler) == null then . + [$handler] else . end))
+                        elif $current == null then .
+                        else
+                            .[$event.key] = ($current - $event.value)
+                            | if .[$event.key] == [] and $current != [] then del(.[$event.key]) else . end
+                        end
+                    )
+                )
+                | if $action == "remove" and ."core-toolkit" == {} then del(."core-toolkit") else . end
+            end
+        end
+    ' <(printf '%s\n' "$base_hooks") "$HOOKS_JSON_SRC"
+}
+
 do_uninstall() {
     local updated_skills updated_hooks updated_settings
     updated_skills="$(jq -c --arg path "$SKILLS_PATH" '
@@ -176,7 +211,7 @@ do_uninstall() {
             .entries |= map(select(. != {path: $path}))
         else . end
     ' <<< "$base_skills")"
-    updated_hooks="$(jq -c 'del(."core-toolkit")' <<< "$base_hooks")"
+    updated_hooks="$(update_hooks remove)"
     updated_settings="$(jq -c --argjson managed "$statusline_config" '
         if .statusLine == $managed then del(.statusLine) else . end
     ' <<< "$base_settings")"
@@ -186,14 +221,15 @@ do_uninstall() {
     fi
     if [[ "$updated_hooks" != "$base_hooks" ]]; then
         write_json_atomic "$HOOKS_JSON" "$updated_hooks"
-        if [[ -f "$ADAPTER_DST" ]] && cmp -s "$ADAPTER_DST" <(render_adapter); then
+        if [[ -f "$ADAPTER_DST" && ! -L "$ADAPTER_DST" ]] &&
+            cmp -s "$ADAPTER_DST" <(render_adapter); then
             remove_helper "$ADAPTER_DST"
         fi
     fi
     if [[ "$updated_settings" != "$base_settings" ]]; then
         write_json_atomic "$SETTINGS_JSON" "$updated_settings"
     fi
-    if [[ "$updated_settings" != "$base_settings" && -f "$STATUSLINE_DST" ]] &&
+    if [[ "$updated_settings" != "$base_settings" && -f "$STATUSLINE_DST" && ! -L "$STATUSLINE_DST" ]] &&
         cmp -s "$STATUSLINE_DST" "$STATUSLINE_SRC"; then
         remove_helper "$STATUSLINE_DST"
     fi
@@ -210,16 +246,20 @@ do_install() {
     fi
 
     local merged_skills merged_hooks merged_settings
+    local install_adapter=1
+    if [[ -e "$ADAPTER_DST" || -L "$ADAPTER_DST" ]]; then
+        if [[ -L "$ADAPTER_DST" || ! -f "$ADAPTER_DST" ]] ||
+            ! cmp -s "$ADAPTER_DST" <(render_adapter); then
+            printf 'Error: Existing adapter differs from the installer copy: %s\n' "$ADAPTER_DST" >&2
+            exit 1
+        fi
+        install_adapter=0
+    fi
     merged_skills="$(jq -c --arg path "$SKILLS_PATH" '
         .entries = ((.entries // []) |
             if any(.[]; .path == $path) then . else . + [{path: $path}] end)
     ' <<< "$base_skills")"
-    merged_hooks="$(jq -cs '
-        if length == 2 and (.[1]."core-toolkit" | type == "object")
-        then .[0] * .[1]
-        else error("expected a core-toolkit hook group")
-        end
-    ' <(printf '%s\n' "$base_hooks") "$HOOKS_JSON_SRC")"
+    merged_hooks="$(update_hooks add)"
 
     merged_settings="$base_settings"
     local install_statusline=0
@@ -235,7 +275,9 @@ do_install() {
     if [[ "$merged_skills" != "$base_skills" ]]; then
         write_json_atomic "$SKILLS_JSON" "$merged_skills"
     fi
-    install_executable "$ADAPTER_DST" render_adapter
+    if [[ "$install_adapter" -eq 1 ]]; then
+        install_executable "$ADAPTER_DST" render_adapter
+    fi
     if [[ "$merged_hooks" != "$base_hooks" ]]; then
         write_json_atomic "$HOOKS_JSON" "$merged_hooks"
     fi

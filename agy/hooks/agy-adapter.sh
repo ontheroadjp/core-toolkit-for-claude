@@ -4,7 +4,6 @@
 # Claude Code-compatible hook scripts without modifying the toolkit repo.
 set -euo pipefail
 
-TOOLKIT_HOOKS="${TOOLKIT_HOOKS:-$(dirname "${BASH_SOURCE[0]}")/../../components/hooks}"
 MODE="${1:-}"
 
 [[ -n "$MODE" ]] || exit 0
@@ -16,6 +15,10 @@ if ! command -v jq >/dev/null 2>&1; then
     if [[ "$MODE" == guard-destructive ]]; then guard_error; fi
     exit 0
 fi
+
+adapter_dir="${BASH_SOURCE[0]%/*}"
+[[ "$adapter_dir" != "${BASH_SOURCE[0]}" ]] || adapter_dir='.'
+TOOLKIT_HOOKS="${TOOLKIT_HOOKS:-$adapter_dir/../../components/hooks}"
 
 if ! raw_payload="$(cat)"; then
     if [[ "$MODE" == guard-destructive ]]; then guard_error; fi
