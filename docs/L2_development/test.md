@@ -2,9 +2,9 @@
 
 ## 対象
 
-このリポジトリには Bash で直接実行する shell tests が21本、pytest で実行する Python tests が `tests/scripts/` にある。`tests/hooks/test-approval-hooks.sh`・`test-notify-slack.sh`・`test-tmux-agent-status.sh`・`test-workflow-status.sh`・`test-session-paths.sh`、`tests/scripts/test-verify-session-approved.sh`・`test-check-delivery-snapshot.sh`、`tests/commands/test-workflow-contracts.sh` と全shell scriptへのShellCheckはCI実行されるが、他のcommand contract tests・installer tests・pytestは現状ローカル検証のみである。
+Bash のテストは `tests/`、pytest は `tests/scripts/` にある。CI は承認・通知・セッション状態・ワークフロー契約のテストに加え、ローカルとグローバルのインストーラー、Codex ステータスライン、`/work-multi`、`/task-manager` を検証する。
 
-根拠: `tests/commands/*.sh`（7本）, `tests/hooks/*.sh`（2本）, `tests/install/*.sh`（2本）, `tests/scripts/*.sh`（4本）, `tests/scripts/test_*.py`（4本）, `site/package.json:4-8`, `.github/workflows/deploy.yml:17-52`, `.github/workflows/test.yml:1-32`
+根拠: `tests/commands/*.sh`（7本）, `tests/hooks/*.sh`（2本）, `tests/install/*.sh`（2本）, `tests/scripts/*.sh`（4本）, `tests/scripts/test_*.py`（4本）, `site/package.json:4-8`, `.github/workflows/deploy.yml:17-52`, `.github/workflows/test.yml`
 
 ## Hook safety test
 
@@ -14,7 +14,7 @@
 bash tests/hooks/test-approval-hooks.sh
 ```
 
-根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `docs/L2_development/module_guides/tests.md`, `.github/workflows/test.yml:1-32`
+根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `docs/L2_development/module_guides/tests.md`, `.github/workflows/test.yml`
 
 `tests/hooks/test-notify-slack.sh` は curl をモックし、notify-slack hook が送る状態・本文と `repo`（cwd 末尾のディレクトリ名）を検証する。通常の Stop、子エージェント待ち、明示的な完了、承認・回答待ち、通知本文のエスケープ、Codex の自動承認で送信されないことを確認する。通常名は送信され、空 cwd・`unknown`・空白のみ・201文字以上は `repo` キーが省略され、200文字は送信されることを確認する。CI の `test.yml` で `approval-hooks` job の 2 つ目のステップとして実行される。
 
@@ -158,6 +158,6 @@ CI は Node.js 24 と `site/package-lock.json` を使う。
 ## Coverage と未確認事項
 
 - coverage collection と threshold の定義は存在しない。
-- `test-approval-hooks.sh`・`test-notify-slack.sh`・`test-tmux-agent-status.sh`・`test-workflow-status.sh`・`test-session-paths.sh`・`test-verify-session-approved.sh`・`test-check-delivery-snapshot.sh`・`test-workflow-contracts.sh` の8本は CI に登録されている。他の13本の shell tests と pytest は CI に登録されていない。ただし全shell testsはShellCheck対象である。
+- CI で実行する Bash テストは `.github/workflows/test.yml` を参照する。pytest はローカルで実行する。全 shell tests は ShellCheck 対象である。
 - 2026-12-12 の `/init-docs` 実行では `bash tests/commands/test-workflow-contracts.sh` が全 assertion で PASS した（2026-08-21 に記録していた `/rename` 関連の2 assertion 失敗は解消済み）。
 - 上記を変更する場合は `site/package.json` または `.github/workflows/` の実体を更新し、この文書も再観測する。
