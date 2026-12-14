@@ -222,6 +222,8 @@ do_uninstall() {
     if [[ "$updated_hooks" != "$base_hooks" ]]; then
         write_json_atomic "$HOOKS_JSON" "$updated_hooks"
         if [[ -f "$ADAPTER_DST" && ! -L "$ADAPTER_DST" ]] &&
+            jq -e 'any(.. | objects | .command? | strings; contains("agy-adapter.sh")) | not' \
+                <<< "$updated_hooks" >/dev/null &&
             cmp -s "$ADAPTER_DST" <(render_adapter); then
             remove_helper "$ADAPTER_DST"
         fi
