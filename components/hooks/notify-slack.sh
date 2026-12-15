@@ -32,7 +32,19 @@ esac
 cwd=$(printf '%s'   "$payload" | jq -r '.cwd // ""')
 session=$(printf '%s' "$payload" | jq -r '.session_id // "unknown"')
 
-project=$(printf '%s' "$cwd" | awk -F/ '{ for (i=NF; i>0; i--) if ($i != "") { print $i; exit } }')
+project_path=$cwd
+# Keep the cwd name when Git cannot resolve a working tree.
+if [[ -n "$cwd" ]] && worktree_root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null); then
+  project_path=$worktree_root
+  # Linked worktrees share the main checkout's relay thread when its name is available.
+  if common_dir=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
+     [[ "$common_dir" == */.git ]] &&
+     git_dir=$(git -C "$cwd" rev-parse --absolute-git-dir 2>/dev/null) &&
+     [[ "$git_dir" != "$common_dir" ]]; then
+    project_path=${common_dir%/.git}
+  fi
+fi
+project=$(printf '%s' "$project_path" | awk -F/ '{ for (i=NF; i>0; i--) if ($i != "") { print $i; exit } }')
 [ -z "$project" ] && project="unknown"
 
 # repo is optional; omit it when unusable so the server does not reject the request (400).

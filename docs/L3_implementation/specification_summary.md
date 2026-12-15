@@ -222,6 +222,8 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `TMUX_DASHBOARD_BASE_URL` と `TMUX_PANE` からペイン詳細 URL を組み立て、notify-server に渡す `text` の最終行に加える。
 
+通知本文のプロジェクト名と relay の `repo` には Git 作業ツリーの最上位名を使う。linked worktree で共有 Git ディレクトリが `.git` の場合は、その親の名前を使う。作業ツリーを取得できない場合は `cwd` の末尾のディレクトリ名を使う。
+
 根拠: `components/hooks/notify-slack.sh`, `install.sh:61-110`
 
 

@@ -33,7 +33,7 @@ Claude Code は hook イベント発生時に登録された script を実行し
 
 ## Slack 通知の設定
 
-同じマシンで notify-server を起動し、サーバーセットアップで用意した共有トークンを `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` に置く。各プロジェクトのフックはこのファイルを直接読む。既定の送信先は `http://127.0.0.1:8787/notify`。送信 JSON には対象リポジトリとして `cwd` のディレクトリ名を `repo` で含める（空・`unknown`・200文字超の場合は省略）。サーバーの公開ポートを変えた場合は、CLI を起動する環境でも `NOTIFY_PORT` に同じポートを設定する。
+同じマシンで notify-server を起動し、サーバーセットアップで用意した共有トークンを `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` に置く。各プロジェクトのフックはこのファイルを直接読む。既定の送信先は `http://127.0.0.1:8787/notify`。通知本文と送信 JSON の `repo` には Git 作業ツリーの最上位名を使う。linked worktree で共有 Git ディレクトリが `.git` の場合は、本体の名前で同じ通知スレッドに送る。Git 管理外や作業ツリーの取得に失敗した場合は `cwd` の末尾のディレクトリ名を使う。名前が空、`unknown`、空白のみ、または200文字超の場合は `repo` を省略する。サーバーの公開ポートを変えた場合は、CLI を起動する環境でも `NOTIFY_PORT` に同じポートを設定する。
 
 Slack 通知の末尾にペイン詳細 URL を付けるには、tmux 内で Claude Code または Codex を起動する環境に `TMUX_DASHBOARD_BASE_URL` をエクスポートする。Slack を開く端末からアクセスでき、通知元と同じ tmux サーバーを表示するダッシュボードのベース URL を指定する。認証情報、クエリ、フラグメントを含まない URL を使う。リンク先ではダッシュボードの認証が適用される。ベース URL やペイン ID が取得できない場合は URL の行を省略する。
 

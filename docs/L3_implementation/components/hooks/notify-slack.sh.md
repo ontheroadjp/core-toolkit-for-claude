@@ -10,7 +10,7 @@ Claude Code と Codex の通知をローカルの notify-server に送る。Slac
 
 1. `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` から小文字の16進数64桁の共有トークンを1行で読み取る。末尾の改行1つを許容し、NUL を含むファイルや形式不正、読み取り失敗では通知をスキップする。
 2. stdin の単一の JSON オブジェクトから `hook_event_name`、`cwd`、`session_id`、`message` を取り出す。`hook_event_name` は空でない文字列を必須とし、ほかの3項目は文字列、null、省略を許容する。入力がこの形式に合わない場合は通知をスキップする。リポジトリ名、Git ブランチ、短縮セッション ID と通知内容を整形する。
-3. インストール先のパスから `service` を `Claude Code` または `Codex` とし、整形した `text` と、`cwd` 末尾のディレクトリ名を `repo` として JSON で送る。ディレクトリ名が空、`unknown`、空白のみ、または200文字を超える場合は、notify-server が 400 を返さないよう `repo` キー自体を送らない。`repo` は Slack 本文には含まれず、サーバー側の `logs/relay.jsonl` に記録される。
+3. Git 作業ツリーの最上位ディレクトリ名を、通知本文のプロジェクト名と relay の `repo` に使う。linked worktree では、共有 Git ディレクトリが `.git` ならその親の名前を使い、本体と同じ通知スレッドに送る。共有 Git ディレクトリから本体名を特定できなければ作業ツリーの最上位名を使う。Git 管理外や作業ツリーの取得に失敗した場合は `cwd` の末尾のディレクトリ名を使う。名前が空、`unknown`、空白のみ、または200文字を超える場合は `repo` キーを省く。JSON の `service` はインストール先のパスから `Claude Code` または `Codex` に設定する。
 4. `TMUX_DASHBOARD_BASE_URL` が設定されていて空白を含まず、`TMUX_PANE` が `%` と数字で構成されていれば、ペイン詳細ページの URL を `text` の最終行に追加する。ベース URL の末尾の `/` を除いて `/pane/` と URL エンコード済みのペイン ID をつなぐ。たとえば、`%42` は `https://<dashboard-host>/pane/%2542` のようになる。条件を満たさない場合は、URL の行を省略する。
 5. `127.0.0.1` の `/notify` に Bearer トークン付きで POST する。ポートは `NOTIFY_PORT` で指定でき、既定値は `8787`。
 
@@ -36,7 +36,8 @@ Claude Code と Codex の通知をローカルの notify-server に送る。Slac
 
 ## 変更履歴（git log より自動生成）
 
-- ffe1eec fix(#533): append a plain tmux pane URL to notification text
+- 7c0f2c0 fix(#566): resolve Slack project names from Git checkouts
+- b5a0424 fix(#533): append a plain tmux pane URL to notification text (#534)
 - 8cb0b09 feat(#531): include tmux pane URL in Slack notifications (#532)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
 - 8d8d8c1 feat: send repo field from notify-slack hook (#481)
