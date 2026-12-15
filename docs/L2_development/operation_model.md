@@ -123,7 +123,7 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 
 ## CI/CD
 
-`.github/workflows/deploy.yml` は main push と manual dispatch で実行される。build job は Node.js 24 を setup し、`site/` で `npm ci` と `npm run docs:build` を実行し、`site/.vitepress/dist` を Pages artifact として upload する。deploy job は `actions/deploy-pages@v5` で GitHub Pages に deploy する。
+`.github/workflows/deploy.yml` は main push と manual dispatch で実行される。build job は Node.js 24 を setup し、`site/` で `npm ci` を実行してから `bash tests/run-ci.sh site-build` を呼び、`site/.vitepress/dist` を Pages artifact として upload する。deploy job は `actions/deploy-pages@v5` で GitHub Pages に deploy する。
 
 根拠: `.github/workflows/deploy.yml:1-53`
 
@@ -131,4 +131,4 @@ branch、Issue、commit、PR、L3 per-file documentation、session temp artifact
 
 ## 未確認事項
 
-command contract testsは `test-workflow-contracts.sh` を除きlocal verificationであり、CIはVitePress build、全shell scriptへのShellCheck、approval-hooks test、notify-slack・tmux-agent-status・workflow-status・session paths・verifier・delivery snapshot・workflow contractの各testを実行する。根拠: `.github/workflows/deploy.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/test.yml`
+CI は `tests/run-ci.sh` のグループを使い、Bash テスト 13 本、ShellCheck、VitePress ビルドを検証する。ローカルの全グループ検証は `bash tests/run-ci.sh` で実行する。根拠: `tests/run-ci.sh`、`.github/workflows/test.yml`、`.github/workflows/shellcheck.yml`

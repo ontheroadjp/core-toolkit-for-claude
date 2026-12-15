@@ -6,6 +6,8 @@ Bash のテストは `tests/`、pytest は `tests/scripts/` にある。CI は�
 
 根拠: `tests/commands/*.sh`（7本）, `tests/hooks/*.sh`（2本）, `tests/install/*.sh`（2本）, `tests/scripts/*.sh`（4本）, `tests/scripts/test_*.py`（4本）, `site/package.json:4-8`, `.github/workflows/deploy.yml:17-52`, `.github/workflows/test.yml`
 
+準備済みのローカル環境では `bash tests/run-ci.sh` が CI と同じ 13 本の Bash テスト、ShellCheck、VitePress ビルドを実行する。根拠: `tests/run-ci.sh`。
+
 ## Hook safety test
 
 `tests/hooks/test-approval-hooks.sh` は destructive command block、read-only/session approval、session temp boundary、cleanup、working repo dynamic defense、guard JSON output を検証する。実行には `jq` と git repository が必要である。CI（`.github/workflows/test.yml`）では `main` への push と `pull_request` のたびに自動実行される（`timeout-minutes: 10`、ローカル実測で約4分）。
@@ -16,7 +18,7 @@ bash tests/hooks/test-approval-hooks.sh
 
 根拠: `tests/hooks/test-approval-hooks.sh:1-1385`, `docs/L2_development/module_guides/tests.md`, `.github/workflows/test.yml`
 
-`tests/hooks/test-notify-slack.sh` は curl をモックし、notify-slack hook が送る状態・本文と `repo` を検証する。Git 作業ツリーと linked worktree のサブディレクトリ、および Git 管理外のディレクトリから通知し、本文と `repo` に期待した名前が入ることを確認する。通常の Stop、子エージェント待ち、明示的な完了、承認・回答待ち、通知本文のエスケープ、Codex の自動承認で送信されないことを確認する。通常名は送信され、空 cwd・`unknown`・空白のみ・201文字以上は `repo` キーが省略され、200文字は送信されることを確認する。CI の `test.yml` で `approval-hooks` job の 2 つ目のステップとして実行される。
+`tests/hooks/test-notify-slack.sh` は curl をモックし、notify-slack hook が送る状態・本文と `repo` を検証する。Git 作業ツリーと linked worktree のサブディレクトリ、および Git 管理外のディレクトリから通知し、本文と `repo` に期待した名前が入ることを確認する。通常の Stop、子エージェント待ち、明示的な完了、承認・回答待ち、通知本文のエスケープ、Codex の自動承認で送信されないことを確認する。通常名は送信され、空 cwd・`unknown`・空白のみ・201文字以上は `repo` キーが省略され、200文字は送信されることを確認する。CI の `approval-hooks` ジョブで共有スクリプトから実行される。
 
 ```bash
 bash tests/hooks/test-notify-slack.sh
@@ -158,6 +160,6 @@ CI は Node.js 24 と `site/package-lock.json` を使う。
 ## Coverage と未確認事項
 
 - coverage collection と threshold の定義は存在しない。
-- CI で実行する Bash テストは `.github/workflows/test.yml` を参照する。pytest はローカルで実行する。全 shell tests は ShellCheck 対象である。
+- CI で実行する Bash テストは `tests/run-ci.sh` と `.github/workflows/test.yml` を参照する。pytest はローカルで実行する。全 shell tests は ShellCheck 対象である。
 - 2026-12-12 の `/init-docs` 実行では `bash tests/commands/test-workflow-contracts.sh` が全 assertion で PASS した（2026-08-21 に記録していた `/rename` 関連の2 assertion 失敗は解消済み）。
 - 上記を変更する場合は `site/package.json` または `.github/workflows/` の実体を更新し、この文書も再観測する。

@@ -15,6 +15,7 @@
     "site:dev": "cd site && npm run docs:dev",
     "site:build": "cd site && npm run docs:build",
     "site:preview": "cd site && npm run docs:preview",
+    "test:ci": "bash tests/run-ci.sh",
     "aggregate:native-weekly": "python3 scripts/aggregate_native_logs.py",
     "lint:shellcheck": "shellcheck -x $(find . -not -path \"./node_modules/*\" -not -path \"./site/node_modules/*\" -not -path \"./.git/*\" -iname \"*.sh\")",
     "test:approval-hooks": "bash tests/hooks/test-approval-hooks.sh",
@@ -97,18 +98,19 @@
         "runtime": "Node.js 24",
         "package_manager": "npm",
         "commands": [
-          "npm ci",
-          "npm run docs:build"
+          "bash tests/run-ci.sh site-build"
         ],
-        "working_directory": "site",
-        "purpose": "Build VitePress site in site/ and deploy site/.vitepress/dist to GitHub Pages"
+        "purpose": "Build VitePress site in site/ and deploy site/.vitepress/dist to GitHub Pages",
+        "setup_commands": [
+          "cd site && npm ci"
+        ]
       },
       {
         "file": ".github/workflows/shellcheck.yml",
         "trigger": "push to main and pull_request",
         "runtime": "ubuntu-latest (preinstalled shellcheck)",
         "commands": [
-          "shellcheck -x <all *.sh files>"
+          "bash tests/run-ci.sh shellcheck"
         ],
         "purpose": "Run ShellCheck against every *.sh file in the repository"
       },
@@ -117,25 +119,17 @@
         "trigger": "push to main and pull_request",
         "runtime": "ubuntu-latest, timeout-minutes: 10",
         "commands": [
-          "bash tests/hooks/test-approval-hooks.sh",
-          "bash tests/hooks/test-notify-slack.sh",
-          "bash tests/hooks/test-tmux-agent-status.sh",
-          "bash tests/hooks/test-workflow-status.sh",
-          "bash tests/hooks/test-session-paths.sh",
-          "bash tests/scripts/test-verify-session-approved.sh",
-          "bash tests/scripts/test-check-delivery-snapshot.sh",
-          "bash tests/commands/test-workflow-contracts.sh",
-          "bash tests/install/test-local-install.sh",
-          "bash tests/install/test-global-install.sh",
-          "bash tests/install/test-setup-statusline-for-codex.sh",
+          "bash tests/run-ci.sh approval-hooks",
+          "bash tests/run-ci.sh installer-tests",
+          "bash tests/run-ci.sh workflow-tests",
+          "bash tests/run-ci.sh site-build"
+        ],
+        "purpose": "Run approval hooks, session-state and workflow tests, installer tests, and the pull-request VitePress build",
+        "setup_commands": [
           "sudo apt-get update",
           "sudo apt-get install -y ripgrep",
-          "bash tests/commands/test-work-multi.sh",
-          "bash tests/commands/test-task-manager.sh",
-          "cd site && npm ci",
-          "cd site && npm run docs:build"
-        ],
-        "purpose": "Run approval hooks, session-state and workflow tests, installer tests, and the pull-request VitePress build"
+          "cd site && npm ci"
+        ]
       }
     ]
   },
