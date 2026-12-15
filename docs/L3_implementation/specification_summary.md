@@ -58,6 +58,8 @@ ordinary modeはユーザーgateを直接扱い、Ready PR作成後にトップ�
 
 Step 2 は「プラン案策定」で、AI が提示するのは案であり、ユーザー承認で初めて確定する（#529）。Phase 1 Step 3 は実装が責務で、更新してよいドキュメントは L3 per-file doc のみ。それ以外の docs・README.md は Phase 2 Step 2 の `/docs-sync` が更新する。Step 2 の plan 案は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみで、承認済みプランからの逸脱の停止・再承認（Step 3.0）は Phase 1 の実装中だけに適用する。Phase 2 以降の異常（docs-sync・HARD STOP 時のドキュメント同期・`/git-pr` の失敗、remote 範囲の逸脱など）とリポジトリ外操作は、task.md の1つの節で再承認なしの「停止して報告」（リポジトリ外はワークスペース統括レベルの委譲を案内）として扱う。親 chain・ログ追記先・`gh_issue_write`/`gh_pr_write` の entry は検証スクリプトが固定 entry として追加する。GitHub・push の確認結果は `/work` G-2 の実行直前確認の契約として書き込み担当が確認する（issue #517）。
 
+ローカル検証は repo profile の `commands["test:ci"]` を優先し、準備済みの環境で CI と同じ検証を実行する。CI の環境構築と公開はローカル検証の対象外である。根拠: `components/commands/task.md:108`、`components/commands/task.md:179`。
+
 根拠: `components/commands/task.md:1-345`, issue #400, issue #414
 
 ### `/patch` (`components/commands/patch.md`)
@@ -307,9 +309,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 3言語のトップページは Skill・Hook・Scripts・Template の4区分からガイドに案内し、Claude Code と Codex CLI への対応および `/work` の流れを紹介する。
 
-`.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 で `site/` に対して `npm ci` と `npm run docs:build` を実行し、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じ Node.js と npm コマンドを使ってビルドを検証する。
+`.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしならローカルで全グループを検証する。
 
-根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-53`
+根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-64`
 
 ## 未確認事項
 

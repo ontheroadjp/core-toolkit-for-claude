@@ -50,6 +50,8 @@ Claude Code / Codex hook scripts と共有 helper を置く。現在存在する
 
 ### `tests/`
 
+`tests/run-ci.sh` は CI とローカルが共有する検証入口である。根拠: `tests/run-ci.sh`。
+
 shell 検証 scripts と Python の pytest suite を置く。command testsにはagenda/coding/workflow/worktree契約に加え、`test-task-manager.sh`のbatch orchestration契約がある。installer、hook safety、worktree linker、analysis scriptsのtestsも配置する。
 
 根拠: `docs/L2_development/module_guides/tests.md`, `tests/commands/test-task-manager.sh:1-132`, `tests/hooks/test-approval-hooks.sh`, `tests/install/test-install.sh`, `tests/scripts/`

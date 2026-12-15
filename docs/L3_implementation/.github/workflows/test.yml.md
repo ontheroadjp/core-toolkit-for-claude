@@ -7,6 +7,8 @@
 - `workflow-tests` は ripgrep を導入し、`/work-multi` と `/task-manager` を検証する。
 - `site-build` は pull request で Node.js 24 と npm のロックファイルを使って VitePress をビルドする。GitHub Pages への公開は `.github/workflows/deploy.yml` が担当する。
 
+各ジョブの検証ステップは `bash tests/run-ci.sh <group>` を呼ぶ。ripgrep と npm 依存の導入はそれぞれの GitHub Actions ジョブで行う。
+
 ## 変更履歴（git log より自動生成）
 
 - b001385 ci(#560): run installer, workflow, and site checks

@@ -22,6 +22,8 @@ docs-sync/init-docs/task/git-pr の既存境界に加え、unified `/work` entry
 
 - targets: `components/commands/work.md`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/init-docs.md`, `components/commands/patch.md`, `components/commands/git-pr.md`
 
+GitHub Actions の検証グループが共有スクリプトを参照し、ローカル検証には環境構築や公開のコマンドを含めない契約も確認する。
+
 ## 注意事項
 
 固定文字列による責務境界testであり、GitHub操作は実行しない。
