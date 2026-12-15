@@ -14,6 +14,10 @@ standalone mode では専用 branch 上で repository/tooling を観測し、doc
 
 ## 主要な判定ロジック
 
+Phase 2 では生成スクリプトや `.gitattributes` などで生成先を確認できる場合、repo profile の任意項目 `generated_paths` にリポジトリルート相対の glob を記録する。手書きファイルが混在する場合は、根拠が示す生成物だけに glob の範囲を絞る。
+
+根拠: `components/commands/init-docs.md:126-132`
+
 実行モードは明示された指示だけで決まる。モード指定がなければ standalone mode とし、documentation-only mode が明示された場合だけ専用ブランチ作成と Phase 7 をスキップする。documentation-only mode は main ブランチ上では実行しない。
 
 根拠: `components/commands/init-docs.md:13-20`, `components/commands/init-docs.md:43-60`, `components/commands/init-docs.md:365-370`
@@ -56,13 +60,6 @@ Phase 7 の承認は、PR 全体の差分、公開する既存 commit とその�
 
 ## 変更履歴（git log より自動生成）
 
-- a3d70dc fix(#475): bind init-docs approval to the full outgoing diff
-- 4194d79 feat(#475): complete standalone init-docs through merge and local sync
+- 7b42a58 feat(#568): exclude declared generated paths from docs-sync scope checks
+- 85d9414 feat(#475): complete standalone init-docs through merge and local sync (#476)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 4e52078 feat: install agent assets per project (#417)
-- 5815389 refactor(#300): delegate init-docs commit to the shared commit workflow
-- 65a9329 feat(#302): resume task after docs-sync hard stop
-- e6845d7 feat(#273): introduce L0 promotion queue and /concept-maker; make L0 write-once by /init-docs
-- 27f1861 feat(#76): install templates for claude and codex
-- 019a6b6 docs(#140): start init-docs work on branch
-- b6b91f1 feat(#138): update init-docs local tooling guidance

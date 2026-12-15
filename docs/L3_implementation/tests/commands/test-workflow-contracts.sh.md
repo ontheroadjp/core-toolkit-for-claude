@@ -18,6 +18,8 @@ docs-sync/init-docs/task/git-pr の既存境界に加え、unified `/work` entry
 
 ## 統合ポイント
 
+`generated_paths` の未設定・空配列時に Python 処理を呼ばない契約、Step 3 と HARD STOP (C) の除外、(A)・(B) の入力、(C) の閾値、`/init-docs` が宣言に求める根拠を固定文字列で検証する。
+
 - targets: `components/commands/work.md`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/init-docs.md`, `components/commands/patch.md`, `components/commands/git-pr.md`
 
 ## 注意事項
@@ -28,7 +30,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 7b42a58 feat(#568): exclude declared generated paths from docs-sync scope checks
+- b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
 - 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
 - 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
@@ -37,7 +40,7 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
-- 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
+
 ## Approval-scope separation coverage
 
 #548 の責務分離契約を検証する。`task.md` が docs-sync の更新対象（索引・一覧）をプランへ含めさせないこと、検証後の session-approved を書き直す手順（`task.md`・`patch.md`）が残っていないこと、`docs-sync.md` が `/task` の session-approved を参照も変更もしないことと自身のタスクリストを「docs-sync タスクリスト」と呼ぶことを固定文字列で確認する。

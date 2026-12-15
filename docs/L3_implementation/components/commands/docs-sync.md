@@ -37,15 +37,19 @@ Phase 4: 最終報告（L0 候補ありの案内を含む）
 
 `pr-body.md` の `Specific docs sections to update` フィールドに `docs/L3_implementation/specification_summary.md:<line-range>` 形式の citation が含まれる場合、その値を抽出し保持する。ファイル名・説明文のみの場合は citation なしとして扱う（issue #307）。
 
-根拠: `components/commands/docs-sync.md:37-71`
+Step 3 は repo profile の任意項目 `generated_paths` をリポジトリルート相対パスに照合し、一致したファイルを差分取得対象から除く。照合は大文字・小文字を区別し、`*` は `/` にも一致する。(C) のファイル数と領域数にはこの除外だけを適用する。宣言がない場合と空配列の場合は Python 処理を実行せず、従来と同じ全件を数える。不正な型の宣言は同期を停止する。(A)・(B) は全件一覧を参照し、Phase 2 の HARD STOP 条件も従来どおり適用する。
+
+根拠: `components/commands/docs-sync.md:55-105`
+
+根拠: `components/commands/docs-sync.md:33-53`
 
 ### Phase 2: 更新対象の特定
 
-変更領域に対応する更新対象 docs を根拠付きで列挙する。`.github/workflows/*` の追加・削除・変更を検出した場合は、プローズ判断に頼らず `docs/L2_development/cicd.md` と `docs/L2_development/consistency_checks.md` を無条件で更新対象タスクへ追加する決定論的ルールを持つ（issue #271。以前はプローズ判断のみに委ねていたため、`.github/workflows/shellcheck.yml` 追加時にこの2ファイルの更新漏れが発生していた）。仕様サマリ更新は該当箇所のみに絞る。Phase 1 で `specification_summary.md` の citation を取得済みの場合は、`CLAUDE.md` の「絞り込み読み（citation-based narrowed read）の検証」原則に従って対象読みする。検証に成功した場合は独自の再特定を行わず、検証に失敗した場合または citation がない場合は独自探索する。HARD STOP 判定はファイル名パターンで行う（10件以上かつ3領域以上、主要レイヤ新出、エントリポイント変更）。この HARD STOP には「citation の検証に失敗した、または citation がなく、かつ独自探索でも該当箇所が特定できない」場合も含む。該当時は `/init-docs` を documentation-only mode で自動実行し、現在ブランチ上で Phase 1〜6 の再観測・再構築を完了させる。完了後は局所更新フェーズを重複実行せず Phase 3 Step 3 の commit・結果書き出しへ合流する。L0_concept は更新しない。
+変更領域に対応する更新対象 docs を根拠付きで列挙する。`.github/workflows/*` の追加・削除・変更を検出した場合は、プローズ判断に頼らず `docs/L2_development/cicd.md` と `docs/L2_development/consistency_checks.md` を無条件で更新対象タスクへ追加する決定論的ルールを持つ（issue #271。以前はプローズ判断のみに委ねていたため、`.github/workflows/shellcheck.yml` 追加時にこの2ファイルの更新漏れが発生していた）。仕様サマリ更新は該当箇所のみに絞る。Phase 1 で `specification_summary.md` の citation を取得済みの場合は、`CLAUDE.md` の「絞り込み読み（citation-based narrowed read）の検証」原則に従って対象読みする。検証に成功した場合は独自の再特定を行わず、検証に失敗した場合または citation がない場合は独自探索する。Phase 1 の HARD STOP 判定には、生成物の宣言に沿って除外した後の 10 件以上かつ 3 領域以上、主要レイヤ新出、エントリポイント変更がある。この HARD STOP には「citation の検証に失敗した、または citation がなく、かつ独自探索でも該当箇所が特定できない」場合も含む。該当時は `/init-docs` を documentation-only mode で自動実行し、現在ブランチ上で Phase 1〜6 の再観測・再構築を完了させる。完了後は局所更新フェーズを重複実行せず Phase 3 Step 3 の commit・結果書き出しへ合流する。L0_concept は更新しない。
 
 タスクリストの各項目を「確認不要（git diff の値をそのまま転記するだけ）」・「確認不要（既決の内容の文章化）」・「確認必要（未解決の判断）」に分類する。実装済みの振る舞いや、git diff と実装前にユーザーが承認した作業プランから一意に定まる設計意図を仕様サマリのプローズとして要約するだけなら、再確認せず Phase 3 へ進む。文書化の意味・範囲に複数の妥当な選択肢が残る場合だけ、反映する文章ではなく未解決の選択肢とその根拠を提示して「解釈が合っているか」を確認する。分類に迷う場合は確認必要側に倒す。
 
-根拠: `components/commands/docs-sync.md:81-137`
+根拠: `components/commands/docs-sync.md:125-184`
 
 ### Phase 3: docs・README.md 最小更新 + L3 変更履歴更新 + L0 昇格候補キューイング
 
@@ -85,11 +89,11 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 以下の場合は docs-sync の前提（局所更新）が崩れているため `/init-docs` の documentation-only mode へ必ず自動委譲する。判定基準の読み替え、該当の取り下げ、差分更新などによる代替は AI の判断で行わない（issue #498）:
 - 新しい主要レイヤ/トップレベル構造の追加疑い
 - 起動経路・エントリポイントの変更疑い
-- 変更ファイルが 10 件以上かつ 3 領域以上
+- `generated_paths` 除外後の変更ファイルが 10 件以上かつ 3 領域以上
 
 委譲先が完了した場合は通常の docs-sync 完了として呼び出し元へ返り、部分完了または失敗の場合は commit・push・PR 作成を行わず終了する。これにより `/task` は内部委譲の有無を知らず、従来どおり `/docs-sync` 完了後に `/git-pr` へ進める。
 
-根拠: `components/commands/docs-sync.md:67-101`, `components/commands/docs-sync.md:150-156`
+根拠: `components/commands/docs-sync.md:94-123`, `components/commands/docs-sync.md:180-184`
 
 ## 統合ポイント
 
@@ -108,7 +112,8 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ## 変更履歴（git log より自動生成）
 
-- ff8e141 fix(#548): separate Phase 1 approval scope from docs-sync and later phases
+- 7b42a58 feat(#568): exclude declared generated paths from docs-sync scope checks
+- a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
 - 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
@@ -117,7 +122,10 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 
 ## 変更履歴（git log より自動生成）
 
-- 6ec8079 feat(#515): separate session-approved and session tmp dir per repository
+- 7b42a58 feat(#568): exclude declared generated paths from docs-sync scope checks
+- a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
+- 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
+- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
 - c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 6085a27 refactor(#422): separate project and global installation (#423)
