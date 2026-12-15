@@ -53,18 +53,45 @@
 - `pr-body.md` の内容と git diff が矛盾する場合は常に git diff を優先する
 
 #### Step 3. 関係ファイルの絞り込みとピンポイント diff 取得
+- リポジトリルートで次の処理を実行し、`generated_paths` に一致するパスを除いた一覧を得る。出力は NUL 区切り。glob は大文字・小文字を区別してリポジトリルート相対パス全体に照合し、`*` は `/` にも一致する。宣言がない場合や空配列の場合は全件を返す。宣言の型が不正な場合は、設定の誤りを報告して同期を停止する。
+
+    ```bash
+    python3 - <<'PY'
+    import json
+    import os
+    import subprocess
+    import sys
+    from fnmatch import fnmatchcase
+    from pathlib import Path
+
+    profile = json.loads(Path("docs/.ai/repo.profile.json").read_text(encoding="utf-8"))
+    patterns = profile.get("generated_paths", [])
+    if not isinstance(patterns, list) or any(
+        not isinstance(pattern, str) or not pattern for pattern in patterns
+    ):
+        sys.exit("generated_paths must be an array of non-empty glob strings")
+
+    changed_paths = subprocess.check_output(
+        ["git", "diff", "main...HEAD", "--name-only", "-z"]
+    )
+    for path in changed_paths.split(b"\0")[:-1]:
+        if not any(fnmatchcase(os.fsdecode(path), pattern) for pattern in patterns):
+            sys.stdout.buffer.write(path + b"\0")
+    PY
+    ```
+
 - Step 1 のファイル一覧と Step 2 の引き継ぎ事項をもとに、docs および README.md の更新に関係するファイルを絞り込む
 - 以下は除外する（差分を取得しない）:
     - テストファイル（`*.test.*` `*.spec.*` `__tests__/` 等）
     - ロックファイル（`package-lock.json` `yarn.lock` `pnpm-lock.yaml` 等）
-    - 自動生成ファイル（`*.generated.*` `dist/` `build/` 等）
+    - `generated_paths` に一致したファイルと、従来の自動生成ファイル（`*.generated.*` `dist/` `build/` 等）
 - 絞り込んだファイルのみ個別に差分を取得する:
     ```bash
     git diff main...HEAD -- path/to/relevant/file
     ```
 
 #### Step 4. 変更の分類と HARD STOP 判定（ファイル名ベース）
-- Step 1 のファイル一覧をパスで領域分類する（frontend/backend/api/db/infra/config/tests 等）
+- ファイル一覧をパスで領域分類する（frontend/backend/api/db/infra/config/tests 等）。(A)・(B) は Step 1 の全件一覧を使い、(C) のファイル数と領域数は Step 3 の `generated_paths` 除外後の一覧から求める。
 - HARD STOP 判定はファイル名パターンで行う（差分を読まずに判断できる）
 
 ##### HARD STOP（/init-docs が必要）:
@@ -74,7 +101,7 @@
 - (B) 起動経路・エントリポイントが変わった疑い
       判定基準: `src/main.*` `server.*` `app.*` `pages/` 等が追加または移動している
 - (C) 変更が広範で「局所 docs 更新」の前提が崩れている
-      判定基準: 変更ファイルが **10 件以上** かつ **3 領域以上** にまたがっている
+      判定基準: `generated_paths` 除外後の変更ファイルが **10 件以上** かつ **3 領域以上** にまたがっている。Step 3 のそれ以外の diff 除外はこの件数・領域数に適用しない。
 
 ##### HARD STOP 時の自動同期
 

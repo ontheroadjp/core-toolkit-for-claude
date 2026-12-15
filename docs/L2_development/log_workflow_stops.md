@@ -81,3 +81,17 @@ avoidance_idea: ユーザー承認後の範囲拡張を、検証スクリプト�
 user_action: ユーザーは、session-approved を迂回せず、範囲内の1ファイルだけを更新して進める選択をした。範囲外の2ファイルは別の /work で後追いする。
 resumed: partial
 status: open
+
+### 2026-12-15-01 ローカルで CI の依存準備に sudo 認証が必要
+date: 2026-12-15
+workflow: task
+stopped_at: Phase 1 Step 3.2 のローカル検証
+issue_pr: #568
+stop_type: tool_or_permission_block
+stop_reason: task.md はプランに列挙した CI コマンドのローカル実行を求める。CI の rg 導入用 apt-get update と apt-get install は sudo 認証が必要で実行できなかった。ローカルの rg は利用可能だった。
+was_necessary: yes
+could_avoid_by: skill_change
+avoidance_idea: CI の依存準備コマンドには、ローカルで導入済みの依存コマンドの動作確認を用いる条件を定義する。
+user_action: ユーザーは導入済みの rg の動作確認で代替する方法を承認した。
+resumed: yes
+status: open

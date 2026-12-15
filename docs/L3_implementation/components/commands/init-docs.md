@@ -14,6 +14,10 @@ standalone mode では専用 branch 上で repository/tooling を観測し、doc
 
 ## 主要な判定ロジック
 
+Phase 2 では生成スクリプトや `.gitattributes` などで生成先を確認できる場合、repo profile の任意項目 `generated_paths` にリポジトリルート相対の glob を記録する。手書きファイルが混在する場合は、根拠が示す生成物だけに glob の範囲を絞る。
+
+根拠: `components/commands/init-docs.md:126-132`
+
 実行モードは明示された指示だけで決まる。モード指定がなければ standalone mode とし、documentation-only mode が明示された場合だけ専用ブランチ作成と Phase 7 をスキップする。documentation-only mode は main ブランチ上では実行しない。
 
 根拠: `components/commands/init-docs.md:13-20`, `components/commands/init-docs.md:43-60`, `components/commands/init-docs.md:365-370`

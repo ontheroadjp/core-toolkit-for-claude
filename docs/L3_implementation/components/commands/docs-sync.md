@@ -37,6 +37,10 @@ Phase 4: 最終報告（L0 候補ありの案内を含む）
 
 `pr-body.md` の `Specific docs sections to update` フィールドに `docs/L3_implementation/specification_summary.md:<line-range>` 形式の citation が含まれる場合、その値を抽出し保持する。ファイル名・説明文のみの場合は citation なしとして扱う（issue #307）。
 
+Step 3 は repo profile の任意項目 `generated_paths` をリポジトリルート相対パスに照合し、一致したファイルを差分取得対象から除く。照合は大文字・小文字を区別し、`*` は `/` にも一致する。(C) のファイル数と領域数にはこの除外だけを適用する。宣言がない場合と空配列の場合は従来と同じ全件を数える。不正な型の宣言は同期を停止する。(A)・(B) は全件一覧を参照し、Phase 2 の HARD STOP 条件も従来どおり適用する。
+
+根拠: `components/commands/docs-sync.md:55-104`
+
 根拠: `components/commands/docs-sync.md:37-71`
 
 ### Phase 2: 更新対象の特定
@@ -85,7 +89,7 @@ citation の検証方法と stale citation 時の共通フォールバックは 
 以下の場合は docs-sync の前提（局所更新）が崩れているため `/init-docs` の documentation-only mode へ必ず自動委譲する。判定基準の読み替え、該当の取り下げ、差分更新などによる代替は AI の判断で行わない（issue #498）:
 - 新しい主要レイヤ/トップレベル構造の追加疑い
 - 起動経路・エントリポイントの変更疑い
-- 変更ファイルが 10 件以上かつ 3 領域以上
+- `generated_paths` 除外後の変更ファイルが 10 件以上かつ 3 領域以上
 
 委譲先が完了した場合は通常の docs-sync 完了として呼び出し元へ返り、部分完了または失敗の場合は commit・push・PR 作成を行わず終了する。これにより `/task` は内部委譲の有無を知らず、従来どおり `/docs-sync` 完了後に `/git-pr` へ進める。
 
