@@ -203,3 +203,18 @@ impact: ユーザーに範囲追加の承認を求める必要が生じた。hoo
 preventable_by: skill_change
 improvement: task.md の Step 1 で、変更対象のテストファイルを含む全ファイルの L3 per-file doc を、一覧にして確認する手順を明記する。docs-sync が更新しがちな specification_summary.md の該当節も、更新候補としてプランに含める。
 status: open
+
+### 2026-12-15-01 コマンドの L3 文書パスに拡張子を重ねた
+date: 2026-12-15
+agent: 親
+workflow: docs-sync
+step: Phase 3 Step 2
+issue_pr: #568
+category: tool_misuse
+detected_by: self
+what_happened: 変更履歴の更新処理がコマンドの L3 文書のパスに .md を重ね、対象を開けず失敗した。
+root_cause: 仕様に従わなかった
+impact: 対象パスの対応を修正し、変更履歴の更新を再実行した。
+preventable_by: none
+improvement: コマンドとシェルテストで確認済みの L3 文書パスをそのまま履歴更新に使用する。
+status: open

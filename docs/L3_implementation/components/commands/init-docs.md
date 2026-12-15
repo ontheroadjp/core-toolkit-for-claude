@@ -60,13 +60,6 @@ Phase 7 の承認は、PR 全体の差分、公開する既存 commit とその�
 
 ## 変更履歴（git log より自動生成）
 
-- a3d70dc fix(#475): bind init-docs approval to the full outgoing diff
-- 4194d79 feat(#475): complete standalone init-docs through merge and local sync
+- 7b42a58 feat(#568): exclude declared generated paths from docs-sync scope checks
+- 85d9414 feat(#475): complete standalone init-docs through merge and local sync (#476)
 - 6085a27 refactor(#422): separate project and global installation (#423)
-- 4e52078 feat: install agent assets per project (#417)
-- 5815389 refactor(#300): delegate init-docs commit to the shared commit workflow
-- 65a9329 feat(#302): resume task after docs-sync hard stop
-- e6845d7 feat(#273): introduce L0 promotion queue and /concept-maker; make L0 write-once by /init-docs
-- 27f1861 feat(#76): install templates for claude and codex
-- 019a6b6 docs(#140): start init-docs work on branch
-- b6b91f1 feat(#138): update init-docs local tooling guidance
