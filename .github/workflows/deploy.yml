@@ -33,8 +33,7 @@ jobs:
         working-directory: site
 
       - name: Build VitePress site
-        run: npm run docs:build
-        working-directory: site
+        run: bash tests/run-ci.sh site-build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4

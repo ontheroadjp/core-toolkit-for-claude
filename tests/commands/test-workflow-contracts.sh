@@ -146,8 +146,16 @@ assert_contains "$SHARED_CLAUDE" '承認済みプランからの逸脱（Phase 1
 assert_contains "$TASK_MANAGER" '評価を誘導する注記を加えない' 'task-manager forbids steering notes in the reviewer input'
 assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR template has a deviations section'
 assert_contains "$SHARED_CLAUDE" '承認済みプランからの逸脱' 'shared CLAUDE.md carries the deviation principle'
-assert_contains "$TASK" 'CI ワークフローの全コマンドを PR 作成前にローカルで実行する' 'task runs every CI workflow command locally before PR creation'
-assert_contains "$TASK" 'CI ワークフロー（`.github/workflows/*.yml` の `run:`）が実行するコマンドを全件含める' 'task plan lists every CI workflow command as validation'
+assert_contains "$TASK" '検証コマンドを全件、準備済みの環境で PR 作成前にローカルで実行する' 'task runs the verification suite in the prepared local environment'
+assert_contains "$TASK" 'commands["test:ci"]' 'task prefers the shared CI verification entry point'
+assert_contains "$TASK" '環境構築・依存導入・公開のコマンドはローカル検証に含めない' 'task excludes CI setup and deployment from local validation'
+for group in approval-hooks installer-tests workflow-tests site-build; do
+  assert_contains "$REPO_DIR/.github/workflows/test.yml" "run: bash tests/run-ci.sh $group" "CI uses the shared $group verification"
+done
+assert_contains "$REPO_DIR/.github/workflows/shellcheck.yml" 'run: bash tests/run-ci.sh shellcheck' 'CI uses the shared ShellCheck verification'
+assert_contains "$REPO_DIR/.github/workflows/deploy.yml" 'run: bash tests/run-ci.sh site-build' 'deployment uses the shared site build verification'
+assert_not_contains "$REPO_DIR/tests/run-ci.sh" 'apt-get' 'shared verification omits apt setup'
+assert_not_contains "$REPO_DIR/tests/run-ci.sh" 'npm ci' 'shared verification omits npm setup'
 assert_not_contains "$TASK" '`/docs-sync` が更新しがちな索引' 'task plan no longer asks to pre-list docs-sync index targets'
 assert_contains "$TASK" 'README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務であり、plan の変更対象に含めない' 'task keeps docs-sync targets out of the Phase 1 plan'
 assert_not_contains "$TASK" 'session-approved を再書き込み' 'task has no instruction to rewrite session-approved after verification'
