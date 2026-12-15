@@ -18,7 +18,7 @@ docs-sync/init-docs/task/git-pr の既存境界に加え、unified `/work` entry
 
 ## 統合ポイント
 
-`generated_paths` の未設定時の既定値、Step 3 と HARD STOP (C) の除外、(A)・(B) の入力、(C) の閾値、`/init-docs` が宣言に求める根拠を固定文字列で検証する。
+`generated_paths` の未設定・空配列時に Python 処理を呼ばない契約、Step 3 と HARD STOP (C) の除外、(A)・(B) の入力、(C) の閾値、`/init-docs` が宣言に求める根拠を固定文字列で検証する。
 
 - targets: `components/commands/work.md`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/init-docs.md`, `components/commands/patch.md`, `components/commands/git-pr.md`
 

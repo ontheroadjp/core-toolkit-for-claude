@@ -54,7 +54,7 @@ assert_contains "$DOCS_SYNC" '/init-docs` を **documentation-only mode** で自
 assert_contains "$DOCS_SYNC" 'Phase 3 Step 3 へ進み' 'docs-sync rejoins its commit and result-writing phase'
 assert_contains "$DOCS_SYNC" '呼び出し元には通常の `/docs-sync` 完了として制御を返す' 'docs-sync hides internal escalation from its caller'
 assert_contains "$DOCS_SYNC" 'push・PR 作成を行わない' 'docs-sync preserves the PR responsibility boundary'
-assert_contains "$DOCS_SYNC" 'profile.get("generated_paths", [])' 'missing generated paths default to an empty filter'
+assert_contains "$DOCS_SYNC" '未設定または空配列なら Step 1 の全件一覧を使い、以下の Python 処理は実行しない' 'legacy profiles use the full list without Python'
 assert_contains "$DOCS_SYNC" '`generated_paths` に一致したファイルと、従来の自動生成ファイル' 'declared generated paths are excluded from detailed diffs'
 assert_contains "$DOCS_SYNC" '(A)・(B) は Step 1 の全件一覧を使い、(C) のファイル数と領域数は Step 3 の `generated_paths` 除外後の一覧から求める。' 'only condition C uses the filtered file and area counts'
 assert_contains "$DOCS_SYNC" '**10 件以上** かつ **3 領域以上**' 'condition C retains both thresholds'

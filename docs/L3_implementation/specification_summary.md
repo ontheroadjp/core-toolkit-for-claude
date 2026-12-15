@@ -76,9 +76,9 @@ Phase 3 では docs・README.md 更新に加え、L3 per-file doc の変更履�
 
 Phase 1 Step 2 で pr-body.md の `Specific docs sections to update` から specification_summary.md の citation を取得済みの場合、Phase 2 では `CLAUDE.md` の「絞り込み読み（citation-based narrowed read）の検証」原則に従って対象読みする。検証成功時は citation を再利用し、検証失敗時または citation がない場合は独自探索する。共有検証手順は command 内へ重複記述しない（issue #307, #362）。
 
-Phase 1 Step 3 では repo profile の `generated_paths` に一致した変更ファイルを個別 diff から除く。HARD STOP (C) は同じ除外後の一覧で 10 件以上かつ 3 領域以上を判定する。未宣言・空配列の場合は全件を数え、(A)・(B) と Phase 2 の判定は従来どおり適用する（issue #568）。
+Phase 1 Step 3 では repo profile の `generated_paths` に一致した変更ファイルを個別 diff から除く。HARD STOP (C) は同じ除外後の一覧で 10 件以上かつ 3 領域以上を判定する。未宣言・空配列の場合は Python 処理を実行せず全件を数え、(A)・(B) と Phase 2 の判定は従来どおり適用する（issue #568）。
 
-根拠: `components/commands/docs-sync.md:1-228`, `components/commands/docs-sync.md:48`, `components/commands/docs-sync.md:95-102`, issue #307, issue #362, `components/commands/docs-sync.md:55-104`
+根拠: `components/commands/docs-sync.md:1-228`, `components/commands/docs-sync.md:48`, `components/commands/docs-sync.md:95-102`, issue #307, issue #362, `components/commands/docs-sync.md:55-105`
 
 ### `/init-docs` (`components/commands/init-docs.md`)
 
