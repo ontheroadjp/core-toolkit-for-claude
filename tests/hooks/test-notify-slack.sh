@@ -44,6 +44,24 @@ rc=$(run "/work/my-project")
 check 'exit 0 on normal run' "$([ "$rc" = 0 ] && echo ok)"
 check 'repo is the directory name' "$([ "$(jq -r .repo "$TMP_DIR/out")" = my-project ] && echo ok)"
 
+git init -q "$TMP_DIR/main project"
+git -C "$TMP_DIR/main project" -c user.name=Test -c user.email=test \
+    commit -q --allow-empty -m initial
+git -C "$TMP_DIR/main project" worktree add -q -b linked "$TMP_DIR/linked checkout"
+mkdir -p "$TMP_DIR/main project/nested" "$TMP_DIR/linked checkout/nested" "$TMP_DIR/outside"
+
+run "$TMP_DIR/main project/nested" >/dev/null
+expect_text 'repository subdirectory uses the checkout name in both fields' \
+    '.repo == "main project" and (.text | contains("\nmain project @ "))'
+
+run "$TMP_DIR/linked checkout/nested" >/dev/null
+expect_text 'linked worktree uses the main checkout name and its own branch' \
+    '.repo == "main project" and (.text | contains("\nmain project @ linked "))'
+
+run "$TMP_DIR/outside" >/dev/null
+expect_text 'directory outside Git uses its own name in both fields' \
+    '.repo == "outside" and (.text | contains("\noutside @ unknown "))'
+
 rc=$(run "")
 check 'exit 0 with empty cwd' "$([ "$rc" = 0 ] && echo ok)"
 check 'repo omitted with empty cwd' "$(jq -e 'has("repo")|not' "$TMP_DIR/out" >/dev/null && echo ok)"
