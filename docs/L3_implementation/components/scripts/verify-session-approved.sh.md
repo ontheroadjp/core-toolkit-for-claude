@@ -28,9 +28,9 @@ AI が Write で書いた session-approved が、ユーザーが plan ととも�
 
 ## 検証ルール
 
-入力に許されるのは `file:<絶対パス>` と `tool:git_write` / `tool:gh_label_write` のみ。次を拒否する: 未知カテゴリ、番号付き `tool:gh_*`（Phase 2 以降はこのガードの対象外）、不正形式、相対パス、glob・展開文字、`.`/`..`/`//` を含む非正規パス、`.git` 配下、session control ファイル（session-approved・マーカー・attempts・released・amend-log）、repository 外（許可: repository 配下・session tmp 配下）。パスは `realpath -m` で解決してから判定するため、symlink 経由の脱出も拒否される。
+入力に許されるのは `file:<絶対パス>` と `tool:git_write` / `tool:gh_label_write` のみ。次を拒否する: 未知カテゴリ、番号付き `tool:gh_*`（Phase 2 以降はこのガードの対象外）、不正形式、相対パス、glob・展開に使われる文字（`*`、`?`、`{`、`$`、`~`）、`.`/`..`/`//` を含む非正規パス、`.git` 配下、session control ファイル（session-approved・マーカー・attempts・released・amend-log）、repository 外（許可: repository 配下・session tmp 配下）。角括弧はパスの一部として扱い、承認範囲との照合でパターン展開しない。パスは `realpath -m` で解決してから判定するため、symlink 経由の脱出も拒否される。
 
-根拠: `components/scripts/verify-session-approved.sh:94-133`
+根拠: `components/scripts/verify-session-approved.sh:116-153`, `components/scripts/verify-session-approved.sh:201-224`
 
 ## 重要な設計判断
 

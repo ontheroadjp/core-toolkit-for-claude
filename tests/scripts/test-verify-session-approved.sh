@@ -195,6 +195,15 @@ expect_ng() {
     assert_eq "$(cat "$APPROVED")" "${approved}" "reject: ${description} leaves session-approved untouched"
 }
 
+bracket_scope="$PHASE1"$'\nfile:'"${REPO}/app/pane/[paneId]/page.tsx"
+new_session
+write_files "$bracket_scope" "$bracket_scope"
+verify
+assert_eq "$RC" "0" 'literal brackets: dynamic route path is accepted'
+assert_present "$MARKER" 'literal brackets: matching scope writes a marker'
+expect_ng 'literal brackets do not match a sibling path' "$bracket_scope" \
+    "$bracket_scope"$'\nfile:'"${REPO}/app/pane/p/page.tsx" 'extra entries'
+
 expect_ng 'extra entry' "$PHASE1" "${PHASE1}"$'\nfile:'"${REPO}/src/extra.md" 'extra entries'
 expect_ng 'missing entry' "$PHASE1" 'tool:git_write' 'missing entries'
 expect_ng 'unknown category' "$PHASE1" "${PHASE1}"$'\ntool:rm_rf' 'unknown or non-Phase-1 category'

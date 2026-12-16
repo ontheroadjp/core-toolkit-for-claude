@@ -129,8 +129,9 @@ validate_line() {
         /*) ;;
         *) printf 'relative path: %s' "$line"; return 1 ;;
     esac
+    # Brackets can be literal path components (for example, Next.js routes).
     case "$path" in
-        *'*'*|*'?'*|*'['*|*']'*|*'{'*|*'$'*|*'~'*) printf 'glob or expansion characters in path: %s' "$line"; return 1 ;;
+        *'*'*|*'?'*|*'{'*|*'$'*|*'~'*) printf 'glob or expansion characters in path: %s' "$line"; return 1 ;;
     esac
     case "${path}/" in
         */../*|*/./*|*//*) printf 'non-canonical path component: %s' "$line"; return 1 ;;
