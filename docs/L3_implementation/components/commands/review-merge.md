@@ -48,7 +48,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- c6f70ad feat(#574): add evidence-based blocking finding dispositions and PR comment logging
+- 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)

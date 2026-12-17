@@ -79,7 +79,8 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 ## 変更履歴（git log より自動生成）
 
-- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- c6f70ad feat(#574): add evidence-based blocking finding dispositions and PR comment logging
+- 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - 38a7cdf fix(#570): share verification between CI and local task runs (#571)
 - b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
@@ -88,4 +89,3 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
-- b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)

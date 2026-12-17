@@ -69,7 +69,8 @@ Phase 1 の内容と承認範囲ブロックだけのプランを issue ごと�
 
 ## 変更履歴（git log より自動生成）
 
-- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- c6f70ad feat(#574): add evidence-based blocking finding dispositions and PR comment logging
+- 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 7a3ca7d feat(#519): allow /work batches with blocked-by resolved within input order (#520)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)
@@ -78,7 +79,6 @@ Phase 1 の内容と承認範囲ブロックだけのプランを issue ごと�
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
-- 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
 
 ## ミス・停止ログへの自動追記
 
