@@ -9,7 +9,7 @@
 | `/work` | **Main entry point** for all development tasks. Gates → investigates → routes to patch flow or task flow automatically. |
 | `/triage-issues` | Standalone workflow for reviewing open issues, classifying stale or unclear work, and preparing issues for `/work #N`. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more well-formed GitHub issues, optionally with native `blocked_by` dependencies between them. Does not implement. |
-| `/review-merge` | Standalone entry point. Reviews an existing PR with a fresh-context sub-agent (max 3 rounds) using the `/task` Phase 3 rules and squash merges on approve. Not routed by `/work`. |
+| `/review-merge` | Single source of truth for single-shot, read-only PR review, CI/merge verification, squash merge, local `main` sync, and `/close-issue`. Used standalone (exits unmerged on `changes_requested` without editing/pushing) and by `/task` and `/task-manager` Phase 3. Not routed by `/work`. |
 | `/close-issue` | Closes an issue and walks up its native parent chain when all sub-issues at each level are closed. |
 | `/patch` | *(delegated by /work)* Lightweight fixes without documentation changes. Branch + commit → user ff-merges. |
 | `/task` | Runs implementation after plan approval, syncs docs, and opens a Ready PR. |

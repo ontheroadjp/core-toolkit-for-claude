@@ -69,16 +69,16 @@ Phase 1 の内容と承認範囲ブロックだけのプランを issue ごと�
 
 ## 変更履歴（git log より自動生成）
 
-- 57f6c25 feat(#491): add close-issue command that closes issues and parent chains
+- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
+- 7a3ca7d feat(#519): allow /work batches with blocked-by resolved within input order (#520)
+- e5ce646 feat(#505): report workflow state in Slack notifications (#506)
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
-- e13d654 docs: task-manager の取り込み失敗と fast-forward 失敗の停止契約の関係を明文化 (#453) (#454)
-- 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
-- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
-- d221652 fix(#441): remove pre-PR implementation approval (#442)
-- 6085a27 refactor(#422): separate project and global installation (#423)
 
 ## ミス・停止ログへの自動追記
 

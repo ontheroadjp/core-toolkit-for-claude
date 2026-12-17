@@ -24,3 +24,8 @@
 ## 注意事項・既知の制限
 
 `/work` 経由では起動されない。approve かつ `commands/review-merge.md` の全 merge 条件を満たす場合以外は merge しない。
+
+## 変更履歴（git log より自動生成）
+
+- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- 179997d feat(#449): add standalone /review-merge command and skill (#450)

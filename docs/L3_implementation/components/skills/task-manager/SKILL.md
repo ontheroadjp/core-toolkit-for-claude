@@ -32,9 +32,8 @@ standalone entry ではなく、task-workerも公開しない。
 
 ## 変更履歴（git log より自動生成）
 
-- f52dd59 feat(#400): unify work entry point
-- b3d7d3b feat(#398): stream task-manager issue pipelines (#399)
-- a23fda3 #389 Add reusable reviewed PR delivery workflow (#391)
-- 5f1d984 #377 Add independent task-manager batch workflow (#378)
+- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
+- 6085a27 refactor(#422): separate project and global installation (#423)
 
 このスキルと委譲先が参照する toolkit の `commands/<name>.md` は、実行 agent に応じて `.claude/commands/<name>.md` または `.codex/commands/<name>.md` から読む。対象リポジトリ自身の `commands/` とは区別する。根拠: `components/skills/task-manager/SKILL.md:8`。
