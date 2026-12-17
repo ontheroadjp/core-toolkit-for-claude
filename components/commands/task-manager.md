@@ -29,7 +29,7 @@ stash_state: <owned by /work>
 - worker は共有 working tree 上で delegated `commands/task.md` を完全に Read し、同 workflow の delegated worker mode を実行する。
 - **per-issue worktree を作らない。** 同時に実装する issue が1件だけなので、delegated worker は ordinary `/task` と同じく共有 working tree 上で作業ブランチを切り替えて実装する。branch の付け替え（`reset` 等の rewriting 操作）はしない。
 - source/test/docs の調査・plan・実装・validation・PR 作成契約を親で複製しない。
-- delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。手順の正本は `commands/task.md` の「Phase 3: 親エージェントによる Ready PR レビュー・merge」であり、ここでは複製しない。worker は Ready PR handoff を返すだけで、レビュー・merge は行わない。
+- delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。単発のレビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり、ここでは複製しない。`/task-manager` は最大3回のリトライループと修正時の worker 再開を所有する。worker は Ready PR handoff を返すだけで、レビュー・merge は行わない。
 - parent workspace と stash の cleanup owner は常に `/work`。
 - ミス・想定外の停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従う。各 worker は自分の plan（`task.md` Step 2）で承認された追記を自分の作業ブランチ上で行い、`/task-manager` は自分が `main` 上で検知した事象を、ファイルに追記せず `/work` への最終報告に事実のまま含める（作業ブランチが無い場面の扱い。共有契約 7）。Phase 3 でレビューが通らず停止した issue は、PR ブランチへの追記・commit・push を共有契約 7 に従って同じ worker に行わせてよい。
 
@@ -43,7 +43,7 @@ accepted issue を入力順に**1件ずつ**処理する。`#k` の全ステッ�
    - あわせて `#k` の native `blockedBy` の全 blocker が `CLOSED` であることを `gh issue view` で再確認する（read のみ）。入力集合内の先行 issue が blocker の場合、その merge 後に `CLOSED` になっている必要がある。open の blocker が残る場合は `#k` と以降の issue を起動せず、blocker 番号と理由を `/work` へ返して停止する。先行 issue が `completed` にならず停止した場合も、それに依存する後続 issue は起動しない。
 2. real `task-worker` sub-agent を1つ起動し、下記 payload を渡して `<Command root>/task.md` の delegated worker mode を実行させる。
 3. plan gate を Phase 2 に従って issue 単独で relay する。
-4. Ready PR handoff を受けたら、Phase 3 に従って親として task.md の Phase 3 レビュー・merge ループを実行する。
+4. Ready PR handoff を受けたら、Phase 3 に従って親として `commands/review-merge.md` を呼び出す最大3回のレビュー・merge ループを実行する。
 5. `completed` を確認したら次の issue へ進む。
 
 ```text
@@ -117,16 +117,16 @@ worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復�
 
 ## Phase 3: fixed-order review and delivery
 
-`commands/task.md` の「Phase 3: 親エージェントによる Ready PR レビュー・merge」を完全に Read し、親エージェントとして従う。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。
+`commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。
 
-- レビュー用サブエージェントは issue ごとに毎回新規起動する（worker とは別。最大3回）。レビュアー入力に評価を誘導する注記を加えない（`task.md` のレビュー用サブエージェント節に従う）。
+- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・方法・ユーザー決定事項>`、`full_validation_evidence: <worker handoff の evidence | none>`。
 - worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は Phase 1 の実装中に逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
-- `changes_requested` の場合は、同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して同じ PR ブランチへ commit/push させる。worker は PR を作り直さず、新しい head SHA を返す。
-- 3回目でも通らなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
-- レビュー判定は `criteria` の6行を必須とする（欠落は形式不正で1回消費）。reviewed_head_sha 不一致の再試行は連続2回までで、超えたら merge せず停止する。3回目が approve でも merge 前に head がずれたら停止して報告する。
-- merge 前は CI check が存在する場合に全 check success を必須とし、failure・pending では merge しない（failure は回数が残っていれば修正ループ、pending は上限つき待機で超過したら停止して報告）。check が0件でも `.github/workflows/` があれば数分待って再確認し、それでも0件なら停止して報告する。ローカルテストでの代替は CI が存在しない場合のみ。
-- `approve` なら task.md の merge 手順（`--match-head-commit`）に従う。merge 後は task.md の手順で共有 working tree のローカル main を取り込む。各 issue の merge 後は task.md の手順 5 に従い `commands/close-issue.md` を実行する（worker の plan で承認済みの親・祖先 issue 番号のみ。失敗は merge 結果に影響せず `/work` への報告に含める）。worker が handoff に `full_validation_evidence` を含めている場合、current head と current latest `origin/main` が `validated_head_sha`・`validated_base_sha` と完全一致するときだけ merge 前の validation として再利用する。
-- `#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐しているため、通常は latest-main refresh は no-op か clean fast-forward である。conflict は task.md に従い merge せず報告する。
+- `status: merged`: `completed` へ遷移させ、`review_result`・`merge_result`・`close_issue_result`・`log_events` を `/work` への報告に保持する。
+- `status: changes_requested`（1〜2回目）: 同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行わせる。worker は PR を作り直さず、新しい head SHA を返し、次回の `commands/review-merge.md` 呼び出しへ戻る（形式不正による `changes_requested` は worker を再開せず1回消費して次回呼び出しへ進む）。
+- `status: ci_failed`（1〜2回目）: `stop_reason` の失敗 check が修正可能（fixable）であれば、同じ worker を `/task-manager` が resume して修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行わせ、次回の `commands/review-merge.md` 呼び出しへ戻る。修正不能な場合は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
+- `status: stopped`（1〜2回目の merge 前 head ずれは回数を1回消費して次回呼び出しへ戻ってよい）または 3回目でも `merged` にならなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
+- worker が handoff に `full_validation_evidence` を含めている場合は `commands/review-merge.md` へそのまま渡す（`commands/review-merge.md` が current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` の完全一致を満たす場合のみ merge 前検証として再利用する）。
+- `#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐しているため、通常は latest-main refresh は no-op か clean fast-forward である。conflict は `commands/review-merge.md` に従い merge せず報告する。
 
 merge 成功時は `completed`、merge 失敗・3回未通過は `failed` へ遷移させる。
 

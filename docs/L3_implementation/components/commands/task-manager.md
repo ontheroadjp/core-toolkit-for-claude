@@ -11,7 +11,7 @@
 1. `/work` から accepted issue metadata、complete project context、base SHA、workspace/stash ownership を受け取る。
 2. accepted issue を入力順に1件ずつ処理する。各 `#k` について、共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し（失敗したら `#k` を起動せず既存の停止契約に従い理由を返す）、`#k` の native `blockedBy` の全 blocker が `CLOSED` であることを再確認し（open が残れば `#k` 以降を起動せず blocker と理由を `/work` へ返す。先行 issue が `completed` にならなかった場合も依存する後続は起動しない）、その SHA を `Base SHA` として real `task-worker` sub-agent 1つに渡し、解決済み絶対パス（`Command root`・`L3 doc root`）とともに `<Command root>/task.md` delegated mode を実行させる。
 3. plan を到着順に issue 単独で承認へ relay し、複数 issue の gate を束ねて提示せず、1 プロンプト＝1 issue の問いにする。plan 承認で即実装。Ready PR handoff にユーザー承認ゲートはない。worker が Phase 2 の `task-phase2: auto stash` を報告した場合は、保持して `/work` への最終報告に含める。
-4. Ready PR handoff 後は親として `task.md` Phase 3 を実行する: 毎回新規のレビュー用サブエージェント（最大3回、セキュリティ観点含む）→ `changes_requested` なら同じ worker を resume して同じ PR へ push → approve なら `--match-head-commit` で squash merge しローカル main を取り込む。3回通らなければ merge せず停止し理由を返す。判定は `criteria` 6行必須、無効判定の再試行は連続2回まで、CI check が存在すれば全 success でなければ merge しない（ローカルテスト代替は CI 不在時のみ）。Phase 3 は stash せず作業ツリー状態を決めない（dirty を理由に停止しない）。main 取り込み失敗は想定外のため停止せず、「merge 済み・ローカル main 未同期」と実行コマンドを報告し、issue は `completed` のまま。batch は継続し、次 issue 起動前の fast-forward が失敗した時点で既存の停止契約に従う。CI の pending 待機は上限つき、check 0件でもワークフローがあれば再確認する。`#k` は `#(k-1)` を含む latest `origin/main` から分岐しているため、latest-main refresh は通常 no-op か clean fast-forward になる。
+4. Ready PR handoff 後は親として `commands/review-merge.md`（`caller_mode: task-manager`）を呼び出す最大3回のループを実行する: `status: changes_requested` または修正可能な `status: ci_failed`（1〜2回目）なら同じ worker を resume して修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・同じ PR へ push させ、`status: merged` なら `completed` へ遷移させる。3回通らない・`status: stopped` なら merge せず `failed` として batch を停止し理由を `/work` へ返す。単発のレビュー観点・判定フォーマット・CI 検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり、ここでは複製しない。main 取り込み失敗は想定外のため停止せず、`completed` のまま報告し、次 issue 起動前の fast-forward が失敗した時点で既存の停止契約に従う。`#k` は `#(k-1)` を含む latest `origin/main` から分岐しているため、latest-main refresh は通常 no-op か clean fast-forward になる。
 5. `#k` が `completed` になってから `#(k+1)` の worker を起動する。
 6. completion/failure、head、PR、validation、remaining worktree を `/work` へ返す。
 7. worker が返した SHA-bound full-suite evidence（全 worker が issue につき1回返す。base は latest `origin/main`）は完全性と Ready PR head の一致だけを確認して保持し、merge 前検証では head/base の SHA が完全一致する場合にだけ再利用する。
@@ -41,7 +41,7 @@
 - full-suite evidence は全 worker が凍結された base（latest `origin/main`）上で結合状態を issue につき1回検証する。親（task-manager）は厳密な head/base SHA 一致を満たす場合にだけ merge 前検証に再利用する。
 - worker は既存 `/task` の delegated mode を完全に実行し、Draft-only な独自 pipeline を持たず Ready PR を返す。
 - parent workspace と stash は session owner `/work` に残し、orchestrator は cleanup candidate の報告だけを行う。
-- レビューと merge は親エージェントだけが行う（worker はサブエージェントを起動できない前提）。手順の正本は `task.md` Phase 3 で、task-manager は複製しない。
+- レビューと merge は親エージェントだけが行う（worker はサブエージェントを起動できない前提）。単発のレビュー・merge 手順の正本は `commands/review-merge.md` であり、task-manager は最大3回のリトライループと修正時の worker 再開のみを所有し、手順を複製しない（issue #573）。
 
 ## GitHub・push の確認結果
 
@@ -55,7 +55,7 @@ Phase 1 の内容と承認範囲ブロックだけのプランを issue ごと�
 
 - caller/session owner: `components/commands/work.md`
 - worker contract: `components/commands/task.md`
-- review/merge: `components/commands/task.md` Phase 3
+- review/merge: `components/commands/review-merge.md`（`caller_mode: task-manager`）
 - full-suite evidence producer: 全 delegated `components/commands/task.md` worker（issue につき1回、latest `origin/main` 上で）
 - adapter: `components/skills/task-manager/SKILL.md`
 
@@ -69,16 +69,16 @@ Phase 1 の内容と承認範囲ブロックだけのプランを issue ごと�
 
 ## 変更履歴（git log より自動生成）
 
-- 57f6c25 feat(#491): add close-issue command that closes issues and parent chains
+- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
+- 7a3ca7d feat(#519): allow /work batches with blocked-by resolved within input order (#520)
+- e5ce646 feat(#505): report workflow state in Slack notifications (#506)
+- 6ff841c feat(#484): remove the work-run observability feature (#496)
+- dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
-- e13d654 docs: task-manager の取り込み失敗と fast-forward 失敗の停止契約の関係を明文化 (#453) (#454)
-- 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
-- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)
-- d221652 fix(#441): remove pre-PR implementation approval (#442)
-- 6085a27 refactor(#422): separate project and global installation (#423)
 
 ## ミス・停止ログへの自動追記
 

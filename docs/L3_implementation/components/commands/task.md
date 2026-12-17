@@ -4,7 +4,7 @@
 
 docs 変更を伴う issue-specific implementation workflow。通常の単一 issue と `/task-manager` 配下の delegated worker が同一の調査・plan・実装・validation・documentation・Ready PR contract を共有する。
 
-根拠: `components/commands/task.md:1-44`, `components/commands/task.md:241-306`（Phase 3）
+根拠: `components/commands/task.md:1-44`, `components/commands/task.md:262-298`（Phase 3）
 
 ## 動作の概要
 
@@ -34,7 +34,7 @@ docs 変更を伴う issue-specific implementation workflow。通常の単一 is
 ## 重要な設計判断
 
 - ordinary/delegated task の実装契約を一つにし、task-manager が function/test/doc plan を再定義する二重構造をなくす。
-- project-wide context は `/work`、issue-specific judgment は `/task`、直列実装順/レビュー・merge の順序は `/task-manager` に分離する。Ready PR 後のレビュー・merge・ローカル main 取り込みは親エージェント（通常モードはトップレベル agent、batch は `/task-manager`）が `### Phase 3` で行う。サブエージェントを起動できない delegated worker は handoff で待機するだけとし、レビューは毎回新規コンテキストのサブエージェント（最大3回、セキュリティ/個人情報・秘密情報の検出は常に blocking、判定は `approve | changes_requested`）が担い、修正は同じ PR ブランチへの push のみで PR は作り直さない。
+- project-wide context は `/work`、issue-specific judgment は `/task`、直列実装順/batch 管理は `/task-manager`、単発の PR レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` に分離する（issue #573）。`task.md` Phase 3 は親エージェントによる `commands/review-merge.md` 呼び出しと、`changes_requested` / 修正可能な `ci_failed` 時の修正・`check-delivery-snapshot.sh` 検証・既存 PR ブランチへの push・最大3回のリトライループのみを所有する。サブエージェントを起動できない delegated worker は handoff で待機するだけとし、修正は同じ PR ブランチへの push のみで PR は作り直さない。
 - PR は ordinary path と同じ Ready 状態まで作り、worker 固有の Draft-only result を導入しない。
 - delegated worker は `#(k-1)` が squash 済みの latest `origin/main` から分岐して実装する（#412 の approved-head chain を撤回、issue #414）。base が本物の latest `origin/main` なので、full-suite を issue につき1回だけ結合状態に対して回せば足り、親エージェントは厳密な head/base SHA 一致でのみ evidence を merge 前検証に再利用する。
 - full-suite evidence は final Ready PR head の確定後にだけ生成し、pre-commit validation や後から docs commit が加わる途中 head を再利用可能として扱わない。
@@ -53,15 +53,16 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - docs: `components/commands/docs-sync.md`
 - publication: `components/commands/git-pr.md`
 - commit: `components/commands/git-commit.md`
+- review/merge: `components/commands/review-merge.md`（Phase 3 から `caller_mode: task` で呼び出す）
 - session scope: installed `components/hooks/lib/session-paths.sh`
 
 ## 注意事項・既知の制限
 
 - delegated mode でも plan の approval は issue ごとに必須で、`/task-manager` は他 worker の gate と束ねずに relay する。Ready PR の人間承認ゲートはサブエージェントレビューに置き換えられた。
 - worker はレビュー起動、merge、ローカル main 取り込み、parent workspace cleanup、stash restoration を行わない。
-- 親 chain の事前承認（issue #491、#517 で変更）: 対象 issue の親・祖先は plan 項目ではない。#550 で verifier による解決・追記をやめ、Phase 3 の merge 成功後に親エージェントが read のみで解決して close-issue に渡す。Phase 3 の merge 成功後、親エージェント（batch は `/task-manager`）が `commands/close-issue.md` を実行し、結果を最終報告 G に含める。失敗は merge 結果に影響しない。
-- 判定は6観点の `criteria` 必須で、欠落は形式不正（1回消費）。reviewed_head_sha 不一致の再試行は連続2回まで、3回目 approve 後の head ずれは停止。merge 前は CI check が存在すれば全 success 必須（failure・pending は merge しない。pending 待機は上限つき、check 0件でもワークフローがあれば再確認して0件なら停止。ローカルテスト代替は CI 不在時のみ）。Phase 3 は stash を作らない。Phase 2 のガードが作る `task-phase2: auto stash` は `/work` の復元対象外で自動復元されないため、作成した場合は最終報告（項目 H）または delegated mode の handoff に stash 名と復元方法（`git stash pop`）を記載する。
-- Phase 1（Step 3）の実装中の承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0。Phase 2 以降には適用しない、#517）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。親はレビュアー入力に評価誘導の注記を加えない。レビュー観点2は範囲超過に加え、方法の置換・未達も検出し（判定フォーマットは6行のまま）、PR 本文冒頭の `Deviations from the approved plan` と diff の整合も確認する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 レビュー観点・最終報告
+- 親 chain と `close-issue`: merge 成功後の親 chain 解決と `commands/close-issue.md` 呼び出しは `commands/review-merge.md` が実行し、結果を `close_issue_result` として返す。Phase 3 はその結果を最終報告 G に含める。失敗・保留は merge 結果に影響しない。
+- 単発レビューの判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期の詳細は `commands/review-merge.md` が正本（`task.md` には複製しない）。`task.md` Phase 3 は `commands/review-merge.md` を最大3回まで呼び出し、`changes_requested` または修正可能な `ci_failed` でコード修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・既存 PR ブランチへの push を行う。Phase 2 のガードが作る `task-phase2: auto stash` は `/work` の復元対象外で自動復元されないため、作成した場合は最終報告（項目 H）または delegated mode の handoff に stash 名と復元方法（`git stash pop`）を記載する。
+- Phase 1（Step 3）の実装中の承認済みプランからの逸脱は事後報告ではなく停止・再承認（Step 3.0。Phase 2 以降には適用しない、#517）。ユーザーが対話で選んだ方法は「ユーザー決定事項」としてプランと issue コメントに記録し、PR 作成前に完了条件を達成/未達/代替で証拠つきに照合する。最終報告は逸脱・未達項目を A の前に置く。根拠: `components/commands/task.md` Step 2 / Step 3.0 / Step 3.2 / Phase 3 最終報告
 - Step 2 は repo profile の `commands["test:ci"]` を共有検証の入口として優先する。未定義の場合は CI の検証コマンドを全件選び、CI 定義がなければ repo profile の test コマンドを使う。Step 3.2 は準備済みの環境で検証だけを PR 作成前に実行し、不足している依存関係で実行できない検証は未達／代替として扱う。根拠: `components/commands/task.md:108`, `components/commands/task.md:179`
 - Phase 2 は Step 1（PR 本文・タイトルの準備）、Step 2（ドキュメントの更新 = `/docs-sync` の実行）、Step 3（PR の作成 = `/git-pr` の実行）に分かれる（#527）。Step 2 の `/docs-sync` は必ず実行し、HARD STOP と判定されると `/init-docs` documentation-only mode が必ず（AI 判断で省略・代替せず）広範囲の docs 更新を自動実行する（issue #498）。#517 以降は Step 2 の plan 注記ではなく Phase 2 の固定動作で、部分完了・失敗は「Phase 2 以降・リポジトリ外操作の異常時（停止して報告）」節に従う。この節は Phase 2/3 の異常とリポジトリ外操作（ワークスペース統括レベルの委譲を案内）を再承認なしの停止・報告として1箇所に集約する。Step 2 の plan は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみ。根拠: `components/commands/task.md` Step 2 / Phase 2 以降の異常時の節
 - レビューが3回通らない場合は merge せず、理由を最終報告に含めて終了する。merge は `--match-head-commit` でレビュー済み head に固定し、conflict は自動解決しない。
@@ -78,7 +79,9 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 
 ## 変更履歴（git log より自動生成）
 
-- b7ba81a feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend
+- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- 38a7cdf fix(#570): share verification between CI and local task runs (#571)
+- b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
 - 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
 - 5c9799c chore(#529): rename task Step 2 to draft-plan and scope Step 3 docs to L3 per-file only (#530)
@@ -86,5 +89,3 @@ GitHub・push の確認は Step 2 のプラン項目ではない（#517）。pla
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 9c41f93 feat(#516): add session-approved verifier with verification marker and hook check (#522)
 - b5bacb2 feat(#515): separate session-approved and session tmp dir per repository (#521)
-- 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
-- e5ce646 feat(#505): report workflow state in Slack notifications (#506)

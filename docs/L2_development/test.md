@@ -92,7 +92,7 @@ bash tests/commands/test-close-issue.sh
 bash tests/commands/test-new-issue.sh
 ```
 
-`test-task-manager.sh` は `/work` のatomic multi-input contract、shared delegated `/task`、task-managerからpreflight/implementation/PR creation重複が除かれていること、independent plan approvals、Ready PR handoff、親エージェントのサブエージェントレビュー・merge（task.md Phase 3）、input-order delivery、cleanup ownershipを検証する。
+`test-task-manager.sh` は `/work` のatomic multi-input contract、shared delegated `/task`、task-managerからpreflight/implementation/PR creation/review-merge正本の重複が除かれていること、independent plan approvals、Ready PR handoff、`review-merge.md` を単発 read-only レビュー・merge の正本とした契約と `task.md` / `task-manager.md` Phase 3 の最大3回リトライループ、input-order delivery、cleanup ownershipを検証する。
 
 `test-close-issue.sh` は `close-issue.md` の判定スクリプトを抽出し、mock `gh` の fixture で決定表の各行（子で兄弟 closed / open、親で open sub-issue あり / なし、親子なし open / closed、not planned、親 chain の上方継続と `CHECK_PARENT` による停止・再実行）と、親の完了条件チェック・new-issue の親 Done Criteria 必須化の仕様記述、task.md・review-merge.md・task-manager.md からの呼び出し契約を検証する。
 

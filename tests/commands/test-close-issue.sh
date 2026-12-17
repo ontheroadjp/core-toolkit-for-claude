@@ -139,12 +139,13 @@ assert_contains "$NEW_ISSUE" '親issueの `Done Criteria` は必須とする' 'n
 assert_contains "$CMD" '呼び出し元が merge 後に解決して渡した親 chain の番号に限る' 'parent closes are limited to the numbers the caller resolved and passed'
 assert_contains "$CMD" 'hook の番号スコープ分岐は変更しない' 'close-issue keeps the hook number-scope branches unchanged'
 assert_contains "$CMD" '`/work` のルーティングには組み込まない' 'close-issue is not routed by work'
-assert_contains "$TASK" 'その番号だけを close-issue に渡して close する' 'task.md closes only the parent chain numbers it resolved at close time'
+assert_contains "$REVIEW_MERGE" 'その番号だけを `close-issue` に渡して close する' 'review-merge closes only the parent chain numbers it resolved at close time'
 assert_absent "$TASK" '解決した親 chain の `tool:gh_issue_write:<親番号>`' 'task.md no longer documents verifier-appended parent numbers (issue #550)'
-assert_contains "$TASK" '`commands/close-issue.md` を issue 番号で実行する' 'task.md Phase 3 calls close-issue after merge'
+assert_contains "$REVIEW_MERGE" '`commands/close-issue.md` を issue 番号で実行する' 'review-merge calls close-issue after merge'
 assert_contains "$REVIEW_MERGE" '`commands/close-issue.md`' 'review-merge calls close-issue'
 assert_contains "$REVIEW_MERGE" '親 chain' 'review-merge resolves the parent chain'
-assert_contains "$TASK_MANAGER" '`commands/close-issue.md`' 'task-manager calls close-issue after each merge'
+assert_contains "$TASK" '`commands/review-merge.md` を完全に Read' 'task.md Phase 3 delegates merge and close-issue to review-merge.md'
+assert_contains "$TASK_MANAGER" '`commands/review-merge.md` を完全に Read' 'task-manager Phase 3 delegates merge and close-issue to review-merge.md'
 assert_absent "$WORK" 'close-issue' 'work routing does not include close-issue'
 
 if [ "$failures" -ne 0 ]; then printf '\n%s failure(s)\n' "$failures"; exit 1; fi

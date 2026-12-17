@@ -9,7 +9,7 @@
 | `/work` | 全開発タスクの**メインエントリポイント**。ゲート確認 → 調査 → patch フローまたは task フローへ自動ルーティング。 |
 | `/triage-issues` | open issue を確認し、stale / unclear / ready などへ分類して `/work #N` で着手できる状態へ整えるスタンドアロン workflow。 |
 | `/new-issue` | 任意の `/work` 前段ステップ。漠然としたアイデアを整形された GitHub issue に変換。複数 issue では技術的順序を native `blocked_by` 依存として設定可能。実装は行わない。 |
-| `/review-merge` | スタンドアロン入口。既存 PR を `/task` Phase 3 と同じルールで新規コンテキストのサブエージェントがレビュー（最大3回）し、approve なら squash merge する。`/work` からはルーティングされない。 |
+| `/review-merge` | 単発（single-shot）の read-only PR レビュー・CI/merge 前検証・squash merge・ローカル `main` 同期・`/close-issue` 呼び出しの唯一の正本。standalone（`changes_requested` 時は編集・push せず未 merge で終了）と `/task`・`/task-manager` Phase 3 からの呼び出しの両方を担う。`/work` からはルーティングされない。 |
 | `/close-issue` | issue を close し、各階層のすべての sub-issue が closed なら、GitHub の親 issue も順に close します。 |
 | `/patch` | *(/work から委譲)* ドキュメント変更不要の軽微修正。ブランチ + コミット → ユーザーが ff-merge。 |
 | `/task` | プラン承認後に実装し、docs 同期の後に Ready PR を作成します。 |

@@ -38,8 +38,8 @@ Claude Code では `/コマンド名` で、Codex CLI では対応 skill を通�
 | `patch.md` | `/patch` | docs 変更不要の軽微修正フロー。branch + commit → ユーザーが main へ ff-merge |
 | `docs-sync.md` | `/docs-sync` | git diff を事実として docs を最小更新し commit する |
 | `init-docs.md` | `/init-docs` | repo 再観測・設計ドキュメント再構築（重い初期化） |
-| `review-merge.md` | `/review-merge` | 任意の既存 PR を `task.md` Phase 3 と同じルールでレビューし、approve なら squash merge するスタンドアロン入口 |
-| `close-issue.md` | `/close-issue` | issue と、sub-issue が全て closed になり、かつ親の完了条件（Done Criteria）が全て達成されている親 chain を close する（未達・判定不能・完了条件なしの親は保留して報告する）。review-merge / task Phase 3 の merge 後に呼ばれる |
+| `review-merge.md` | `/review-merge` | 単発（single-shot）の read-only PR レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの唯一の正本（standalone および `task` / `task-manager` Phase 3 から呼ばれる。全モードでコード編集・commit・push なし） |
+| `close-issue.md` | `/close-issue` | issue と、sub-issue が全て closed になり、かつ親の完了条件（Done Criteria）が全て達成されている親 chain を close する（未達・判定不能・完了条件なしの親は保留して報告する）。`review-merge.md` の merge 成功後に呼ばれる |
 | `new-issue.md` | `/new-issue` | 漠然としたアイデアから issue を生成する任意 pre-/work ステップ |
 | `triage-issues.md` | `/triage-issues` | open issue をドキュメントと照合して分類するスタンドアロン入口 |
 | `git-commit.md` | `/git-commit` | コミット作成手順（WIP 正規化・Conventional Commits 形式） |
