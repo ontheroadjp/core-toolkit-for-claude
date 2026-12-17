@@ -117,14 +117,21 @@ worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復�
 
 ## Phase 3: fixed-order review and delivery
 
-`commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。
+`commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する（最大3回の上限には `rebuttals` による再評価ラウンドも含む）。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
 
-- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・方法・ユーザー決定事項>`、`full_validation_evidence: <worker handoff の evidence | none>`。
+- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・方法・ユーザー決定事項>`、`full_validation_evidence: <worker handoff の evidence | none>`、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`。
 - worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は Phase 1 の実装中に逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
 - `status: merged`: `completed` へ遷移させ、`review_result`・`merge_result`・`close_issue_result`・`log_events` を `/work` への報告に保持する。
-- `status: changes_requested`（1〜2回目）: 同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行わせる。worker は PR を作り直さず、新しい head SHA を返し、次回の `commands/review-merge.md` 呼び出しへ戻る（形式不正による `changes_requested` は worker を再開せず1回消費して次回呼び出しへ進む）。
+- `status: changes_requested`（1〜2回目）:
+  - 形式不正による `changes_requested` は worker を再開せず1回消費して次回呼び出しへ進む。
+  - それ以外の blocking 指摘は、1件ごとに一次証拠に基づいて `fix` / `rebut` / `hold` に分類する:
+    - `fix`: 承認済み契約・既存挙動に照らして確認された不具合。同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して修正（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）・`/git-commit`・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行わせる。worker は PR を作り直さず、新しい head SHA を返す。
+    - `rebut`: 一次証拠（承認済み仕様・呼び出し元・テスト）で反証可能な指摘。一次証拠を添えて `rebuttals` に載せ、`commands/review-merge.md` で**1つの blocking 指摘につき最大1回**の再評価を依頼する（最大3回の上限に含む）。観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）。既に1回 `rebut` して再評価を受けた指摘がなお blocking のまま（未解消の対立）であれば、merge せず `failed` とし、後続 issue を起動せず batch を停止して人間へエスカレーションする。
+    - `hold`: 証拠不足、または承認済み設計の変更が必要な指摘。merge せず `failed` とし、後続 issue を起動せず batch を停止して人間へエスカレーションする。
+  - PR コメントへの1行 disposition ログ記録: 各 blocking 指摘の disposition（`fix` / `rebut` / `hold` と理由の1行エントリ）を、merge 前（次回の `commands/review-merge.md` 呼び出し前）または停止時に PR コメント（`gh pr comment <PR>`、直前に `check-delivery-snapshot.sh` 検証）として記録する。個人情報・秘密情報の値そのものはコメントに含めない。
+  - 1件でも `hold` または再評価後も未解消の `rebut` がある場合は上記 PR コメントを記録して `failed` で停止する。`fix` と初回 `rebut` が混在する場合は `fix` を worker で修正・push したうえで `rebut` を `rebuttals` に渡して次回を呼び出し、初回 `rebut` のみの場合はコード修正・push を行わず `rebuttals` を渡して次回を呼び出す。
 - `status: ci_failed`（1〜2回目）: `stop_reason` の失敗 check が修正可能（fixable）であれば、同じ worker を `/task-manager` が resume して修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行わせ、次回の `commands/review-merge.md` 呼び出しへ戻る。修正不能な場合は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
-- `status: stopped`（1〜2回目の merge 前 head ずれは回数を1回消費して次回呼び出しへ戻ってよい）または 3回目でも `merged` にならなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
+- `status: stopped`（1〜2回目の merge 前 head ずれは回数を1回消費して次回呼び出しへ戻ってよい）または 3回目でも `merged` にならなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す（3回目に `changes_requested` で終了した場合も最終回の disposition 1行ログを PR コメントへ記録する）。
 - worker が handoff に `full_validation_evidence` を含めている場合は `commands/review-merge.md` へそのまま渡す（`commands/review-merge.md` が current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` の完全一致を満たす場合のみ merge 前検証として再利用する）。
 - `#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐しているため、通常は latest-main refresh は no-op か clean fast-forward である。conflict は `commands/review-merge.md` に従い merge せず報告する。
 

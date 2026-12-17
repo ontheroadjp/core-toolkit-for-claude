@@ -8,8 +8,8 @@
 
 ## 動作の概要
 
-1. 入力契約（`caller_mode`: `standalone | task | task-manager`, `pr`, `issue`, `approved_plan`, `full_validation_evidence`）を受け取り、mutation 前に PR 状態（OPEN・非 Draft・base が `main`・非 fork）と `headRefOid` を検証・固定する。
-2. 毎回新規コンテキストの read-only レビュー用サブエージェントを起動し、6観点（完了条件・承認済みプラン一致と未申告逸脱・テスト・docs/L3・規約・セキュリティ/プライバシー）と必須6行 `criteria` の判定フォーマットで単発レビューを実行する。
+1. 入力契約（`caller_mode`: `standalone | task | task-manager`, `pr`, `issue`, `approved_plan`, `full_validation_evidence`, `rebuttals`）を受け取り、mutation 前に PR 状態（OPEN・非 Draft・base が `main`・非 fork）と `headRefOid` を検証・固定する。
+2. 毎回新規コンテキストの read-only レビュー用サブエージェントを起動し、6観点（完了条件・承認済みプラン一致と未申告逸脱・テスト・docs/L3・規約・セキュリティ/プライバシー）と必須6行 `criteria` の判定フォーマットで単発レビューを実行する。初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）を一切渡さず独立レビューさせる。再評価時に `rebuttals` が渡された場合は、一次証拠（承認済み仕様・呼び出し元・テスト・実コード/diff）を直接 Read して検証する（1つの blocking 指摘につき最大1回）。
 3. 判定が `changes_requested` の場合はコード編集・commit・push を一切行わず、blocking/non-blocking 指摘を添えて `status: changes_requested` を返す（`standalone` では最終報告を出力して未 merge で終了）。
 4. 判定が `approve` の場合のみ、CI/merge 前検証（全 check success 必須、pending 上限待機、0件+ワークフロー時の再確認、CI 不在時のみのローカルテスト/`full_validation_evidence` 厳密 SHA 一致再利用）→ `--match-head-commit` 付き squash merge → ローカル `main` 同期（`.claude/worktrees/` 内は `git fetch origin` のみ、失敗時は report-only で `status: merged` を維持）→ `commands/close-issue.md` 呼び出しを実行し、構造化出力（`status`, `pr_url`, `reviewed_head_sha`, `review_result`, `merge_result`, `close_issue_result`, `stop_reason`, `log_events`）を返す。
 
@@ -19,7 +19,7 @@
 
 - **全モードでの編集禁止**: `standalone` を含む全モードで、ソースコード編集・ファイル変更・`/git-commit`・commit・`git push`・PR ブランチへの checkout による修正・リトライループ・PR 作り直し・`/git-pr` 再実行・force push・ブランチ削除・worktree 作成・stash 操作を禁止する。
 - **作業ツリーの扱い**: `standalone` では `git status --porcelain` が空でなければ変更を加えず `status: stopped` で停止する（merge 後のローカル `main` 同期で未コミット変更を損なわないため）。`task` / `task-manager` モードでは dirty の扱いを `/work` のゲートが所有するため、dirty を理由に停止しない。
-- **判定検証**: `criteria` の6行が1つでも欠落・空欄なら形式不正として `status: changes_requested` を返す。`reviewed_head_sha` が現在の PR head と異なる場合は単発呼び出し内で最大2回まで再試行し、3回連続で無効なら `status: stopped` で停止する。個人情報・秘密情報の検出は常に blocking。
+- **判定検証**: `criteria` の6行が1つでも欠落・空欄なら形式不正として `status: changes_requested` を返す。`reviewed_head_sha` が現在の PR head と異なる場合は単発呼び出し内で最大2回まで再試行し、3回連続で無効なら `status: stopped` で停止する。個人情報・秘密情報の検出（観点 6）は常に blocking かつ反証不可（non-rebuttable）とし、観点 6 への `rebuttals` は常に却下する。`rebuttals` による再評価は1つの blocking 指摘につき最大1回とし、一次証拠で明確に反証できた指摘のみ解消とみなす。
 - **CI/merge 前検証**: CI が失敗した PR をローカルテスト成功で merge してはならない（失敗時は `status: ci_failed`）。`full_validation_evidence` は CI 不在時に current head / current latest `origin/main` が `validated_head_sha` / `validated_base_sha` と完全一致する場合のみ再利用する。
 - **親 chain と close-issue**: `standalone` は開始時に親 chain を read のみで解決して宣言に含め、merge 成功後に解決済み番号のみを `commands/close-issue.md` に渡す。`task` / `task-manager` でも merge 成功後に read のみで解決して渡す。`close-issue` の失敗・保留は merge 結果に影響しない。
 - **ログ記録**: `standalone` ではファイルへ追記せず `log_events` と最終報告に事実を含め、追記用の `/work` 実行を提案する。`task` / `task-manager` では `log_events` を呼び出し元へ返す。
@@ -48,7 +48,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- c6f70ad feat(#574): add evidence-based blocking finding dispositions and PR comment logging
+- 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
 - e5ce646 feat(#505): report workflow state in Slack notifications (#506)

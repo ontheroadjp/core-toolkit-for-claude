@@ -28,6 +28,7 @@ pr: <#N | N | full PR URL>          # task / task-manager では承認済み rep
 issue: <#N | none>                  # standalone で未指定時は PR 本文の Closes / Fixes / Resolves から取得
 approved_plan: <完了条件・方法・ユーザー決定事項 | none>   # standalone 時は none
 full_validation_evidence: <SHA 束縛の full-suite evidence | none>   # 任意。delegated worker 生成物のみ
+rebuttals: <blocking 指摘への一次証拠つき反証一覧 | none>   # 任意。初回レビューと standalone では none。1つの blocking 指摘につき最大1回
 ```
 
 ### 出力
@@ -83,8 +84,8 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 
 ### レビュー用サブエージェント
 
-- 親は毎回**サブエージェントを新規コンテキストで起動**する。実装者の会話履歴・推論は渡さない。resume もしない。model override は指定しない。
-- 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット。
+- 親は毎回**サブエージェントを新規コンテキストで起動**する。初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）は一切渡さず、Issue・承認済みプランの完了条件/互換条件・PR diff のみに基づいて独立レビューさせる。resume もしない。model override は指定しない。
+- 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
 - 親は上記以外の評価を誘導し得る情報（「既知の逸脱」「問題ない」「意図的」等の注記、結論や期待する判定の示唆）をレビュアーの入力に加えない。逸脱がある場合は PR 本文の `Deviations from the approved plan` に事実として書き、レビュアーは PR 本文と diff から自分で確認する。
 - レビュアーは read-only とする。`gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コードの Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
 - レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
@@ -96,7 +97,7 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 3. テスト・検証が十分か
 4. docs / L3 per-file doc の同期が取れているか
 5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）
-6. セキュリティ・プライバシー: diff・PR 本文・コミットメッセージ・docs・テスト・ログに、個人情報（氏名・メールアドレス・ユーザー固有の絶対パス・ホームディレクトリ名）や秘密情報（トークン・API キー・認証情報）が含まれていないか。見つかった場合は**常に blocking** とする。指摘では該当箇所（ファイルと行）だけを示し、値そのものを引用しない。
+6. セキュリティ・プライバシー: diff・PR 本文・コミットメッセージ・docs・テスト・ログに、個人情報（氏名・メールアドレス・ユーザー固有の絶対パス・ホームディレクトリ名）や秘密情報（トークン・API キー・認証情報）が含まれていないか。見つかった場合は**常に blocking** とし、**反証不可（non-rebuttable）** とする。指摘では該当箇所（ファイルと行）だけを示し、値そのものを引用しない。
 
 ### 判定フォーマット
 
@@ -123,6 +124,11 @@ findings:   # changes_requested の場合のみ
 - `criteria` の6行は必須。1つでも欠落・空欄の出力は形式不正とする（レビュー形骸化の防止）。`ng` の観点には対応する finding が必要。
 - 形式不正の出力は `status: changes_requested`（理由: 形式不正）として返す（呼び出し元のループでは1回として数える）。
 - `reviewed_head_sha` が現在の PR head と異なる場合は無効とし、同じ単発呼び出し内で新規サブエージェントによりレビューをやり直す（呼び出し元の回数に数えない）。ただしこの無効判定の再試行は連続2回までとし、3回連続で無効なら merge せず `status: stopped` で停止して理由を報告する。
+- `rebuttals` の検証（再評価時のみ）:
+  - `rebuttals` が渡された場合、レビュアーは実装者の主張をそのまま受け入れず、一次証拠（承認済み仕様・呼び出し元・テスト・実際のコード/diff）を直接 Read して反証の妥当性を検証する。
+  - 1つの blocking 指摘に対する反証による再評価は**最大1回**までとする（呼び出し元の最大3回上限の内数）。
+  - 観点 6（セキュリティ・プライバシー）に対する反証は常に却下し、blocking のまま維持する（non-rebuttable）。
+  - 一次証拠で明確に反証できた blocking 指摘のみ解消とみなす。証拠が不十分、または仕様・既存挙動と矛盾する場合は blocking のまま `changes_requested` とする。
 - 判定が `changes_requested` の場合は、**いかなる編集・commit・push も行わず**、blocking / non-blocking 指摘を添えて `status: changes_requested` を返す（`standalone` では最終報告を出力して未 merge で終了する）。
 - 判定が `approve` の場合のみ Step 3 へ進む。
 

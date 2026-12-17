@@ -272,22 +272,32 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
 
 #### ループ（最大3回）
 
+最大3回の上限には `rebuttals` による再評価ラウンドも含む。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
+
 1. `commands/review-merge.md` を完全に Read し、次の呼び出し契約で単発のレビュー・merge を実行する（1〜3回目）:
    - `caller_mode`: `task`
    - `pr`: 承認済み repository と base・head を照合した完全な PR URL
    - `issue`: `#<Step 0 で確定した issue 番号>`
    - `approved_plan`: 承認済みプラン（完了条件・方法・ユーザー決定事項）
    - `full_validation_evidence`: `none`
+   - `rebuttals`: 初回は `none`。再評価時のみ前回の `rebut` 対象と一次証拠の一覧
 2. `status: merged` → 最終報告へ進む。`review_result`・`merge_result`・`close_issue_result`・`log_events` を最終報告（F・G・I）に転記する。
 3. `status: changes_requested`（1〜2回目）:
-   - blocking の指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` を実行する。
-   - push の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら push せず停止して報告する。
-   - 同じ PR ブランチへ push し（`/work` に由来する実行では、承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いを `/git-pr` Step 5 と同様に明示する）、次回の `commands/review-merge.md` 呼び出しへ戻る。
-   - 形式不正（`review_result.malformed_or_retry_note`）による `changes_requested` はコード修正を行わず次回の呼び出しへ進む（1回として数える）。
+   - 形式不正（`review_result.malformed_or_retry_note`）による `changes_requested` はコード修正・disposition 分類を行わず次回の呼び出しへ進む（1回として数える）。
+   - それ以外の blocking 指摘は、1件ごとに一次証拠に基づいて次の3種の disposition に分類する:
+     - `fix`: 承認済み契約・プラン・既存挙動に照らして確認された不具合。修正する（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）。必要なら L3 per-file doc も更新し、`/git-commit` を実行する。
+     - `rebut`: 一次証拠（承認済み仕様・呼び出し元・テスト）で反証可能な指摘。一次証拠を添えて `rebuttals` に載せ、`commands/review-merge.md` で**1つの blocking 指摘につき最大1回**の再評価を依頼する（最大3回の上限に含む）。観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）。既に1回 `rebut` して再評価を受けた指摘がなお blocking のまま（未解消の対立）であれば、merge せず停止して人間へエスカレーションする。
+     - `hold`: 証拠不足、または承認済み設計・プランの変更が必要な指摘。merge せず停止して人間へエスカレーションする。
+   - PR コメントへの1行 disposition ログ記録: 各 blocking 指摘の disposition と理由を1行ずつ（例: `- [fix|rebut|hold] <file>:<line> <理由・一次証拠>`）まとめ、merge 前（次回の `commands/review-merge.md` 呼び出し前）または停止時（`hold`・再評価後の未解消対立）に PR コメント（`gh pr comment <PR>`）として記録する。書き込み直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら停止して報告する。個人情報・秘密情報の値そのものはコメントに含めない。
+   - 同一ラウンドの遷移:
+     - 1件でも `hold` または再評価後も未解消の `rebut` がある場合は、上記 PR コメントを記録したうえで **merge せず**停止し、人間へエスカレーションする。
+     - `fix` がある場合は修正・`/git-commit` の後、push の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら push せず停止して報告する。同じ PR ブランチへ push し（`/work` に由来する実行では、承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いを `/git-pr` Step 5 と同様に明示する）、`rebut` が混在する場合はそれも `rebuttals` に渡して次回の `commands/review-merge.md` 呼び出しへ戻る。
+     - 初回 `rebut` のみの場合はコード修正・push を行わず、`rebuttals` を渡して次回の `commands/review-merge.md` 呼び出しへ戻る。
 4. `status: ci_failed`（1〜2回目）:
    - `stop_reason` の失敗 check がコード・テスト・設定の修正で解消可能（fixable）であれば、修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行い、次回の `commands/review-merge.md` 呼び出しへ戻る。
    - 修正不能な外部障害等の場合は **merge せず**停止して報告する。
 5. `status: stopped` または 3回目でも `merged` にならなければ、**merge せず**終了する:
+   - 3回目に `changes_requested` で終了した場合も、最終回の blocking 指摘の disposition（未解消・`hold` 等）と理由を1行ずつ PR コメント（`gh pr comment <PR>`、直前に `check-delivery-snapshot.sh` 検証）に記録する。
    - 1〜2回目で merge 前の head ずれにより `stopped` が返った場合のみ、回数を1回消費して次回の `commands/review-merge.md` 呼び出しへ戻ってよい。3回目で merge 前に head がずれていた場合は、追加レビューを行わず merge せずに停止して報告する。
    - 通らなかった理由（最終回の blocking 指摘・`stop_reason` と各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を最終報告に明示する。
 
