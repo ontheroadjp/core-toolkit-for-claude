@@ -1,6 +1,6 @@
 ---
 name: review-merge
-description: Run a single-shot, read-only pull request review with a fresh-context subagent and squash merge it when approved, following commands/review-merge.md. Use when the user requests /review-merge behavior with a PR number or URL, or when task / task-manager Phase 3 invokes it.
+description: Run a single-shot, read-only pull request review using Antigravity CLI (agy) as the primary reviewer with fresh-context subagent fallback and squash merge it when approved, following commands/review-merge.md. Use when the user requests /review-merge behavior with a PR number or URL, or when task / task-manager Phase 3 invokes it.
 ---
 
 # Review Merge Skill

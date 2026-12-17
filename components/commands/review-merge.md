@@ -14,7 +14,7 @@ PR に対する単発（single-shot）の read-only レビュー・判定検証�
 - **全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・`/git-commit`・commit・`git push`・PR ブランチへの checkout による修正・リトライループの実行を明示的に禁止する。**
 - PR の作り直し、`/git-pr` の再実行、force push、branch protection の回避、最新 `main` の自動 conflict 解決、作業ブランチの削除、新規 worktree 作成、stash の作成・操作も全モードで禁止する。
 - `changes_requested` や修正可能な `ci_failed` に対するコード修正・commit・delivery-snapshot 検証・push・最大3回のリトライループは、呼び出し元（`commands/task.md` Phase 3 / `commands/task-manager.md` Phase 3）の責務である。`standalone` モードでは blocking 指摘や失敗理由を報告して未 merge のまま終了する。
-- この command を実行しているエージェントが「親エージェント」である。レビューにはサブエージェントを新規コンテキストで起動する。サブエージェントを起動できない環境、またはこの command 自身がサブエージェントとして起動された場合は、レビューも merge も行わず、`status: stopped`（`standalone` ではその旨を報告）で終了する。
+- この command を実行しているエージェントが「親エージェント」である。プライマリレビュアーとして Antigravity CLI（`agy`）を read-only サンドボックスで起動し、フォールバック条件（親自身が AGY、`agy` 未導入・起動失敗等）に該当する場合は新規コンテキストの read-only サブエージェントへフォールバックする。この command 自身がサブエージェントとして起動された場合、または AGY を利用できずサブエージェントも起動できない環境では、レビューも merge も行わず、`status: stopped`（`standalone` ではその旨を報告）で終了する。
 
 ## 呼び出し契約（Caller Input / Output Contract）
 
@@ -40,6 +40,7 @@ status: merged | changes_requested | ci_failed | stopped
 pr_url: <full PR URL>
 reviewed_head_sha: <full head SHA>
 review_result:
+  reviewer_backend: AGY | sub-agent (fallback: <理由>) | none
   verdict: approve | changes_requested | none
   criteria: <6観点の判定行 | none>
   findings: <blocking / non-blocking 指摘一覧 | none>
@@ -82,13 +83,39 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 
 ## Step 2: 単発レビューの実行と判定検証
 
-### レビュー用サブエージェント
+### レビュアーの選定と起動（AGY プライマリ + サブエージェントフォールバック）
 
-- 親は毎回**サブエージェントを新規コンテキストで起動**する。初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）は一切渡さず、Issue・承認済みプランの完了条件/互換条件・PR diff のみに基づいて独立レビューさせる。resume もしない。model override は指定しない。
-- 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
-- 親は上記以外の評価を誘導し得る情報（「既知の逸脱」「問題ない」「意図的」等の注記、結論や期待する判定の示唆）をレビュアーの入力に加えない。逸脱がある場合は PR 本文の `Deviations from the approved plan` に事実として書き、レビュアーは PR 本文と diff から自分で確認する。
-- レビュアーは read-only とする。`gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コードの Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
-- レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
+#### プライマリレビュアー（Antigravity CLI: `agy`）
+
+- `agy --sandbox` 内ではネットワーク通信が制限されるため、親は起動前にセッション一時ディレクトリ（`/tmp/claude-code-kit/$SESSION_ID/` 配下。`hooks/lib/session-paths.sh session-tmp-dir` が利用可能ならその出力先を `SESSION_TMP_DIR` とし、resolve-then-embed で `mkdir -p` する）へ次を書き出す:
+  - `gh pr view` の出力（例: `pr-view.json`）
+  - `gh pr diff` の出力（例: `pr-diff.patch`）
+  - `gh pr checks` の出力（例: `pr-checks.txt`）
+  - レビュープロンプト（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、上記一時ファイルのパス。誘導注記や個人情報・秘密情報は含めない）
+- 起動コマンドはモデルを `--model gemini-4-neon-medium` に固定し、`--effort` は指定しない（モデル ID に思考レベルが含まれるため）。`-p` は直後のトークンをプロンプト文字列として解釈するため他フラグの後に配置する:
+  ```bash
+  agy --model gemini-4-neon-medium --mode plan --sandbox --disable-slash-commands --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p "<プロンプト>"
+  ```
+  （`<limit>` はタイムアウト上限、例: `10m`）
+- `agy` によるレビューが完了した場合、`review_result.reviewer_backend` に `AGY` を記録する。
+
+#### フォールバック条件（サブエージェントへの切替）
+
+- 次のいずれかに該当する場合に限り、新規コンテキストの read-only サブエージェントへフォールバックし、`review_result.reviewer_backend` に `sub-agent (fallback: <理由>)` を記録する:
+  1. 親エージェント（呼び出し元）自身がすでに AGY（Antigravity CLI / App）である場合
+  2. `agy` コマンドが存在しない（未導入）場合
+  3. `agy` が起動・実行に失敗した場合（認証エラー、モデル利用不可、sandbox 制約によるブロック、非ゼロ終了、タイムアウト、空出力）
+- **フォールバック対象外**: `agy` が正常終了し、有効なレビュー出力として `verdict: changes_requested` を返した場合や、判定フォーマット不正（`criteria` 欠落等）を返した場合は**通常のレビュー結果**として扱い、サブエージェントへフォールバックしない。
+
+#### サブエージェントフォールバックおよび共通の独立性・read-only 契約
+
+- サブエージェントへフォールバックする場合、親は毎回**サブエージェントを新規コンテキストで起動**する（resume せず、model override は指定しない）。
+- AGY・サブエージェントのいずれを使う場合も、以下を共通で守る:
+  - 初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）は一切渡さず、Issue・承認済みプランの完了条件/互換条件・PR diff のみに基づいて独立レビューさせる。
+  - 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
+  - 親は上記以外の評価を誘導し得る情報（「既知の逸脱」「問題ない」「意図的」等の注記、結論や期待する判定の示唆）をレビュアーの入力に加えない。逸脱がある場合は PR 本文の `Deviations from the approved plan` に事実として書き、レビュアーは PR 本文と diff から自分で確認する。
+  - レビュアーは read-only とする。AGY は親が `/tmp/claude-code-kit/$SESSION_ID/` に書き出した一時ファイルと repo の docs/コードの Read のみ、サブエージェントは `gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コードの Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
+  - レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
 
 ### レビュー観点
 
@@ -123,7 +150,7 @@ findings:   # changes_requested の場合のみ
 - blocking が1件でもあれば `changes_requested`。non-blocking のみなら `approve` とし、報告・PR コメントに残すだけで修正は要求しない。
 - `criteria` の6行は必須。1つでも欠落・空欄の出力は形式不正とする（レビュー形骸化の防止）。`ng` の観点には対応する finding が必要。
 - 形式不正の出力は `status: changes_requested`（理由: 形式不正）として返す（呼び出し元のループでは1回として数える）。
-- `reviewed_head_sha` が現在の PR head と異なる場合は無効とし、同じ単発呼び出し内で新規サブエージェントによりレビューをやり直す（呼び出し元の回数に数えない）。ただしこの無効判定の再試行は連続2回までとし、3回連続で無効なら merge せず `status: stopped` で停止して理由を報告する。
+- `reviewed_head_sha` が現在の PR head と異なる場合は無効とし、同じ単発呼び出し内で新規コンテキストのレビュアー（同じ選定規則）によりレビューをやり直す（呼び出し元の回数に数えない）。ただしこの無効判定の再試行は連続2回までとし、3回連続で無効なら merge せず `status: stopped` で停止して理由を報告する。
 - `rebuttals` の検証（再評価時のみ）:
   - `rebuttals` が渡された場合、レビュアーは実装者の主張をそのまま受け入れず、一次証拠（承認済み仕様・呼び出し元・テスト・実際のコード/diff）を直接 Read して反証の妥当性を検証する。
   - 1つの blocking 指摘に対する反証による再評価は**最大1回**までとする（呼び出し元の最大3回上限の内数）。
@@ -154,7 +181,7 @@ findings:   # changes_requested の場合のみ
 最終報告には次を必ず含める。
 
 - PR URL、最初の head SHA、merge 時の head SHA（未 merge 時はレビュー対象の head SHA）
-- レビュー結果（verdict、6観点の `criteria`、blocking 指摘の要約）
+- レビュー結果（verdict、6観点の `criteria`、blocking 指摘の要約）と reviewer backend（`AGY` または `sub-agent (fallback: <理由>)`）
 - non-blocking 指摘の一覧（なければ「なし」）
 - merge 結果（merge commit SHA とローカル `main` 取り込み結果）。未 merge の場合は理由（`changes_requested` / `ci_failed` / `stopped`）と、ユーザーが取れる次の手（コード修正後に再実行する等）
 - close-issue の結果（close した issue（親を含む）、保留した親（open な兄弟、または未達・判定不能・なしの完了条件）、未 close とその理由）

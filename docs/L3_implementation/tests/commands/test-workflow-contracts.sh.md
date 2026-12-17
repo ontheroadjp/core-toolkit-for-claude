@@ -47,7 +47,7 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 #548 の責務分離契約を検証する。`task.md` が docs-sync の更新対象（索引・一覧）をプランへ含めさせないこと、検証後の session-approved を書き直す手順（`task.md`・`patch.md`）が残っていないこと、`docs-sync.md` が `/task` の session-approved を参照も変更もしないことと自身のタスクリストを「docs-sync タスクリスト」と呼ぶことを固定文字列で確認する。
 
-#550 の契約も検証する。`task.md` が session-approved を Phase 1 Step 3 のガードに限定し、Phase 2 開始時の `release` と再承認後の `amend`（hook の自動承認対象外）を定めること、verifier に番号渡しがないこと、`patch.md` が verifier を通して `release` すること、`new-issue.md` が session-approved を書かない・参照しないこと、`close-issue.md`・`review-merge.md` が親 chain を session-approved に含めないこと、verifier スクリプトが Phase 2 以降の entry と親 chain 解決を持たず `release`・`amend` を持つことを固定文字列で確認する。
+#550 の契約も検証する。`task.md` が session-approved を Phase 1 Step 3 のガードに限定し、Phase 2 開始時の `release` と再承認後の `amend`（hook の自動承認対象外）を定めること、verifier に番号渡しがないこと、`patch.md` が verifier を通して `release` すること、`new-issue.md` が session-approved を書かない・参照しないこと、`close-issue.md`・`review-merge.md` が親 chain を session-approved に含めないこと、verifier スクリプトが Phase 2 以降の entry と親 chain 解決を持たず `release`・`amend` を持つことを固定文字列で確認する。また #575 の AGY プライマリレビュアー・`reviewer_backend`・共有 `CLAUDE.md` の記述も検証する。
 
 ## Plan-deviation coverage
 

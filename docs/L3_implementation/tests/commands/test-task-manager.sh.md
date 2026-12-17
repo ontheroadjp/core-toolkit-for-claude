@@ -13,8 +13,9 @@
 - skill adapters が同じ ownership boundaryを保持することを検証する。
 - `/review-merge` の command・skill の存在、単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・CI/merge 検証・squash merge・ローカル main 同期・`task.md` Phase 3 への正本依存の不在、standalone 前提）、`task.md` / `task-manager.md` Phase 3 からの委譲と重複不在、`/work` 非ルーティング（work.md のログ追記契約が `/review-merge` を command として列挙するため、単語の不在ではなく `review-merge.md`・`/review-merge #`・`review-merge へ` などルーティング語句の不在だけを検証する。issue #503）、削除済みコマンド名の不在、および task.md・review-merge の実行環境固有ツール名の不在を検証する（issue #449, #573）。
 - レビューラウンドの一次証拠ベース disposition と PR コメント記録契約（`review-merge.md` の任意 `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 の反証不可、`task.md` / `task-manager.md` の `fix`/`rebut`/`hold` 分類・再評価を含む最大3回上限・`hold` や未解消対立時の停止と人間エスカレーション・PR コメントへの1行 disposition ログ記録）を検証する（issue #574）。
+- AGY（Antigravity CLI）プライマリレビュアーとサブエージェントフォールバック契約（`--model gemini-4-neon-medium` 固定・`--effort` 非指定・`--sandbox` / `--mode plan` / `--disable-slash-commands` / `--print-timeout` / `--add-dir` / `-p` の起動コマンド、`/tmp/claude-code-kit/$SESSION_ID/` 経由の PR データ受け渡し、フォールバック条件・非フォールバック条件、`review_result.reviewer_backend` と最終報告への記録、`SKILL.md` の記述）を検証する（issue #575）。
 
-根拠: `tests/commands/test-task-manager.sh:1-264`
+根拠: `tests/commands/test-task-manager.sh:1-276`
 
 ## 重要な設計判断
 
