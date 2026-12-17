@@ -49,7 +49,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- c6f70ad feat(#574): add evidence-based blocking finding dispositions and PR comment logging
+- 912cd0a feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback
+- 9964359 feat(#574): add evidence-based blocking finding dispositions and PR comment logging (#577)
 - 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
@@ -58,4 +59,3 @@
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
-- 179997d feat(#449): add standalone /review-merge command and skill (#450)

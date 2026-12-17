@@ -32,7 +32,8 @@ static Markdown contract testであり、real workersやGitHub PRを起動しな
 
 ## 変更履歴（git log より自動生成）
 
-- c6f70ad feat(#574): add evidence-based blocking finding dispositions and PR comment logging
+- 912cd0a feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback
+- 9964359 feat(#574): add evidence-based blocking finding dispositions and PR comment logging (#577)
 - 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - 7a3ca7d feat(#519): allow /work batches with blocked-by resolved within input order (#520)
 - c287970 fix(#503): stabilize the three always-failing tests (#504)
@@ -41,4 +42,3 @@ static Markdown contract testであり、real workersやGitHub PRを起動しな
 - 89f702f docs(#455): report Phase 2 auto stash in final report and Ready PR handoff (#456)
 - e13d654 docs: task-manager の取り込み失敗と fast-forward 失敗の停止契約の関係を明文化 (#453) (#454)
 - 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
-- 179997d feat(#449): add standalone /review-merge command and skill (#450)

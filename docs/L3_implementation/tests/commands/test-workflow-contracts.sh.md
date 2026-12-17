@@ -32,16 +32,16 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- 7b42a58 feat(#568): exclude declared generated paths from docs-sync scope checks
+- 912cd0a feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback
+- 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
+- 38a7cdf fix(#570): share verification between CI and local task runs (#571)
+- 7209e87 feat(#568): exclude declared generated paths from docs-sync scope checks (#569)
 - b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - a8351aa fix(#548): separate Phase 1 approval scope from docs-sync and later phases (#549)
 - 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
 - 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - 2173254 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case (#525)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
-- c268094 fix(#498): make docs-sync HARD STOP recovery mandatory and non-skippable (#499)
-- 6ff841c feat(#484): remove the work-run observability feature (#496)
-- 1246a85 feat(#467): disclose docs-sync HARD STOP recovery in /task plan (#468)
 
 ## Approval-scope separation coverage
 

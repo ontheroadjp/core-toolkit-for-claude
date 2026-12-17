@@ -27,5 +27,6 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- 912cd0a feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback
+- 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - 179997d feat(#449): add standalone /review-merge command and skill (#450)
