@@ -20,7 +20,7 @@
 | batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した2〜3 issueを入力順に完全直列で実装する delegated task workers と per-issue の plan 承認を管理し、親として `task.md` Phase 3 のサブエージェントレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-177` |
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後に各アクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
 | issue 作成 | `components/commands/new-issue.md` | 漠然としたアイデアから issue を作成する任意 pre-step | `components/commands/new-issue.md:1-126` |
-| 既存 PR のレビュー・merge | `components/commands/review-merge.md` | 任意の既存 PR を `task.md` Phase 3 と同じルールでレビューし、approve なら squash merge するスタンドアロン入口。`/work` には組み込まない | `components/commands/review-merge.md:1-60` |
+| 既存 PR のレビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの唯一の正本。standalone および `task` / `task-manager` Phase 3 から呼ばれ、`/work` には組み込まない | `components/commands/review-merge.md:1-190` |
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layerを合成する汎用実装規約 | `components/commands/coding-general.md:1-52`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
 | Codex skills | `components/skills/*/SKILL.md` | 26個の wrapper が対応する command markdown を Source of Truth として実行する | `components/skills/*/SKILL.md` 実体一覧 |
 | hooks | `components/hooks/*.sh` | 自動承認、破壊的操作 guard、ログ、セッション cleanup | `components/hooks/auto-approve-readonly.sh`, `components/hooks/guard-destructive-cmd.sh`, `components/hooks/cleanup-session.sh` |
@@ -41,7 +41,7 @@
 - `/work`（および委譲先の `/task`）のゴールは ready PR の作成までであり、作成後の自律 review は行わない。根拠: `components/commands/git-pr.md:62-65`, `CLAUDE.md:15`
 - Ready PR のレビュー・merge は親エージェントが `task.md` Phase 3 で行う（サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）。
 - 2〜3 issueのbatch実装は `/work` が internal `/task-manager` へ委譲する。`/task-manager` は standalone entry ではなく、delegated `/task` と input-order delivery を管理する。根拠: `components/commands/work.md:126-135`, `components/commands/task-manager.md:1-31`
-- 既存 PR を `task.md` Phase 3 と同じルールでレビュー・merge するスタンドアロン入口は `/review-merge`（明示呼び出しが merge 承認）。根拠: `components/commands/review-merge.md:1-60`
+- 既存 PR の単発 read-only レビュー（AGY プライマリ + サブエージェントフォールバック）・merge の唯一の正本は `/review-merge`（standalone では明示呼び出しが merge 承認、`task` / `task-manager` Phase 3 からも呼ばれる）。根拠: `components/commands/review-merge.md:1-190`
 - idea から issue を作る任意入口は `/new-issue`。根拠: `components/commands/new-issue.md:1-9`
 - open issue を整理する任意入口は `/triage-issues`。根拠: `components/commands/triage-issues.md:1-9`
 - `/docs-sync` が L0 昇格候補ありを案内した場合の任意入口は `/concept-maker`。L0（`docs/L0_concept/`）への唯一の AI 書き込み経路（`/init-docs` の初回新規作成を除く）。根拠: `components/commands/concept-maker.md:1-92`

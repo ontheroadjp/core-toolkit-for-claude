@@ -179,6 +179,10 @@ assert_not_contains "$VERIFIER" 'resolve_parent_chain' 'verifier no longer resol
 assert_contains "$VERIFIER" 'release)' 'verifier has the release subcommand'
 assert_contains "$VERIFIER" 'amend)' 'verifier has the amend subcommand'
 
+assert_contains "$REVIEW_MERGE" 'プライマリレビュアー（Antigravity CLI: `agy`）' 'review-merge defines agy as the primary reviewer'
+assert_contains "$REVIEW_MERGE" 'reviewer_backend:' 'review-merge includes reviewer_backend in review_result'
+assert_contains "$SHARED_CLAUDE" 'プライマリレビュアーとして Antigravity CLI（`agy`）をサンドボックスで起動し' 'shared CLAUDE.md documents agy primary reviewer with sub-agent fallback'
+
 if ((failures > 0)); then
   printf '\n%d workflow contract test(s) failed.\n' "$failures"
   exit 1

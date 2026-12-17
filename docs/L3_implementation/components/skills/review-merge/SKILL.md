@@ -8,7 +8,7 @@
 
 ## 動作概要
 
-`commands/review-merge.md` を完全に読み、再解釈せずに単発のレビューまたは merge として実行する。全モード（standalone を含む）でソースコード編集・commit・push・リトライループを行わず、`changes_requested` や `ci_failed` 時は報告または構造化結果返却で未 merge のまま終了する。
+`commands/review-merge.md` を完全に読み、再解釈せずに単発のレビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）または merge として実行する。全モード（standalone を含む）でソースコード編集・commit・push・リトライループを行わず、`changes_requested` や `ci_failed` 時は報告または構造化結果返却で未 merge のまま終了する。
 
 ## 重要な設計判断
 
@@ -27,5 +27,6 @@
 
 ## 変更履歴（git log より自動生成）
 
-- 09d6486 feat(#573): move review-and-merge source of truth to review-merge.md
+- 912cd0a feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback
+- 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - 179997d feat(#449): add standalone /review-merge command and skill (#450)

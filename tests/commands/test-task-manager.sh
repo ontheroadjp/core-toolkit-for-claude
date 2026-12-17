@@ -256,6 +256,18 @@ assert_contains "$TASK_MANAGER" '後続 issue を起動せず batch を停止し
 assert_contains "$TASK_MANAGER" 'PR コメントへの1行 disposition ログ記録' 'task-manager logs one-line dispositions as a PR comment'
 assert_contains "$TASK_MANAGER" 'gh pr comment <PR>' 'task-manager posts disposition logs via gh pr comment'
 
+# AGY primary reviewer with sub-agent fallback (issue #575).
+assert_contains "$REVIEW_MERGE" 'agy --model gemini-4-neon-medium --mode plan --sandbox --disable-slash-commands --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p' 'review-merge invokes agy with pinned gemini-4-neon-medium model and sandboxed plan print flags'
+assert_contains "$REVIEW_MERGE" '`--effort` は指定しない' 'review-merge does not override --effort'
+assert_contains "$REVIEW_MERGE" '/tmp/claude-code-kit/$SESSION_ID/' 'review-merge passes PR data via session temp directory'
+assert_contains "$REVIEW_MERGE" '親エージェント（呼び出し元）自身がすでに AGY' 'review-merge falls back when parent is already AGY'
+assert_contains "$REVIEW_MERGE" '`agy` コマンドが存在しない（未導入）場合' 'review-merge falls back when agy is missing'
+assert_contains "$REVIEW_MERGE" '認証エラー、モデル利用不可、sandbox 制約によるブロック、非ゼロ終了、タイムアウト、空出力' 'review-merge falls back on agy launch/runtime failures'
+assert_contains "$REVIEW_MERGE" '**通常のレビュー結果**として扱い、サブエージェントへフォールバックしない' 'review-merge does not fall back on normal changes_requested or malformed verdicts'
+assert_contains "$REVIEW_MERGE" 'reviewer_backend: AGY | sub-agent (fallback: <理由>) | none' 'review-merge records reviewer_backend in review_result'
+assert_contains "$REVIEW_MERGE" 'と reviewer backend（`AGY` または `sub-agent (fallback: <理由>)`）' 'review-merge records reviewer_backend in final reports'
+assert_contains "$REVIEW_MERGE_SKILL" 'Antigravity CLI (agy) as the primary reviewer with fresh-context subagent fallback' 'review-merge skill documents agy primary reviewer and subagent fallback'
+
 if ((failures > 0)); then
   printf '\n%d unified work contract test(s) failed.\n' "$failures"
   exit 1

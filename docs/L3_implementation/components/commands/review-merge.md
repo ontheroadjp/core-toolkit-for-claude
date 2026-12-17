@@ -9,11 +9,11 @@
 ## 動作の概要
 
 1. 入力契約（`caller_mode`: `standalone | task | task-manager`, `pr`, `issue`, `approved_plan`, `full_validation_evidence`, `rebuttals`）を受け取り、mutation 前に PR 状態（OPEN・非 Draft・base が `main`・非 fork）と `headRefOid` を検証・固定する。
-2. 毎回新規コンテキストの read-only レビュー用サブエージェントを起動し、6観点（完了条件・承認済みプラン一致と未申告逸脱・テスト・docs/L3・規約・セキュリティ/プライバシー）と必須6行 `criteria` の判定フォーマットで単発レビューを実行する。初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）を一切渡さず独立レビューさせる。再評価時に `rebuttals` が渡された場合は、一次証拠（承認済み仕様・呼び出し元・テスト・実コード/diff）を直接 Read して検証する（1つの blocking 指摘につき最大1回）。
+2. プライマリレビュアーとして Antigravity CLI（`agy`）を read-only サンドボックスで起動し、6観点（完了条件・承認済みプラン一致と未申告逸脱・テスト・docs/L3・規約・セキュリティ/プライバシー）と必須6行 `criteria` の判定フォーマットで単発レビューを実行する。`agy --sandbox` ではネットワーク通信が制限されるため、親が `gh pr view`・`gh pr diff`・`gh pr checks` の出力とレビュープロンプトを `/tmp/claude-code-kit/$SESSION_ID/` 配下の一時ファイルに書き出し、`agy --model gemini-4-neon-medium --mode plan --sandbox --disable-slash-commands --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p "<プロンプト>"`（`--effort` 指定なし）で起動する。親自身がすでに AGY である場合、`agy` 未導入の場合、または認証エラー・モデル利用不可・sandbox 制約・非ゼロ終了・タイムアウト・空出力など起動/実行失敗時は新規コンテキストの read-only サブエージェントへフォールバックする（正常な `changes_requested` や判定フォーマット不正ではフォールバックしない）。初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）を一切渡さず独立レビューさせ、再評価時に `rebuttals` が渡された場合は一次証拠（承認済み仕様・呼び出し元・テスト・実コード/diff）を直接 Read して検証する（1つの blocking 指摘につき最大1回）。使用したバックエンドは `review_result.reviewer_backend`（`AGY` または `sub-agent (fallback: <理由>)`）と最終報告に記録する。
 3. 判定が `changes_requested` の場合はコード編集・commit・push を一切行わず、blocking/non-blocking 指摘を添えて `status: changes_requested` を返す（`standalone` では最終報告を出力して未 merge で終了）。
 4. 判定が `approve` の場合のみ、CI/merge 前検証（全 check success 必須、pending 上限待機、0件+ワークフロー時の再確認、CI 不在時のみのローカルテスト/`full_validation_evidence` 厳密 SHA 一致再利用）→ `--match-head-commit` 付き squash merge → ローカル `main` 同期（`.claude/worktrees/` 内は `git fetch origin` のみ、失敗時は report-only で `status: merged` を維持）→ `commands/close-issue.md` 呼び出しを実行し、構造化出力（`status`, `pr_url`, `reviewed_head_sha`, `review_result`, `merge_result`, `close_issue_result`, `stop_reason`, `log_events`）を返す。
 
-根拠: `components/commands/review-merge.md:21-151`
+根拠: `components/commands/review-merge.md:21-190`
 
 ## 主要な判定ロジック
 
@@ -24,13 +24,14 @@
 - **親 chain と close-issue**: `standalone` は開始時に親 chain を read のみで解決して宣言に含め、merge 成功後に解決済み番号のみを `commands/close-issue.md` に渡す。`task` / `task-manager` でも merge 成功後に read のみで解決して渡す。`close-issue` の失敗・保留は merge 結果に影響しない。
 - **ログ記録**: `standalone` ではファイルへ追記せず `log_events` と最終報告に事実を含め、追記用の `/work` 実行を提案する。`task` / `task-manager` では `log_events` を呼び出し元へ返す。
 
-根拠: `components/commands/review-merge.md:11-151`
+根拠: `components/commands/review-merge.md:11-190`
 
 ## 重要な設計判断
 
 - レビュー観点・判定フォーマット・CI 検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの唯一の正本を `task.md` Phase 3 から `review-merge.md` へ移し、レビュアー機構の変更時に `task.md` を編集せずに済む構造にした（issue #573）。
 - `review-merge.md` から実装・修正責務（checkout・編集・commit・push・リトライループ）を完全に分離し、修正と最大3回のリトライループは `task.md` Phase 3 / `task-manager.md` Phase 3 に集約した。
 - command は複数の実行環境で共有されるため、実行環境固有のツール名を使わず「サブエージェント」と能力・状況で記述する。
+- プライマリレビュアーとして外部 CLI の `agy` を `--model gemini-4-neon-medium` 固定・`--effort` 非指定・`--sandbox` 有効で起動することで、Claude Code / Codex 実装に対するクロスモデルレビューとトークン効率を両立させつつ、親自身が AGY の場合や `agy` 利用不可・起動失敗時はサブエージェントへ安全にフォールバックする（issue #575）。`-p` は直後のトークンをプロンプト文字列として解釈するため、他フラグの後に配置する。
 
 ## 統合ポイント
 
@@ -48,7 +49,8 @@
 
 ## 変更履歴（git log より自動生成）
 
-- c6f70ad feat(#574): add evidence-based blocking finding dispositions and PR comment logging
+- 912cd0a feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback
+- 9964359 feat(#574): add evidence-based blocking finding dispositions and PR comment logging (#577)
 - 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - 390bb31 feat(#510): check parent Done Criteria before closing it in close-issue (#511)
@@ -57,4 +59,3 @@
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
 - 1cde7c0 feat(#451): remove stash handling from /review-merge and task.md Phase 3 (#452)
-- 179997d feat(#449): add standalone /review-merge command and skill (#450)
