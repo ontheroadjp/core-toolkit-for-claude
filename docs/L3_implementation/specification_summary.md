@@ -150,7 +150,7 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 
 ## Skills
 
-コマンド用の `components/skills/*/SKILL.md` は wrapper で、対応する `components/commands/*.md` を実行 agent の project-local `.claude/commands/` または `.codex/commands/` から Source of Truth として読む。`mtg` skill は `/new-issue` と close をユーザー明示指示に限定する。`task-manager` skillは実 `task-worker`、親model継承、親としてのサブエージェントレビュー・merge（`task.md` Phase 3）を固定する。
+コマンド用の `components/skills/*/SKILL.md` は wrapper で、対応する `components/commands/*.md` を実行 agent の project-local `.claude/commands/` または `.codex/commands/` から Source of Truth として読む。`mtg` skill は `/new-issue` と close をユーザー明示指示に限定する。`task-manager` skillは実 `task-worker`、親model継承、親としてのレビュー・merge ループ（`task-manager.md` Phase 3 / `commands/review-merge.md` 委譲）を固定する。
 
 根拠: `components/skills/init-docs/SKILL.md:1-14`, `components/skills/mtg/SKILL.md`, `components/skills/task-manager/SKILL.md:1-29`, `components/skills/` 実体一覧
 
