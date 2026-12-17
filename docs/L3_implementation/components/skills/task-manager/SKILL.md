@@ -10,7 +10,7 @@
 2. `/work` の accepted issue と complete project context がなければ停止する。
 3. 最大3つのreal workerへ delegated `components/commands/task.md` を実行させる。
 4. plan approval を独立させ、Ready PR のレビュー・merge は親が入力順に行う。
-5. Ready PR のレビュー・mergeを親としてinput orderで実行する（`task.md` Phase 3）。
+5. Ready PR のレビュー・merge ループ（最大3回、単発レビュー・merge は `commands/review-merge.md` へ委譲）を親として input order で実行する（`task-manager.md` Phase 3）。
 6. completion/failure/worktree stateを `/work`へ返し、cleanup/stashを所有しない。
 
 根拠: `components/skills/task-manager/SKILL.md:1-30`
@@ -23,7 +23,7 @@ skillは `/work` と `/task` のlogicを複製せず、worker continuity、non-b
 
 - source: `components/commands/task-manager.md`
 - worker: `components/commands/task.md`
-- review/merge: `components/commands/task.md` Phase 3
+- review/merge: `components/commands/review-merge.md`（`task-manager.md` Phase 3 から呼び出す）
 - caller: `components/commands/work.md`
 
 ## 注意事項

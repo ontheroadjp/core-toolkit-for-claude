@@ -1,6 +1,6 @@
 ---
 name: review-merge
-description: Review an existing pull request with a fresh-context subagent using the task.md Phase 3 rules and squash merge it when approved. Use when the user requests /review-merge behavior with a PR number or URL.
+description: Run a single-shot, read-only pull request review with a fresh-context subagent and squash merge it when approved, following commands/review-merge.md. Use when the user requests /review-merge behavior with a PR number or URL, or when task / task-manager Phase 3 invokes it.
 ---
 
 # Review Merge Skill
@@ -10,18 +10,19 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/review-merge.md` is the single authoritative definition of the standalone review-merge workflow. The review and merge rules themselves are defined in `commands/task.md` Phase 3, which that command requires you to read.
+`commands/review-merge.md` (installed at `.claude/commands/review-merge.md` or `.codex/commands/review-merge.md`) is the single authoritative definition of the single-shot PR review, verdict validation, CI/merge verification, squash merge, local `main` sync, and `close-issue` invocation workflow.
 
 ## Required Behavior
 
-1. Read `commands/review-merge.md`, then read `commands/task.md` Phase 3 as it instructs.
-2. Execute that workflow exactly as written.
-3. Do not reinterpret, simplify, or merge it with other workflows unless `commands/review-merge.md` explicitly instructs you to do so.
-4. If any instruction conflicts with your assumptions, follow `commands/review-merge.md` and `commands/task.md`.
+1. Read `commands/review-merge.md` completely.
+2. Execute that workflow exactly as written as a single-shot review-or-merge operation.
+3. Never edit source code, commit, push, or run a fix retry loop in any mode (including standalone); on `changes_requested` or `ci_failed`, report findings/failure and exit unmerged (or return the structured output to the caller).
+4. Do not reinterpret, simplify, or merge it with other workflows unless `commands/review-merge.md` explicitly instructs you to do so.
+5. If any instruction conflicts with your assumptions, follow `commands/review-merge.md`.
 
 ## Scope Guard
 
-- Do not edit `commands/review-merge.md` or `commands/task.md` from this skill.
-- If either file is missing or unreadable, report that the review-merge workflow cannot run until it is restored.
+- Do not edit `commands/review-merge.md` from this skill.
+- If `commands/review-merge.md` is missing or unreadable, report that the review-merge workflow cannot run until it is restored.
 - Do not route this workflow through `/work`.
-- Do not merge unless the review verdict is approve and every task.md Phase 3 merge condition holds.
+- Do not merge unless the review verdict is approve and every `commands/review-merge.md` merge condition holds.

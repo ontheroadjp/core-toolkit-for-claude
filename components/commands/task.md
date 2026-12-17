@@ -255,78 +255,41 @@ full_validation_evidence:
   validation_outcome: success
 ```
 
-親エージェント（`/task-manager`）は merge 前の検証として、この evidence を、head/base/plan SHA の厳密一致（current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` の完全一致）を満たす場合にだけ再利用する。一致しない場合は evidence を使わず Phase 3 の merge 前検証に従う。通常モードは evidence 生成の対象外とする。
+親エージェント（`/task-manager`）は `commands/review-merge.md` へこの evidence を渡し、`commands/review-merge.md` は merge 前の検証として head/base/plan SHA の厳密一致（current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` の完全一致）を満たす場合にだけ再利用する。一致しない場合は evidence を使わず `commands/review-merge.md` の merge 前検証に従う。通常モードは evidence 生成の対象外とする。
 
 ---
 
 ### Phase 3: 親エージェントによる Ready PR レビュー・merge
 
-Ready PR 作成の通知を受けた**親エージェント**が、レビュー起動・修正・merge・ローカル main 取り込みを行う。
+Ready PR 作成の通知を受けた**親エージェント**が、`commands/review-merge.md` の呼び出しと、必要時の修正・再試行ループ（最大3回）を行う。単発の PR レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり、このファイルには複製しない。
 
 `/work` に由来する実行では、以下の `<PR>` に、承認済み repository と base・head を照合した完全な PR URL を使う。
 
 - 通常モード: `/task` を実行しているトップレベル agent
   - サブエージェントを起動できない場合、またはそれ自身がサブエージェントとして起動された場合は、Phase 3 を実行せず Ready PR の handoff（PR URL、head SHA、issue、検証結果）を返して終了する。レビューと merge は、サブエージェントを起動できる親が `/review-merge` で行う。
-- standalone: 既存 PR に対しては `/review-merge`（`commands/review-merge.md`）がこの Phase を親として実行する
 - delegated worker mode: `/task-manager`（worker は Ready PR handoff を返して待機するだけで、この Phase を実行しない）
 - 修正は既存 PR ブランチへの commit/push のみで行い、push の直前に `check-delivery-snapshot.sh` を実行して `OK` 以外なら push せず停止して報告する。PR の作り直しや `/git-pr` の再実行はしない（PR 番号・レビュー履歴・issue リンクを保つため）。通常モードでは親自身が修正する。delegated mode では `/task-manager` が同じ worker を指摘つきで再開して修正させる。
 
-#### レビュー用サブエージェント
-
-- 親は毎回**サブエージェントを新規コンテキストで起動**する。実装者の会話履歴・推論は渡さない。resume もしない。model override は指定しない。
-- 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号、承認済みプラン（完了条件・方法・ユーザー決定事項）、本節のレビュー観点と判定フォーマット。
-- 親は上記以外の評価を誘導し得る情報（「既知の逸脱」「問題ない」「意図的」等の注記、結論や期待する判定の示唆）をレビュアーの入力に加えない。逸脱がある場合は PR 本文の `Deviations from the approved plan` に事実として書き、レビュアーは PR 本文と diff から自分で確認する。
-- レビュアーは read-only とする。`gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コードの Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
-- レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
-
-#### レビュー観点
-
-1. issue の完了条件を満たしているか
-2. 承認済みプランと一致しているか: 範囲を超えた変更がないこと、および承認済みの方法・ユーザー決定事項が置換されておらず、完了条件・プラン項目に未達や代替がないこと。PR 本文の `Deviations from the approved plan` が実際の diff と整合していること。未申告の逸脱は blocking
-3. テスト・検証が十分か
-4. docs / L3 per-file doc の同期が取れているか
-5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）
-6. セキュリティ・プライバシー: diff・PR 本文・コミットメッセージ・docs・テスト・ログに、個人情報（氏名・メールアドレス・ユーザー固有の絶対パス・ホームディレクトリ名）や秘密情報（トークン・API キー・認証情報）が含まれていないか。見つかった場合は**常に blocking** とする。指摘では該当箇所（ファイルと行）だけを示し、値そのものを引用しない。
-
-#### 判定フォーマット
-
-```text
-verdict: approve | changes_requested
-reviewed_head_sha: <full sha>
-criteria:   # 必須。6観点すべてについて1行ずつ
-  1_completion: <ok|ng> <確認結果1行>
-  2_scope: <ok|ng> <確認結果1行>
-  3_tests: <ok|ng> <確認結果1行>
-  4_docs: <ok|ng> <確認結果1行>
-  5_conventions: <ok|ng> <確認結果1行>
-  6_security_privacy: <ok|ng> <確認結果1行>
-findings:   # changes_requested の場合のみ
-  - severity: blocking | non-blocking
-    file: <path>:<line>
-    issue: <問題>
-    suggestion: <修正案>
-```
-
-- blocking が1件でもあれば `changes_requested`。non-blocking のみなら `approve` とし、PR コメントに残すだけで修正は要求しない。
-- `criteria` の6行は必須。1つでも欠落・空欄の出力は形式不正とする（レビュー形骸化の防止）。`ng` の観点には対応する finding が必要。
-- 形式不正の出力は1回として数え、`changes_requested`（理由: 形式不正）として扱う。
-- `reviewed_head_sha` が現在の PR head と異なる場合は無効とし、レビューをやり直す（回数に数えない）。ただしこの無効判定の再試行は連続2回までとし、3回連続で無効なら merge せず停止して理由を報告する。
-
 #### ループ（最大3回）
 
-1. `gh pr view <PR> --json headRefOid` で head SHA を取得し、レビューを起動する（1〜3回目）。
-2. `approve` → merge へ進む。
-3. `changes_requested` → blocking の指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` → 同じ PR ブランチへの push を行い、次回のレビューへ戻る。`/work` に由来する実行では、承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いを `/git-pr` Step 5 と同様に明示する。
-4. 3回目でも `approve` にならなければ、**merge せず**終了する。3回目が `approve` でも、merge 前に head が `reviewed_head_sha` からずれていた場合は、追加レビューを行わず merge せずに停止して報告する。通らなかった理由（最終回の blocking 指摘と各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を最終報告に明示する。
-
-#### merge とローカル main 取り込み（approve 時のみ）
-
-1. `gh pr view <PR> --json state,mergeable,headRefOid` と `gh pr checks <PR>` で、PR が open・mergeable であることを確認する。head が `reviewed_head_sha` と異なる場合は merge せず、レビュー回数が残っていればレビューへ戻し（回数に数える）、残っていなければ停止して報告する。
-   - CI check が存在する場合は**全 check が success** であることを必須とする。failure があれば merge せず、修正ループへ戻す（レビュー回数が残っている場合）か、残っていなければ停止して報告する。pending / in_progress の check がある場合は merge せず、完了まで待機して再確認する。待機には上限（数十分程度）を設け、超えたら merge せず停止して報告する。push 直後は check が未登録で `gh pr checks` が0件を返すことがあるため、0件でも `.github/workflows/` にワークフローが存在する場合は数分待って再確認し、それでも0件なら merge せず停止して報告する。ローカルテストでの代替は、ワークフローが存在せず CI check が1つも存在しない場合に限り、repo の test コマンド（`docs/.ai/repo.profile.json`）を実行して全成功を確認する。CI が失敗した PR をローカルテスト成功で merge してはならない。
-2. `gh pr merge <PR> --squash --match-head-commit <reviewed_head_sha>` を実行し、`gh pr view <PR> --json state,mergedAt` で MERGED を確認する。force push・branch protection の回避・最新 main の自動 conflict 解決は行わない。conflict・merge 失敗の場合は merge せず理由を報告して終了する。
-3. ローカル main へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外は `git checkout main && git pull --ff-only origin main` を実行する。Phase 3 は stash を作らず、作業ツリーの状態を決める責務を持たない（dirty の扱いは `/work` のゲートが所有する）ため、dirty を理由に停止しない。取り込みの失敗は想定外（フロー上の不具合を示す）であり、その場合も停止せず「merge 済み・ローカル main 未同期」と実行すべきコマンド（`git checkout main && git pull --ff-only origin main`）を報告するだけにする。
-4. 作業ブランチの削除は行わない（破壊的操作禁止）。
-5. merge 成功後、`commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。close 直前に `gh api repos/:owner/:repo/issues/<N>/parent` で親・祖先の番号を解決し（read のみ）、その番号だけを close-issue に渡して close する。確認は挟まない。delegated mode では `/task-manager` が各 issue の merge 後に呼ぶ。close-issue の失敗・未 close は merge 結果に影響せず、最終報告 G に事実のまま含める。merge していない場合は呼ばない。
+1. `commands/review-merge.md` を完全に Read し、次の呼び出し契約で単発のレビュー・merge を実行する（1〜3回目）:
+   - `caller_mode`: `task`
+   - `pr`: 承認済み repository と base・head を照合した完全な PR URL
+   - `issue`: `#<Step 0 で確定した issue 番号>`
+   - `approved_plan`: 承認済みプラン（完了条件・方法・ユーザー決定事項）
+   - `full_validation_evidence`: `none`
+2. `status: merged` → 最終報告へ進む。`review_result`・`merge_result`・`close_issue_result`・`log_events` を最終報告（F・G・I）に転記する。
+3. `status: changes_requested`（1〜2回目）:
+   - blocking の指摘を修正し（必要なら L3 per-file doc も更新）、`/git-commit` を実行する。
+   - push の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら push せず停止して報告する。
+   - 同じ PR ブランチへ push し（`/work` に由来する実行では、承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いを `/git-pr` Step 5 と同様に明示する）、次回の `commands/review-merge.md` 呼び出しへ戻る。
+   - 形式不正（`review_result.malformed_or_retry_note`）による `changes_requested` はコード修正を行わず次回の呼び出しへ進む（1回として数える）。
+4. `status: ci_failed`（1〜2回目）:
+   - `stop_reason` の失敗 check がコード・テスト・設定の修正で解消可能（fixable）であれば、修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行い、次回の `commands/review-merge.md` 呼び出しへ戻る。
+   - 修正不能な外部障害等の場合は **merge せず**停止して報告する。
+5. `status: stopped` または 3回目でも `merged` にならなければ、**merge せず**終了する:
+   - 1〜2回目で merge 前の head ずれにより `stopped` が返った場合のみ、回数を1回消費して次回の `commands/review-merge.md` 呼び出しへ戻ってよい。3回目で merge 前に head がずれていた場合は、追加レビューを行わず merge せずに停止して報告する。
+   - 通らなかった理由（最終回の blocking 指摘・`stop_reason` と各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を最終報告に明示する。
 
 ---
 
