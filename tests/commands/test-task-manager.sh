@@ -225,6 +225,37 @@ for tool_name in 'Agent ツール' 'Agent tool' 'Task ツール' 'Task tool'; do
   done
 done
 
+# Evidence-based blocking finding dispositions and PR comment logging (issue #574).
+assert_contains "$REVIEW_MERGE" 'rebuttals: <blocking 指摘への一次証拠つき反証一覧 | none>' 'review-merge defines optional rebuttals input'
+assert_contains "$REVIEW_MERGE" '初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）は一切渡さず' 'review-merge omits implementer rationale on initial review'
+assert_contains "$REVIEW_MERGE" '一次証拠（承認済み仕様・呼び出し元・テスト・実際のコード/diff）を直接 Read して反証の妥当性を検証する' 'review-merge verifies rebuttals against primary evidence'
+assert_contains "$REVIEW_MERGE" '1つの blocking 指摘に対する反証による再評価は**最大1回**まで' 'review-merge caps rebuttal re-evaluation at once per blocking finding'
+assert_contains "$REVIEW_MERGE" '**反証不可（non-rebuttable）**' 'review-merge keeps security/privacy criterion non-rebuttable'
+assert_contains "$REVIEW_MERGE" '観点 6（セキュリティ・プライバシー）に対する反証は常に却下' 'review-merge rejects rebuttals targeting criterion 6'
+
+assert_contains "$TASK" '最大3回の上限には `rebuttals` による再評価ラウンドも含む' 'task counts rebuttal re-evaluations toward the 3-round cap'
+assert_contains "$TASK" 'merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う' 'task restricts merge to passing completion criteria, CI, and zero unresolved blocking findings'
+assert_contains "$TASK" '`rebuttals`: 初回は `none`' 'task passes none for rebuttals on initial review'
+assert_contains "$TASK" '- `fix`:' 'task defines fix disposition'
+assert_contains "$TASK" 'レビュアーの修正案をそのまま採用する必要はなく' 'task allows fixing without adopting the reviewer suggestion verbatim'
+assert_contains "$TASK" '- `rebut`:' 'task defines rebut disposition'
+assert_contains "$TASK" '観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）' 'task forbids rebutting criterion 6'
+assert_contains "$TASK" '未解消の対立）であれば、merge せず停止して人間へエスカレーションする' 'task stops and escalates to a human on unresolved rebuttal disputes'
+assert_contains "$TASK" '- `hold`:' 'task defines hold disposition'
+assert_contains "$TASK" 'PR コメントへの1行 disposition ログ記録' 'task logs one-line dispositions as a PR comment'
+assert_contains "$TASK" 'gh pr comment <PR>' 'task posts disposition logs via gh pr comment'
+
+assert_contains "$TASK_MANAGER" '最大3回の上限には `rebuttals` による再評価ラウンドも含む' 'task-manager counts rebuttal re-evaluations toward the 3-round cap'
+assert_contains "$TASK_MANAGER" 'merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う' 'task-manager restricts merge to passing completion criteria, CI, and zero unresolved blocking findings'
+assert_contains "$TASK_MANAGER" 'rebuttals: <初回は none' 'task-manager passes rebuttals to review-merge'
+assert_contains "$TASK_MANAGER" '- `fix`:' 'task-manager defines fix disposition'
+assert_contains "$TASK_MANAGER" '- `rebut`:' 'task-manager defines rebut disposition'
+assert_contains "$TASK_MANAGER" '観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）' 'task-manager forbids rebutting criterion 6'
+assert_contains "$TASK_MANAGER" '- `hold`:' 'task-manager defines hold disposition'
+assert_contains "$TASK_MANAGER" '後続 issue を起動せず batch を停止して人間へエスカレーションする' 'task-manager stops batch and escalates to a human on hold or unresolved disputes'
+assert_contains "$TASK_MANAGER" 'PR コメントへの1行 disposition ログ記録' 'task-manager logs one-line dispositions as a PR comment'
+assert_contains "$TASK_MANAGER" 'gh pr comment <PR>' 'task-manager posts disposition logs via gh pr comment'
+
 if ((failures > 0)); then
   printf '\n%d unified work contract test(s) failed.\n' "$failures"
   exit 1
