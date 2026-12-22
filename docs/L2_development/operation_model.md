@@ -6,129 +6,64 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
-根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task/SKILL.md:1-22`, `components/skills/mtg/SKILL.md:1-25`, `components/commands/work.md:60-63`, `components/commands/mtg.md:7-13`
+根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task/SKILL.md:1-22`, `components/skills/mtg/SKILL.md:1-25`, `components/commands/work.md:39-87`, `components/commands/mtg.md:1-15`
 
-## 通常作業フロー
+## 通常作業フローとルーティング
 
-`/mtg` は agenda の対話専用である。実装は単一・複数とも `/work` から開始する。`/work` は入力全体を mutation 前に検証し、project context を一度だけ取得する。単一 work は task/patch、2〜3 issue は internal task-manager へ進め、最終 cleanup も `/work` が行う。
+`/mtg` は `agenda` label 付き issue の対話専用である。実装は単一・複数（1〜3 件）とも `/work` から開始する（並行セッション向け隔離 worktree 入口は `/work-multi`）。`/work` は入力全体を mutation 前に atomic read-only preflight で検証し、project-wide context を一度だけ取得する。
 
-根拠: `components/commands/work.md:7-149`
+- `agenda` label の単一 issue: Phase 0 で `components/commands/mtg.md` へ委譲し、人間主導の対話を進める。`/new-issue` や close はユーザー明示指示でのみ実行する。
+- 全 issue が implementation-ready の場合:
+  - issue 起点、または docs 変更が必要な単一作業: `components/commands/task.md`（通常モード）へ委譲する。
+  - issue なし、かつ docs 変更が不要な単一作業: `components/commands/patch.md` へ委譲する。
+  - 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する（multi-issue patch は扱わない）。
 
-## ルーティング
+根拠: `components/commands/work.md:39-178`, `components/commands/work-multi.md:1-76`
 
-issue 番号がある場合は state、exact label、native dependency、management child、conflicting work を入力全体で atomic に判定する。
+## 各ワークフローの役割
 
-- `agenda` label の issue: `components/commands/mtg.md` を Read し、人間主導の対話を進める。`/new-issue` はユーザー明示指示でのみ実行する。
-- どちらの label にも該当せず全 issue が ready: 次の実装 routing を行う。
+- **mtg flow** (`components/commands/mtg.md`): `agenda` issue を起点に、方向性・フェーズ・スコープ・保留を非線形に検討する。決定・issue 起案・close は人間が明示的に行う。
+- **task flow** (`components/commands/task.md`): ordinary/delegated 共通の issue-specific workflow。Phase 1 は実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行 → `/git-pr` による Ready PR 作成を行う。通常モードでは親（トップレベル agent）が Phase 3 で `commands/review-merge.md`（`caller_mode: task`）を最大 3 回呼び出し、approve 時に squash merge・ローカル `main` 同期・`/close-issue` まで完了する。
+- **task-manager flow** (`components/commands/task-manager.md`): `/work` が検証した 2〜3 issue を入力順に完全直列で 1 件ずつ処理する internal orchestrator（`MAX_TASK_WORKERS = 1`）。各 worker は `origin/main` から共有 working tree 上で作業ブランチを作成し、Ready PR handoff を返す。親の `/task-manager` が `commands/review-merge.md`（`caller_mode: task-manager`）でレビュー・merge を行い、`#k` の merge 完了後に `#(k+1)` を起動する。
+- **patch flow** (`components/commands/patch.md`): docs 変更不要の軽微修正専用（issue/PR なし）。`patch/<slug>` で commit し、ユーザーが `main` へ fast-forward merge する。docs 変更が必要になった場合は `/task` へエスカレーションする。
+- **docs-sync flow** (`components/commands/docs-sync.md`): 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新・孤立 doc 整理・`docs/.ai/l0_candidates.md` の整理を行う。HARD STOP 時は `/init-docs` documentation-only mode を自動実行する。`docs/L0_concept/` には書き込まない。
+- **init-docs flow** (`components/commands/init-docs.md`): repo 再観測・local tooling 観測・repo profile 生成・L1〜L3 docs 再構築・整合性検証・README 検証・`CLAUDE.md` / `AGENTS.md` 更新を行う。既存 `docs/L0_concept/` は変更しない。standalone mode はユーザー確認後に commit・Ready PR・squash merge・ローカル `main` 取り込みまで実施し、documentation-only mode は Phase 6 で制御を返す。
+- **concept-maker flow** (`components/commands/concept-maker.md`): `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの対話・明示承認を経て `docs/L0_concept/` へ追記する唯一の経路（初回作成を除く）。
+- **triage-issues flow** (`components/commands/triage-issues.md`): open issue を `repo.profile.json` と `specification_summary.md` に照合して分類し、ユーザー承認後のみ操作を実行する。
+- **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`agy` プライマリ + サブエージェントフォールバック）・CI/merge 検証・squash merge・ローカル `main` 同期・`/close-issue` 呼び出しの正本。
 
-- issue 起点、または docs 変更が必要な場合: `components/commands/task.md` を Read し task flow を実行する。
-- issue なし、かつ docs 変更が不要な場合: `components/commands/patch.md` を Read し patch flow を実行する。
-- ready issue が2〜3件の場合: complete project context とともに `components/commands/task-manager.md` へ委譲する。multi-issue patch は扱わない。
-
-根拠: `components/commands/work.md:64-121`
-
-## mtg flow
-
-`mtg.md` は agenda issue を起点に、方向性、フェーズ、スコープ、保留を非線形に検討する。必要な詳細化では Facts / Assessment / Opinions / Proposals を用いるが、決定・issue 起案・close は人間が明示的に行う。
-
-根拠: `components/commands/mtg.md:1-77`
-
-## task flow
-
-`task.md` は ordinary/delegated 共通の issue-specific workflowで、issue確認、調査補完、plan承認、実装、L3、commit、`/docs-sync`、`/git-pr`へ進む。delegated modeは `/work` evidenceを再利用し、Ready PR handoffをtask-managerへ返すがレビュー・merge・parent cleanupを行わない。通常modeでは Ready PR 作成後に親（`/task` を実行するトップレベル agent）が Phase 3 を実行し、単発の read-only レビュー・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本である `commands/review-merge.md`（`caller_mode: task`）を最大3回まで呼び出す。`changes_requested` または修正可能な `ci_failed` 時は親が同じ PR ブランチへ修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・push を行い（PR は作り直さない）、3回通らなければ merge せず理由を報告して終了する。delegated worker は plan 承認後に payload の `Base SHA`（起動時点の latest `origin/main`）から共有 working tree 上で作業ブランチを作り（別 worktree は作らない）、全 delegated worker が latest `origin/main` を base に結合状態の full-suite を issue につき1回実行して SHA-bound evidence を返す。
-
-根拠: `components/commands/task.md:1-57`, `components/commands/task.md:71-257`
-
-## patch flow
-
-`patch.md` は docs 変更を伴わない軽微な修正専用で、issue/PR を不要とする。作業ブランチ上で commit し、ユーザーが main へ fast-forward merge する。docs 変更やスコープ拡大が判明した場合は task flow にエスカレーションする。
-
-根拠: `components/commands/patch.md:1-8`, `components/commands/patch.md:38-69`, `components/commands/patch.md:73-95`
-
-## docs-sync flow
-
-`docs-sync.md` は main 以外の branch で `git diff main...HEAD` を事実として HARD STOP を判定し、単方向投影モデルと SSOT 所有マトリクス・`docs/` 純度ルールに従って `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新および孤立・重複 doc 整理を commit する。push と PR 作成は行わず、結果を session temp に書いて `/git-pr` へ渡す。`docs/L0_concept/` には一切書き込まず、L0 相当の記述を検知した場合は `docs/.ai/l0_candidates.md` の重複・陳腐化整理と候補追記を行い、`/concept-maker` の実行を最終報告で案内するのみ。
-
-根拠: `components/commands/docs-sync.md:1-276`
-
-## init-docs flow
-
-`init-docs.md` は repo 再観測、local tooling 観測、repo profile 生成、L0-L3 docs 生成、整合性検証、README scaffold 確認、CLAUDE.md / AGENTS.md 更新を行い、standalone mode ではユーザー確認後に commit・push、Ready PR 作成、GitHub の必須チェック確認、squash merge、ローカル main への取り込みを行う。documentation-only mode は Phase 6 で呼び出し元へ戻る。`docs/L0_concept/`（concept.md, policy.md）は既に存在する場合、再実行時も一切変更しない（存在しない場合のみ新規作成する）。
-
-local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints を確認し、環境依存の注意を `CLAUDE.md` に出力する。`AGENTS.md` は原則として `CLAUDE.md` への symlink として作成する。
-
-根拠: `components/commands/init-docs.md:21-423`
-
-## concept-maker flow
-
-`concept-maker.md` は `/work` から独立したスタンドアロン入口で、`docs/.ai/l0_candidates.md` に溜まった L0 昇格候補を処理する。候補ごとにソース文脈を Read し、`concept.md`/`policy.md` のどちらに追記すべきかを提示した上で、ドラフト提示 → ユーザー修正 → 再提示を繰り返し、明示的な承認を得てから追記する。承認された候補は `concept/<YYYYMMDD>` branch 上で commit され、issue・PR は作らずユーザーが ff-merge する（`patch` flow と同じ完結パターン）。承認候補が 0 件でもユーザーが削除を選んだ見送り候補があれば Step 3 を実行して `docs/.ai/l0_candidates.md` からの削除を永続化し、承認候補も削除確定候補も 0 件の場合のみ Step 3 をスキップする。
-
-L0 は `/init-docs`（初回新規作成のみ）とこの flow の 2 経路以外から一切書き込まれない。
-
-根拠: `components/commands/concept-maker.md:1-92`
-
-## task-manager flow
-
-`task-manager.md` は `/work` が検証した2〜3 issueだけを受け取る internal orchestratorである。real workerはdelegated `components/commands/task.md`を実行してissue-specific planからReady PRまで進む。issueは入力順に完全直列で1件ずつ処理し、`#(k+1)`のworkerは`#k`が`origin/main`にsquash mergeされてから起動する。各workerは起動前にfast-forwardした共有 working treeのlatest `origin/main`（`#(k-1)`を含む）から作業ブランチを作り、per-issue worktreeは作らない。各workerがPR作成前に結合状態のfull-suiteを1回実行し、親の `/task-manager` はその `full_validation_evidence` を `commands/review-merge.md` へ渡す（厳密な SHA 一致時のみ再利用される）。plan approvalは独立し、Ready PR は worker が handoff するだけで、親が `commands/review-merge.md`（`caller_mode: task-manager`）を最大3回まで呼び出し、`changes_requested` や修正可能な `ci_failed` 時は同じ worker を resume して修正・push させることで input order のレビュー・merge を行う。preflight・project investigation・task contract・review-merge 正本手順・parent cleanupは複製しない。直列化による短縮は目的でなく、batchのコストは逐次 `/work` 以下に保つ（3 issueのwall timeは概ね 3×。#412のapproved-head chainは実測のsquash divergence conflictを受けてissue #414で撤回）。
-
-根拠: `components/commands/task-manager.md:1-177`
+根拠: `components/commands/*.md`, `docs/L3_implementation/specification_summary.md`
 
 ## State continuity の現状
 
-branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。ただし、これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在しない。特に `/task-manager` は batch state の永続化や cross-session resume を明示的に対象外としている。
+branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-したがって、既存 artifact は再開時の調査材料として扱うが、正式な checkpoint/resume 機能であるとは扱わない。
+根拠: `components/commands/work.md:142-158`, `components/commands/task-manager.md:173-177`
 
-根拠: `components/commands/work.md:160-175`, `components/commands/git-commit.md:25-52`, `components/commands/git-pr.md:18-44`, `components/commands/task-manager.md:173-177`
+## インストール・ローカル開発コマンド
 
+コマンドの機械可読な正本は `docs/.ai/repo.profile.json:commands` にある。主な運用入口は次のとおり。
 
-## triage-issues flow
+- インストール: `./install.sh`（project-local 両 agent）、`./install_global.sh`（global status line）
+- VitePress サイト: `cd site && npm ci`、`cd site && npm run docs:dev`、`cd site && npm run docs:build`、`cd site && npm run docs:preview`（npm 実行前に `node --version`・`npm --version` を確認）
+- テスト・CI 検証: `bash tests/run-ci.sh`（詳細: `docs/L2_development/test.md`、`docs/L2_development/cicd.md`）
+- Python ログ集計: `python3 scripts/aggregate_native_logs.py`（詳細: `docs/L2_development/scripts/guides/python_scripts.md`）
 
-`triage-issues.md` は open issue を取得し、repo profile と仕様サマリに照らして stale / inconsistent / duplicated / unclear / ready に分類する。close / comment / edit / label などの issue 操作はユーザー承認後のみ実行する。
+根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-64`
 
-根拠: `components/commands/triage-issues.md:1-178`
+## Slack 通知・tmux ステータス表示の運用設定
 
-## ローカル・CI コマンド
+- **Slack 通知 (`components/hooks/notify-slack.sh`)**: 同一マシンで notify-server を起動し、共有トークンを `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` に配置する。既定送信先は `http://127.0.0.1:8787/notify`（ポート変更時は `NOTIFY_PORT` を設定）。ペイン詳細 URL を末尾に付与する場合は `TMUX_DASHBOARD_BASE_URL`（認証情報・クエリ・フラグメントなし）をエクスポートする。
+- **tmux ステータス表示 (`components/hooks/tmux-agent-status.sh`)**: `install.sh` が各 hook イベントへ自動登録する（Claude Code の `Notification` は `idle_prompt` を除外）。手動実行の例:
+  ```bash
+  bash .claude/hooks/tmux-agent-status.sh ✅
+  bash .codex/hooks/tmux-agent-status.sh ✅
+  ```
 
-| コマンド | 用途 | 根拠 |
-|---|---|---|
-| `./install.sh` | 両 agent（Claude Code・Codex CLI）の repository-local symlink/hook settings、`AGENTS.md` → `CLAUDE.md` symlink | `install.sh` |
-| `./install_global.sh` | 独立した global components の導入 | `install_global.sh` |
-| `./components_global/scripts/setup_statusline_for_claude.sh` | Claude statusline symlink と settings 登録 | `components_global/scripts/setup_statusline_for_claude.sh:6-57` |
-| `./components_global/scripts/setup_statusline_for_codex.sh` | Codex TUI status line の冪等設定 | `components_global/scripts/setup_statusline_for_codex.sh:6-93` |
-| `cd site && npm ci` | CI と同じ lockfile-based install | `.github/workflows/deploy.yml:31-33` |
-| `cd site && npm run docs:dev` | VitePress dev server | `site/package.json:4-8` |
-| `cd site && npm run docs:build` | VitePress build。CI でも実行 | `site/package.json:4-8`, `.github/workflows/deploy.yml:35-37` |
-| `cd site && npm run docs:preview` | built site preview | `site/package.json:4-8` |
-| `shellcheck -x $(find ...)` | CI と同じ除外条件で全 shell script を lint | `.github/workflows/shellcheck.yml:8-18` |
-| `bash tests/hooks/test-approval-hooks.sh` | hook safety contract | `tests/hooks/test-approval-hooks.sh` |
-| `bash tests/hooks/test-session-paths.sh` | session path resolution contract | `tests/hooks/test-session-paths.sh` |
-| `bash tests/commands/test-mtg.sh` | agenda / mtg workflow contract | `tests/commands/test-mtg.sh` |
-| `bash tests/commands/test-coding-guidelines.sh` | coding guideline composition and portability contract | `tests/commands/test-coding-guidelines.sh` |
-| `bash tests/commands/test-workflow-contracts.sh` | docs/workflow responsibility boundary contract | `tests/commands/test-workflow-contracts.sh` |
-| `bash tests/commands/test-work-multi.sh` | isolated worktree workflow contract | `tests/commands/test-work-multi.sh` |
-| `bash tests/commands/test-task-manager.sh` | task-manager batch orchestration contract | `tests/commands/test-task-manager.sh` |
-| `bash tests/commands/test-close-issue.sh` | close-issue 判定ロジックと呼び出し契約 | `tests/commands/test-close-issue.sh` |
-| `bash tests/install/test-install.sh` | local installer test entry | `tests/install/test-install.sh` |
-| `bash tests/install/test-global-install.sh` | global installer と local との独立性 | `tests/install/test-global-install.sh` |
-| `bash tests/install/test-local-install.sh` | repository-root gate、local assets、旧 symlink 更新と global 非干渉の contract | `tests/install/test-local-install.sh` |
-| `bash tests/install/test-setup-statusline-for-codex.sh` | Codex config の追加・置換・設定維持・冪等性 contract | `tests/install/test-setup-statusline-for-codex.sh` |
-| `bash tests/scripts/test-link-worktree-untracked.sh` | worktree lazy linker contract | `tests/scripts/test-link-worktree-untracked.sh` |
-| `bash tests/scripts/test-rename-thread.sh` | Claude transcript title update contract | `tests/scripts/test-rename-thread.sh` |
-| `bash tests/scripts/test-worktree-status.sh` | linked path filtering contract | `tests/scripts/test-worktree-status.sh` |
-| `bash tests/scripts/test-verify-session-approved.sh` | session-approved verifier / verification marker contract | `tests/scripts/test-verify-session-approved.sh` |
-| `bash tests/scripts/test-check-delivery-snapshot.sh` | delivery-target snapshot capture / comparison contract | `tests/scripts/test-check-delivery-snapshot.sh` |
-| `uv sync --locked` | Python 開発環境を再現 | `pyproject.toml`, `uv.lock` |
-| `uv run --locked pytest tests/scripts/` | log analysis scripts の parse / aggregate / CLI contract | `tests/scripts/` |
+根拠: `components/hooks/notify-slack.sh`, `components/hooks/tmux-agent-status.sh`, `install.sh`
 
-## CI/CD
+## AI 運用ログ
 
-`.github/workflows/deploy.yml` は main push と manual dispatch で実行される。build job は Node.js 24 を setup し、`site/` で `npm ci` を実行してから `bash tests/run-ci.sh site-build` を呼び、`site/.vitepress/dist` を Pages artifact として upload する。deploy job は `actions/deploy-pages@v5` で GitHub Pages に deploy する。
+AI のミス記録とワークフロー停止記録は、リポジトリルート直下の `logs/log_ai_mistakes.md` と `logs/log_workflow_stops.md` に AI が自動追記する（人間は閲覧専用）。契約の正本は `components/commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」にある。
 
-根拠: `.github/workflows/deploy.yml:1-53`
-
-詳細: `docs/L2_development/cicd.md`
-
-## 未確認事項
-
-CI は `tests/run-ci.sh` のグループを使い、Bash テスト 13 本、ShellCheck、VitePress ビルドを検証する。ローカルの全グループ検証は `bash tests/run-ci.sh` で実行する。根拠: `tests/run-ci.sh`、`.github/workflows/test.yml`、`.github/workflows/shellcheck.yml`
+根拠: `components/commands/work.md:11-22`, `.gitignore:9-13`

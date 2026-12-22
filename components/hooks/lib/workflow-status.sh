@@ -3,9 +3,11 @@
 # Sourced by the hooks; it sets no shell options so the caller keeps control of them.
 #
 # The state names mirror the `[workflow-status:<state>] <summary>` line that /work and
-# /review-merge parents write as the last line of a response. notify-slack.sh keeps its own
-# (stricter) parser because it also builds the Slack text; if the state vocabulary changes,
-# update both.
+# /review-merge parents write as the last line of a response. Although AI-generated and
+# spoofable, this is safe because its sole effects are deleting session state (fail-closed)
+# and updating the tmux icon — never granting permissions (issue #539). notify-slack.sh keeps
+# its own (stricter) parser because it also builds the Slack text; if the state vocabulary
+# changes, update both.
 
 # workflow_stop_state [payload]
 #   $1 is the raw Stop hook payload JSON. Prints exactly one of:

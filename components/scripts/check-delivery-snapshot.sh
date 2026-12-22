@@ -14,7 +14,9 @@
 #   exit 2                              usage / environment error (message on stderr)
 #
 # The snapshot is stored beside the verification marker by verify-session-approved.sh.
-# It never records credentials in URLs, tag names, or config source paths.
+# Redacting URL credentials, tag names (count + sorted sha256 only), and config source paths
+# enforces work.md G-2's non-transcription rule; sharing --emit between capture and check
+# prevents key drift (issue #517).
 set -euo pipefail
 
 die() {
@@ -126,6 +128,8 @@ if grep -q '=unresolved$' "$SNAPSHOT_FILE"; then
     stop "delivery target unresolved at snapshot time: $(grep '=unresolved$' "$SNAPSHOT_FILE" | cut -d= -f1 | join_lines)"
 fi
 
+# Compare raw snapshot lines without URL normalization (e.g. ssh:// vs scp-style differences
+# intentionally trigger a mismatch).
 current="$(emit_snapshot)"
 changed=""
 while IFS= read -r line; do

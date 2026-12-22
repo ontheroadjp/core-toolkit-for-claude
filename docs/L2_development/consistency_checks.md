@@ -1,94 +1,35 @@
 # Consistency Checks
 
-最終実行: 2026-11-30
+この文書は、`/init-docs` Phase 4 および `/docs-sync` で確認する整合性チェックの観点と正本の対応関係を定義する。具体的なファイル・コマンドの全量インベントリは `docs/.ai/repo.profile.json` を正本とし、ここには変動しやすい件数スナップショットや実行ログを置かない。
 
-## docs → 実体
+## 1. docs → 実体
 
-### Command / skill paths
+- **ファイルパス / ディレクトリパス**: `docs/` および `README.md` に記載されたすべてのパスが実在すること（大文字小文字を含む）。ファイル単位の L3 doc（`docs/L3_implementation/<source-path>.md`）や旧 `docs/L2_development/log_*` が残存していないこと。
+- **コマンド / スキル / フック / テンプレート**: `components/commands/*.md`、`components/skills/*/SKILL.md`、`components/hooks/*.sh`、`components/templates/*.md` の実体一覧が `docs/.ai/repo.profile.json` と一致すること。
+- **ドキュメント配置方針**: `README.md` はリポジトリルートにのみ置き、詳細ドキュメントは `docs/` 配下に集約されていること（`tests/commands/test-workflow-contracts.sh` でも静的検査する）。
 
-- `components/commands/` には README を除いて26個の command specification が存在する。
-- `components/skills/` には26個の `SKILL.md` が存在し、command basename と1:1で対応する。
-- `docs/.ai/repo.profile.json` の `active_commands` と `skills` は、この26件を漏れなく列挙する。
+根拠: `docs/.ai/repo.profile.json`, `CLAUDE.md`, `tests/commands/test-workflow-contracts.sh`
 
-根拠: `components/commands/` 実体一覧、`components/skills/` 実体一覧、`docs/.ai/repo.profile.json:active_commands`、`docs/.ai/repo.profile.json:skills`
+## 2. `docs/.ai/repo.profile.json` ↔ `docs/`
 
-### Hooks
+- `doc_roots` が `docs/` 配下の 4 レイヤ（`L0_concept`・`L1_project`・`L2_development`・`L3_implementation`）と一致すること。
+- `primary_docs.investigation`（`docs/L3_implementation/specification_summary.md`）と `primary_docs.structure`（`docs/L1_project/repository_structure.md`）が実在すること。
+- `commands` に定義された主要コマンドが `docs/L2_development/{operation_model,cicd,test}.md` または `docs/L2_development/scripts/guides/` のいずれかで説明されていること。
 
-`install.sh` が symlink 対象とする top-level hook script は9本で、Repo Profile の `hooks` と一致する。`components/hooks/lib/` の3 helper は top-level 配置対象ではない。
+根拠: `docs/.ai/repo.profile.json`, `components/commands/init-docs.md:255-266`
 
-根拠: `install.sh:13-28,189-215`, `components/hooks/` 実体一覧、`docs/.ai/repo.profile.json:hooks`
+## 3. CI 定義との整合性
 
-### Runtime / build / test commands
+- `.github/workflows/{deploy,shellcheck,test}.yml` が呼び出す `tests/run-ci.sh` の各グループと、`docs/L2_development/cicd.md`・`docs/L2_development/test.md`・`docs/.ai/repo.profile.json:ci` の記述が一致すること。
+- CI 定義を最優先の事実として扱い、ズレがあれば docs 側を修正する。
 
-Repo Profile の commands はすべて実体に対応する。
+根拠: `.github/workflows/`, `tests/run-ci.sh`, `docs/L2_development/cicd.md`, `docs/L2_development/test.md`
 
-| 分類 | Repo Profile の command | 実体 |
-|---|---|---|
-| CI 検証 | `bash tests/run-ci.sh` | テスト・ShellCheck・VitePress ビルドの共有入口 |
-| install | `./install.sh` | executable installer |
-| statusline | `./components_global/scripts/setup_statusline_for_claude.sh` | executable Claude installer |
-| statusline | `./components_global/scripts/setup_statusline_for_codex.sh` | executable Codex installer |
-| site | `cd site && npm ci` | CI install step |
-| site | `cd site && npm run docs:dev` | `site/package.json:scripts.docs:dev` |
-| site | `cd site && npm run docs:build` | package script and CI build step |
-| site | `cd site && npm run docs:preview` | `site/package.json:scripts.docs:preview` |
-| shell lint | `shellcheck -x $(find ...)` | all shell scripts with CI exclusions |
-| shell test | `bash tests/hooks/test-approval-hooks.sh` | hook safety contract |
-| shell test | `bash tests/hooks/test-session-paths.sh` | session path resolution contract |
-| shell test | `bash tests/commands/test-mtg.sh` | agenda / mtg contract |
-| shell test | `bash tests/commands/test-coding-guidelines.sh` | coding guideline composition, routing, portability contract |
-| shell test | `bash tests/commands/test-workflow-contracts.sh` | workflow responsibility boundary contract |
-| shell test | `bash tests/commands/test-work-multi.sh` | isolated worktree contract |
-| shell test | `bash tests/commands/test-task-manager.sh` | batch orchestration and delegated delivery contract |
-| shell test | `bash tests/commands/test-close-issue.sh` | close-issue decision table and caller contract |
-| shell test | `bash tests/commands/test-new-issue.sh` | new-issue blocked_by declaration, approval, creation, and failure-reporting contract |
-| shell test | `bash tests/install/test-install.sh` | installer contract |
-| shell test | `bash tests/install/test-setup-statusline-for-codex.sh` | Codex status line config contract |
-| shell test | `bash tests/scripts/test-link-worktree-untracked.sh` | worktree lazy linker contract |
-| shell test | `bash tests/scripts/test-rename-thread.sh` | transcript title update contract |
-| shell test | `bash tests/scripts/test-worktree-status.sh` | worktree status filtering contract |
-| shell test | `bash tests/scripts/test-verify-session-approved.sh` | session-approved verifier and marker contract |
-| shell test | `bash tests/scripts/test-check-delivery-snapshot.sh` | delivery-target snapshot capture and comparison contract |
-| Python test | `uv run --locked pytest tests/scripts/` | analysis-script contract |
+## 4. README / CLAUDE.md / AGENTS.md / `logs/`
 
-根拠: `docs/.ai/repo.profile.json:commands`, `site/package.json:4-8`, `.github/workflows/deploy.yml:31-37`, `tests/` 実体一覧
+- `README.md` が `components/templates/readme.md` の必須セクション（`## Features`、`## Installation`、`## Usage`、`## Design Principles`）を持ち、実体と矛盾しないこと。
+- `CLAUDE.md` の管理ブロックが `components/CLAUDE.md`（`./install.sh` 生成結果）と一致し、`AGENTS.md` が `CLAUDE.md` への symlink であること。
+- `logs/log_ai_mistakes.md` と `logs/log_workflow_stops.md` がリポジトリルート `logs/` に配置され、`.gitignore` の否定パターンで Git 追跡対象であること。
+- `docs/L0_concept/` は既存時に `/init-docs`・`/docs-sync` から変更されていないこと。
 
-## repo.profile.json ↔ docs
-
-- `doc_roots` の4 directory は実在し、L0、L1、L2、L3 の生成済み構造と一致する。
-- `primary_docs.investigation` と `primary_docs.structure` は実在する。
-- `commands` の全31項目は `operation_model.md`、`test.md`、`cicd.md` のいずれかで説明される。
-- `active_commands` 26件、`skills` 26件、`hooks` 9件は実体一覧と一致する。
-
-根拠: `docs/.ai/repo.profile.json`, `docs/L2_development/operation_model.md`, `docs/L2_development/test.md`, `docs/L2_development/cicd.md`
-
-## CI 定義との整合性
-
-CI 定義は `.github/workflows/` に3件存在する。GitHub Actions は `tests/run-ci.sh` の各グループを通じて Bash テスト 13 本、ShellCheck、VitePress ビルドを実行する。ローカルでは準備済みの環境で同じスクリプトの全グループを実行する。pytest は別のローカル検証である。
-
-根拠: `.github/workflows/deploy.yml:1-53`, `.github/workflows/shellcheck.yml:1-18`, `.github/workflows/test.yml:1-32`, `README.md:80-98`, `docs/L2_development/cicd.md`, `docs/L2_development/test.md`
-
-## README / AGENTS / CLAUDE
-
-- README は template が要求する Features、Installation、Usage、Design Principles を持つ。
-- README の Features は26 command のうち内部委譲用を含む全 command を列挙する。
-- repository root に license file は存在しないため、根拠のない license 名は README に記載しない。
-- `AGENTS.md` は `CLAUDE.md`（project-local）への symlink であり、このリポジトリで作業する両 agent は project-local な AI 運用情報を参照する。
-- 配布用指示は `components/CLAUDE.md` に保持し、`install.sh` が対象 repository の `CLAUDE.md` にだけ管理ブロックとして追加・更新し、`AGENTS.md` は `CLAUDE.md` への symlink として作成する（通常ファイルや別の場所への symlink は変更せず `ACTION REQUIRED:` を出す）。既存内容と symlink は保持する。マーカーなしは追記、整合した1組は内部のみ書換、不整合（END 欠落・複数ブロック等）は警告してファイルを変更しない。終了時に `Agent instructions: ...`（stdout）または `ACTION REQUIRED: ...`（stderr、不整合・`components/CLAUDE.md` 不在）で結果を1行報告し、終了コードは変えない（`install.sh:127-215`）。
-- local tooling のバージョンは環境と観測時点に依存する。
-
-根拠: `components/templates/readme.md:5-21`, `README.md`, `readlink AGENTS.md` の結果 `CLAUDE.md`, `CLAUDE.md:95-106`, `docs/.ai/repo.profile.json`（`deploy.claude_md`, `deploy.codex_agents_md`）, issue #365
-
-## 未確認事項
-
-- coverage collection / threshold は定義されていない。確認先: `tests/`、`.github/workflows/`。
-- 上記8本の shell tests は CI（`test.yml`）で実行されるが、他13本の shell tests と pytest は引き続き CI で実行されない。確認先: `.github/workflows/test.yml`。
-- Python 開発用依存関係は `pyproject.toml` と `uv.lock` に記録され、`uv sync --locked` で再現する。
-
-## 検出した不整合
-
-過去に記録された task の `/rename` に関する workflow contract test の不整合は、現在の `components/commands/task.md` と `tests/commands/test-workflow-contracts.sh` で解消されている。同テストは今回の確認で成功した。
-
-## Done Criteria
-
-配布先、profile に列挙された paths、docs の具体的な source paths、CI 定義と README の必須見出しを再確認した。ルート以外のディレクトリ README は置かず、一覧と利用手順は `docs/` に集約する。根拠: `docs/.ai/repo.profile.json`, `install.sh`, `install_global.sh`, `.github/workflows/`, `docs/L2_development/scripts/guides/python_scripts.md`。
+根拠: `components/templates/readme.md`, `install.sh`, `.gitignore:9-13`, `components/commands/init-docs.md:176-189,299-355`

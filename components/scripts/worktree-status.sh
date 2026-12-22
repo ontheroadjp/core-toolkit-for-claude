@@ -6,6 +6,9 @@ WORKTREE_PATH_FRAGMENT='.claude/worktrees/'
 CLAUDE_SESSION_PATHS=".claude/hooks/lib/session-paths.sh"
 CODEX_SESSION_PATHS=".codex/hooks/lib/session-paths.sh"
 
+# Fall back to unfiltered `git status --porcelain` whenever not inside a managed worktree
+# or when session-paths.sh / manifest is unavailable, so standalone /work and older installs
+# are unaffected (issue #318).
 repo_root="$(git rev-parse --show-toplevel)"
 if [[ "$repo_root" != *"$WORKTREE_PATH_FRAGMENT"* ]]; then
     git status --porcelain
@@ -31,6 +34,8 @@ if [[ -z "$session_tmp_dir" || ! -f "$manifest" ]]; then
     exit 0
 fi
 
+# Filter only untracked (??) and ignored (!!) entries — never tracked modifications — so
+# real edits are never hidden even if a path overlaps with a manifest entry (issue #318).
 is_recorded_symlink_status() {
     local entry=$1
     local status=${entry:0:2}

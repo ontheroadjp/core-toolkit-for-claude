@@ -12,7 +12,7 @@
 
 この構成は command directory を全面移行するための暫定互換層ではなく、Claude Code と Codex の公開機構を分けながら workflow definition を一元化する実装である。
 
-根拠: `docs/L2_development/module_guides/commands.md`, `docs/L2_development/module_guides/skills.md`, `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-29`
+根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-29`, `docs/.ai/repo.profile.json`
 
 ## Command Specifications
 
@@ -164,7 +164,7 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 
 ### `components/hooks/auto-approve-readonly.sh`
 
-Claude Code では PreToolUse、Codex CLI では PermissionRequest で動く共有 auto-approve hook。Read、session temp / session-listed file、read-only Bash、`git add`/`git commit -m`/`git fetch`/`git checkout main`・`git switch main` の narrow な allow-shape、履歴照合済みの WIP squash `git reset --soft <literal hash>`、session-approved tool category を自動承認する。WIP squash reset は、HEAD の連続 WIP range と first-parent 上の直前 non-WIP commit が target hash と完全一致した場合だけ許可する。Codex の安全な操作には PermissionRequest 専用の `hookSpecificOutput.decision.behavior: allow` を返し、古い PreToolUse invocation には neutral fallback を返す。Claude の PreToolUse response は従来どおり `decision: approve` である。Write / Edit / apply_patch は working repo（Claude/Codex 起動時の PWD が属する git リポジトリ）内であれば条件付き WIP commit 後に承認する動的防御を持つ。WIP commit は名前付き非 `main` branch に限定し、`main`・detached HEAD・branch 名取得失敗時はステージもコミットも行わない。Bash は quoted-delimiter heredoc body をプレースホルダーに置換した上で、session-approved fast path → repo 内 rm -rf 動的防御 → `rm [-f] <literal-path>`（保護対象パス`is_rm_protected_path`を除く repo 内のみ。session-approved ファイル自身は保護対象のため対象外、issue #250）の自動承認 → destructive guard → write redirect → quote-aware segment 分割 → read-only 判定の順で評価し、分類不能な構文や write mode は通常許可フローへ戻す。`$()` は中身を再帰的に `is_safe_segment` で検証し、全て read-only であれば承認する（backtick と `<()` は常時ブロック）。詳細な許可順序・対象・除外条件は[auto-approve-readonly hook specification](https://github.com/ontheroadjp/core-toolkit-for-claude/blob/main/docs/L3_implementation/components/hooks/auto_approve_readonly.md)を参照する。decision log は `agent=claude|codex` と `session=<id|n/a>`、および hook 自身の実行時間 `duration_ms=<ms|NA>`（`$EPOCHREALTIME` 計測。bash 5.0 未満では `NA`）を含む。デバッグ専用の `--explain "<command>"` エントリポイント（issue #283）があり、通常の hook 判定パスとは独立して stdin を読まずに動作し、実際の判定関数（`is_safe_<name>_command` 群、`check_session_approved` 等）を再利用しながらコマンドがどのセグメントに分割されどう判定されるかを報告する（副作用なし）。
+Claude Code では PreToolUse、Codex CLI では PermissionRequest で動く共有 auto-approve hook。Read、session temp / session-listed file、read-only Bash、`git add`/`git commit -m`/`git fetch`/`git checkout main`・`git switch main` の narrow な allow-shape、履歴照合済みの WIP squash `git reset --soft <literal hash>`、session-approved tool category を自動承認する。WIP squash reset は、HEAD の連続 WIP range と first-parent 上の直前 non-WIP commit が target hash と完全一致した場合だけ許可する。Codex の安全な操作には PermissionRequest 専用の `hookSpecificOutput.decision.behavior: allow` を返し、古い PreToolUse invocation には neutral fallback を返す。Claude の PreToolUse response は従来どおり `decision: approve` である。Write / Edit / apply_patch は working repo（Claude/Codex 起動時の PWD が属する git リポジトリ）内であれば条件付き WIP commit 後に承認する動的防御を持つ。WIP commit は名前付き非 `main` branch に限定し、`main`・detached HEAD・branch 名取得失敗時はステージもコミットも行わない。Bash は quoted-delimiter heredoc body をプレースホルダーに置換した上で、session-approved fast path → repo 内 rm -rf 動的防御 → `rm [-f] <literal-path>`（保護対象パス`is_rm_protected_path`を除く repo 内のみ。session-approved ファイル自身は保護対象のため対象外、issue #250）の自動承認 → destructive guard → write redirect → quote-aware segment 分割 → read-only 判定の順で評価し、分類不能な構文や write mode は通常許可フローへ戻す。`$()` は中身を再帰的に `is_safe_segment` で検証し、全て read-only であれば承認する（backtick と `<()` は常時ブロック）。詳細な許可順序・対象・除外条件および不変条件は `components/hooks/auto-approve-readonly.sh` の実装とコード内コメントを正本とする。decision log は `agent=claude|codex` と `session=<id|n/a>`、および hook 自身の実行時間 `duration_ms=<ms|NA>`（`$EPOCHREALTIME` 計測。bash 5.0 未満では `NA`）を含む。デバッグ専用の `--explain "<command>"` エントリポイント（issue #283）があり、通常の hook 判定パスとは独立して stdin を読まずに動作し、実際の判定関数（`is_safe_<name>_command` 群、`check_session_approved` 等）を再利用しながらコマンドがどのセグメントに分割されどう判定されるかを報告する（副作用なし）。
 
 `sed` の `e` / `w`、external command を pipe する `awk getline`、`awk` の `print`/`printf` 出力リダイレクト、file output 等を含む curl short-option cluster は read-only とみなさない。Git write category は shared predicate により `+refspec` push、forced checkout/switch、forced branch deletion を除外する。write redirect 検出は quote-aware（シングルクォート内の比較演算子としての `>` を誤検知しない）で、`>&<数値fd|->` は fd 複製として background operator 扱いしない。
 
@@ -176,31 +176,31 @@ session-approved は検証マーカー（`session-approved.verified`）が存在
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2200`, `components/hooks/lib/approval-safety.sh:1-119`, `components/hooks/lib/session-id.sh:1-46`, `docs/L3_implementation/components/hooks/auto_approve_readonly.md`, `CLAUDE.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2225`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-82`, `CLAUDE.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 
 PreToolUse hook で共有する Bash safety helper。system directory 破壊、block device 操作、fork bomb、history rewrite、force push、hard reset、checkout/restore dot、clean、forced branch deletion、stash drop/clear を破壊的操作として検出し、JSON block decision を生成する。Git force predicate は session-approved fast path と destructive guard で共有し、branch deletion は同一 shell segment 内の delete / force option だけを組み合わせる。
 
-根拠: `components/hooks/lib/approval-safety.sh:1-119`, `docs/L3_implementation/components/hooks/lib/approval-safety.sh.md`
+根拠: `components/hooks/lib/approval-safety.sh:1-126`
 
 ### `components/hooks/lib/session-id.sh`
 
 `components/hooks/auto-approve-readonly.sh` と `components/hooks/cleanup-session.sh` が共有するセッション ID 解決 helper（`session_id_resolve`/`session_id_sanitize`/`session_id_hash_key`/`session_id_is_codex_hook`）。両ファイルに重複していたロジックを一本化した。`components/commands/*.md` は任意のユーザープロジェクトディレクトリで実行されるためこのファイルを `source` しない。以前は同じ解決式を各 `components/commands/*.md` にインライン展開していたが、この式自体（brace expansion・代入への command substitution）が `/work-multi` の worktree 隔離セッションで harness に拒否されていたため、現在は `components/hooks/lib/session-paths.sh` 経由で間接的に再利用する（issue #316）。
 
-根拠: `components/hooks/lib/session-id.sh:1-46`, `docs/L3_implementation/components/hooks/lib/session-id.sh.md`
+根拠: `components/hooks/lib/session-id.sh:1-82`
 
 ### `components/hooks/lib/workflow-status.sh`
 
 `components/hooks/cleanup-session.sh` と `components/hooks/tmux-agent-status.sh` が共有する Stop の workflow 状態判定 helper（`workflow_stop_state`）。`last_assistant_message` の最後の非空行の `[workflow-status:<state>] <要約>` から `approval`・`answer`・`subagent`・`complete` を読み、実行中・待機中の subagent があれば `complete` と状態行なしを `subagent` にする。判定できない場合（状態行なし、不正な JSON、`jq` なし）は `none`。`cleanup-session.sh` は `complete` のときだけ session state を削除し、`tmux-agent-status.sh auto` は状態ごとに 🔔・💬・⏳・✅ を選ぶ。`notify-slack.sh` は独自のパーサを持つため、状態名の語彙を変える場合は両方を更新する（issue #539）。
 
-根拠: `components/hooks/lib/workflow-status.sh:1-36`, `docs/L3_implementation/components/hooks/lib/workflow-status.sh.md`, `tests/hooks/test-workflow-status.sh`
+根拠: `components/hooks/lib/workflow-status.sh:1-36`, `tests/hooks/test-workflow-status.sh`
 
 ### `components/hooks/lib/session-paths.sh`
 
 `components/commands/task.md`・`patch.md`・`docs-sync.md`・`git-pr.md`が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-verified|session-tmp-dir|approved-scope>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。session state は repository 別で、repo-key（`<basename>-<hash8>`）は `session-id.sh` の `repo_key_resolve "$PWD"` が `git rev-parse --show-toplevel` から導出し、repository 外では exit 1 となる（issue #515）。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-verified` は検証マーカー（`<session-approved>.verified`）、`approved-scope` は session tmp 配下の承認範囲ブロック `approved-scope.txt`（issue #516）、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
 
-根拠: `components/hooks/lib/session-paths.sh:1-62`, `docs/L3_implementation/components/hooks/lib/session-paths.sh.md`, issue #316
+根拠: `components/hooks/lib/session-paths.sh:1-62`, issue #316
 
 ### `components/hooks/guard-destructive-cmd.sh`
 
@@ -293,7 +293,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `scripts/aggregate_native_logs.py` は Claude Code の transcript（`~/.claude/projects`）と Codex のセッション（`~/.codex/sessions`）を読み取り専用で ISO 週（UTC）ごとに集計し、`(week, agent, model, repo)` 単位の行を `logs/native-weekly/summary.jsonl` へ追記専用で保存する。同じキーは再実行しても追記されず、`--check` は欠週を表示して終了コード1、`--backfill` は native log の保持期間内の欠週を追記する。model・cwd・turn が解決できないセッションは行にせず理由つきで報告する。`duplicate_reads` / `steps_to_first_read` は Claude Code のみで、Codex は構造化された read イベントが無いため `null`。
 
-根拠: `scripts/aggregate_native_logs.py:1-17`, `docs/L3_implementation/scripts/aggregate_native_logs.py.md`
+根拠: `scripts/aggregate_native_logs.py:1-475`
 
 `components/scripts/verify-session-approved.sh [verify|release|amend]` は `/task`・`/patch` が承認後に呼ぶ Phase 1 ガード用 verifier である（issue #516, #550, #583）。承認範囲ブロック（`approved-scope.txt`）を検証し（未知カテゴリ・相対パス・glob・`..`・`.git`・リポジトリ外・余剰/欠落を拒否）、初回 `verify` で `session-approved` が未作成なら検証済み `approved-scope.txt` から原子的に生成する（既存時は照合し改ざんを拒否）。通過時に `tool:git_write` が無ければ追記し、`approved_sha256` と `scope_sha256` を束縛した検証マーカーを書く。NG は `NG:`（exit 1）、STOP は `STOP:`（exit 3、3回連続 NG・承認範囲ブロック不正・`release` 後の再 verify）、環境不備は exit 2。通過時には配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL（資格情報除去）・push 関連設定・タグとサブモジュールの有無）も `session-approved.verified.delivery-snapshot` に read-only で固定する（承認範囲ブロックの sha256 に束縛、mode 0600、未解決項目は `unresolved`、issue #517）。`release` はマーカーのみ外して `.released` を残し（スナップショット維持）、`amend` はユーザー再承認後に `approved-scope.txt` から再生成・再検証し `.amend-log` に記録する。`components/scripts/check-delivery-snapshot.sh` は `/git-pr` の push 直前（連続する push・PR 作成をまとめて検証）と Phase 3 の修正 push 直前に現在値と比較し、不一致・スナップショットなし・scope 不一致・未解決なら再承認を求めずキー名だけを出して停止（exit 3）する。`install.sh` は他の workflow scripts と同様に `.claude/scripts/`・`.codex/scripts/` へ symlink する。
 

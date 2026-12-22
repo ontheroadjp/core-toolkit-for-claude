@@ -6,50 +6,57 @@
 
 ## セッション状態ファイル
 
-### `session-approved`
+### `session-approved`・検証マーカー・配送先スナップショット
 
-**パス:**
-```
-${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/session-approved
+**パス（repository 別 `<repo-key>` 配下）:**
+```text
+${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/<repo-key>/
+├── session-approved
+├── session-approved.verified
+├── session-approved.verified.delivery-snapshot
+├── session-approved.released       # Phase 2 開始時の release 実行後に生成
+└── session-approved.amend-log      # amend 実行時に追記
 ```
 
-**作成:** `/task` Phase 1 Step 2 または `/patch` Step 2（ユーザーがプランを承認したタイミング）
+**作成:** `/task` Phase 1 Step 2 または `/patch` Step 2（ユーザーがプランを承認し、`verify-session-approved.sh` が `${SESSION_TMP_DIR}/approved-scope.txt` を検証・生成したタイミング）。
+**ガード解除:** `/task` Phase 2 Step 0 の `verify-session-approved.sh release` が `session-approved.verified` のみを削除し、`.released` を残す（`delivery-snapshot` は Phase 2〜3 のリモート書き込み直前検証のため保持）。
 **削除:**
-- `components/hooks/cleanup-session.sh`（Stop hook）— 応答が `[workflow-status:complete]` で終わり実行中の subagent がいないターンの終了時だけ削除する（issue #539。それ以外の Stop では残す）
+- `components/hooks/cleanup-session.sh`（Stop hook）— 応答が `[workflow-status:complete]` で終わり実行中の subagent がいないターンの終了時だけ `sessions/<session-id>/` 配下を再帰削除する（issue #539。それ以外の Stop では残す）。
 
-`components/commands/work.md` G-0 は issue #261 以降 `session-approved` を削除・空書き込みしない。Stop hook が前回の workflow 完了時に削除した absent 状態を維持し、次の実承認内容を初回 write として扱わせるためである。
+`components/commands/work.md` は `session-approved` を削除・空書き込みしない。Stop hook が前回の workflow 完了時に削除した absent 状態を維持し、次の実承認内容を初回 write として扱わせるためである（issue #261）。
 
-**目的:** auto-approve-readonly hook がこのファイルの内容（許可ツールカテゴリ・ファイルパス）を読み、承認済みスコープ内の操作を自動許可する。
+**目的:** `auto-approve-readonly.sh` は `session-approved.verified` が有効な間だけ `session-approved` を参照して Phase 1 Step 3 の承認済みスコープ内操作を自動許可する。`check-delivery-snapshot.sh` は `delivery-snapshot` を用いてリモート書き込み直前に配送先変更を検出する。
 
 ---
 
 ## SESSION_TMP_DIR（AI agent セッション I/O 領域）
 
-AI agent がセッション内で自由に読み書きできる汎用ディレクトリ。`session-approved` に関係なく、自セッションの `SESSION_TMP_DIR` 配下への Write / Edit は `auto-approve-readonly` hook が常に自動承認する。
+AI agent がセッション内で自由に読み書きできる汎用ディレクトリ。`session-approved` に関係なく、自セッションの `SESSION_TMP_DIR` 配下への Write / Edit は `auto-approve-readonly.sh` が常に自動承認する。
 
 ### パス
 
-```
-/tmp/claude-code-kit/<session-id>/
+```text
+/tmp/claude-code-kit/<session-id>/<repo-key>/
 ```
 
-`<session-id>` は command workflow が `CLAUDE_CODE_KIT_SESSION_ID`、`CLAUDE_CODE_SESSION_ID`、`CODEX_THREAD_ID` から解決する。hook payload を利用する詳細な優先順位は `components/hooks/lib/session-id.sh` に定義される。
+パス解決は `components/hooks/lib/session-paths.sh session-tmp-dir` が担う（内部で `components/hooks/lib/session-id.sh` の `session_id_resolve` と `repo_key_resolve` を再利用）。
 
-### 利用例: PR 作成フロー
+### 主な中間ファイル
 
 | ファイル | 作成 | 参照 |
 |---|---|---|
+| `approved-scope.txt` | `/task` Phase 1 Step 2 / `/patch` Step 2 | `verify-session-approved.sh`、`check-delivery-snapshot.sh` |
 | `pr-title.txt` | `/task` Phase 2 Step 1 | `/git-pr` |
-| `pr-body.md` | `/task` Phase 2 Step 1 | `/docs-sync`、`/git-pr` |
+| `pr-body.md` | `/task` Phase 2 Step 1 | `/git-pr` |
+| `docs-sync-handoff.md` | `/task` Phase 2 Step 1 | `/docs-sync` |
 | `pr-docs-sync-result.md` | `/docs-sync` Phase 3 | `/git-pr` |
+| `worktree-untracked-symlinks.txt` | `link-worktree-untracked.sh` | `worktree-status.sh` |
 
 ### 削除
 
 **OS の自然消去に委ねる（Stop hook では削除しない）。**
 
-Stop hook はターン終了ごとに発火する。`/task` → `/docs-sync` → `/git-pr` のスキル連鎖中にも発火するため、Stop hook が `/tmp` を削除すると次のスキルがファイルを参照できなくなる。この問題を避けるため PR #169 で Stop hook からの削除処理を外した。
-
-`/tmp` は OS 再起動または `tmpfiles.d` の設定により自動的に消去される。
+Stop hook はターン終了ごとに発火する。`/task` → `/docs-sync` → `/git-pr` のスキル連鎖中にも発火するため、Stop hook が `/tmp` を削除すると次のスキルがファイルを参照できなくなる。この問題を避けるため Stop hook からの削除処理を外している（PR #169）。
 
 ---
 
@@ -57,52 +64,16 @@ Stop hook はターン終了ごとに発火する。`/task` → `/docs-sync` →
 
 ### Claude Code のセキュリティチェックが引っかかるパターン
 
-**パターン 1: `python3 -c` 内での `subprocess.run()`**
+1. **`python3 -c` 内での `subprocess.run()`**: 「コードがコードを起動する」パターンとして確認プロンプトが出る。
+2. **`gh --body` に `\n#` を含む**: シェル引数検証で確認プロンプトが出る。
+
+### 対処法: `SESSION_TMP_DIR` にファイルとして書き出して実行
 
 ```bash
-# これは止まる（ネスト subprocess 検出）
-python3 -c "
-import subprocess
-subprocess.run(['python3', 'script.py', ...])
-"
-```
-
-`python3 -c "..."` の中でさらに `subprocess.run()` を呼ぶと、Claude Code が「コードがコードを起動する」パターンを検出して確認を求める。auto-approve では回避できない。
-
-**パターン 2: `gh --body` に `\n#` を含む**
-
-```bash
-# これは止まる（\n# パターン検出）
-gh issue comment 123 --body "## タイトル
-### サブタイトル"
-```
-
-改行 + `#` が引数内にあると、シェルの引数検証で `#` 以降がコメントとして扱われる可能性があるとして Claude Code が確認を求める。
-
-### 対処法: セッション `/tmp` にファイルを書いて実行
-
-```bash
-# スクリプトをセッション tmp に書いて直接実行
-cat > /tmp/claude-code-kit/${SESSION_ID}/test_script.py << 'EOF'
-import tempfile, pathlib, subprocess
-# ... テストコード ...
-EOF
-python3 /tmp/claude-code-kit/${SESSION_ID}/test_script.py
-```
-
-```bash
-# gh コメントも --body-file で回避
-cat > /tmp/claude-code-kit/${SESSION_ID}/comment.md << 'EOF'
-## 実装完了
-### 変更内容
+cat > /tmp/claude-code-kit/${SESSION_ID}/${REPO_KEY}/comment.md << 'EOF'
 ...
 EOF
-gh issue comment 123 --body-file /tmp/claude-code-kit/${SESSION_ID}/comment.md
+gh issue comment 123 --body-file /tmp/claude-code-kit/${SESSION_ID}/${REPO_KEY}/comment.md
 ```
 
-**利点:**
-- ネスト subprocess 検出・`\n#` 検出の両方を回避できる
-- `CLAUDE.md` で定めたセッション tmp ディレクトリのルールに沿っている
-- Stop hook の発火タイミングに関わらず、OS の自然消去に任せられる
-
-根拠: `components/hooks/cleanup-session.sh:15-24`, `components/hooks/lib/session-id.sh:17-46`, `components/commands/task.md`, `components/commands/patch.md`, `components/commands/git-pr.md`
+根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-82`, `components/hooks/lib/session-paths.sh:1-62`, `components/scripts/verify-session-approved.sh:1-267`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`

@@ -1,5 +1,9 @@
 #!/bin/bash
 # Shared PreToolUse Bash safety checks.
+# The approval_safety_is_force_* predicates are shared between auto-approve-readonly.sh's
+# tool:git_write fast path and approval_safety_destructive_reason below. Because the fast path
+# runs before the destructive guard, keeping one source of truth prevents regex drift that
+# would let session grants bypass destructive blocking (issue #156).
 
 approval_safety_is_force_push() {
     local command="$1"
@@ -13,6 +17,9 @@ approval_safety_is_force_checkout() {
     printf '%s' "$command" | grep -qE '\bgit\b[^#]*\b(checkout|switch)\b[^#]*([[:space:]]--force([=[:space:]]|$)|[[:space:]]-[^-[:space:]]*f[^[:space:]]*([[:space:]]|$))'
 }
 
+# Extract per-segment `git branch` substrings rather than scanning the full command so
+# unrelated flags in compound read-only commands (e.g. `test -d ... && git branch --show-current`)
+# are not misclassified as forced branch deletion (issue #156).
 approval_safety_is_force_branch_delete() {
     local command="$1" branch_segment
 

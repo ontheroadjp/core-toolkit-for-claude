@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.analyze_common import emit_json, repo_root  # noqa: E402
 
+# Embedded per output row so the append-only summary stays parseable across future schema changes.
 SCHEMA_VERSION = 1
 AGENT_CLAUDE = "claude"
 AGENT_CODEX = "codex"
@@ -145,6 +146,9 @@ def iter_json_lines(path: Path, session: Session) -> Iterator[dict[str, object]]
 
 
 def parse_claude_session(path: Path) -> Session:
+    # Claude Code emits one JSONL line per content block of an assistant message, repeating
+    # identical `usage` across blocks; merge turns by message.id and deduplicate tool calls
+    # by tool_use.id to avoid double-counting.
     session = Session(AGENT_CLAUDE, path.stem)
     by_message: dict[str, Turn] = {}
     seen_tool_ids: set[str] = set()
@@ -235,6 +239,9 @@ def parse_codex_session(path: Path) -> Session:
             if total_tokens == last_total:
                 continue
             last_total = total_tokens
+            # Sum `last_token_usage` (not `total_token_usage`, which is cumulative across the
+            # session) and subtract `cached_input_tokens` because OpenAI's `input_tokens`
+            # includes cached tokens (unlike Claude's).
             cached = as_int(last.get("cached_input_tokens"))
             session.turns.append(
                 Turn(
@@ -333,7 +340,9 @@ def collect(sessions: Iterator[Session]) -> Collected:
                 if path in seen:
                     group.duplicate_reads += 1
                 seen.add(path)
-            # tool calls that were not reads still count as steps before the first read
+            # Native logs cannot uniquely identify a "target file", so steps_to_first_read
+            # measures steps to the first Read; non-read tool calls in the same turn are
+            # counted after reads as an approximation.
             other_calls = turn.tool_calls - len(turn.reads)
             if other_calls > 0 and counter[1] < 0:
                 counter[0] += other_calls

@@ -27,6 +27,9 @@ session_tmp_dir() {
     bash "$session_paths" session-tmp-dir
 }
 
+# Refuse .git (holds worktree git-dir linkage), .claude (hosts EnterWorktree worktrees,
+# so symlinking it creates a self-referential loop), and .claude/* (global .gitignore
+# rules can report nested files individually) (PR #304).
 reject_unsafe_path() {
     local relative_path=$1
 
@@ -38,6 +41,8 @@ reject_unsafe_path() {
     esac
 }
 
+# Use `git status --porcelain -z --ignored=matching` (NUL-delimited, unescaped) rather
+# than `git clean -ndx` so paths with spaces/special chars never mismatch due to quoting (PR #304).
 is_linkable_source_path() {
     local source=$1 relative_path=$2 entry status reported_path
 
@@ -119,8 +124,11 @@ case "$1" in
             ln -s "${source_dir}/${relative_path}" "$relative_path"
         fi
 
+        # Record the real venv in the same manifest so worktree-status.sh excludes it uniformly.
         append_manifest_path "$manifest" "$relative_path"
         ;;
+    # Build a per-worktree venv instead of symlinking because `pip install` mutates it and
+    # symlink-sharing across parallel worktrees causes write conflicts (issue #374).
     venv)
         [[ "$#" -eq 2 ]] || usage
         relative_path=${2%/}
@@ -139,6 +147,8 @@ case "$1" in
             exit 1
         fi
 
+        # Require .gitignore coverage so the new venv stays `!!` and `git add -A` never stages it;
+        # trailing `/` is needed to match directory-only patterns (e.g. `.venv/`) before creation.
         if ! git check-ignore -q -- "${relative_path}/"; then
             echo "refusing venv build for path not covered by .gitignore: $relative_path" >&2
             exit 1
@@ -152,6 +162,7 @@ case "$1" in
             python3 -m venv "$relative_path"
         fi
 
+        # Record the real venv in the same manifest so worktree-status.sh excludes it uniformly.
         append_manifest_path "$manifest" "$relative_path"
         ;;
     *) usage ;;

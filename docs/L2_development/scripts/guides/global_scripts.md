@@ -12,4 +12,4 @@
 ./install_global.sh
 ```
 
-project-local の workflow 資産は別の `install.sh` で導入する。実装仕様は `docs/L3_implementation/components_global/scripts/` を参照する。
+project-local の workflow 資産は別の `install.sh` で導入する。実装仕様の概要は `docs/L3_implementation/specification_summary.md`（Install and Status Line 節）を参照する。
