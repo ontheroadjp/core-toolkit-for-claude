@@ -26,6 +26,7 @@ assert_absent_all() {
   fi
 }
 
+GENERAL="$REPO_DIR/components/commands/coding-general.md"
 REACT="$REPO_DIR/components/commands/coding-react.md"
 NEXTJS="$REPO_DIR/components/commands/coding-nextjs.md"
 TASK="$REPO_DIR/components/commands/task.md"
@@ -41,6 +42,8 @@ assert_contains "$NEXTJS" '同一applicationのRoute HandlerをHTTP経由で呼�
 assert_contains "$NEXTJS" '導入済みversionの公式ドキュメント' 'Next.js requires version-aware verification'
 assert_contains "$TASK" 'React + TypeScript (.tsx)' 'task routes TSX through React'
 assert_contains "$PATCH" 'Next.js（`next` dependencyまたはNext.js configで判定）' 'patch detects Next.js projects'
+assert_contains "$GENERAL" '非自明な判断の理由（Why）をコード近傍にコメントで残す' 'coding-general includes in-code Why comment guidance'
+assert_contains "$TASK" '該当コードの近傍に簡潔な Why コメントとして残す' 'task guides concise in-code Why comments instead of per-file L3 docs'
 
 assert_absent_all "${ROOT_SLASH}home/" 'guidelines contain no local absolute path' "$REPO_DIR"/components/commands/coding-*.md
 assert_absent_all 'core-toolkit-for-claude' 'guidelines contain no repository-specific name' "$REPO_DIR"/components/commands/coding-*.md

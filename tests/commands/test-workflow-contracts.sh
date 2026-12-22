@@ -13,6 +13,9 @@ WORK="$REPO_DIR/components/commands/work.md"
 NEW_ISSUE="$REPO_DIR/components/commands/new-issue.md"
 CLOSE_ISSUE="$REPO_DIR/components/commands/close-issue.md"
 REVIEW_MERGE="$REPO_DIR/components/commands/review-merge.md"
+CONCEPT_MAKER="$REPO_DIR/components/commands/concept-maker.md"
+LOG_MISTAKES_TEMPLATE="$REPO_DIR/components/templates/log_ai_mistakes.md"
+LOG_STOPS_TEMPLATE="$REPO_DIR/components/templates/log_workflow_stops.md"
 VERIFIER="$REPO_DIR/components/scripts/verify-session-approved.sh"
 
 failures=0
@@ -190,6 +193,44 @@ assert_contains "$WORK" '`README.md` は人間向けの入口であり' 'work Ph
 assert_not_contains "$INIT_DOCS" '## Custom / Command の使い分け（AI向けルール）' 'init-docs Phase 6 no longer emits the obsolete command routing template'
 assert_not_contains "$INIT_DOCS" 'task.md: ドキュメント変更を伴う実装に特化' 'init-docs Phase 6 removes the obsolete 4-command list'
 assert_contains "$INIT_DOCS" '`install.sh` が `components/CLAUDE.md` から管理ブロック' 'init-docs Phase 6 defers shared command routing to components/CLAUDE.md via install.sh'
+
+# Issue #582: docs/ purity, SSOT ownership matrix, L3 per-file removal, repo.profile triggers, logs/ path, and l0_candidates hygiene.
+assert_contains "$INIT_DOCS" '## SSOT 所有マトリクスと `docs/` 純度ルール' 'init-docs defines SSOT ownership matrix and docs purity rules'
+assert_contains "$INIT_DOCS" '単方向投影（`implementation code -> docs/`）' 'init-docs encodes single-direction projection model'
+assert_contains "$INIT_DOCS" '未確認事項が 0 件（空）の場合は `## 未確認事項` セクション自体を省略する' 'init-docs omits empty unconfirmed section'
+assert_contains "$INIT_DOCS" 'ファイル単位の L3 doc（`<source-path>.md`）は作成しない' 'init-docs forbids per-file L3 docs'
+
+assert_contains "$DOCS_SYNC" '## SSOT 所有マトリクスと `docs/` 純度ルール' 'docs-sync defines SSOT ownership matrix and docs purity rules'
+assert_contains "$DOCS_SYNC" '単方向投影モデル（`implementation code -> docs/`）' 'docs-sync enforces single-direction projection'
+assert_contains "$DOCS_SYNC" 'コマンド定義（`components/commands/*` 等）' 'docs-sync expands repo.profile.json sync triggers to commands'
+assert_contains "$DOCS_SYNC" 'スキル定義（`components/skills/*` 等）' 'docs-sync expands repo.profile.json sync triggers to skills'
+assert_contains "$DOCS_SYNC" 'フック定義（`components/hooks/*` 等）' 'docs-sync expands repo.profile.json sync triggers to hooks'
+assert_contains "$DOCS_SYNC" 'テンプレート定義（`components/templates/*` 等）' 'docs-sync expands repo.profile.json sync triggers to templates'
+assert_contains "$DOCS_SYNC" '**孤立・重複 doc の整理チェック**' 'docs-sync includes orphaned and duplicate doc cleanup checks'
+assert_contains "$DOCS_SYNC" '**重複排除・陳腐化整理（deduplication / supersession pruning）**' 'docs-sync prunes duplicate and superseded l0_candidates entries'
+assert_not_contains "$DOCS_SYNC" 'git log --oneline -10' 'docs-sync no longer pastes automated git log history'
+assert_not_contains "$DOCS_SYNC" 'L3 per-file doc の変更履歴セクション更新' 'docs-sync removes L3 per-file changelog step'
+
+assert_contains "$TASK" 'Phase 1 Step 3 は実装のみ（コード・テスト・コード内 Why コメント）を行い、`docs/*` および `README.md` は一切編集しない' 'task Phase 1 is implementation-only and edits no docs'
+assert_not_contains "$TASK" 'L3 per-file doc' 'task removes L3 per-file doc references'
+assert_not_contains "$PATCH" 'L3 per-file doc' 'patch removes L3 per-file doc references'
+assert_not_contains "$TASK_MANAGER" 'L3 doc root:' 'task-manager removes L3 doc root from worker payload'
+
+assert_contains "$REVIEW_MERGE" 'docs 同期・SSOT 所有境界・`docs/` 純度ルールを満たしているか' 'review-merge criterion 4 checks docs sync, SSOT boundaries, and docs purity'
+assert_not_contains "$REVIEW_MERGE" 'L3 per-file doc' 'review-merge removes L3 per-file doc check'
+
+assert_contains "$WORK" '`logs/log_ai_mistakes.md`' 'work places log_ai_mistakes.md under logs/'
+assert_contains "$WORK" '`logs/log_workflow_stops.md`' 'work places log_workflow_stops.md under logs/'
+assert_not_contains "$WORK" 'docs/L2_development/log_ai_mistakes.md' 'work removes docs/L2_development log_ai_mistakes path'
+assert_not_contains "$WORK" 'docs/L2_development/log_workflow_stops.md' 'work removes docs/L2_development log_workflow_stops path'
+assert_contains "$PATCH" '`logs/log_ai_mistakes.md`' 'patch places log_ai_mistakes.md under logs/'
+assert_contains "$PATCH" '`logs/log_workflow_stops.md`' 'patch places log_workflow_stops.md under logs/'
+assert_not_contains "$PATCH" 'docs/L2_development/log_ai_mistakes.md' 'patch removes docs/L2_development log_ai_mistakes path'
+assert_contains "$TASK" '`logs/log_ai_mistakes.md` / `logs/log_workflow_stops.md`' 'task final report references logs/ paths'
+assert_contains "$LOG_MISTAKES_TEMPLATE" '`logs/log_ai_mistakes.md`' 'log_ai_mistakes template specifies logs/ placement'
+assert_contains "$LOG_STOPS_TEMPLATE" '`logs/log_workflow_stops.md`' 'log_workflow_stops template specifies logs/ placement'
+
+assert_contains "$CONCEPT_MAKER" '承認された候補が 0 件でも、ユーザーが削除を選んだ見送り候補が 1 件以上ある場合はこの Step を実行し、`docs/.ai/l0_candidates.md` からの削除を永続化する' 'concept-maker Step 3 persists user-chosen deletions even when 0 candidates are approved'
 
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")

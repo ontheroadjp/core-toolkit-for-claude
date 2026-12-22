@@ -39,7 +39,7 @@
 
 各候補について以下を行う:
 
-1. 候補の `source`（L3 doc の該当行範囲）を Read し、文脈・根拠を把握する
+1. 候補の `source`（L3 doc や実装ファイルの該当行範囲）を Read し、文脈・根拠を把握する
 2. `docs/L0_concept/concept.md`（プロダクトの目的・解決する問題・対象ユーザー・設計上の制約）と `docs/L0_concept/policy.md`（技術選定・セキュリティ・運用/性能・禁止事項・整合性の各方針）のどちらに追記すべきかを、理由とともに提示する
 3. 追記文のドラフトを提示する（対象ファイルの既存の記述形式・粒度に合わせる。根拠として候補の `source` を引用する形にする）
 4. ユーザーからのフィードバックを受けて修正し、再提示する。**1回のドラフト提示で終わらせず、ユーザーが「これでよい」と明示するまで繰り返す**
@@ -53,11 +53,11 @@
 
 ### Step 3: ブランチ作成・追記・commit
 
-承認された候補が 1 件もない場合はこの Step をスキップし、Step 4 へ進む。
+承認された候補も、Step 2 で削除が確定した見送り候補も 0 件の場合のみ、この Step をスキップして Step 4 へ進む。承認された候補が 0 件でも、ユーザーが削除を選んだ見送り候補が 1 件以上ある場合はこの Step を実行し、`docs/.ai/l0_candidates.md` からの削除を永続化する。
 
 1. `git checkout -b concept/<YYYYMMDD>` でブランチを作成する（同名ブランチが既に存在する場合はユーザーに確認する）
-2. Step 2 で承認された候補を、対応する L0 ファイル（`concept.md` または `policy.md`）の末尾に追記する。各追記に `根拠: <source>` を添える
-3. 追記した候補（および Step 2 で削除が確定した見送り候補）を `docs/.ai/l0_candidates.md` から削除する。キューが空になった場合はファイル自体を削除する
+2. Step 2 で承認された候補がある場合のみ、対応する L0 ファイル（`concept.md` または `policy.md`）の末尾に追記する。各追記に `根拠: <source>` を添える（承認された候補が 0 件の場合は L0 ファイルを変更しない）
+3. 追記した候補および Step 2 で削除が確定した見送り候補を `docs/.ai/l0_candidates.md` から削除する。キューが空になった場合はファイル自体を削除する
 4. `/git-commit` を実行する（パラメータ: `issue_number=none`, `allowed_types=[docs]`）
 
 ### Step 4: 報告
@@ -71,7 +71,7 @@ git push origin main
 git branch -d concept/<YYYYMMDD>
 ```
 
-L0 は特に慎重な扱いを要するため、`/patch` と異なり merge 前に `git diff main concept/<YYYYMMDD> -- docs/L0_concept/` で最終差分を必ず確認するようユーザーに促す。
+L0 は特に慎重な扱いを要するため、`/patch` と異なり merge 前に `git diff main concept/<YYYYMMDD> -- docs/L0_concept/`（削除のみの場合は `git diff main concept/<YYYYMMDD> -- docs/.ai/l0_candidates.md`）で最終差分を必ず確認するようユーザーに促す。
 
 報告後、`git checkout main` で main に戻る。
 

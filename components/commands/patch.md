@@ -21,10 +21,6 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 - work.md の現状調査結果を引き継ぐ
 - `docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md` は work フェーズで既に Read 済みのため、再度 Read しない
 - Step 2（プラン確認）に必要な情報が不足している場合のみ、差分を調査・補完する
-- 変更対象ファイルが確定したら、各ファイルに対応する L3 per-file doc を確認し、存在する場合は必ず Read する:
-    - 対応パス: `docs/L3_implementation/<変更対象ファイルのパス>.md`（例: `commands/patch.md` → `docs/L3_implementation/commands/patch.md`）
-    - 存在する場合: Read して設計意図・現状仕様を把握してから Step 2 へ進む
-    - 存在しない場合: スキップ（patch フローは L3 per-file doc を作成しない。docs 変更が必要になった場合は task フローへエスカレーションする）
 
 #### Step 2: プラン確認（必須・スキップ不可）
 
@@ -35,7 +31,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 - 利用ツール: `tool:git_write`（git add / commit / stash / checkout 等）
 - 新規作成ファイル（絶対パス）
 - 編集ファイル（絶対パス）
-- **ログ追記（毎回、最終項目として必ず提示する）**: 「ミスが起きたら `docs/L2_development/log_ai_mistakes.md` に、想定外の停止が起きたら `docs/L2_development/log_workflow_stops.md` に追記します」。この項目の承認が追記の承認を兼ねる。契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」
+- **ログ追記（毎回、最終項目として必ず提示する）**: 「ミスが起きたら `logs/log_ai_mistakes.md` に、想定外の停止が起きたら `logs/log_workflow_stops.md` に追記します」。この項目の承認が追記の承認を兼ねる。契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」
 
 ユーザーから OK が出た場合:
     - 以下の Bash コマンドで session-approved ファイルの正確なパスを解決する（`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す。共有ファイル経由では取得しない — 複数セッション同時実行時の混線を避けるため。brace expansion や代入への command substitution をコマンド自体に含めないことで worktree 隔離セッションでの harness 拒否を避ける、issue #316）:
