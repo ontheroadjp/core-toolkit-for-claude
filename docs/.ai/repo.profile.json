@@ -69,6 +69,8 @@
   ],
   "templates": [
     "components/templates/issue.md",
+    "components/templates/log_ai_mistakes.md",
+    "components/templates/log_workflow_stops.md",
     "components/templates/pr.md",
     "components/templates/readme.md"
   ],

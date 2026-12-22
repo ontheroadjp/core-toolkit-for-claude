@@ -50,4 +50,4 @@ PR のタイトル・本文は **英語** で記述する。
 
 ### log_ai_mistakes.md / log_workflow_stops.md
 
-各 repository の `docs/L2_development/` に置く追記専用ログの雛形。ログが無い場合に、AI が最初の追記時に作成する。固定キー・固定語彙のエントリ形式を持ち、人間は読むだけで書かない。契約は `components/commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」。
+各 repository のルート直下 `logs/` に置く追記専用ログの雛形。ログが無い場合に、AI が最初の追記時に作成する。固定キー・固定語彙のエントリ形式を持ち、人間は読むだけで書かない。契約は `components/commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」。
