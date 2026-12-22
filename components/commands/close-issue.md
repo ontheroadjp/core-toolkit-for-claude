@@ -88,12 +88,12 @@ elif [ -n "$parent_chain" ]; then
   for parent in "${_parents[@]}"; do
     [ -n "$parent" ] || continue
     check_parent "$parent"
-    [ "$stop_walk" -eq 1 ] && break
+    if [ "$stop_walk" -eq 1 ]; then break; fi
   done
 else
   while parent=$(api "$cur" "/parent" 2>/dev/null | jq -r .number); do
     check_parent "$parent"
-    [ "$stop_walk" -eq 1 ] && break
+    if [ "$stop_walk" -eq 1 ]; then break; fi
   done
 fi
 ```

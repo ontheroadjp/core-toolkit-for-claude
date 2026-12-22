@@ -160,6 +160,15 @@ else
   fail "parent /sub_issues API failure exits non-zero (pre-resolved mode) (rc=$RC out=$(printf '%s' "$OUT" | tr '\n' '|'))"
 fi
 
+# 12. top-level parent already closed exits 0 in both walk and pre-resolved modes
+new_case c15
+issue x 10 open; issue x 1 closed
+subs 10; subs 1 "$(sub 10 open)"; parent 10 1
+run_plan 10
+expect 'top-level already-closed parent exits 0 (walk mode)' $'CLOSE 10\nALREADY_CLOSED 1' 0
+run_plan 10 "1"
+expect 'top-level already-closed parent exits 0 (pre-resolved mode)' $'CLOSE 10\nALREADY_CLOSED 1' 0
+
 # Command-spec contract.
 assert_contains "$CMD" '# /close-issue' 'close-issue command exists'
 assert_contains "$SKILL" 'name: close-issue' 'close-issue skill exists'
