@@ -143,6 +143,23 @@ issue x 5 open; subs 5; parent 5 999
 run_plan 5 "none"
 expect 'explicit none parent chain skips /parent API completely' 'CLOSE 5' 0
 
+# 11. parent /sub_issues API failure must fail fast (set -e preserved inside check_parent)
+new_case c14
+issue x 10 open; subs 10; parent 10 1
+# Intentionally omit 1_sub_issues.json so api 1 /sub_issues fails with exit 1.
+run_plan 10
+if [ "$RC" -ne 0 ] && [ "$OUT" = "CLOSE 10" ]; then
+  pass 'parent /sub_issues API failure exits non-zero without false CHECK_PARENT/ALREADY_CLOSED (walk mode)'
+else
+  fail "parent /sub_issues API failure exits non-zero (walk mode) (rc=$RC out=$(printf '%s' "$OUT" | tr '\n' '|'))"
+fi
+run_plan 10 "1"
+if [ "$RC" -ne 0 ] && [ "$OUT" = "CLOSE 10" ]; then
+  pass 'parent /sub_issues API failure exits non-zero without false CHECK_PARENT/ALREADY_CLOSED (pre-resolved mode)'
+else
+  fail "parent /sub_issues API failure exits non-zero (pre-resolved mode) (rc=$RC out=$(printf '%s' "$OUT" | tr '\n' '|'))"
+fi
+
 # Command-spec contract.
 assert_contains "$CMD" '# /close-issue' 'close-issue command exists'
 assert_contains "$SKILL" 'name: close-issue' 'close-issue skill exists'

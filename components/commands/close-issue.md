@@ -60,21 +60,24 @@ else
 fi
 
 check_parent() {
-  local parent=$1 siblings open_sib
+  local parent=$1 siblings open_sib parent_state
+  stop_walk=0
   siblings=$(api "$parent" "/sub_issues")
   open_sib=$(printf '%s' "$siblings" | jq -r --argjson cur "$cur" '[.[] | select(.state == "open" and .number != $cur) | .number] | join(",")')
   printf '%s' "$siblings" | notes
   if [ -n "$open_sib" ]; then
     printf 'HOLD %s OPEN %s\n' "$parent" "$open_sib"
-    return 1
+    stop_walk=1
+    return 0
   fi
-  if [ "$(api "$parent" "" | jq -r .state)" = "open" ]; then
+  parent_state=$(api "$parent" "" | jq -r .state)
+  if [ "$parent_state" = "open" ]; then
     printf 'CHECK_PARENT %s\n' "$parent"
-    return 1
+    stop_walk=1
+    return 0
   fi
   printf 'ALREADY_CLOSED %s\n' "$parent"
   cur=$parent
-  return 0
 }
 
 cur=$issue
@@ -84,11 +87,13 @@ elif [ -n "$parent_chain" ]; then
   IFS=',' read -r -a _parents <<< "$parent_chain"
   for parent in "${_parents[@]}"; do
     [ -n "$parent" ] || continue
-    check_parent "$parent" || break
+    check_parent "$parent"
+    [ "$stop_walk" -eq 1 ] && break
   done
 else
   while parent=$(api "$cur" "/parent" 2>/dev/null | jq -r .number); do
-    check_parent "$parent" || break
+    check_parent "$parent"
+    [ "$stop_walk" -eq 1 ] && break
   done
 fi
 ```

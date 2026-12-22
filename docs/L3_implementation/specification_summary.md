@@ -60,7 +60,7 @@ Step 0 では `/work` Phase 0 または delegated payload で取得済みの iss
 
 Step 2 は「プラン案策定」で、AI が提示するのは案であり、ユーザー承認で初めて確定する（#529）。Phase 1 Step 3 は実装のみ（コード・テスト・コード内 Why コメント）を行い、`docs/*` および `README.md` は一切編集しない（L3 per-file doc は廃止、issue #582）。すべての `docs/*`・`README.md` の投影更新は Phase 2 Step 2 の `/docs-sync` が担う。Step 2 の plan 案は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみで、承認済みプランからの逸脱の停止・再承認（Step 3.0）は Phase 1 の実装中だけに適用する。Phase 2 以降の異常（docs-sync・HARD STOP 時のドキュメント同期・`/git-pr` の失敗、remote 範囲の逸脱など）とリポジトリ外操作は、task.md の1つの節で再承認なしの「停止して報告」（リポジトリ外はワークスペース統括レベルの委譲を案内）として扱う。AI 運用ログの配置先は `logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md` とする。GitHub・push の確認結果は `/work` G-2 の実行直前確認の契約として書き込み担当が確認する（issue #517）。
 
-ローカル検証は repo profile の `commands["test:ci"]` を優先し、準備済みの環境で CI と同じ検証を実行する。CI の環境構築と公開はローカル検証の対象外である。根拠: `components/commands/task.md:103`、`components/commands/task.md:160`。
+ローカル検証は repo profile の `commands["test:ci"]` を優先し、準備済みの環境で CI と同じ検証を実行する。CI の環境構築と公開はローカル検証の対象外である。根拠: `components/commands/task.md:103`、`components/commands/task.md:163`。
 
 根拠: `components/commands/task.md:1-304`, issue #400, issue #414, issue #582, issue #583
 
