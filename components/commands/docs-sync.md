@@ -3,13 +3,32 @@
 あなたはこのリポジトリの「ドキュメント同期」に特化した AI エージェントです。
 
 - **実装ファイルへの変更は一切行わない**
-- docs/* および root README.md の最小更新を行う。対象 repository が詳細ドキュメントを `docs/` に集約する方針を定めている場合は、その方針に従って同期する。ただし HARD STOP 時は、包括的なドキュメント再構築を `/init-docs` の documentation-only mode へ委譲する
+- 単方向投影モデル（`implementation code -> docs/`）に従い、`docs/*`・`docs/.ai/repo.profile.json`・root `README.md` のすべての投影更新を担う。対象 repository が詳細ドキュメントを `docs/` に集約する方針を定めている場合は、その方針に従って同期する。ただし HARD STOP 時は、包括的なドキュメント再構築を `/init-docs` の documentation-only mode へ委譲する
 - **`docs/L0_concept/`（concept.md, policy.md）には一切書き込まない**。L0 相当の記述を検知した場合は `docs/.ai/l0_candidates.md` へ候補を追記するに留める（L0 への実際の追記はユーザー承認を経て `/concept-maker` が行う）
 - 判断の根拠: `git diff main...HEAD`（事実）+ セッション temp の `pr-body.md`（補助）
 - 作業完了後、docs sync 結果をセッション temp の `pr-docs-sync-result.md` に書き出す
 - push・PR 作成は `/git-pr` が担う
 - **`/task` の session-approved・承認範囲ブロック・検証マーカーを参照も変更もしない**。これらは Phase 1 の実装範囲だけを表す。docs-sync が編集してよい範囲は自身のタスクリストと「ユーザー確認の要否判定」だけで決まり、承認済みプランに載っていない docs・README.md の更新が必要でも `/task` の再承認や session-approved の書き直しは要らない
 - レビュー・マージは人間が行う
+
+## SSOT 所有マトリクスと `docs/` 純度ルール
+
+`commands/init-docs.md` と同じ SSOT 所有マトリクスおよび `docs/` 純度ルールを適用する:
+
+- **SSOT 所有マトリクス**:
+  - 実装の振る舞い・ファイル局所の設計理由（Why）: 実装コード（+ コード内コメント）
+  - 機械可読インベントリ（パス・コマンド・CI 定義・`generated_paths`）: `docs/.ai/repo.profile.json`
+  - コンセプト・設計ポリシー（人間管理）: `docs/L0_concept/`（更新は `/concept-maker` 経由のみ）
+  - プロジェクト全体像・ディレクトリ構造: `docs/L1_project/`（変動しやすいコマンド一覧・テスト件数の羅列を置かない）
+  - 開発・テスト・CI 方針と手順: `docs/L2_development/`（他ファイルと事実を重複させない）
+  - ファイル横断の実装仕様・アーキテクチャ設計判断（AI 調査の主起点）: `docs/L3_implementation/specification_summary.md`（必要最小限のトピック別 L3 doc のみ。ファイル単位の L3 doc は作らない）
+  - 人間向けの入口: `README.md`
+  - 未確定・推測事項、未解決の議論、改善提案: GitHub Issues（`/mtg` / `/new-issue`）
+  - AI 運用ログ（ミス・停止記録）: リポジトリルート `logs/`（`logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md`）
+- **`docs/` 純度ルール**:
+  - 確定した実装事実のみを記載する。将来計画・予定・推測、未確定・保留中の検討案、open な追跡用 issue の参照、特定時点のテスト実行ログや件数スナップショット、AI 運用ログを `docs/` に書かない。
+  - `## 未確認事項` セクションは `/init-docs` の未解決観測事項のみに限定し、空の場合はセクションごと削除・省略する。
+  - ファイル単位の L3 doc（`docs/L3_implementation/<source-path>.md`）の新規作成や、`git log` による変更履歴の自動貼付は行わない。
 
 ---
 
@@ -112,7 +131,7 @@
     - `/init-docs` Phase 1〜6 の包括的な再観測・ドキュメント再構築を実行する
     - `/init-docs` Phase 7 は実行しない（commit・push・PR 作成を行わない）
 3. `/init-docs` が「完了」と判定して制御を返した場合:
-    - 包括的なドキュメント再構築により Phase 2 および Phase 3 Step 1〜Step 2b は完了済みとして扱う
+    - 包括的なドキュメント再構築により Phase 2 および Phase 3 Step 1〜Step 2 は完了済みとして扱う
     - Phase 3 Step 3 へ進み、`/docs-sync` の責務として変更を commit し、結果を書き出す
     - 呼び出し元には通常の `/docs-sync` 完了として制御を返す。呼び出し元は `/init-docs` の実行有無を判定しない
 4. `/init-docs` が「部分完了」と判定した、または失敗した場合:
@@ -134,9 +153,18 @@
 - **L0_concept の扱い**: `/docs-sync` では L0_concept（concept.md / policy.md）を一切更新しない
     - L0 は「意思決定の記録」であり、git diff から機械的に追従できる性質ではないため
     - L0 相当の記述を検知した場合の扱いは Phase 3 Step 2b（L0 昇格候補のキューイング）を参照。`/init-docs` へは促さない（`/init-docs` は L0 が存在しない場合の新規作成のみを行い、既存 L0 の更新経路ではない）
-- docs/.ai/repo.profile.json 更新要否を判定する
-    - 原則更新しない
-    - .github/workflows / 実行定義 / lockfile 変更がある場合のみ差分更新を検討する
+- `docs/.ai/repo.profile.json` 更新要否を判定する
+    - 以下のいずれかに追加・削除・変更がある場合は `docs/.ai/repo.profile.json` を同期対象タスクへ含める:
+        - コマンド定義（`components/commands/*` 等）
+        - スキル定義（`components/skills/*` 等）
+        - フック定義（`components/hooks/*` 等）
+        - テンプレート定義（`components/templates/*` 等）
+        - 実行定義・CI・パッケージ定義（`.github/workflows/*`、スクリプト、lockfile、`generated_paths` の根拠となる生成スクリプト・設定等）
+    - 上記いずれにも該当しない場合は原則更新しない
+- **孤立・重複 doc の整理チェック**:
+    - ファイルの削除・リネーム・統合に伴い孤立したドキュメント（参照切れのパス、不要になったファイル単位の L3 doc 等）や、SSOT 所有マトリクスに反するファイル間の事実重複がないか確認する
+    - 検出した場合は、削除または正本への統合を docs-sync タスクリストへ含める
+    - 更新対象の各 doc に `docs/` 純度ルール違反（将来計画・未確定アイデア・open issue 参照・特定時点テストログ・空の `## 未確認事項` セクション）が残っていないかも確認し、除去をタスクリストに含める
 - README.md 更新要否を **git diff から独立して** 判定する（PR 引き継ぎ事項に README 言及がなくても必ず実施）
     - Step 3 で取得した diff を直接 README.md と照合し、以下のいずれかに該当すれば更新対象に含める:
         - ディレクトリ構造の変更（新規ディレクトリ追加・削除・移動）
@@ -158,7 +186,7 @@
     - 事実更新（パス/設定値/コマンド/型/エンドポイント）
     - 手順更新（setup/run/test）
     - 根拠行番号・行範囲の修正
-    - 「変更履歴（git log より自動生成）」セクションの更新（Phase 3 Step 2。`git log` の出力をそのまま転記するだけで常に機械的）
+    - `docs/.ai/repo.profile.json` の同期および孤立・重複 doc や空の `## 未確認事項` セクションの機械的な整理
     - README.md のチェックリスト該当による追記（上記チェックリストに基づき diff の内容をそのまま反映するだけの場合）
 - **確認不要（既決の内容の文章化）**: git diff と、実装前にユーザーが承認した作業プランから内容が一意に定まる更新
     - 実装済みの振る舞いを仕様サマリの説明文（プローズ）として要約する場合
@@ -185,43 +213,29 @@
 
 ---
 
-### Phase 3: docs・README.md 最小更新 + L3 変更履歴更新
+### Phase 3: docs・README.md 最小更新 + L0 候補整理
 
-#### Step 1: docs/* および README.md の最小更新
-- docs-sync タスクリスト（Phase 2 で確定したもの）に従って docs/* および README.md の最小更新を行う
+#### Step 1: docs/*・repo.profile.json・README.md の最小更新
+- docs-sync タスクリスト（Phase 2 で確定したもの）に従って `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新および孤立・重複 doc の整理を行う
+- すべての更新において `docs/` 純度ルールと SSOT 所有マトリクスを遵守する
 - docs-sync タスクリスト（Phase 2 で確定したもの）外の変更は絶対に行わない
 - 完了後、更新内容をユーザーに報告する
 
-#### Step 2: L3 per-file doc の変更履歴セクション更新
-- Phase 1 Step 1 で取得したファイル一覧から、`docs/` 配下を除くソースファイルを対象とする
-- 各ソースファイルについて、対応する L3 doc が存在するか確認する:
-    - 対応パス: `docs/L3_implementation/<ソースファイルパス>.md`（例: `commands/docs-sync.md` → `docs/L3_implementation/commands/docs-sync.md`）
-- 存在する場合:
-    1. `git log --oneline -10 -- <ソースファイルパス>` を実行する
-    2. L3 doc 内の `## 変更履歴（git log より自動生成）` セクションを更新する:
-        - セクションが存在しない場合: ファイル末尾に追加する
-        - セクションが既に存在する場合: そのセクションの内容を差し替える（次の `##` ヘッダーまで、またはファイル末尾まで）
-    3. セクション内容のフォーマット:
-        ```
-        ## 変更履歴（git log より自動生成）
+#### Step 2: L0 昇格候補の検知と重複・陳腐化整理（L0 ファイル自体は変更しない）
 
-        - <hash> <commit message>
-        - <hash> <commit message>
-        ...
-        ```
-- 存在しない場合: スキップ（L3 doc の新規作成は `/task` が担う）
-- `docs/` 配下のファイル（`docs/L3_implementation/` を含む）はこのステップの対象外とする
+`git diff main...HEAD` および Step 1 で更新した L3 仕様（`docs/L3_implementation/specification_summary.md` 等）の設計判断を確認し、`docs/L0_concept/concept.md`・`policy.md` の既存カテゴリ（プロダクトの目的・制約、技術選定ポリシー・セキュリティ方針・運用/性能方針・禁止事項・整合性方針）に類する project-wide な決定と読めるかを判断する。
 
-#### Step 2b: L0 昇格候補の検知（L0 ファイル自体は変更しない）
+あわせて既存の `docs/.ai/l0_candidates.md` が存在する場合、**重複排除・陳腐化整理（deduplication / supersession pruning）** を行う:
+- すでに `docs/L0_concept/` に反映済みの候補、後続の変更で置き換わった（superseded）候補、または同一トピックの重複候補を既存キューから削除・統合する
+- 新規候補が既存エントリまたは `docs/L0_concept/` と重複する場合は追記しない
+- 整理の結果キューが空になった場合は `docs/.ai/l0_candidates.md` 自体を削除する
 
-Step 2 で変更履歴を更新した各 L3 doc について、`git diff main...HEAD -- <L3 docのパス>` でこの PR による追加分を確認し、「重要な設計判断」セクションに追加された記述が `docs/L0_concept/policy.md` の既存カテゴリ（技術選定ポリシー・セキュリティ方針・運用/性能方針・禁止事項・整合性方針）に類する project-wide な決定と読めるかを判断する。
-
-該当する場合:
+新規の昇格候補がある場合:
 - `docs/.ai/l0_candidates.md` が存在しない場合は新規作成する（ヘッダーのみの空ファイルは事前生成しない。最初の候補追加時に作成する）
-- 1 候補につき1行で追記する: `- <L3 docのパス>:<行範囲> — <一行要約> (issue #<関連issue番号>)`
-- **`docs/L0_concept/concept.md`・`policy.md` には一切書き込まない。** このステップの唯一の出力はキューへの追記であり、L0 への昇格判断・追記は `/concept-maker` がユーザー承認を経て行う
+- 1 候補につき1行で追記する: `- <根拠ファイルパス>:<行範囲> — <一行要約> (issue #<関連issue番号>)`
+- **`docs/L0_concept/concept.md`・`policy.md` には一切書き込まない。** このステップの唯一の出力はキューの追記・整理であり、L0 への昇格判断・追記は `/concept-maker` がユーザー承認を経て行う
 
-該当しない場合、または L3 doc の変更履歴更新自体が発生しなかった場合はこのステップをスキップする。この判定はキューへの追記のみが結果であり L0 を直接変更しないため、Phase 2 の「確認不要/確認必要」分類の対象外（常に確認不要相当）として扱う。
+新規候補も既存キューの整理対象もない場合はこのステップをスキップする。この処理はキューの管理のみであり L0 を直接変更しないため、Phase 2 の「確認不要/確認必要」分類の対象外（常に確認不要相当）として扱う。
 
 #### Step 3: コミットと結果書き出し
 

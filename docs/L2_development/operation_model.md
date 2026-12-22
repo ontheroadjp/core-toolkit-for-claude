@@ -47,9 +47,9 @@ issue 番号がある場合は state、exact label、native dependency、managem
 
 ## docs-sync flow
 
-`docs-sync.md` は main 以外の branch で `git diff main...HEAD` を事実として HARD STOP を判定し、docs/README と既存 L3 per-file doc の変更履歴を最小更新・commit する。push と PR 作成は行わず、結果を session temp に書いて `/git-pr` へ渡す。`docs/L0_concept/` には一切書き込まず、L0 相当の記述を検知した場合は `docs/.ai/l0_candidates.md` に候補を積んで `/concept-maker` の実行を最終報告で案内するのみ。
+`docs-sync.md` は main 以外の branch で `git diff main...HEAD` を事実として HARD STOP を判定し、単方向投影モデルと SSOT 所有マトリクス・`docs/` 純度ルールに従って `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新および孤立・重複 doc 整理を commit する。push と PR 作成は行わず、結果を session temp に書いて `/git-pr` へ渡す。`docs/L0_concept/` には一切書き込まず、L0 相当の記述を検知した場合は `docs/.ai/l0_candidates.md` の重複・陳腐化整理と候補追記を行い、`/concept-maker` の実行を最終報告で案内するのみ。
 
-根拠: `components/commands/docs-sync.md:1-11`, `components/commands/docs-sync.md:13-217`
+根拠: `components/commands/docs-sync.md:1-276`
 
 ## init-docs flow
 
@@ -61,7 +61,7 @@ local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints
 
 ## concept-maker flow
 
-`concept-maker.md` は `/work` から独立したスタンドアロン入口で、`docs/.ai/l0_candidates.md` に溜まった L0 昇格候補を処理する。候補ごとにソース文脈を Read し、`concept.md`/`policy.md` のどちらに追記すべきかを提示した上で、ドラフト提示 → ユーザー修正 → 再提示を繰り返し、明示的な承認を得てから追記する。承認された候補は `concept/<YYYYMMDD>` branch 上で commit され、issue・PR は作らずユーザーが ff-merge する（`patch` flow と同じ完結パターン）。キューが空、または承認候補が 0 件の場合は該当 Step をスキップする。
+`concept-maker.md` は `/work` から独立したスタンドアロン入口で、`docs/.ai/l0_candidates.md` に溜まった L0 昇格候補を処理する。候補ごとにソース文脈を Read し、`concept.md`/`policy.md` のどちらに追記すべきかを提示した上で、ドラフト提示 → ユーザー修正 → 再提示を繰り返し、明示的な承認を得てから追記する。承認された候補は `concept/<YYYYMMDD>` branch 上で commit され、issue・PR は作らずユーザーが ff-merge する（`patch` flow と同じ完結パターン）。承認候補が 0 件でもユーザーが削除を選んだ見送り候補があれば Step 3 を実行して `docs/.ai/l0_candidates.md` からの削除を永続化し、承認候補も削除確定候補も 0 件の場合のみ Step 3 をスキップする。
 
 L0 は `/init-docs`（初回新規作成のみ）とこの flow の 2 経路以外から一切書き込まれない。
 
@@ -75,7 +75,7 @@ L0 は `/init-docs`（初回新規作成のみ）とこの flow の 2 経路以�
 
 ## State continuity の現状
 
-branch、Issue、commit、PR、L3 per-file documentation、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。ただし、これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在しない。特に `/task-manager` は batch state の永続化や cross-session resume を明示的に対象外としている。
+branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。ただし、これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在しない。特に `/task-manager` は batch state の永続化や cross-session resume を明示的に対象外としている。
 
 したがって、既存 artifact は再開時の調査材料として扱うが、正式な checkpoint/resume 機能であるとは扱わない。
 

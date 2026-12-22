@@ -5,7 +5,7 @@
 - 想像・憶測は一切禁止
 - **Phase 1（Step 3 の実装）中の承認済みプランからの逸脱は事後報告ではなく、停止して再承認を得る**（Step 3.0）。Phase 2 以降とリポジトリ外操作の異常は「停止して報告」（「Phase 2 以降・リポジトリ外操作の異常時」節）
 - すべての判断は docs/.ai/repo.profile.json および docs の記述に基づく
-- **Phase 1 Step 3 で更新してよいドキュメントは L3 per-file doc（`docs/L3_implementation/<source-path>.md`）のみ** — それ以外のドキュメント（README.md・その他 docs/*）の更新は Step 3 では一切行わず、Phase 2 Step 2 の `/docs-sync` が担う
+- **Phase 1 Step 3 は実装のみ（コード・テスト・コード内 Why コメント）を行い、`docs/*` および `README.md` は一切編集しない** — すべての `docs/*`・`README.md` の投影更新は Phase 2 Step 2 の `/docs-sync` が担う
 - **AI が提示するプランは「案」であり確定ではない** — ユーザーの承認を得て初めて確定する
 - 全ての作業は issue と紐づく（issue がない場合は自動生成する）
 - ワークフローは 3 フェーズで構成される
@@ -37,7 +37,7 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 - handed-off evidence は routine reread しない。`missing evidence`、`stale evidence`、`base drift` を path・範囲・理由つきで記録した場合だけ shortest-path supplemental investigation を行う。
 - Step 2 の plan を `/task-manager` へ返し `awaiting_plan_approval` で待つ。approval は対象 issue だけに適用する。
 - plan 承認後、payload の `Base SHA`（= 共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成し、そのまま Step 3 へ進む。別 worktree は作らない（batch は1 issue ずつ直列に実装されるため共有 working tree で足りる）。
-- approval 後は同じ worker が Step 3、tests、L3 per-file docs、Phase 2、`/docs-sync`、`/git-pr` まで継続する。
+- approval 後は同じ worker が Step 3（実装・テスト・コード内 Why コメント）、Phase 2、`/docs-sync`、`/git-pr` まで継続する。
 - `/git-pr` には Ready PR を作成させる。Draft PR で停止しない。
 - Ready PR handoff を `/task-manager` へ返して `awaiting_pr_approval` で待ち、自分ではレビュー起動・merge・ローカル main 取り込み・parent cleanup・stash restoration を行わない。Phase 3 のレビュー・merge ループは親エージェント（`/task-manager`）が実行し、修正が必要な場合は同じ worker が指摘つきで再開される。
 - 全 delegated worker は、Ready PR の final remote head を確定してから、approved final validation plan の full suite を **issue につき1回だけ** 実行する。base は payload の `Base SHA`（latest `origin/main`。handoff 直前に依然として latest であることを確認する）。全 command が成功した場合だけ head/base SHA に束縛した validation evidence を handoff に含める。
@@ -88,12 +88,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 - 未確認事項が残る場合はユーザーに報告し、確定するまで Step 2 に進まない
 - delegated worker mode では project-wide handoff を引き継ぎ、issue-specific な不足だけを補完する。再読理由と supplemental evidence を plan に記録する
 - 対象 repository が詳細 docs の配置やディレクトリ内 README の扱いを定めている場合は、その方針と正本を変更対象の調査・プランに含める。
-- README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務であり、plan の変更対象に含めない。plan に含める docs は、変更対象ファイルに対応する L3 per-file doc（次項）だけである。
-- 変更対象ファイルが確定したら、各ファイルに対応する L3 per-file doc を確認し、存在する場合は必ず Read する:
-    - 対応パス: `docs/L3_implementation/<変更対象ファイルのパス>.md`（例: `commands/task.md` → `docs/L3_implementation/commands/task.md`）
-    - L3 per-file doc はファイルの現状スナップショットと設計意図を記録したもの
-    - 存在する場合: Read して設計意図・現状仕様を把握してから Step 2 へ進む
-    - 存在しない場合: スキップ（Step 3.2 で新規作成する）
+- README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務であり、plan の変更対象に含めない。`docs/*` の投影更新はすべて `/docs-sync` が担うため、Phase 1 の変更対象には実装ファイルとテストファイルのみを含める。
 
 ※ 事実が確定できない場合、ユーザーに理由を報告し、提案を提示して判断を仰ぐ
 
@@ -103,7 +98,7 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
 - 完了条件
 - ユーザー決定事項（ユーザーが対話の中で明示的に選んだ方法・方針・範囲。選択肢と選択結果をそのまま記録する。なければ `none`）
 - 変更前 / 変更後の状態（Before / After）
-- 変更対象（最小単位。Phase 1 で更新する実装・テスト・L3 per-file doc のみ。README.md・その他 docs/* は含めない）
+- 変更対象（最小単位。Phase 1 で更新する実装・テストのみ。README.md・docs/* は一切含めない）
 - 想定される影響とリスク
 - 検証方法（成功条件。CI と共有する検証の入口を使う。repo profile の `commands["test:ci"]` があれば、テスト・lint・ビルド確認の全グループを実行するコマンドとして採用する。未定義なら CI の検証コマンドを全件含め、ワークフローがなければ repo profile の test コマンドを使う。環境構築・依存導入・公開のコマンドはローカル検証に含めない）
 - ロールバック方針
@@ -143,7 +138,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
         - 注: session-approved / session tmp は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved / session tmp を使う処理はスキップする（issue #515）
 
       出力された1行の絶対パスを以降 `SESSION_APPROVED_FILE` として扱う。コマンドが失敗した場合（hook が未実行でセッション ID が解決できないケース）はスキップして Step 3 へ進む。
-    - 承認範囲ブロックを書く: Write ツールで `bash .claude/hooks/lib/session-paths.sh approved-scope`（Codex CLI は `.codex/...`）が返す絶対パスに、plan でユーザーが承認した Phase 1 の entry だけを1行1エントリで書く。許可される entry は `file:<絶対パス>`（新規作成・編集ファイル、Step 3.2 の L3 per-file doc）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない（検証スクリプトが固定テンプレートで追加する）
+    - 承認範囲ブロックを書く: Write ツールで `bash .claude/hooks/lib/session-paths.sh approved-scope`（Codex CLI は `.codex/...`）が返す絶対パスに、plan でユーザーが承認した Phase 1 の entry だけを1行1エントリで書く。許可される entry は `file:<絶対パス>`（Phase 1 で新規作成・編集する実装・テストファイル）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない（検証スクリプトが固定テンプレートで追加する）
     - Write ツールで上記 `SESSION_APPROVED_FILE` に session-approved を作成する。内容は承認範囲ブロックと同じ entry（1行1エントリ）
     - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。結果は1行で返る:
         - `OK`（exit 0）: 検証マーカー（`session-approved.verified`）が書かれる（承認範囲ブロックに `tool:git_write` がなければ追記する。Phase 2 以降の entry は追加しない）。hook はこのマーカーが有効な間だけ session-approved を参照する。同時に配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL・push 関連設定・タグとサブモジュールの有無）が `session-paths.sh delivery-snapshot` のパスに read-only で固定され、キー名だけの要約が stderr に出る。ユーザーへは Step 3 の開始前に、この要約（キー名と有無のみ。URL・タグ名・設定元パスは含めない）をチャットで報告する
@@ -164,7 +159,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - ユーザーの質問・変更に対応する
 
 #### Step 3: 実行（実装のみ）
-この Step の責務は実装である。更新してよいドキュメントは 3.2 の L3 per-file doc のみで、README.md・その他 docs/* は一切更新しない（Phase 2 Step 2 の `/docs-sync` の責務）。
+この Step の責務は実装のみ（コード・テスト・コード内 Why コメント）である。`docs/*` および `README.md` は一切更新しない（すべての docs 投影更新は Phase 2 Step 2 の `/docs-sync` の責務）。
 
 3.0 逸脱時の停止規則（Phase 1 の実装中のみ有効。Phase 2 以降には適用しない）:
     - 承認済みプランの**方法・スコープ・完了条件**のいずれかに従えない、または従わない方が良いと判断した場合は、実装を止めてユーザーに報告し、ユーザーの再承認を得てから続ける。session-approved は Write で書き換えない（write-once）。再承認後は、変更後のプランを提示し直して新しい作業範囲を確定し、新しい承認範囲ブロックを Write ツールで書いたうえで `bash .claude/scripts/verify-session-approved.sh amend`（Codex CLI は `.codex/scripts/...`）を実行する。`amend` は承認範囲ブロックから session-approved を作り直して再検証し、配送先スナップショットを取り直す。`amend` はユーザーの再承認後にだけ実行し、hook の自動承認対象ではない（通常の権限確認に従う）。実装範囲に追加が必要なファイルはユーザーへの報告に含める。この規則は Phase 1 の実装範囲にだけ適用し、`/docs-sync` が見つける docs 更新は対象外である。事後報告で済ませない。
@@ -173,21 +168,11 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
     - ログ追記: 実装中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、作業ブランチ上で該当ログへ追記する。merge 前の head は変えない。Phase 2 以降の異常は本規則ではなく「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
 
-3.1 作業プランに従って実装を行う
+3.1 作業プランに従って実装を行う。非自明な設計判断・不変条件（invariant）・制約および関連 issue 参照は、ファイル単位の L3 doc を作成せず、`commands/coding-general.md` の原則に従って該当コードの近傍に簡潔な Why コメントとして残す
 
 3.2 実装完了後:
     - 承認済みプランに従って検証する。PR 作成前に、完了条件を1項目ずつ「達成 / 未達 / 代替」に分類し、各項目の根拠（実行したコマンドと結果、対応する diff 箇所など）を記録する。未達・代替があれば Step 3.0 に従い停止して再承認を得る。生成物を出力するスクリプトを変更した場合は、生成物が最新かも確認する。変更に関係するテストだけで済ませず、承認済みプランの検証方法に含めた検証コマンドを全件、準備済みの環境で PR 作成前にローカルで実行する。実行できないコマンドは、理由を記録して「未達」または「代替」として扱う。
-    - 実装レビューの確認を待たずに以下を実行する（L3 per-file doc 以外のドキュメントは更新しない）。追加修正が必要になった場合は同じ PR にコミットを追加する。
-        - 変更した各ソースファイルに対応する L3 per-file doc を作成または更新する:
-            - パス: `docs/L3_implementation/<変更したファイルのパス>.md`（例: `commands/task.md` → `docs/L3_implementation/commands/task.md`）
-            - 内容: **現時点のスナップショット**（changelogや作業履歴ではない）
-                - 目的・役割
-                - 動作の概要と主要な判定ロジック・フロー
-                - 重要な設計判断とその理由（なぜそうしたか — 非自明な選択に限る）
-                - 統合ポイント（呼び出し元・呼び出し先）
-                - 注意事項・既知の制限
-            - 過去の経緯は「なぜ現在の設計になっているか」を説明する場合にのみ含める
-            - 根拠コードへの参照を含める（例: `commands/task.md:42-100`）
+    - 実装レビューの確認を待たずに以下を実行する（`docs/*` および `README.md` は一切更新しない）。追加修正が必要になった場合は同じ PR にコミットを追加する。
         - `/git-commit` を実行する
             - パラメータ: `issue_number=<Step 0 で確定した issue 番号>`, `allowed_types=[feat, fix, refactor, chore, style, test, docs]`
         - 作業内容を対象 issue のコメントとして投稿する
@@ -285,7 +270,7 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
 3. `status: changes_requested`（1〜2回目）:
    - 形式不正（`review_result.malformed_or_retry_note`）による `changes_requested` はコード修正・disposition 分類を行わず次回の呼び出しへ進む（1回として数える）。
    - それ以外の blocking 指摘は、1件ごとに一次証拠に基づいて次の3種の disposition に分類する:
-     - `fix`: 承認済み契約・プラン・既存挙動に照らして確認された不具合。修正する（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）。必要なら L3 per-file doc も更新し、`/git-commit` を実行する。
+     - `fix`: 承認済み契約・プラン・既存挙動に照らして確認された不具合。修正し（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）、`/git-commit` を実行する。
      - `rebut`: 一次証拠（承認済み仕様・呼び出し元・テスト）で反証可能な指摘。一次証拠を添えて `rebuttals` に載せ、`commands/review-merge.md` で**1つの blocking 指摘につき最大1回**の再評価を依頼する（最大3回の上限に含む）。観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）。既に1回 `rebut` して再評価を受けた指摘がなお blocking のまま（未解消の対立）であれば、merge せず停止して人間へエスカレーションする。
      - `hold`: 証拠不足、または承認済み設計・プランの変更が必要な指摘。merge せず停止して人間へエスカレーションする。
    - PR コメントへの1行 disposition ログ記録: 各 blocking 指摘の disposition と理由を1行ずつ（例: `- [fix|rebut|hold] <file>:<line> <理由・一次証拠>`）まとめ、merge 前（次回の `commands/review-merge.md` 呼び出し前）または停止時（`hold`・再評価後の未解消対立）に PR コメント（`gh pr comment <PR>`）として記録する。書き込み直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら停止して報告する。個人情報・秘密情報の値そのものはコメントに含めない。
@@ -327,6 +312,6 @@ F. レビュー回数と各回の判定（non-blocking 指摘を含む）
 G. merge 結果（merge commit SHA とローカル main 取り込み結果）と close-issue の結果（close した issue（親を含む）、保留した親（open な兄弟、または未達・判定不能・なしの完了条件）、未 close とその理由）。未 merge の場合はその理由。ローカル main 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
 H. Phase 2 で `task-phase2: auto stash` を作成した場合のみ: stash 名と復元方法（`git stash pop`）。この stash は `/work` の stash（`work-gate: auto stash`）とは別物で、自動復元されない
 
-I. ログ追記: 今回の実行でミス・想定外の停止を `log_ai_mistakes.md` / `log_workflow_stops.md` に追記した場合は件数と見出し、追記できなかった事象（作業ブランチが無い場面など）は事実のまま。なければ `none`
+I. ログ追記: 今回の実行でミス・想定外の停止を `logs/log_ai_mistakes.md` / `logs/log_workflow_stops.md` に追記した場合は件数と見出し、追記できなかった事象（作業ブランチが無い場面など）は事実のまま。なければ `none`
 
 delegated worker mode の worker は A〜E（該当時は H を含む）を含む handoff を返して終了する。F・G は親エージェント（`/task-manager`）が報告する。

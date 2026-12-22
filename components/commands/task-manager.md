@@ -61,7 +61,6 @@ Base SHA: <full latest origin/main SHA at this worker's launch — worker の br
 Input position: <k>/<batch size>
 Project-wide context: <complete /work handoff>
 Command root: <absolute project-local commands dir for the executing agent: .claude/commands or .codex/commands>
-L3 doc root: <Repository root>/docs/L3_implementation
 
 Required:
 1. Read <Command root>/task.md completely. Its coding-*.md siblings are in the same directory.
