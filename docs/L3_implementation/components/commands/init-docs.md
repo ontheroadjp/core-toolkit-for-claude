@@ -64,6 +64,7 @@ Phase 7 の承認は、PR 全体の差分、公開する既存 commit とその�
 
 ## 変更履歴（git log より自動生成）
 
-- 7b42a58 feat(#568): exclude declared generated paths from docs-sync scope checks
+- ae1e223 feat(#581): slim startup instructions and align skill and init-docs SSOT
+- 7209e87 feat(#568): exclude declared generated paths from docs-sync scope checks (#569)
 - 85d9414 feat(#475): complete standalone init-docs through merge and local sync (#476)
 - 6085a27 refactor(#422): separate project and global installation (#423)

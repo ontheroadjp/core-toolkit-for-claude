@@ -35,7 +35,8 @@ manifest に記録されない untracked path は、worktree 内でも実際の�
 
 ## 変更履歴（git log より自動生成）
 
-- 4e8da64 fix(#556): clarify work agenda routing (WORK-02)
+- ae1e223 feat(#581): slim startup instructions and align skill and init-docs SSOT
+- 4e7a759 fix(#556): clarify work agenda routing (WORK-02) (#557)
 - b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 - 7a3ca7d feat(#519): allow /work batches with blocked-by resolved within input order (#520)
@@ -44,4 +45,3 @@ manifest に記録されない untracked path は、worktree 内でも実際の�
 - 6ff841c feat(#484): remove the work-run observability feature (#496)
 - 3891009 feat(#477): approve GitHub and push scope with work plans (#478)
 - 2bf99da feat(#471): let AI agents auto-append to mistake and workflow-stop logs (#472)
-- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)

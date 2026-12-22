@@ -16,7 +16,8 @@ workflow と skill が参照する `commands/<name>.md` および `templates/<na
 
 ## 変更履歴（git log より自動生成）
 
-- 912cd0a feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback
+- ae1e223 feat(#581): slim startup instructions and align skill and init-docs SSOT
+- bba0d5f feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback (#578)
 - 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - b0c3157 feat(#550): limit the session-approved marker to the Phase 1 guard with release and amend (#551)
 - 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
@@ -25,4 +26,3 @@ workflow と skill が参照する `commands/<name>.md` および `templates/<na
 - dca08bd feat(#491): add close-issue command that closes issues and parent chains (#494)
 - 49912d0 feat(#463): prevent silent deviation from the approved plan in /task (#464)
 - 179997d feat(#449): add standalone /review-merge command and skill (#450)
-- 1e3a4cc feat(#445): parent agent reviews and merges Ready PRs; remove git-pr-merge, review-resolve, codex-review (#446)

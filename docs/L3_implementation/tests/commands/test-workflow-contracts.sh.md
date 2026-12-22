@@ -32,7 +32,8 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 
 ## 変更履歴（git log より自動生成）
 
-- 912cd0a feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback
+- ae1e223 feat(#581): slim startup instructions and align skill and init-docs SSOT
+- bba0d5f feat(#575): use agy CLI as primary PR reviewer with sub-agent fallback (#578)
 - 4181dfb feat(#573): move review-and-merge source of truth to review-merge.md (#576)
 - 38a7cdf fix(#570): share verification between CI and local task runs (#571)
 - 7209e87 feat(#568): exclude declared generated paths from docs-sync scope checks (#569)
@@ -41,7 +42,6 @@ root README のみを維持する repository 方針と関連する docs ガイ�
 - 694d2e8 feat(#545): require full CI command run and index-file candidates in task.md (#546)
 - 19eebc7 refactor(#527): split task Phase 2 into PR body, docs sync, and PR creation steps (#528)
 - 2173254 feat(#524): run session-state and workflow suites in CI and add concurrent two-repository case (#525)
-- 0f71da3 docs(#517): narrow deviation rule and Step 2 plan scope to Phase 1 (#523)
 
 ## Approval-scope separation coverage
 
