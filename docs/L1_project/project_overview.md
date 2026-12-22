@@ -2,51 +2,47 @@
 
 ## リポジトリの実態
 
-`core-toolkit-for-claude` は、Claude Code / Codex CLI 向けの AI 開発運用ツールキットである。主な実体は Markdown のコマンド仕様、Codex skill ラッパー、Claude Code hooks、共通テンプレート、VitePress ドキュメントサイトで構成される。
+`core-toolkit-for-claude` は、Claude Code / Codex CLI 向けの AI 開発運用ツールキットである。主な実体は Markdown のコマンド仕様、スキル定義、Claude Code / Codex hooks、補助スクリプト、共通テンプレート、VitePress ドキュメントサイトで構成される。
 
-根拠: `README.md:1-15`, `components/commands/*.md`, `components/skills/*/SKILL.md`, `components/hooks/*.sh`, `components/templates/*.md`, `site/package.json:1-14`
+根拠: `README.md:1-15`, `components/commands/*.md`, `components/skills/*/SKILL.md`, `components/hooks/*.sh`, `components/scripts/*.sh`, `components/templates/*.md`, `site/package.json:1-14`
 
 ## 主要機能
 
 | 領域 | 実装 | 役割 | 根拠 |
 |---|---|---|---|
-| 実装入口 | `components/commands/work.md` | 1〜3 issue の atomic preflight、workspace/context ownership、single task/patch・multi task-manager routing、final cleanup | `components/commands/work.md:1-153` |
-| agenda 対話 | `components/commands/mtg.md` | `agenda` label の issue を人間主導で検討し、明示指示時のみ起案へ進む | `components/commands/mtg.md:1-77` |
-| docs あり実装 | `components/commands/task.md` | ordinary/delegated 共通の issue-specific 調査、plan、実装、L3、`/docs-sync`・Ready PR | `components/commands/task.md:1-229` |
-| 軽微修正 | `components/commands/patch.md` | docs 変更不要な修正を branch + commit で完了し、必要時 task へエスカレーション | `components/commands/patch.md:1-111` |
-| docs 同期 | `components/commands/docs-sync.md` | `git diff main...HEAD` を事実として docs/README を最小更新・commit し、結果を session temp へ記録 | `components/commands/docs-sync.md:1-173` |
-| docs 初期化 | `components/commands/init-docs.md` | repo 再観測、repo profile 生成、L0-L3 docs 生成（L0 は存在しない場合のみ）、整合性検証、ユーザー確認後の Ready PR 作成・squash merge・ローカル main 取り込み | `components/commands/init-docs.md:1-437` |
-| L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示的承認を経て `docs/L0_concept/` へ追記する唯一の経路。branch + commit → ユーザーが ff-merge | `components/commands/concept-maker.md:1-92` |
-| batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した2〜3 issueを入力順に完全直列で実装する delegated task workers と per-issue の plan 承認を管理し、親として `task.md` Phase 3 のサブエージェントレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-177` |
-| issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後に各アクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
-| issue 作成 | `components/commands/new-issue.md` | 漠然としたアイデアから issue を作成する任意 pre-step | `components/commands/new-issue.md:1-126` |
-| 既存 PR のレビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの唯一の正本。standalone および `task` / `task-manager` Phase 3 から呼ばれ、`/work` には組み込まない | `components/commands/review-merge.md:1-190` |
-| coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layerを合成する汎用実装規約 | `components/commands/coding-general.md:1-52`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
-| Codex skills | `components/skills/*/SKILL.md` | 26個の wrapper が対応する command markdown を Source of Truth として実行する | `components/skills/*/SKILL.md` 実体一覧 |
-| hooks | `components/hooks/*.sh` | 自動承認、破壊的操作 guard、ログ、セッション cleanup | `components/hooks/auto-approve-readonly.sh`, `components/hooks/guard-destructive-cmd.sh`, `components/hooks/cleanup-session.sh` |
-| tests | `tests/hooks/*.sh`, `tests/commands/*.sh`, `tests/install/*.sh`, `tests/scripts/*` | hook safety、declarative workflow、installer symlinkをshellで、ログ解析をpytestで検証 | `docs/L2_development/module_guides/tests.md` |
-| site | `site/` | VitePress による公開ドキュメントサイト | `site/package.json:1-14`, `site/.vitepress/config.mts:1-183` |
+| 実装入口 | `components/commands/work.md` | 1〜3 issue の atomic preflight、workspace/context ownership、single `/task`・`/patch` および multi `/task-manager` routing、final cleanup | `components/commands/work.md:1-178` |
+| 隔離 worktree 入口 | `components/commands/work-multi.md` | 並行セッション向けに `EnterWorktree` 隔離 worktree 上で `/work` をそのまま実行する opt-in 入口 | `components/commands/work-multi.md:1-76` |
+| agenda 対話 | `components/commands/mtg.md` | `agenda` label の issue を人間主導で検討し、明示指示時のみ `/new-issue` へ進む | `components/commands/mtg.md:1-85` |
+| docs あり実装 | `components/commands/task.md` | ordinary/delegated 共通の issue-specific 実装フロー（Phase 1 は実装・テスト・コード内 Why コメントのみ、Phase 2 で `/docs-sync`・`/git-pr`、Phase 3 で親によるレビュー・merge） | `components/commands/task.md:1-304` |
+| 軽微修正 | `components/commands/patch.md` | docs 変更不要な修正を branch + commit で完了し、必要時 `/task` へエスカレーション | `components/commands/patch.md:1-120` |
+| docs 同期 | `components/commands/docs-sync.md` | 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` を最小更新・commit（HARD STOP 時は `/init-docs` documentation-only mode を自動実行） | `components/commands/docs-sync.md:1-266` |
+| docs 初期化 | `components/commands/init-docs.md` | repo 再観測、local tooling 観測、repo profile 生成、L0-L3 docs 生成（既存 L0 は不変）、整合性検証、standalone 時はユーザー確認後の Ready PR・squash merge・ローカル main 取り込み | `components/commands/init-docs.md:1-461` |
+| L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示承認を経て `docs/L0_concept/` へ追記する唯一の経路 | `components/commands/concept-maker.md:1-92` |
+| batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した 2〜3 issue を入力順に完全直列で実装する delegated task workers と per-issue plan 承認を管理し、親として Phase 3 のレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-177` |
+| issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後にアクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
+| issue 作成 | `components/commands/new-issue.md` | アイデアから整形済み issue を作成する任意 pre-`/work` 入口 | `components/commands/new-issue.md:1-199` |
+| 既存 PR レビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）・CI/merge 前検証・squash merge・ローカル `main` 同期・`/close-issue` 呼び出しの唯一の正本 | `components/commands/review-merge.md:1-194` |
+| issue close | `components/commands/close-issue.md` | issue および全 sub-issue が closed で親の Done Criteria を満たす親 chain を close するスタンドアロン入口 | `components/commands/close-issue.md:1-120` |
+| coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layer を合成する汎用実装規約 | `components/commands/coding-general.md:1-59`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
+| skills | `components/skills/*/SKILL.md` | コマンド仕様を Source of Truth として実行する wrapper skills と直接呼び出し型スキル（`skill-improvement`）。全量一覧は `docs/.ai/repo.profile.json` を正本とする | `docs/.ai/repo.profile.json:skills` |
+| hooks | `components/hooks/*.sh` | 自動承認、破壊的操作 guard、Slack 通知、tmux ステータス表示、セッション cleanup | `docs/.ai/repo.profile.json:hooks` |
+| tests | `tests/` | hook safety・workflow contracts・installer・project scripts の Shell テストと、Python ログ集計の pytest suite。CI 共有入口は `tests/run-ci.sh` | `tests/run-ci.sh:1-64`, `docs/L2_development/test.md` |
+| site | `site/` | VitePress による公開ドキュメントサイト（en / ja / zh） | `site/package.json:1-14`, `site/.vitepress/config.mts:1-183` |
 
 ## 技術スタック
 
 - コマンド仕様: Markdown。根拠: `components/commands/*.md`
-- hooks / 補助スクリプト: Bash（`components/hooks/*.sh`, `scripts/*.sh`）と Python（`scripts/aggregate_native_logs.py`, `scripts/lib/`、native log 集計用）。根拠: `components/hooks/*.sh`, `scripts/*.sh`, `scripts/aggregate_native_logs.py`, `install.sh:1-3`
+- hooks / 補助スクリプト / インストーラー: Bash（`components/hooks/*.sh`, `components/scripts/*.sh`, `components_global/scripts/*.sh`, `install.sh`, `install_global.sh`）と Python（`scripts/aggregate_native_logs.py`, `scripts/lib/analyze_common.py`）。根拠: `install.sh:1-3`, `pyproject.toml:1-15`
 - 公開サイト: VitePress + npm。根拠: `site/package.json:1-14`, `site/package-lock.json`
-- CI: GitHub Actions + Node.js 24 + npm。根拠: `.github/workflows/deploy.yml:24-37`
-- 外部 CLI / runtime: `git`, `gh`, `jq`, `node`, `npm`, `python3`, `bc`, `codex`, `curl`。根拠: `components/hooks/notify-slack.sh:35-45`, `components_global/scripts/statusline.sh:10-31`, `.github/workflows/deploy.yml:24-37`
+- CI: GitHub Actions + Node.js 24 + npm + ShellCheck。根拠: `.github/workflows/deploy.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/test.yml`
+- 外部 CLI / runtime: `docs/.ai/repo.profile.json:external_cli_deps` を正本とする。
 
 ## エントリポイント
 
-- AI implementation の唯一の入口は `/work #x [#y] [#z]`。全 input を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-96`, `README.md:59-77`
-- `/work`（および委譲先の `/task`）のゴールは ready PR の作成までであり、作成後の自律 review は行わない。根拠: `components/commands/git-pr.md:62-65`, `CLAUDE.md:15`
-- Ready PR のレビュー・merge は親エージェントが `task.md` Phase 3 で行う（サブエージェントレビュー最大3回 → squash merge → ローカル main 取り込み）。
-- 2〜3 issueのbatch実装は `/work` が internal `/task-manager` へ委譲する。`/task-manager` は standalone entry ではなく、delegated `/task` と input-order delivery を管理する。根拠: `components/commands/work.md:126-135`, `components/commands/task-manager.md:1-31`
-- 既存 PR の単発 read-only レビュー（AGY プライマリ + サブエージェントフォールバック）・merge の唯一の正本は `/review-merge`（standalone では明示呼び出しが merge 承認、`task` / `task-manager` Phase 3 からも呼ばれる）。根拠: `components/commands/review-merge.md:1-190`
-- idea から issue を作る任意入口は `/new-issue`。根拠: `components/commands/new-issue.md:1-9`
-- open issue を整理する任意入口は `/triage-issues`。根拠: `components/commands/triage-issues.md:1-9`
-- `/docs-sync` が L0 昇格候補ありを案内した場合の任意入口は `/concept-maker`。L0（`docs/L0_concept/`）への唯一の AI 書き込み経路（`/init-docs` の初回新規作成を除く）。根拠: `components/commands/concept-maker.md:1-92`
-- VitePress site の CI entry は `.github/workflows/deploy.yml` の `npm run docs:build`。根拠: `.github/workflows/deploy.yml:31-37`
-- アプリケーション runtime の `main.*` / `server.*` / `app.*` は存在しない。実行入口は Markdown commands、shell installers/tests、VitePress npm scripts、GitHub Actions である。根拠: `rg --files -uu -g '!.git/**'`、`site/package.json:4-8`、`.github/workflows/deploy.yml:17-52`
+- AI 実装の唯一の入口は `/work #x [#y] [#z]`（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-178`, `components/commands/work-multi.md:1-76`
+- Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:233-275`, `components/commands/review-merge.md:1-194`
+- 任意スタンドアロン入口: `/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）。
+- 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-64`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
 
 ## Workflow authority と責務分担
 
@@ -54,20 +50,16 @@
 
 | 分類 | 役割 | 現行の例 |
 |---|---|---|
-| user-controlled workflow | ユーザーの明示意図で開始し、方向性・承認を伴う入口 | `/work`, `/work-multi`, `/mtg`, `/new-issue`, `/review-merge`, issue triage / analysis workflows |
+| user-controlled workflow | ユーザーの明示意図で開始し、方向性・承認を伴う入口 | `/work`, `/work-multi`, `/mtg`, `/new-issue`, `/triage-issues`, `/review-merge`, `/close-issue`, `/concept-maker`, `/init-docs`, `skill-improvement` |
 | internal workflow / stage | 上位 workflow が定めた順序で委譲する処理 | `/task-manager`, `/task`, `/patch`, `/docs-sync`, `/git-commit`, `/git-pr` |
 | supporting capability / policy | active workflow が対象技術や状況に応じて適用する知識・規約 | `coding-*` commands と skills、hooks、templates |
 
 Codex では各 workflow を skill wrapper で公開するが、workflow definition は対応する `components/commands/*.md` に一元化している。wrapper は現行 workflow を再解釈せず読み込む adapter であり、user-controlled workflow の開始権限を agent の自発的選択へ移すものではない。
 
-根拠: `docs/L2_development/module_guides/commands.md`, `docs/L2_development/module_guides/skills.md`, `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-29`
+根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-29`, `docs/L2_development/operation_model.md`
 
 ## 依存関係
 
-`site/package.json` は本番依存として `@fortawesome/fontawesome-free`、開発依存として `vitepress` を宣言する。lock file から `@fortawesome/fontawesome-free` は 6.7.2、`vitepress` は 1.6.4 が解決されている。
+`site/package.json` は本番依存として `@fortawesome/fontawesome-free`、開発依存として `vitepress` を宣言する。lock file から `@fortawesome/fontawesome-free` は 6.7.2、`vitepress` は 1.6.4 が解決されている。Python テスト用の開発依存は `pyproject.toml` と `uv.lock` に固定されている。
 
-根拠: `site/package.json:9-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`
-
-## 未確認事項
-
-現時点で docs に混在させた未確認事項はない。
+根拠: `site/package.json:9-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `pyproject.toml`, `uv.lock`

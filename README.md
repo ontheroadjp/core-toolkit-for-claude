@@ -191,7 +191,7 @@ For Python tests, install `uv` and run `uv sync --locked` once to create the ign
 
 ## Documentation
 
-The project documentation is maintained under `docs/`. Script usage guides cover [repository Python scripts](docs/L2_development/scripts/guides/python_scripts.md), [project-local scripts](docs/L2_development/scripts/guides/project_scripts.md), and [global scripts](docs/L2_development/scripts/guides/global_scripts.md). [Module guides](docs/L2_development/module_guides/) describe commands, hooks, skills, templates, and tests. Individual implementation specifications remain under `docs/L3_implementation/`.
+The project documentation is maintained under `docs/`, with `docs/.ai/repo.profile.json` as the machine-readable inventory and `docs/L3_implementation/specification_summary.md` as the primary cross-file implementation reference. Script usage guides cover [repository Python scripts](docs/L2_development/scripts/guides/python_scripts.md), [project-local scripts](docs/L2_development/scripts/guides/project_scripts.md), [global scripts](docs/L2_development/scripts/guides/global_scripts.md), and [Antigravity setup](docs/L2_development/scripts/guides/antigravity.md). AI operational logs live under repository-root `logs/` (`logs/log_ai_mistakes.md` and `logs/log_workflow_stops.md`).
 
 ## Repository Structure
 
@@ -205,11 +205,12 @@ components/                   installable toolkit assets
   skills/                     Codex wrappers for the command specifications
   hooks/                      agent hooks and shared helpers
   scripts/                    project workflow shell scripts
-components_global/            global assets (currently status lines)
   templates/                  issue, PR, README, and AI log templates
+components_global/            global assets (currently status lines)
 agy/                          Antigravity integration installer, hooks, and CLI status line
 scripts/                      Python scripts used by this repository
 docs/                         /init-docs generated L0-L3 design docs
+logs/                         AI operational logs (log_ai_mistakes.md, log_workflow_stops.md) and ignored local logs
 site/                         VitePress documentation site
 tests/                        verification scripts
 install.sh                    project-local asset installer
