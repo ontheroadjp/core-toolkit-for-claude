@@ -20,7 +20,7 @@
 
 単一 issue と2〜3 issue の唯一の implementation entry。Phase 0 は token、repository/auth/profile、全 issue の state・exact label・native dependency（入力順で先行する issue が blocker の場合は解決済みとみなし、集合外の open・順序矛盾・循環のみ停止）・management child・conflicting work を read-only で検証し、1件でも invalid なら project-wide investigation や mutation より前に invocation 全体を停止する。親 issue の扱いを判定した後、適格な単一 issue に完全一致の `agenda` label があれば Phase 0 で `/mtg` へ委譲する。複数入力で1件でも該当すれば、該当 issue を報告し、調査や変更操作の前にバッチ全体を停止する。
 
-preflight 通過後だけ main/worktree branch と dirty workspace を扱い、profile、README、primary investigation doc から project-wide context を一度だけ取得する。単一 work は ordinary `/task` または `/patch`、2〜3 issue は complete context と workspace/stash ownership を internal `/task-manager` へ渡す。委譲後の owned worktree cleanup と、自ら作成した stash の復元は `/work` が行う。multi-issue `/patch`、queue、自動 issue 選定は扱わない。
+preflight 通過後だけ main/worktree branch と dirty workspace を扱い、profile と primary investigation doc から project-wide context を一度だけ取得する（`README.md` は人間向け入口として両者で足りる場合は必須としない、issue #581）。単一 work は ordinary `/task` または `/patch`、2〜3 issue は complete context と workspace/stash ownership を internal `/task-manager` へ渡す。委譲後の owned worktree cleanup と、自ら作成した stash の復元は `/work` が行う。multi-issue `/patch`、queue、自動 issue 選定は扱わない。
 
 G-2 は GitHub の操作先、全 push URL と設定元、タグ・サブモジュールの送信範囲を観測し、`git_delivery_context` を委譲する。`/patch` は作業プランと一緒に承認し、`/task` では plan 項目にせず Phase 2 以降の実行直前確認の契約とする。リモート書き込み前の再確認で範囲に変更があれば該当操作の前に停止し、`/patch` は再承認、`/task` は報告する。
 
@@ -86,7 +86,7 @@ Phase 1 Step 3 では repo profile の `generated_paths` に一致した変更�
 
 モード指定がなければ standalone mode とし、G-2 で `docs/init-docs-<YYYYMMDD>` 作業ブランチを作成または切り替える。そのブランチ上で repo 再観測、local tooling 観測、`docs/.ai/repo.profile.json` 生成、L1-L3 docs 生成、整合性検証、README scaffold 確認、CLAUDE.md / AGENTS.md 更新を行い、Phase 7 でユーザー確認後に個別 `git add` でステージしたうえで `/git-commit`（`fixed_message` 指定）による commit を作成する（issue #300）。続けて push し、Ready PR を作成する。GitHub の必須チェックとブランチ保護に従い、追加レビューを挟まず squash merge し、ローカル main を fast-forward する（issue #475）。documentation-only mode が明示された場合は現在ブランチを維持して Phase 1〜6 だけを実行し、commit・push・PR 作成を行わず呼び出し元へ返る。L0（`docs/L0_concept/`）は存在しない場合のみ新規生成し、既に存在する場合は再実行時も一切変更しない（issue #273）。
 
-local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints を確認し、環境依存の注意を command workflow ではなく `CLAUDE.md` の `Local Tooling Environment` に出力する。`AGENTS.md` は原則として `CLAUDE.md` への symlink とし、Codex CLI も同じ AI 運用情報を読む。
+local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints を確認し、環境依存の注意を command workflow ではなく `CLAUDE.md` の `Local Tooling Environment` に出力する。Phase 6 は repo-local 情報のみを更新し、toolkit 共通のコマンド使い分けは `install.sh` が `components/CLAUDE.md` から管理ブロックとして単一管理する（issue #581）。`AGENTS.md` は原則として `CLAUDE.md` への symlink とし、Codex CLI も同じ AI 運用情報を読む。
 
 Phase 2 では生成先を根拠から確認できる場合、repo profile の任意項目 `generated_paths` にリポジトリルート相対の glob を記録する（issue #568）。
 

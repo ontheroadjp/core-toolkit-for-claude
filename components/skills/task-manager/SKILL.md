@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/task-manager.md` is the single authoritative definition of the internal multi-issue orchestrator.
+`commands/task-manager.md` is the single authoritative definition of the internal multi-issue orchestrator.
 
 ## Required Behavior
 

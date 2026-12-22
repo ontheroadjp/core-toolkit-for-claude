@@ -1,6 +1,6 @@
 ---
 name: new-issue
-description: Execute the repository new-issue workflow by loading and following commands/new-issue.md exactly. Use this when the user requests /new-issue behavior.
+description: Draft and create structured GitHub issues via commands/new-issue.md when /new-issue is requested.
 ---
 
 # New-Issue Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/new-issue.md` is the single authoritative definition of the new-issue workflow.
+`commands/new-issue.md` is the single authoritative definition of the new-issue workflow.
 
 ## Required Behavior
 

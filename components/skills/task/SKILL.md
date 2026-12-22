@@ -1,6 +1,6 @@
 ---
 name: task
-description: Execute the shared ordinary or delegated repository task workflow by loading and following commands/task.md exactly when an active parent workflow delegates issue-specific implementation.
+description: Run the shared ordinary or delegated task workflow via commands/task.md when a parent workflow delegates an issue.
 ---
 
 # Task Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/task.md` is the single authoritative definition of the task workflow.
+`commands/task.md` is the single authoritative definition of the task workflow.
 
 ## Required Behavior
 

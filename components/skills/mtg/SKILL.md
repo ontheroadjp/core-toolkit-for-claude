@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/mtg.md` is the single authoritative definition of the mtg workflow.
+`commands/mtg.md` is the single authoritative definition of the mtg workflow.
 
 ## Required Behavior
 

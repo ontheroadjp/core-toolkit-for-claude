@@ -1,6 +1,6 @@
 ---
 name: work
-description: Execute the unified single-issue or multi-issue repository work workflow by loading and following commands/work.md exactly. Use this when the user requests /work behavior.
+description: Run the unified single- or multi-issue repository work workflow via commands/work.md when /work is requested.
 ---
 
 # Work Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/work.md` is the single authoritative definition of the work workflow.
+`commands/work.md` is the single authoritative definition of the work workflow.
 
 ## Required Behavior
 

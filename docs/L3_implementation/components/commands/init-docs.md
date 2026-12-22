@@ -32,6 +32,10 @@ README scaffold の基準は `${TEMPLATES_DIR}/readme.md` である。`TEMPLATES
 
 template 実体を repository に保持し、agent 固有 installed path の symlink から参照することで、同じ scaffold を Claude/Codex の双方で利用する。
 
+- **Phase 6 の `CLAUDE.md` 更新は repo-local 情報（`## Local Tooling Environment`）のみを対象とし、コマンド使い分けテンプレートは出力しない**（issue #581）。toolkit 共通のコマンド使い分け・運用ルールは `install.sh` が `components/CLAUDE.md` から管理ブロックとして単一管理するため、Phase 6 側での重複出力による競合を排除した。
+
+根拠: `components/commands/init-docs.md:296-331`, issue #581
+
 - **L0（`docs/L0_concept/concept.md`・`policy.md`）は存在しない場合のみ新規作成し、既に存在する場合は再実行時も一切変更しない**（issue #273）。以前は「`/init-docs` 再実行時、または設計方針の根本的変更があった場合」に L0 も再生成する設計だったが、L0 はプロジェクトの最も核となる意思決定の記録であり 100% ユーザーが管理すべきという方針に基づき変更した。既存 L0 への追記が必要な場合は `/concept-maker` がユーザー承認を経て行う唯一の経路であり、`/init-docs` はこれを代替しない。Phase 4（整合性検証）の docs → 実体検証も、L0 が生成・更新対象でない場合はこれを対象に含めない。
 
 根拠: `components/commands/init-docs.md:23`, `components/commands/init-docs.md:153-168`, `components/commands/init-docs.md:214`, issue #273
@@ -60,6 +64,7 @@ Phase 7 の承認は、PR 全体の差分、公開する既存 commit とその�
 
 ## 変更履歴（git log より自動生成）
 
-- 7b42a58 feat(#568): exclude declared generated paths from docs-sync scope checks
+- ae1e223 feat(#581): slim startup instructions and align skill and init-docs SSOT
+- 7209e87 feat(#568): exclude declared generated paths from docs-sync scope checks (#569)
 - 85d9414 feat(#475): complete standalone init-docs through merge and local sync (#476)
 - 6085a27 refactor(#422): separate project and global installation (#423)

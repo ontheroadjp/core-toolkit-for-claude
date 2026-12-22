@@ -106,7 +106,7 @@ stash の有無と識別情報は `/work` が completion まで保持し、委�
 
 ### G-2: project-wide context を一度だけ取得
 
-`docs/.ai/repo.profile.json` を Read し、README の Features・Design Principles・Usage を確認する。`primary_docs.investigation` があれば、CLAUDE.md の「絞り込み読み（citation-based narrowed read）の検証」に従い対象 section を narrowed read する。
+`docs/.ai/repo.profile.json` を Read し、`primary_docs.investigation`（通常は `docs/L3_implementation/specification_summary.md`）があれば CLAUDE.md の「絞り込み読み（citation-based narrowed read）の検証」に従い対象 section を narrowed read する。`README.md` は人間向けの入口であり、`docs/.ai/repo.profile.json` と `primary_docs.investigation` で足りる場合は Read を必須としない（`primary_docs` が未整備な場合や `README.md` 自体が作業対象の場合のみ必要箇所を読む）。
 
 この調査では Read・Grep・Glob・WebFetch・WebSearch、read-only の Git・GitHub 操作だけを使う。web download/write を行わず、session temp / session-approved 以外の Edit・Write を plan approval 前に行わない。
 
@@ -129,7 +129,6 @@ repository_root:
 base_sha:
 repo_profile:
 git_delivery_context:
-readme_sections_read:
 primary_doc_ranges_read:
 established_project_facts:
 candidate_files:

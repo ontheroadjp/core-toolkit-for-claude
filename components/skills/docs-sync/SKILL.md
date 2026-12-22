@@ -1,6 +1,6 @@
 ---
 name: docs-sync
-description: Execute the repository docs-sync workflow by loading and following commands/docs-sync.md exactly. Use this when the user requests /docs-sync behavior.
+description: Synchronize repository docs from git diff via commands/docs-sync.md when /docs-sync is requested.
 ---
 
 # Docs-Sync Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/docs-sync.md` is the single authoritative definition of the docs-sync workflow.
+`commands/docs-sync.md` is the single authoritative definition of the docs-sync workflow.
 
 ## Required Behavior
 

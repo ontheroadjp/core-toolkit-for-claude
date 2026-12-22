@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: Execute the git-commit workflow by loading and following commands/git-commit.md exactly. Use this when the user requests /git-commit behavior.
+description: Create Conventional Commits via commands/git-commit.md when /git-commit is requested.
 ---
 
 # Git Commit Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/git-commit.md` is the single authoritative definition of the git-commit workflow.
+`commands/git-commit.md` is the single authoritative definition of the git-commit workflow.
 
 ## Required Behavior
 
