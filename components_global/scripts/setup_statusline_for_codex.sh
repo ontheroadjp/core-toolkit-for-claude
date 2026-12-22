@@ -82,6 +82,7 @@ END {
 if cmp -s "$CONFIG_FILE" "$tmp"; then
     echo "Codex status line already configured in $CONFIG_FILE"
 else
+    # Use cp instead of mv when config.toml is a symlink so the symlink is preserved and its target updated in place.
     if [ -L "$CONFIG_FILE" ]; then
         cp "$tmp" "$CONFIG_FILE"
     else

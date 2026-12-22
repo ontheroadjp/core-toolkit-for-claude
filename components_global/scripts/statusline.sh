@@ -55,6 +55,7 @@ fi
 if [ -n "$fh_pct" ]; then
     fh_int=${fh_pct%.*}
     if [ -n "$fh_reset" ]; then
+        # Try BSD/macOS (`date -r`) then GNU/Linux (`date -d`) for portable epoch formatting.
         fh_time=$(date -r "$fh_reset" "+%H:%M" 2>/dev/null || date -d "@$fh_reset" "+%H:%M" 2>/dev/null)
         parts+=("${YELLOW}5h:${fh_int}%${DIM}(>${fh_time})${RESET}")
     else
@@ -66,6 +67,7 @@ fi
 if [ -n "$sd_pct" ]; then
     sd_int=${sd_pct%.*}
     if [ -n "$sd_reset" ]; then
+        # Try BSD/macOS (`date -r`) then GNU/Linux (`date -d`) for portable epoch formatting.
         sd_time=$(date -r "$sd_reset" "+%m/%d %H:%M" 2>/dev/null || date -d "@$sd_reset" "+%m/%d %H:%M" 2>/dev/null)
         parts+=("${MAGENTA}7d:${sd_int}%${DIM}(>${sd_time})${RESET}")
     else

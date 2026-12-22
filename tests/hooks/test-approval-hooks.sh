@@ -1394,7 +1394,7 @@ assert_json_decision "$output" "approve"
 # write is still blocked as scope expansion against the empty baseline. This
 # is the collision issue #261 identified and the reason G-0 stopped writing
 # first, rather than a hook fix -- the hook's scope-expansion guard is
-# deliberately left unchanged (see docs/L3_implementation/commands/work.md).
+# deliberately left unchanged (see docs/L3_implementation/intermediate-files.md).
 mkdir -p "$(dirname "$SESSION_262B_APPROVED")"
 printf '' > "$SESSION_262B_APPROVED"
 mark_verified "$SESSION_262B_APPROVED"

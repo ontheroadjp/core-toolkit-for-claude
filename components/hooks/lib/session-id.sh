@@ -16,7 +16,9 @@ session_id_hash_key() {
 
 # True when the running hook script was started through a Codex install path
 # (.codex/hooks/<name>.sh, the same test auto-approve-readonly.sh uses). CODEX_THREAD_ID
-# is not passed to hook processes, so the invoked path is the only reliable signal.
+# is not passed to hook processes, so the invoked path is the only reliable signal;
+# install-method-dependent env vars (e.g. CODEX_MANAGED_BY_NPM) are avoided, and a miss
+# fails safe by keeping the raw ID rather than colliding across sessions (issue #541).
 session_id_is_codex_hook() {
     case "$0" in
         .codex/hooks/*|*/.codex/hooks/*) return 0 ;;
@@ -36,7 +38,8 @@ session_id_is_codex_hook() {
 #                                      codex-<hash> so it matches step 5 on the Bash-tool side
 #   4. hash of payload.transcript_path (hook context only)
 #   5. hash of CODEX_THREAD_ID       - Codex CLI
-#   6. process-<PPID> fallback (weak; callers must treat this as unresolved)
+#   6. process-<PPID> fallback (weak; hook and Bash-tool shells have different PPIDs so
+#                               this can never match across sides — callers treat as unresolved)
 session_id_resolve() {
     local payload="${1:-}" session_id transcript_path
     session_id="${CLAUDE_CODE_KIT_SESSION_ID:-}"

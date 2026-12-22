@@ -863,6 +863,9 @@ _is_pure_assignment() {
 
 # Return 0 if every $(...) in the input contains only read-only commands.
 # Recursively calls is_safe_segment on the content of each subshell.
+# Caveat (issue #200): _find_top_level_subshell_spans only emits spans when paren depth
+# returns to 0; if an unknown quoting/escaping desync ever leaves depth > 0,
+# _extract_subshell_contents emits nothing and this vacuously returns 0.
 _subshells_are_safe() {
     local input="$1"
     printf '%s' "$input" | grep -qE '\$\(' || return 0
@@ -931,6 +934,9 @@ is_safe_git_read_command() {
     # DIR='repo branch -D victim'; git -C $DIR diff) would otherwise be
     # invisible to this guard.
     _has_variable_expansion "$1" && return 1
+    # Ordering invariant (#237/#244): normalize_absolute_path_prefix must run before
+    # normalize_git_directory_prefix so `/usr/bin/git -C <dir> ...` becomes `git -C <dir> ...`
+    # before `-C` is stripped.
     seg=$(normalize_git_directory_prefix "$(normalize_absolute_path_prefix "$1")")
 
     has_unsupported_expansion "$seg" && return 1
@@ -985,6 +991,9 @@ is_safe_local_git_write_command() {
     # See is_safe_git_read_command for why this must run on the raw,
     # pre-normalization argument.
     _has_variable_expansion "$1" && return 1
+    # Ordering invariant (#237/#244): normalize_absolute_path_prefix must run before
+    # normalize_git_directory_prefix so `/usr/bin/git -C <dir> ...` becomes `git -C <dir> ...`
+    # before `-C` is stripped.
     seg=$(normalize_git_directory_prefix "$(normalize_absolute_path_prefix "$1")")
 
     has_unsupported_expansion "$seg" && return 1
@@ -1185,6 +1194,10 @@ is_session_approved_file() {
     return 1
 }
 
+# Invariant: Bash Step 1 (session-approved fast path) runs BEFORE approval_safety_destructive_reason.
+# This is safe only because tool:git_write excludes all destructive git ops via the shared
+# approval_safety_is_force_* predicates (plus reset --hard, clean, stash drop, non-ff pull),
+# so destructive commands always fall through to the destructive block guard.
 check_session_approved() {
     local seg
     seg=$(normalize_git_directory_prefix "$1")
@@ -1217,6 +1230,10 @@ check_session_approved() {
                     approval_safety_is_force_branch_delete "$seg" || return 0
                 fi
                 ;;
+            # Scoped to numeric <N> to limit prompt-injection blast radius on untrusted issue/PR
+            # bodies; empty/non-numeric <N> fails closed. `create` has no target number yet, and
+            # `gh pr checkout` intentionally matches numeric PR numbers only (rejects branch/URL)
+            # as a safety narrowing (issue #297).
             tool:gh_issue_write:*)
                 local gh_issue_n="${category#tool:gh_issue_write:}"
                 case "$gh_issue_n" in
@@ -1233,6 +1250,8 @@ check_session_approved() {
                 printf '%s' "$seg" | grep -qE '^gh[[:space:]]+pr[[:space:]]+create(\s|$)' && return 0
                 printf '%s' "$seg" | grep -qE "^gh[[:space:]]+pr[[:space:]]+(edit|close|comment|reopen|ready|review|checkout|merge)[[:space:]]+${gh_pr_n}(\s|\$)" && return 0
                 ;;
+            # Un-numbered bare category because `gh label create` operates on labels and has no
+            # existing target resource number (issue #301).
             tool:gh_label_write)
                 printf '%s' "$seg" | grep -qE '^gh[[:space:]]+label[[:space:]]+create(\s|$)' && return 0
                 ;;
@@ -1258,6 +1277,8 @@ is_in_working_repo() {
     esac
 }
 
+# Best-effort safety net (callers ignore failure via `|| true` so git/disk errors never block
+# normal editing). On main or detached HEAD no WIP recovery point is created.
 do_wip_commit() {
     local detail="${1:-write}"
     local repo_root branch
@@ -1290,6 +1311,7 @@ is_rm_rf_on_working_repo_path() {
     repo_root=$(detect_working_repo_root) || return 1
     norm_abs=$(realpath -m "$abs_path" 2>/dev/null || printf '%s' "$abs_path")
     norm_root=$(realpath -m "$repo_root" 2>/dev/null || printf '%s' "$repo_root")
+    # Exclude repo root and .git so working-repo rm approval cannot destroy the repo/WIP safety net.
     [ "$norm_abs" = "$norm_root" ] && return 1
     case "$norm_abs" in
         "$norm_root/.git"|"$norm_root/.git/"*) return 1 ;;
@@ -1337,6 +1359,7 @@ is_rm_f_on_safe_literal_path() {
     repo_root=$(detect_working_repo_root) || return 1
     norm_path=$(realpath -m "$path" 2>/dev/null || printf '%s' "$path")
     norm_root=$(realpath -m "$repo_root" 2>/dev/null || printf '%s' "$repo_root")
+    # Exclude repo root and .git so working-repo rm approval cannot destroy the repo/WIP safety net.
     [ "$norm_path" = "$norm_root" ] && return 1
     case "$norm_path" in
         "$norm_root/.git"|"$norm_root/.git/"*) return 1 ;;

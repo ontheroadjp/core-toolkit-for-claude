@@ -75,6 +75,8 @@ if [[ "$EMOJI" == "auto" ]]; then
     esac
 fi
 
+# Pin tmux queries/renames to the pane that invoked the hook so multi-client/session setups
+# do not overwrite whichever window happens to be active.
 TARGET=()
 if [[ -n "${TMUX_PANE:-}" ]]; then
     TARGET=(-t "$TMUX_PANE")
@@ -82,6 +84,8 @@ fi
 
 CURRENT=$(tmux display-message "${TARGET[@]}" -p '#W' 2>/dev/null) || exit 0
 
+# Loop to collapse stacked prefixes (e.g. "🔴 ✅ zsh") back to one; keep "🔴 " in the list
+# to strip prefixes left by older or Codex hook registrations.
 CLEAN="$CURRENT"
 while :; do
     PREVIOUS="$CLEAN"
@@ -98,6 +102,7 @@ done
 
 debug_log 2>/dev/null || true
 
+# Status display is auxiliary; swallow tmux failures so they never block AI tool execution.
 if [[ -z "$EMOJI" ]]; then
     tmux rename-window "${TARGET[@]}" "${CLEAN}" >/dev/null 2>&1 || exit 0
 else

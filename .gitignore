@@ -7,8 +7,10 @@
 .codex/
 
 # Access logs (machine-local)
-logs/
+logs/*
 !logs/.gitkeep
+!logs/log_ai_mistakes.md
+!logs/log_workflow_stops.md
 
 # Python
 .venv/

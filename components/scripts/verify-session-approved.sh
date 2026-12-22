@@ -25,6 +25,11 @@
 #          only after the user re-approved the revised plan; it is not in the hook allowlist, so it
 #          reaches the normal permission prompt. It rebuilds session-approved from the approved-scope
 #          block, re-verifies, recaptures the snapshot and appends one audit line to `.amend-log`.
+# Trust model: the marker uses plain sha256 (not HMAC) because any secret key would live in
+# the same state dir with identical reachability; anti-tampering relies on auto-approve-readonly.sh
+# blocking Write/rm to the marker path (issue #516). This script also cannot prove approved-scope
+# matches the plan shown to the user (or that the user re-approved before amend); omitting amend
+# from the hook allowlist is the prompt-level checkpoint (issue #516/#550).
 set -euo pipefail
 
 MAX_ATTEMPTS=3
@@ -136,6 +141,7 @@ validate_line() {
     case "${path}/" in
         */../*|*/./*|*//*) printf 'non-canonical path component: %s' "$line"; return 1 ;;
     esac
+    # Resolve symlinks before containment checks to prevent symlink escape outside repo/tmp.
     norm="$(realpath -m -- "$path" 2>/dev/null || true)"
     [ -n "$norm" ] || { printf 'unresolvable path: %s' "$line"; return 1; }
     case "$norm" in
