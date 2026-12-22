@@ -29,6 +29,8 @@ issue: <#N | none>                  # standalone で未指定時は PR 本文の
 approved_plan: <完了条件・方法・ユーザー決定事項 | none>   # standalone 時は none
 full_validation_evidence: <SHA 束縛の full-suite evidence | none>   # 任意。delegated worker 生成物のみ
 rebuttals: <blocking 指摘への一次証拠つき反証一覧 | none>   # 任意。初回レビューと standalone では none。1つの blocking 指摘につき最大1回
+session_tmp_dir: <解決済み SESSION_TMP_DIR | none>   # 任意。caller から引き継ぐ場合のみ
+parent_issue: <#P | none | unknown>   # 任意。/work Phase 0 で取得済みの親 issue（none なら /parent 走査を省略）
 ```
 
 ### 出力
@@ -87,8 +89,8 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 
 #### プライマリレビュアー（Antigravity CLI: `agy`）
 
-- `agy --sandbox` 内ではネットワーク通信が制限されるため、親は起動前にセッション一時ディレクトリ（`/tmp/claude-code-kit/$SESSION_ID/` 配下。`hooks/lib/session-paths.sh session-tmp-dir` が利用可能ならその出力先を `SESSION_TMP_DIR` とし、resolve-then-embed で `mkdir -p` する）へ次を書き出す:
-  - `gh pr view` の出力（例: `pr-view.json`）
+- `agy --sandbox` 内ではネットワーク通信が制限されるため、親は起動前にセッション一時ディレクトリ（`/tmp/claude-code-kit/$SESSION_ID/` 配下。呼び出し元から `session_tmp_dir` を引き継いでいる場合はそのまま再利用し、未指定時のみ `hooks/lib/session-paths.sh session-tmp-dir` で解決して resolve-then-embed で `mkdir -p` する）へ次を書き出す:
+  - Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`。`gh pr view` を再実行しない）
   - `gh pr diff` の出力（例: `pr-diff.patch`）
   - `gh pr checks` の出力（例: `pr-checks.txt`）
   - レビュープロンプト（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、上記一時ファイルのパス。誘導注記や個人情報・秘密情報は含めない）
@@ -167,11 +169,14 @@ findings:   # changes_requested の場合のみ
      - failure があれば merge せず、`status: ci_failed`（失敗した check 名と詳細を `stop_reason` に記載）を返す。CI が失敗した PR をローカルテスト成功で merge してはならない。
      - pending / in_progress の check がある場合は merge せず、完了まで待機して再確認する。待機には上限（数十分程度）を設け、超えたら merge せず `status: stopped` を返す。
      - push 直後は check が未登録で `gh pr checks` が0件を返すことがあるため、0件でも `.github/workflows/` にワークフローが存在する場合は数分待って再確認し、それでも0件なら merge せず `status: stopped` を返す。
-   - ローカルテストでの代替は、ワークフローが存在せず CI check が1つも存在しない場合に限る。この場合、`full_validation_evidence` が渡されており、current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` が完全一致し、`validation_scope: full` かつ `validation_outcome: success` であればそれを merge 前検証として再利用する。条件を満たさない場合は repo の test コマンド（`docs/.ai/repo.profile.json`）を実行して全成功を確認し、失敗したら `status: ci_failed` を返す。
-2. `gh pr merge <PR> --squash --match-head-commit <reviewed_head_sha>` を実行し、`gh pr view <PR> --json state,mergedAt` で MERGED を確認する。force push・branch protection の回避・最新 `main` の自動 conflict 解決は行わない。conflict・merge 失敗の場合は merge せず理由を `stop_reason` に記載し、`status: stopped` を返す。
+   - ローカルテストでの代替は、ワークフローが存在せず CI check が1つも存在しない場合に限る。この場合、`full_validation_evidence` が渡されており、current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` が完全一致し、`validation_scope: full` かつ `validation_outcome: success` であればそれを merge 前検証として再利用する。条件を満たさない場合は repo の test コマンド（呼び出し元で読み込み済みの `docs/.ai/repo.profile.json` があれば再利用し、未読込時のみ Read する）を実行して全成功を確認し、失敗したら `status: ci_failed` を返す。
+2. `gh pr merge <PR> --squash --match-head-commit <reviewed_head_sha>` を実行する。exit 0 であれば merge 成功とみなし、手順 3 のローカル `main` 同期で最新の `origin/main` commit SHA を取得する（merge 結果が曖昧な場合のみ `gh pr view <PR> --json state,mergedAt` で確認する）。force push・branch protection の回避・最新 `main` の自動 conflict 解決は行わない。conflict・merge 失敗の場合は merge せず理由を `stop_reason` に記載し、`status: stopped` を返す。
 3. ローカル `main` へ取り込む。repository root が `.claude/worktrees/` を含む場合は checkout せず `git fetch origin` のみ行う。それ以外は `git checkout main && git pull --ff-only origin main` を実行する。取り込みの失敗は想定外（フロー上の不具合を示す）であり、その場合も停止せず `status: merged` のまま、`merge_result` に「merge 済み・ローカル main 未同期」と実行すべきコマンド（`git checkout main && git pull --ff-only origin main`）を記録する。
 4. 作業ブランチの削除は行わない（破壊的操作禁止）。
-5. merge 成功後、対象 `issue` 番号がある場合のみ `commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。close 直前に `gh api repos/:owner/:repo/issues/<N>/parent` で親・祖先の番号を解決し（read のみ）、その番号だけを `close-issue` に渡して close する（`standalone` では Step 1 で宣言した解決済み番号のみを渡す。確認は挟まない）。`close-issue` の失敗・未 close・親の保留は merge 結果に影響せず、`close_issue_result` に事実のまま含める。merge していない場合は呼ばない。
+5. merge 成功後、対象 `issue` 番号がある場合のみ `commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。親 chain の解決は重複走査しない:
+   - `standalone`: Step 1.8 で解決・宣言済みの親 chain をそのまま再利用し、`/parent` を再走査しない。
+   - `task` / `task-manager`: 呼び出し元から `parent_issue: none` を受け取っている場合は親 chain を `none` として `/parent` を走査しない。`parent_issue` が指定済みならその親から、未指定なら `<N>` から 1 回だけ `gh api repos/:owner/:repo/issues/.../parent` で祖先を解決する（read のみ）。
+   解決した番号（なければ `none`）を `close-issue-plan` の第 2 引数として渡し、その番号だけを `close-issue` に渡して close する（確認は挟まない）。`close-issue` の失敗・未 close・親の保留は merge 結果に影響せず、`close_issue_result` に事実のまま含める。merge していない場合は呼ばない。
 6. `status: merged` と構造化出力を返す（`standalone` では最終報告を出力する）。
 
 ## 最終報告（standalone モード）

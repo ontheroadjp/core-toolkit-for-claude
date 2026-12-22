@@ -69,9 +69,9 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
     - `gh issue view <番号> --json title,body` で内容を確認する
     - Step 1 はスキップして Step 2 へ進む
 
-- ユーザーが issue 番号を伝えた場合（`/work #N` 形式を含む）:
+- ユーザーが issue 番号を伝えた場合（`/work #N` 形式・delegated worker mode を含む）:
     - `commands/new-issue.md` は Read しない
-    - `gh issue view <番号> --json title,body` で内容を確認する
+    - `/work` Phase 0 または delegated payload で既に取得済みの issue 内容（`title,body,parent` 等）をそのまま再利用し、`gh issue view` を再実行しない（未取得の場合のみ `gh issue view <番号> --json title,body` を実行する）
     - 以降その issue を作業の起点とする
 
 - issue 番号が伝えられていない場合:
@@ -121,32 +121,21 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 
 ※ Step 3 実行前に調査結果・作業プランをユーザーに提示し、明確な許可を得ること（必須）。delegated worker mode は `/task-manager` に plan を返し、同 workflow が issue-specific approval を relay する
 
-ユーザーから OK が出た場合、以下の順序で進める（対象 issue 番号 N は commit・コメント・PR で使う。session-approved には含めない）:
+ユーザーから OK が出た場合、以下の順序で進める（対象 issue 番号 N は commit・PR で使う。session-approved には含めない）:
     - **issue が未作成の場合**（Step 0 で issue 番号がなかった場合）:
-        - `commands/new-issue.md` を Read し、**Step 4〜Step 5 のみ**実行して issue を作成する
-            - 現在の GitHub repository（`gh repo view` で観測し `--repo` で固定する。スナップショットは未作成）と新規ラベル作成の承認範囲を委譲先に渡す。issue の本文を作る際は `/work` G-2 の「GitHub・push の確認結果」とその根拠を除く
-            - Step 1〜3（アイデア捕捉・明確化・スコープ判定）はスキップする（確定済みプランの内容で代替）
-            - Step 4 のドラフトは作業プランの内容（完了条件・背景・変更対象・検証方法）を `${TEMPLATES_DIR}/issue.md` の各セクションに英語で埋めて作成する
-            - Step 6（引き継ぎ案内）はスキップする
-            - **issue 内容のユーザー確認は行わない**（プラン承認で確定済みのため）
-        - 作成した issue 番号を以降の起点（N）とする
-        - 注: この `gh issue create` は session-approved の対象外であり、通常の権限判定に従う（auto mode 運用では確認は出ない）
-    - **issue が作成済みの場合**（ユーザーから issue 番号を受け取っていた場合）: Step 0 で確定した issue 番号を N とする
-    - 以下の Bash コマンドで session-approved ファイルの正確なパスを解決する（`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す。共有ファイル経由では取得しない — 複数セッション同時実行時の混線を避けるため。brace expansion や代入への command substitution をコマンド自体に含めないことで worktree 隔離セッションでの harness 拒否を避ける、issue #316）:
-        - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-approved`
-        - Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-approved`
-        - 注: session-approved / session tmp は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved / session tmp を使う処理はスキップする（issue #515）
-
-      出力された1行の絶対パスを以降 `SESSION_APPROVED_FILE` として扱う。コマンドが失敗した場合（hook が未実行でセッション ID が解決できないケース）はスキップして Step 3 へ進む。
-    - 承認範囲ブロックを書く: Write ツールで `bash .claude/hooks/lib/session-paths.sh approved-scope`（Codex CLI は `.codex/...`）が返す絶対パスに、plan でユーザーが承認した Phase 1 の entry だけを1行1エントリで書く。許可される entry は `file:<絶対パス>`（Phase 1 で新規作成・編集する実装・テストファイル）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない（検証スクリプトが固定テンプレートで追加する）
-    - Write ツールで上記 `SESSION_APPROVED_FILE` に session-approved を作成する。内容は承認範囲ブロックと同じ entry（1行1エントリ）
-    - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。結果は1行で返る:
-        - `OK`（exit 0）: 検証マーカー（`session-approved.verified`）が書かれる（承認範囲ブロックに `tool:git_write` がなければ追記する。Phase 2 以降の entry は追加しない）。hook はこのマーカーが有効な間だけ session-approved を参照する。同時に配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL・push 関連設定・タグとサブモジュールの有無）が `session-paths.sh delivery-snapshot` のパスに read-only で固定され、キー名だけの要約が stderr に出る。ユーザーへは Step 3 の開始前に、この要約（キー名と有無のみ。URL・タグ名・設定元パスは含めない）をチャットで報告する
-        - `NG: ...`（exit 1）: 理由に従って session-approved を Write で書き直し、再実行する。最大 3 回で、各回の結果を短く報告する
+        - `commands/new-issue.md` を Read し、**Step 4〜Step 5 のみ**実行して issue を作成する（Step 1〜3・Step 6・ユーザー確認はスキップ）。現在の GitHub repository（`gh repo view` で観測し `--repo` で固定）と新規ラベル作成の承認範囲を渡し、確定済みプランの内容を `${TEMPLATES_DIR}/issue.md` の各セクションに英語で埋める（`/work` G-2 の確認結果・根拠は除く）。作成した issue 番号を以降の起点（N）とする（`gh issue create` は session-approved の対象外）
+    - **issue が作成済みの場合**: Step 0 で確定した issue 番号を N とする
+    - セッション temp ディレクトリを 1 回だけ解決する（`hooks/lib/session-paths.sh` が `session_id_resolve` を再利用して repository 別の絶対パスを 1 行で返す。brace expansion や代入への command substitution を避けるため単一コマンドで実行、issue #316/#515）:
+        - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
+        - Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
+      出力された 1 行の絶対パスを以降 `SESSION_TMP_DIR` として保持し、Phase 2・`/docs-sync`・`/git-pr`・`/review-merge` で再利用する（解決に失敗した場合は session-approved / session tmp を使う処理をスキップしてブランチ作成へ進む）。resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する。
+    - 承認範囲ブロックを書く: Write ツールで `${SESSION_TMP_DIR}/approved-scope.txt` に、plan でユーザーが承認した Phase 1 の entry だけを 1 行 1 エントリで書く。許可される entry は `file:<絶対パス>`（Phase 1 で新規作成・編集する実装・テストファイル）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない。**`session-approved` への手動二重書き込みは行わない**（検証スクリプトが未作成の `session-approved` を検証済み `approved-scope.txt` から原子的に生成する）。
+    - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。結果は 1 行で返る:
+        - `OK`（exit 0）: 検証済み `approved-scope.txt` から `session-approved` を生成・検証し（`tool:git_write` がなければ追記）、検証マーカー（`session-approved.verified`）と配送先スナップショット（`session-paths.sh delivery-snapshot`、read-only・キー名要約を stderr 出力）を固定する。ユーザーへは Step 3 の開始前に、この要約（キー名と有無のみ。URL・タグ名・設定元パスは含めない）をチャットで報告する
+        - `NG: ...`（exit 1）: 理由に従って修正し再実行する（最大 3 回、各回の結果を短く報告）
         - `STOP: ...`（exit 3）: 3 回連続 NG、承認範囲ブロック自体が不正、またはリポジトリ外のパスが必要な場合。作業を止めて報告し、plan の変更は Step 2 から再承認を得る
         - exit 2（環境・入力不備）: スキップせず報告する
-    - 注: マーカーは検証スクリプトだけが書く（直接 Write すると hook が block する）。マーカー検証後の session-approved は write-once で、書き換えると hook は参照をやめて確認プロンプトに戻る。session-approved と承認範囲ブロックは Phase 1 の実装範囲だけを表し、Phase 2 以降（`/docs-sync`・`/git-pr`・Phase 3）はこれらを変更せず、拡張も必要としない。Phase 2 の開始時に `verify-session-approved.sh release` でマーカーを外し、Phase 1 のガードを終了する（配送先スナップショットは残る）。Phase 1 の実装中に範囲を広げる必要が生じた場合は Step 3.0 に従う（session-approved を Write で書き直す手順はない。再承認後は `amend` を使う）。
-    - **issue が元から作成済みだった場合のみ**: `/work` G-2 の「GitHub・push の確認結果」とその根拠を除いた調査結果・作業プランを対象 issue にコメントする（`gh issue comment <N> --repo <観測済み repository>`）。今回新規作成した場合は Step 4 のドラフトが既に内容を含むため追記不要
+    - 注: マーカーは検証スクリプトだけが書き、検証後の `session-approved` は write-once（Phase 1 の実装範囲のみ）。Phase 2 開始時に `verify-session-approved.sh release` でマーカーを外す（配送先スナップショットは残る）。Phase 1 中の範囲変更は Step 3.0 に従い再承認後に `amend` を使う。
     - 通常モードでは approved plan の作業ブランチを作成または切り替える。delegated worker mode でも、plan 承認後に payload の `Base SHA`（共有 working tree の現在 HEAD、latest `origin/main`）から作業ブランチ `feat/<issue-number>-<slug>` を作成する（別 worktree は作らない）
     - 作業ブランチ切替後、Claude Code だけが Git の返した branch name を使い、`/rename <作業ブランチ名>` と同じ結果になるよう更新する。Codex CLI はスキップし、失敗しても実装を止めない:
       ```bash
@@ -175,8 +164,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - 実装レビューの確認を待たずに以下を実行する（`docs/*` および `README.md` は一切更新しない）。追加修正が必要になった場合は同じ PR にコミットを追加する。
         - `/git-commit` を実行する
             - パラメータ: `issue_number=<Step 0 で確定した issue 番号>`, `allowed_types=[feat, fix, refactor, chore, style, test, docs]`
-        - 作業内容を対象 issue のコメントとして投稿する
-        - ユーザー確認なしに即座に Phase 2 へ進む
+        - ユーザー確認なしに即座に Phase 2 へ進む（GitHub Issue への自動コメントは投稿せず、PR 本文とコミット履歴に集約する）
 
 ---
 
@@ -193,28 +181,26 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 
 ガード確認の直後に、`bash .claude/scripts/verify-session-approved.sh release`（Codex CLI は `.codex/scripts/...`）を実行する。検証マーカーだけが外れ、session-approved は以降参照されない。配送先スナップショットは残り、`check-delivery-snapshot.sh` はマーカーの有無に依存しない。実行できない・失敗した場合は報告して停止する（Phase 2 以降の異常として扱う）。
 
-#### Step 1. PR 本文・タイトルの準備
+#### Step 1. PR 本文・タイトル・`/docs-sync` 引き継ぎの準備
 
-セッション temp ディレクトリを特定する（`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す）。`mkdir -p` の対象に変数参照を残すと `hooks/auto-approve-readonly.sh` が静的判定できず確認プロンプトに落ちるため、また brace expansion や代入への command substitution を含む解決ステップ自体が worktree 隔離セッションで harness に拒否されるため（issue #316）、CLAUDE.md の resolve-then-embed 規約に従い、解決ステップとリテラル値埋め込みを別の Bash 呼び出しに分ける。
+Phase 1 Step 2 で解決済みの `SESSION_TMP_DIR` をそのまま再利用する（非 main ブランチ再開などで未解決の場合のみ、`bash .claude/hooks/lib/session-paths.sh session-tmp-dir` / Codex: `.codex/...` で解決し、resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する）。
 
-解決ステップ（read-only）:
-- Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
-- Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
-
-出力された絶対パスを以降 `SESSION_TMP_DIR` として使用する。実行ステップでは変数ではなくリテラル文字列として埋め込む:
-```bash
-mkdir -p "<上記で得た絶対パス>"
-```
-
-- `${TEMPLATES_DIR}/pr.md` をもとに PR 本文を作成する。冒頭の `Deviations from the approved plan` には、承認済みプランからの逸脱・未達・代替を事実のみで書く（再承認を得たものも、その旨とともに記載する）。なければ `none`
+- `${TEMPLATES_DIR}/pr.md` をもとに公開用 PR 本文を作成する（内部用 `/docs-sync` 引き継ぎセクションは含めない）。冒頭の `Deviations from the approved plan` には、承認済みプランからの逸脱・未達・代替を事実のみで書く（再承認を得たものも、その旨とともに記載する）。なければ `none`
 - **PR のタイトル・本文は英語で記述する**
 - PR タイトルの Conventional Commit type は PR 全体の主目的に基づき `feat` / `fix` / `refactor` / `chore` / `style` / `test` / `docs` から選び、primary implementation commit と同じ type にする
 - PR タイトルの description は PR 全体の目的を英語で簡潔に表し、primary implementation commit の目的と整合させる
 - PR に含まれる commit が 1 件か複数かにかかわらず、同じ PR タイトル形式を使用する
-- `Specific docs sections to update` フィールドには、Phase 1 Step 1 の投資調査で `docs/L3_implementation/specification_summary.md` を読んだ際に確認済みのセクション見出し（`###`）の行範囲を `docs/L3_implementation/specification_summary.md:<line-range>` の citation 形式で書く（再度 Read して探し直さない）。対象箇所が複数ある場合は複数行に列挙する。投資調査でこの specification_summary.md セクションを特定していない場合のみ、ファイル名や説明文で代替する
-- 以下のファイルを SESSION_TMP_DIR に書き出す:
+- 以下の 3 ファイルを `SESSION_TMP_DIR` に書き出し、`SESSION_TMP_DIR` を後続の `/docs-sync`・`/git-pr` へ引き継ぐ:
     - `${SESSION_TMP_DIR}/pr-title.txt`: PR タイトル（形式: `<type>(#<issue番号>): <英語 description>`）
-    - `${SESSION_TMP_DIR}/pr-body.md`: PR 本文（テンプレートを実際の値で埋めたもの）
+    - `${SESSION_TMP_DIR}/pr-body.md`: 公開用 PR 本文（テンプレートを実際の値で埋めたもの）
+    - `${SESSION_TMP_DIR}/docs-sync-handoff.md`: `/docs-sync` 専用の内部引き継ぎノート（公開 PR 本文には含めない）。英語の固定構造で記述し、`Specific docs sections to update` には Phase 1 の調査で確認済みの `docs/L3_implementation/specification_summary.md:<line-range>` 形式の citation を書く（再度 Read して探し直さない。未特定の場合のみファイル名・説明文または `"none"`）:
+      ```markdown
+      ## Handoff Notes for /docs-sync
+      - Design intent / background: <why this change was made; "none" if obvious>
+      - Side effects not visible in git diff: <env vars, external services, manual steps, infra; "none" if N/A>
+      - Potential misreads by docs-sync: <anything that could be misinterpreted; "none" if N/A>
+      - Specific docs sections to update: <file:line-range citations, file/section names, or "none">
+      ```
 
 #### Step 2. ドキュメントの更新（`/docs-sync` の実行）
 
@@ -224,7 +210,7 @@ Step 1 の完了後、追加変更の有無などをユーザーに確認せず�
 
 #### Step 3. PR の作成（`/git-pr` の実行）
 
-承認の範囲内なら、Step 2 の `/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。`/git-pr` は push と PR 作成の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら書き込み前に停止して報告する（再承認は求めない）。スナップショットは session dir の非公開ファイルで、issue・PR・コミット・ログには転記しない。
+承認の範囲内なら、Step 2 の `/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。`/git-pr` は Step 5 の push 直前に `check-delivery-snapshot.sh` を実行して連続する push・PR 作成を検証し、`OK` 以外なら書き込み前に停止して報告する（再承認は求めない）。スナップショットは session dir の非公開ファイルで、issue・PR・コミット・ログには転記しない。
 Phase 3 へ進む。
 
 delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups（Phase 2 で `task-phase2: auto stash` を作成した場合は stash 名と復元方法 `git stash pop` も含む）を implementation handoff として `/task-manager` へ返し、merge せず待機する。
@@ -266,6 +252,7 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
    - `approved_plan`: 承認済みプラン（完了条件・方法・ユーザー決定事項）
    - `full_validation_evidence`: `none`
    - `rebuttals`: 初回は `none`。再評価時のみ前回の `rebut` 対象と一次証拠の一覧
+   - 任意（取得済みなら渡す）: `session_tmp_dir`（解決済み `SESSION_TMP_DIR`）、`parent_issue`（`/work` Phase 0 で取得済みの親 issue 番号または `none`）
 2. `status: merged` → 最終報告へ進む。`review_result`・`merge_result`・`close_issue_result`・`log_events` を最終報告（F・G・I）に転記する。
 3. `status: changes_requested`（1〜2回目）:
    - 形式不正（`review_result.malformed_or_retry_note`）による `changes_requested` はコード修正・disposition 分類を行わず次回の呼び出しへ進む（1回として数える）。

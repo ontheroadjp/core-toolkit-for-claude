@@ -51,8 +51,10 @@ sub() { # number state [reason]
 parent() { printf '{"number":%s}\n' "$2" > "$FIXTURES/${1}_parent.json"; }
 
 run_plan() { # sets OUT and RC
+  local issue_arg=$1
+  shift
   set +e
-  OUT=$(PATH="$TMP/bin:$PATH" bash "$TMP/plan.sh" "$1" 2>/dev/null)
+  OUT=$(PATH="$TMP/bin:$PATH" bash "$TMP/plan.sh" "$issue_arg" "$@" 2>/dev/null)
   RC=$?
   set -e
 }
@@ -125,6 +127,47 @@ issue x 1 closed; issue x 100 open
 subs 1 "$(sub 10 closed)"; subs 100 "$(sub 1 closed)"; parent 1 100
 run_plan 1
 expect 're-run for a closed parent asks to check the ancestor' $'ALREADY_CLOSED 1\nCHECK_PARENT 100' 0
+
+# 10. pre-resolved parent chain passed as 2nd arg avoids calling /parent API (#583)
+new_case c12
+issue x 10 open; issue x 1 open; issue x 100 open
+subs 10; subs 1 "$(sub 10 open)"; subs 100 "$(sub 1 open)"
+# Note: no parent fixtures created — /parent API would 404 if called.
+run_plan 10 "1,100"
+expect 'pre-resolved parent chain skips /parent API and checks parent' $'CLOSE 10\nCHECK_PARENT 1' 0
+issue x 1 closed; subs 1 "$(sub 10 closed)"
+run_plan 1 "100"
+expect 'pre-resolved remaining parent chain continues to ancestor without /parent API' $'ALREADY_CLOSED 1\nCHECK_PARENT 100' 0
+new_case c13
+issue x 5 open; subs 5; parent 5 999
+run_plan 5 "none"
+expect 'explicit none parent chain skips /parent API completely' 'CLOSE 5' 0
+
+# 11. parent /sub_issues API failure must fail fast (set -e preserved inside check_parent)
+new_case c14
+issue x 10 open; subs 10; parent 10 1
+# Intentionally omit 1_sub_issues.json so api 1 /sub_issues fails with exit 1.
+run_plan 10
+if [ "$RC" -ne 0 ] && [ "$OUT" = "CLOSE 10" ]; then
+  pass 'parent /sub_issues API failure exits non-zero without false CHECK_PARENT/ALREADY_CLOSED (walk mode)'
+else
+  fail "parent /sub_issues API failure exits non-zero (walk mode) (rc=$RC out=$(printf '%s' "$OUT" | tr '\n' '|'))"
+fi
+run_plan 10 "1"
+if [ "$RC" -ne 0 ] && [ "$OUT" = "CLOSE 10" ]; then
+  pass 'parent /sub_issues API failure exits non-zero without false CHECK_PARENT/ALREADY_CLOSED (pre-resolved mode)'
+else
+  fail "parent /sub_issues API failure exits non-zero (pre-resolved mode) (rc=$RC out=$(printf '%s' "$OUT" | tr '\n' '|'))"
+fi
+
+# 12. top-level parent already closed exits 0 in both walk and pre-resolved modes
+new_case c15
+issue x 10 open; issue x 1 closed
+subs 10; subs 1 "$(sub 10 open)"; parent 10 1
+run_plan 10
+expect 'top-level already-closed parent exits 0 (walk mode)' $'CLOSE 10\nALREADY_CLOSED 1' 0
+run_plan 10 "1"
+expect 'top-level already-closed parent exits 0 (pre-resolved mode)' $'CLOSE 10\nALREADY_CLOSED 1' 0
 
 # Command-spec contract.
 assert_contains "$CMD" '# /close-issue' 'close-issue command exists'
