@@ -1,6 +1,6 @@
 ---
 name: init-docs
-description: Execute the repository init-docs workflow by loading and following commands/init-docs.md exactly. Use this when the user requests /init-docs behavior.
+description: Initialize or rebuild project docs and repo.profile.json via commands/init-docs.md when /init-docs is requested.
 ---
 
 # Init-Docs Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/init-docs.md` is the single authoritative definition of the init-docs workflow.
+`commands/init-docs.md` is the single authoritative definition of the init-docs workflow.
 
 ## Required Behavior
 

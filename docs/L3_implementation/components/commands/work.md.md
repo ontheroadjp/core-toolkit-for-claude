@@ -12,9 +12,9 @@ Phase 0 の P-2 で、他の事前検証を通過した単一 issue に `agenda`
 
 根拠: `components/commands/work.md:56-86`
 
-G-0 で通常 worktree と `EnterWorktree` 作成 worktree を区別して main checkout を安全に扱い、G-1 で repository profile を確認する。G-2 では agent 別に配布された `worktree-status.sh` を実行して workspace 状態を判定する。このヘルパーは通常実行では `git status --porcelain` と同じ結果を返し、隔離 worktree の current session manifest が存在するときだけ、linker が作成した symlink を除外する。issue 番号が指定された場合は、label 判定より先に native `subIssues` と未完了 task list から子 issue を収集し、open かつ native `blockedBy` が全て closed の最初の子 issue を報告して終了する。子 issue は自動実装しない。複数 issue の入力では、open な native `blockedBy` を入力順の位置と照合する。blocker が `CLOSED`、または入力内で blocked issue より前にあれば停止せず（`/task-manager` が直列で先に merge する）、集合外の open blocker・同位置以降の blocker（順序矛盾、循環を含む）は mutation 前に停止して issue ごとに理由を報告する。
+G-0 で通常 worktree と `EnterWorktree` 作成 worktree を区別して main checkout を安全に扱い、G-1 で agent 別に配布された `worktree-status.sh` を実行して workspace 状態を判定する。G-2 では `docs/.ai/repo.profile.json` と `primary_docs.investigation`（通常は `docs/L3_implementation/specification_summary.md` の絞り込み読み）を project-wide context の主起点とし、`README.md` は人間向け入口として両者で足りる場合は読み込みを必須としない（issue #581）。このヘルパーは通常実行では `git status --porcelain` と同じ結果を返し、隔離 worktree の current session manifest が存在するときだけ、linker が作成した symlink を除外する。issue 番号が指定された場合は、label 判定より先に native `subIssues` と未完了 task list から子 issue を収集し、open かつ native `blockedBy` が全て closed の最初の子 issue を報告して終了する。子 issue は自動実装しない。複数 issue の入力では、open な native `blockedBy` を入力順の位置と照合する。blocker が `CLOSED`、または入力内で blocked issue より前にあれば停止せず（`/task-manager` が直列で先に merge する）、集合外の open blocker・同位置以降の blocker（順序矛盾、循環を含む）は mutation 前に停止して issue ごとに理由を報告する。
 
-根拠: `components/commands/work.md:9-60`
+根拠: `components/commands/work.md:88-145`
 
 ## 重要な設計判断
 

@@ -1,6 +1,6 @@
 ---
 name: git-pr
-description: Execute the git-pr workflow by loading and following commands/git-pr.md exactly. Use this when the user requests /git-pr behavior.
+description: Push the work branch and open a Ready PR via commands/git-pr.md when /git-pr is requested.
 ---
 
 # Git PR Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/git-pr.md` is the single authoritative definition of the git-pr workflow.
+`commands/git-pr.md` is the single authoritative definition of the git-pr workflow.
 
 ## Required Behavior
 

@@ -1,6 +1,6 @@
 ---
 name: concept-maker
-description: Execute the repository concept-maker workflow by loading and following commands/concept-maker.md exactly. Use this when the user requests /concept-maker behavior or wants to promote L3-discovered decisions to docs/L0_concept/.
+description: Promote user-approved L0 candidates to docs/L0_concept/ via commands/concept-maker.md when /concept-maker is requested.
 ---
 
 # Concept-Maker Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/concept-maker.md` is the single authoritative definition of the concept-maker workflow.
+`commands/concept-maker.md` is the single authoritative definition of the concept-maker workflow.
 
 ## Required Behavior
 

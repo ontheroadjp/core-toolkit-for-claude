@@ -1,6 +1,6 @@
 ---
 name: work-multi
-description: Execute the repository work workflow inside an isolated EnterWorktree worktree, for deliberate concurrent-session use, by loading and following commands/work-multi.md exactly. Use this when the user requests /work-multi behavior.
+description: Run /work inside an isolated EnterWorktree worktree for concurrent sessions via commands/work-multi.md.
 ---
 
 # Work Multi Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/work-multi.md` is the single authoritative definition of the worktree-isolated work workflow.
+`commands/work-multi.md` is the single authoritative definition of the worktree-isolated work workflow.
 
 ## Required Behavior
 

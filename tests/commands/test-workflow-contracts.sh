@@ -181,7 +181,25 @@ assert_contains "$VERIFIER" 'amend)' 'verifier has the amend subcommand'
 
 assert_contains "$REVIEW_MERGE" 'プライマリレビュアー（Antigravity CLI: `agy`）' 'review-merge defines agy as the primary reviewer'
 assert_contains "$REVIEW_MERGE" 'reviewer_backend:' 'review-merge includes reviewer_backend in review_result'
-assert_contains "$SHARED_CLAUDE" 'プライマリレビュアーとして Antigravity CLI（`agy`）をサンドボックスで起動し' 'shared CLAUDE.md documents agy primary reviewer with sub-agent fallback'
+assert_contains "$SHARED_CLAUDE" '| `/review-merge` (`review-merge.md`) |' 'shared CLAUDE.md lists review-merge in the concise routing table'
+assert_not_contains "$SHARED_CLAUDE" '作業開始時に `README.md` の以下のセクションを読み' 'shared CLAUDE.md no longer mandates reading README.md at startup'
+assert_contains "$SHARED_CLAUDE" '`docs/.ai/repo.profile.json` と `docs/L3_implementation/specification_summary.md`' 'shared CLAUDE.md points agents to repo profile and specification_summary.md'
+assert_not_contains "$WORK" 'README の Features・Design Principles・Usage を確認する' 'work Phase 1 G-2 no longer mandates reading README.md'
+assert_not_contains "$WORK" 'readme_sections_read:' 'work Phase 1 context omits mandatory readme_sections_read'
+assert_contains "$WORK" '`README.md` は人間向けの入口であり' 'work Phase 1 treats README.md as a human-facing entry point'
+assert_not_contains "$INIT_DOCS" '## Custom / Command の使い分け（AI向けルール）' 'init-docs Phase 6 no longer emits the obsolete command routing template'
+assert_not_contains "$INIT_DOCS" 'task.md: ドキュメント変更を伴う実装に特化' 'init-docs Phase 6 removes the obsolete 4-command list'
+assert_contains "$INIT_DOCS" '`install.sh` が `components/CLAUDE.md` から管理ブロック' 'init-docs Phase 6 defers shared command routing to components/CLAUDE.md via install.sh'
+
+for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
+  skill_name=$(basename "$(dirname "$skill_file")")
+  if grep -qE '^`\.codex/commands/' "$skill_file"; then
+    printf 'FAIL: skill %s hardcodes .codex/commands/ under Source Of Truth\n' "$skill_name"
+    failures=$((failures + 1))
+  else
+    printf 'PASS: skill %s does not hardcode .codex/commands/ under Source Of Truth\n' "$skill_name"
+  fi
+done
 
 if ((failures > 0)); then
   printf '\n%d workflow contract test(s) failed.\n' "$failures"

@@ -1,6 +1,6 @@
 ---
 name: triage-issues
-description: Execute the repository triage-issues workflow by loading and following commands/triage-issues.md exactly. Use this when the user requests /triage-issues behavior.
+description: Classify open issues against current docs via commands/triage-issues.md when /triage-issues is requested.
 ---
 
 # Triage-Issues Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/triage-issues.md` is the single authoritative definition of the triage-issues workflow.
+`commands/triage-issues.md` is the single authoritative definition of the triage-issues workflow.
 
 ## Required Behavior
 

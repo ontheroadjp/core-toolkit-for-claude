@@ -295,17 +295,9 @@ scaffold 後、README.md の内容が実体と矛盾していないことを Pha
 
 ### Phase 6: CLAUDE.md / AGENTS.md 更新
 
-`CLAUDE.md` を AI 運用の single source of truth として更新する。
-以下のセクションを必ず含め、内容は現時点の各コマンドの実態と Phase 1 Step 6 の local tooling 観測結果に合わせて更新する:
+`CLAUDE.md` の repo-local な AI 運用情報を更新する。toolkit 共通のコマンド使い分け・運用ルールは `install.sh` が `components/CLAUDE.md` から管理ブロック（`<!-- BEGIN core-toolkit-for-claude (install.sh) -->` 〜 `<!-- END core-toolkit-for-claude (install.sh) -->`）として単一管理するため、Phase 6 では管理ブロックを書き換えず、独自のコマンド使い分けテンプレートも出力しない。
 
-```md
-## Custom / Command の使い分け（AI向けルール）
-
-- task.md: ドキュメント変更を伴う実装に特化。issue 自動生成〜実装〜ドラフト PR 作成まで。docs/* は変更しない。
-- patch.md: ドキュメント変更を伴わない軽微な修正に特化。issue/PR 不要。branch + commit → ユーザーが main へマージ。スコープが広がった場合は /task へエスカレーション。
-- docs-sync.md: git diff を事実として docs を最小更新し、ドラフト PR を公開する。HARD STOP 時は /init-docs を要求して終了する。
-- init-docs.md: repo の実態把握と設計ドキュメント再構築。重い初期化。docs-sync が説明不能になった時点でここに戻る。
-```
+以下のセクションを必ず含め、Phase 1 Step 6 の local tooling 観測結果に合わせて更新する:
 
 ```md
 ## Local Tooling Environment

@@ -1,6 +1,6 @@
 ---
 name: patch
-description: Execute the repository patch workflow by loading and following commands/patch.md exactly. Use this when the user requests /patch behavior.
+description: Run the lightweight no-docs-change patch flow via commands/patch.md when /patch is requested.
 ---
 
 # Patch Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/patch.md` is the single authoritative definition of the patch workflow.
+`commands/patch.md` is the single authoritative definition of the patch workflow.
 
 ## Required Behavior
 

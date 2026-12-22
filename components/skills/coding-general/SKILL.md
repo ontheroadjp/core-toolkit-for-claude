@@ -1,6 +1,6 @@
 ---
 name: coding-general
-description: Apply language-agnostic coding principles to any implementation task. Use this when the user invokes /coding-general or asks to follow standard coding principles.
+description: Apply language-agnostic coding principles via commands/coding-general.md when /coding-general is requested.
 ---
 
 # Coding General Skill
@@ -10,7 +10,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Source Of Truth
 
-`.codex/commands/coding-general.md` is the single authoritative definition of the coding principles.
+`commands/coding-general.md` is the single authoritative definition of the coding principles.
 
 ## Required Behavior
 
