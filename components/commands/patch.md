@@ -34,15 +34,12 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 - **ログ追記（毎回、最終項目として必ず提示する）**: 「ミスが起きたら `logs/log_ai_mistakes.md` に、想定外の停止が起きたら `logs/log_workflow_stops.md` に追記します」。この項目の承認が追記の承認を兼ねる。契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」
 
 ユーザーから OK が出た場合:
-    - 以下の Bash コマンドで session-approved ファイルの正確なパスを解決する（`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す。共有ファイル経由では取得しない — 複数セッション同時実行時の混線を避けるため。brace expansion や代入への command substitution をコマンド自体に含めないことで worktree 隔離セッションでの harness 拒否を避ける、issue #316）:
-        - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-approved`
-        - Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-approved`
-        - 注: session-approved は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved を使う処理はスキップする（issue #515）
-
-      出力された1行の絶対パスを以降 `SESSION_APPROVED_FILE` として扱う。コマンドが失敗した場合（hook が未実行でセッション ID が解決できないケース）はスキップして Step 3 へ進む。
-    - 承認範囲ブロックを書く: Write ツールで `bash .claude/hooks/lib/session-paths.sh approved-scope`（Codex CLI は `.codex/...`）が返す絶対パスに、プランでユーザーが承認した entry だけを1行1エントリで書く。許可される entry は `tool:git_write` と、新規作成・編集ファイルの絶対パス（`file:/abs/path/to/file.md`）のみ。相対パス・glob・リポジトリ外のパスは書かない
-    - Write ツールで上記で取得したパスに session-approved ファイルを作成する。内容は承認範囲ブロックと同じ entry（1行1エントリ）
-    - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。`OK` なら検証マーカーが書かれ、hook がこの session-approved を参照する。`NG: ...` は理由に従って session-approved を Write で書き直して再実行する（最大 3 回）。`STOP: ...` と exit 2 は作業を止めて報告する（詳細は `commands/task.md` Phase 1 Step 2）
+    - 承認範囲ブロックのパスを解決する（`hooks/lib/session-paths.sh` が repository 別の絶対パスを 1 行で返す。issue #316/#515）:
+        - Claude Code: `bash .claude/hooks/lib/session-paths.sh approved-scope`
+        - Codex CLI: `bash .codex/hooks/lib/session-paths.sh approved-scope`
+      解決に失敗した場合（hook 未実行・repo 外）は session-approved 処理をスキップして Step 3 へ進む。
+    - 承認範囲ブロックを書く: Write ツールで上記パス（`approved-scope.txt`）に、プランでユーザーが承認した entry だけを 1 行 1 エントリで書く。許可される entry は `tool:git_write` と、新規作成・編集ファイルの絶対パス（`file:/abs/path/to/file.md`）のみ。相対パス・glob・リポジトリ外のパスは書かない。**`session-approved` への手動二重書き込みは行わない**（検証スクリプトが未作成の `session-approved` を検証済み `approved-scope.txt` から原子的に生成する）。
+    - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。`OK` なら `session-approved` 生成・検証マーカー書込みが完了し、hook が参照する。`NG: ...` は理由に従って修正し再実行する（最大 3 回）。`STOP: ...` と exit 2 は作業を止めて報告する（詳細は `commands/task.md` Phase 1 Step 2）
     - 注: 検証後の `session-approved` は write-once で、Write では書き換えない。実行中にスコープを追加しようとすると hook がブロックする。スコープ変更が必要になった場合は作業を止めてユーザーに報告し、再承認を得たうえで新しい承認範囲ブロックを書き、`verify-session-approved.sh amend` を実行する（`amend` は hook の自動承認対象ではなく、通常の権限確認に従う）。
     - Step 3 へ進む
 

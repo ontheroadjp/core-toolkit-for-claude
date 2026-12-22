@@ -114,6 +114,29 @@ verify
 assert_eq "$RC" "0" 'fixed: scope without git_write passes'
 assert_contains "$(cat "$APPROVED")" 'tool:git_write' 'fixed: git_write appended as the only fixed entry'
 
+# --- single-write mode: verifier generates session-approved from approved-scope when absent (#583) ---
+new_session
+rm -rf "$(dirname "$APPROVED")"
+printf '%s\n' "$PHASE1" > "$SCOPE"
+verify
+assert_eq "$RC" "0" 'single-write: valid approved-scope without session-approved exits 0'
+assert_present "$APPROVED" 'single-write: session-approved generated atomically'
+assert_eq "$(stat -c '%a' "$APPROVED")" "600" 'single-write: generated session-approved is mode 0600'
+assert_present "$MARKER" 'single-write: marker written'
+assert_eq "$(sed -n 's/^approved_sha256=//p' "$MARKER")" "$(sha "$APPROVED")" 'single-write: marker binds generated session-approved hash'
+assert_present "${MARKER}.delivery-snapshot" 'single-write: delivery snapshot captured'
+# Tampering with generated session-approved is still rejected.
+printf 'tool:gh_label_write\n' >> "$APPROVED"
+verify
+assert_eq "$RC" "1" 'single-write: tampering with generated session-approved is rejected'
+
+new_session
+printf 'file:/etc/passwd\ntool:git_write\n' > "$SCOPE"
+verify
+assert_eq "$RC" "3" 'single-write: invalid approved-scope stops without creating session-approved'
+assert_absent "$APPROVED" 'single-write: invalid scope does not create session-approved'
+assert_absent "$MARKER" 'single-write: invalid scope writes no marker'
+
 # --- release: marker removed, snapshot kept, plain re-verify refused ---
 new_session
 write_files "$PHASE1" "$PHASE1"

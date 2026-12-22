@@ -118,7 +118,7 @@ worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復�
 
 `commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する（最大3回の上限には `rebuttals` による再評価ラウンドも含む）。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
 
-- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・方法・ユーザー決定事項>`、`full_validation_evidence: <worker handoff の evidence | none>`、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`。
+- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・方法・ユーザー決定事項>`、`full_validation_evidence: <worker handoff の evidence | none>`、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`（取得済みなら `session_tmp_dir`・`parent_issue` も渡す）。
 - worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は Phase 1 の実装中に逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
 - `status: merged`: `completed` へ遷移させ、`review_result`・`merge_result`・`close_issue_result`・`log_events` を `/work` への報告に保持する。
 - `status: changes_requested`（1〜2回目）:
@@ -152,7 +152,7 @@ remaining_worktrees:
 manual_recovery:
 ```
 
-issue completion comment は投稿できるが、failure は merge failure にしない。parent workspace、stash、force cleanup を操作しない（Phase 3 は作業ツリーの状態を決めず、dirty を理由に停止しない。merge 後の main 取り込み失敗は想定外であり、停止せず「merge 済み・ローカル main 未同期」と実行コマンドを `/work` へ報告するだけで、当該 issue は `completed` のまま。batch は継続し、次 issue 起動前の fast-forward（Phase 1 手順1）が失敗した時点で既存の停止契約に従う）。完了済み merge は rollback しない。
+parent workspace、stash、force cleanup を操作しない（Phase 3 は作業ツリーの状態を決めず、dirty を理由に停止しない。merge 後の main 取り込み失敗は想定外であり、停止せず「merge 済み・ローカル main 未同期」と実行コマンドを `/work` へ報告するだけで、当該 issue は `completed` のまま。batch は継続し、次 issue 起動前の fast-forward（Phase 1 手順1）が失敗した時点で既存の停止契約に従う）。完了済み merge は rollback しない。
 
 ## 運用制約
 

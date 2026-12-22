@@ -31,11 +31,12 @@ issue を close し、native sub-issue の親 issue の sub-issue が全て clos
 
 ## 判定スクリプト
 
-引数は issue 番号 1 つ。出力行は `CLOSE <N>`（sub-issue を持たない対象の close）、`CHECK_PARENT <N>`（sub-issue が全て closed の親。完了条件の確認が必要。この行で出力は終わる）、`ALREADY_CLOSED <N>`、`HOLD <parent> OPEN <n,...>`、`STOP <N> OPEN_SUB_ISSUES <n,...>`、`NOTE <n> <state_reason>`。
+引数は issue 番号 1 つと、任意の解決済み親 chain（第 2 引数: `none` またはカンマ区切りの親番号列 `<P1,P2,...>`。呼び出し元が既に `/parent` を解決済みの場合に渡すことで重複 API 呼び出しを省く。省略時はスクリプト内で `/parent` を辿る）。出力行は `CLOSE <N>`（sub-issue を持たない対象の close）、`CHECK_PARENT <N>`（sub-issue が全て closed の親。完了条件の確認が必要。この行で出力は終わる）、`ALREADY_CLOSED <N>`、`HOLD <parent> OPEN <n,...>`、`STOP <N> OPEN_SUB_ISSUES <n,...>`、`NOTE <n> <state_reason>`。
 
 ```bash close-issue-plan
 set -euo pipefail
 issue=$1
+parent_chain=${2:-}
 api() { gh api "repos/:owner/:repo/issues/$1$2"; }
 open_list() { jq -r '[.[] | select(.state == "open") | .number] | join(",")'; }
 notes() { jq -r '.[] | select(.state == "closed" and .state_reason == "not_planned") | "NOTE \(.number) not_planned"'; }
@@ -58,22 +59,38 @@ else
   printf 'CLOSE %s\n' "$issue"
 fi
 
-cur=$issue
-while parent=$(api "$cur" "/parent" 2>/dev/null | jq -r .number); do
+check_parent() {
+  local parent=$1 siblings open_sib
   siblings=$(api "$parent" "/sub_issues")
   open_sib=$(printf '%s' "$siblings" | jq -r --argjson cur "$cur" '[.[] | select(.state == "open" and .number != $cur) | .number] | join(",")')
   printf '%s' "$siblings" | notes
   if [ -n "$open_sib" ]; then
     printf 'HOLD %s OPEN %s\n' "$parent" "$open_sib"
-    break
+    return 1
   fi
   if [ "$(api "$parent" "" | jq -r .state)" = "open" ]; then
     printf 'CHECK_PARENT %s\n' "$parent"
-    break
+    return 1
   fi
   printf 'ALREADY_CLOSED %s\n' "$parent"
   cur=$parent
-done
+  return 0
+}
+
+cur=$issue
+if [ "$parent_chain" = "none" ]; then
+  :
+elif [ -n "$parent_chain" ]; then
+  IFS=',' read -r -a _parents <<< "$parent_chain"
+  for parent in "${_parents[@]}"; do
+    [ -n "$parent" ] || continue
+    check_parent "$parent" || break
+  done
+else
+  while parent=$(api "$cur" "/parent" 2>/dev/null | jq -r .number); do
+    check_parent "$parent" || break
+  done
+fi
 ```
 
 親が存在しない場合、`/parent` は 404 を返し、ループは終了する。
@@ -81,10 +98,10 @@ done
 ## 手順
 
 1. 引数（`#N` または `N`）を検証する。issue 番号でなければ停止する。
-2. 判定スクリプトを引数 N で実行する。`gh` が失敗した場合（認証・ネットワークなど）は、再試行せず失敗内容を報告して終了する。
+2. 判定スクリプトを引数 N（呼び出し元から解決済みの親 chain を受け取っている場合は第 2 引数として `none` または `<P1,P2,...>` も渡す）で実行する。`gh` が失敗した場合（認証・ネットワークなど）は、再試行せず失敗内容を報告して終了する。
 3. `STOP` が出た場合は何も close せず、open な sub-issue を列挙して報告し、終了する。
 4. `CLOSE <n>` 行を実行する: `gh issue close <n> --repo <owner>/<repo>`。close できなかった場合（権限不足など）は、以降の工程も実行せず中断し、手順 6 の報告に「未 close」として記録する。子 issue が close されないと親の条件が崩れるため、後続は実行しない。
-5. `CHECK_PARENT <p>` が出た場合は、下記「親の完了条件チェック」を行う。全て達成なら `gh issue close <p> --repo <owner>/<repo>` を実行し、続けて判定スクリプトを引数 `<p>` で再実行して（`ALREADY_CLOSED <p>` の後に上位の親の `CHECK_PARENT`・`HOLD` などが出る）手順 4〜5 を繰り返す。保留した場合はそこで終了し、上位の親は確認しない。
+5. `CHECK_PARENT <p>` が出た場合は、下記「親の完了条件チェック」を行う。全て達成なら `gh issue close <p> --repo <owner>/<repo>` を実行し、続けて判定スクリプトを引数 `<p>`（解決済み親 chain のうち `<p>` より上位の番号列、なければ `none` を第 2 引数に指定）で再実行して（`ALREADY_CLOSED <p>` の後に上位の親の `CHECK_PARENT`・`HOLD` などが出る）手順 4〜5 を繰り返す。保留した場合はそこで終了し、上位の親は確認しない。
 6. 報告する。
    - close した issue（親を含む。各番号と、何の sub-issue が全て closed だったか、親は完了条件の確認結果）
    - 保留した親と、その理由（未達・判定不能の完了条件、または完了条件なし）、保留時に取れる次の手段

@@ -232,6 +232,33 @@ assert_contains "$LOG_STOPS_TEMPLATE" '`logs/log_workflow_stops.md`' 'log_workfl
 
 assert_contains "$CONCEPT_MAKER" '承認された候補が 0 件でも、ユーザーが削除を選んだ見送り候補が 1 件以上ある場合はこの Step を実行し、`docs/.ai/l0_candidates.md` からの削除を永続化する' 'concept-maker Step 3 persists user-chosen deletions even when 0 candidates are approved'
 
+# Issue #583: redundant I/O elimination, PR/Issue artifact cleanup, and doc/hook alignment.
+TRIAGE="$REPO_DIR/components/commands/triage-issues.md"
+assert_contains "$WORK" '委譲先で `gh issue view` を再実行しない' 'work hands off Phase 0 issue metadata to avoid duplicate gh issue view'
+assert_contains "$WORK" '手動シェル確認を二重実行しない' 'work G-2 avoids duplicating manual git delivery checks for /task'
+assert_contains "$TASK" 'そのまま再利用し、`gh issue view` を再実行しない' 'task Step 0 reuses handed-off issue data'
+assert_contains "$TASK" '`session-approved` への手動二重書き込みは行わない' 'task avoids double-writing session-approved'
+assert_contains "$PATCH" '`session-approved` への手動二重書き込みは行わない' 'patch avoids double-writing session-approved'
+assert_not_contains "$TASK" '調査結果・作業プランを対象 issue にコメントする' 'task no longer posts automatic plan comments to GitHub Issues'
+assert_not_contains "$TASK" '作業内容を対象 issue のコメントとして投稿する' 'task no longer posts automatic Phase 1 completion comments to GitHub Issues'
+assert_contains "$TASK" '${SESSION_TMP_DIR}/docs-sync-handoff.md' 'task writes internal docs-sync handoff to a dedicated temp file'
+assert_not_contains "$PR_TEMPLATE" '### Handoff Notes for /docs-sync' 'public PR template omits internal docs-sync handoff notes'
+assert_contains "$DOCS_SYNC" '${SESSION_TMP_DIR}/docs-sync-handoff.md' 'docs-sync reads internal handoff notes from docs-sync-handoff.md'
+assert_contains "$DOCS_SYNC" '## Handoff Notes for /docs-sync' 'docs-sync uses consistent English heading for handoff notes'
+assert_not_contains "$DOCS_SYNC" '「/docs-sync への引き継ぎ事項」' 'docs-sync removes mismatched Japanese handoff heading'
+assert_contains "$DOCS_SYNC" '呼び出し元（`/task`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'docs-sync reuses caller SESSION_TMP_DIR'
+assert_contains "$DOCS_SYNC" '既に読み込み済みの `docs/.ai/repo.profile.json`' 'docs-sync reuses already-loaded repo.profile.json'
+assert_contains "$GIT_PR" 'Step 5（`git push`）の直前に `bash .claude/scripts/check-delivery-snapshot.sh`' 'git-pr runs delivery snapshot check once before contiguous push and PR create'
+assert_contains "$GIT_PR" '呼び出し元（`/task`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'git-pr reuses caller SESSION_TMP_DIR'
+assert_contains "$GIT_PR" '内部引き継ぎファイルは公開 PR 本文に含めない' 'git-pr keeps internal handoff notes out of public PR bodies'
+assert_contains "$REVIEW_MERGE" 'Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`' 'review-merge reuses Step 1.2 gh pr view output for AGY'
+assert_contains "$REVIEW_MERGE" '親 chain の解決は重複走査しない' 'review-merge avoids triple-walking parent chain'
+assert_contains "$CLOSE_ISSUE" 'parent_chain=${2:-}' 'close-issue-plan accepts pre-resolved parent chain argument'
+assert_contains "$TRIAGE" '全文 Read せず、CLAUDE.md の「絞り込み読み（citation-based narrowed read）の検証」に従って' 'triage-issues uses narrowed read for specification_summary.md'
+assert_contains "$TRIAGE" 'link-duplicate: N 件' 'triage-issues Step 6 report aligns with Step 5 actions'
+assert_not_contains "$SHARED_CLAUDE" 'Stop hook が削除' 'shared CLAUDE.md no longer falsely claims Stop hook deletes /tmp'
+assert_contains "$SHARED_CLAUDE" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared CLAUDE.md /tmp cleanup matches cleanup-session.sh'
+
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")
   if grep -qE '^`\.codex/commands/' "$skill_file"; then

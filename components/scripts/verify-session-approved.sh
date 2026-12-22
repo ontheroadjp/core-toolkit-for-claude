@@ -9,7 +9,8 @@
 #
 # Inputs (resolved through hooks/lib/session-paths.sh for the current repository):
 #   approved-scope   Phase 1 entries the user approved with the plan
-#   session-approved the file the AI wrote with the Write tool (amend regenerates it)
+#   session-approved generated from approved-scope on initial verify when absent,
+#                    or verified against approved-scope when already present (amend regenerates it)
 # Output: one result line on stdout.
 #   OK ...          exit 0  verified and marker written (release: marker removed)
 #   NG: <reason>    exit 1  retryable; regenerate session-approved and run again
@@ -86,7 +87,6 @@ if [ "$MODE" = release ]; then
 fi
 
 [ -f "$SCOPE_FILE" ] || die "approved-scope block not found: $SCOPE_FILE"
-[ "$MODE" = amend ] || [ -f "$APPROVED_FILE" ] || die "session-approved not found: $APPROVED_FILE"
 { [ ! -L "$SCOPE_FILE" ] && [ ! -L "$APPROVED_FILE" ]; } || die 'symlinked scope/session-approved files are refused'
 
 SCOPE_SHA="$(sha256_of < "$SCOPE_FILE")"
@@ -97,7 +97,7 @@ if [ "$MODE" = verify ] && [ -f "$RELEASED_FILE" ]; then
 fi
 
 # Already verified for the current content: idempotent success.
-if [ "$MODE" = verify ] && [ -f "$MARKER_FILE" ] && [ ! -L "$MARKER_FILE" ]; then
+if [ "$MODE" = verify ] && [ -f "$MARKER_FILE" ] && [ ! -L "$MARKER_FILE" ] && [ -f "$APPROVED_FILE" ]; then
     current_sha="$(sha256_of < "$APPROVED_FILE")"
     if grep -qxF "approved_sha256=${current_sha}" "$MARKER_FILE" \
         && grep -qxF "scope_sha256=${SCOPE_SHA}" "$MARKER_FILE"; then
@@ -173,8 +173,11 @@ done < <(normalized_set "$SCOPE_FILE")
 
 # amend: the user re-approved a revised plan. Drop the old guard state, rebuild session-approved
 # from the (valid) scope block, and fall through to the normal verification and marker writing.
+# verify (initial): when session-approved does not exist yet, generate it atomically from the
+# validated approved-scope block to avoid double-writing identical content (#583).
 if [ "$MODE" = amend ]; then
     umask 077
+    mkdir -p "$(dirname "$APPROVED_FILE")"
     old_sha="none"
     for state_file in "$MARKER_FILE" "$RELEASED_FILE"; do
         if [ -f "$state_file" ] && [ ! -L "$state_file" ]; then
@@ -184,6 +187,11 @@ if [ "$MODE" = amend ]; then
     done
     printf '%s old_scope=%s new_scope=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${old_sha:-unknown}" "$SCOPE_SHA" >> "$AMEND_LOG"
     rm -f -- "$MARKER_FILE" "$RELEASED_FILE" "$ATTEMPTS_FILE"
+    normalized_set "$SCOPE_FILE" > "${APPROVED_FILE}.tmp.$$"
+    mv -f -- "${APPROVED_FILE}.tmp.$$" "$APPROVED_FILE"
+elif [ ! -f "$APPROVED_FILE" ]; then
+    umask 077
+    mkdir -p "$(dirname "$APPROVED_FILE")"
     normalized_set "$SCOPE_FILE" > "${APPROVED_FILE}.tmp.$$"
     mv -f -- "${APPROVED_FILE}.tmp.$$" "$APPROVED_FILE"
 fi

@@ -5,7 +5,7 @@
 - **実装ファイルへの変更は一切行わない**
 - 単方向投影モデル（`implementation code -> docs/`）に従い、`docs/*`・`docs/.ai/repo.profile.json`・root `README.md` のすべての投影更新を担う。対象 repository が詳細ドキュメントを `docs/` に集約する方針を定めている場合は、その方針に従って同期する。ただし HARD STOP 時は、包括的なドキュメント再構築を `/init-docs` の documentation-only mode へ委譲する
 - **`docs/L0_concept/`（concept.md, policy.md）には一切書き込まない**。L0 相当の記述を検知した場合は `docs/.ai/l0_candidates.md` へ候補を追記するに留める（L0 への実際の追記はユーザー承認を経て `/concept-maker` が行う）
-- 判断の根拠: `git diff main...HEAD`（事実）+ セッション temp の `pr-body.md`（補助）
+- 判断の根拠: `git diff main...HEAD`（事実）+ セッション temp の `docs-sync-handoff.md`（補助）
 - 作業完了後、docs sync 結果をセッション temp の `pr-docs-sync-result.md` に書き出す
 - push・PR 作成は `/git-pr` が担う
 - **`/task` の session-approved・承認範囲ブロック・検証マーカーを参照も変更もしない**。これらは Phase 1 の実装範囲だけを表す。docs-sync が編集してよい範囲は自身のタスクリストと「ユーザー確認の要否判定」だけで決まり、承認済みプランに載っていない docs・README.md の更新が必要でも `/task` の再承認や session-approved の書き直しは要らない
@@ -56,23 +56,18 @@
 
 #### Step 2. セッション temp からの補助情報取得
 
-セッション temp ディレクトリを特定する（`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す。brace expansion や代入への command substitution をコマンド自体に含めないことで worktree 隔離セッションでの harness 拒否を避ける、issue #316）:
+呼び出し元（`/task`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用し、`session-paths.sh` を再実行しない。未解決（standalone 実行等）の場合のみ以下で解決する（repository 別の絶対パスを 1 行で返す。repo 外で exit 1 ならスキップ、issue #316/#515）:
 - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
 - Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
-- 注: session-approved / session tmp は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved / session tmp を使う処理はスキップする（issue #515）
 
-出力された1行の絶対パスを以降 `SESSION_TMP_DIR` として扱う。
-
-- `${SESSION_TMP_DIR}/pr-body.md` が存在する場合:
-    - 「/docs-sync への引き継ぎ事項」セクションが存在する場合のみ解析する
-    - 設計意図・背景、git diff に現れない影響、注意箇所を読み取る
-    - `Specific docs sections to update` フィールドに `docs/L3_implementation/specification_summary.md:<line-range>` 形式の citation が含まれる場合、その値を抽出し保持する（Phase 2 で再利用する）。ファイル名や説明文のみの場合は citation なしとして扱う
-    - セクションが存在しない場合: 補助情報なしとして git diff のみで判断する
+- `${SESSION_TMP_DIR}/docs-sync-handoff.md` が存在する場合:
+    - `## Handoff Notes for /docs-sync` の各フィールド（`Design intent / background`・`Side effects not visible in git diff`・`Potential misreads by docs-sync`・`Specific docs sections to update`）を読み取る
+    - `Specific docs sections to update` フィールドに `docs/L3_implementation/specification_summary.md:<line-range>` 形式の citation が含まれる場合、その値を抽出し保持する（Phase 2 で再利用する）。ファイル名や説明文・`"none"` のみの場合は citation なしとして扱う
 - ファイルが存在しない場合: 補助情報なしとして git diff のみで判断する（エラーではない）
-- `pr-body.md` の内容と git diff が矛盾する場合は常に git diff を優先する
+- `docs-sync-handoff.md` の内容と git diff が矛盾する場合は常に git diff を優先する
 
 #### Step 3. 関係ファイルの絞り込みとピンポイント diff 取得
-- `docs/.ai/repo.profile.json` の `generated_paths` を確認する。未設定または空配列なら Step 1 の全件一覧を使い、以下の Python 処理は実行しない。宣言が空でない配列の場合だけ、次の照合処理を実行する。空でない文字列の配列以外の値は設定の誤りとして報告し、同期を停止する。
+- 既に読み込み済みの `docs/.ai/repo.profile.json`（`/work` からの引き継ぎ等）がある場合はそれを再利用して `generated_paths` を確認し、再読込しない（未読込の standalone 実行時のみ Read する）。未設定または空配列なら Step 1 の全件一覧を使い、以下の Python 処理は実行しない。宣言が空でない配列の場合だけ、次の照合処理を実行する。空でない文字列の配列以外の値は設定の誤りとして報告し、同期を停止する。
 - 照合処理はリポジトリルートで実行し、一致するパスを除いた一覧を NUL 区切りで返す。glob は大文字・小文字を区別してリポジトリルート相対パス全体に照合し、`*` は `/` にも一致する。
 
     ```bash
@@ -192,7 +187,7 @@
     - 実装済みの振る舞いを仕様サマリの説明文（プローズ）として要約する場合
     - 承認済みプランに含まれる設計意図・背景を、git diff と矛盾しない範囲で docs に反映する場合
 - **確認必要（未解決の判断）**: git diff と承認済みプランを読んでも、文書化の意味・範囲に複数の妥当な選択肢が残る更新
-    - `pr-body.md` の補助情報に、承認済みプランでは確定していない設計意図・背景があり、どの解釈を docs に採用するかを決める必要がある場合
+    - `docs-sync-handoff.md` の補助情報に、承認済みプランでは確定していない設計意図・背景があり、どの解釈を docs に採用するかを決める必要がある場合
     - 更新対象 docs の特定や根拠付けに、文書化の範囲を変えうる複数の解釈がありうる場合
 
 分類に迷う場合は「確認必要」側に倒す。
@@ -244,19 +239,14 @@
 
 **セッション temp への書き出し（常に実行）:**
 
-セッション temp ディレクトリを特定する（Step 2 で取得済みの場合は再利用。`hooks/lib/session-paths.sh` が `hooks/lib/session-id.sh` の `session_id_resolve` を再利用して1行で絶対パスを返す。issue #316）:
-- Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
-- Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
-- 注: session-approved / session tmp は repository 別（`sessions/<sid>/<repo-key>/`）。repository root から実行する。repository を解決できない場合は exit 1 となるため、session-approved / session tmp を使う処理はスキップする（issue #515）
-
-出力された1行の絶対パスを以降 `SESSION_TMP_DIR` として扱う。
+Phase 1 Step 2 で取得・引き継ぎ済みの `SESSION_TMP_DIR` をそのまま再利用する（未取得の場合のみ `session-paths.sh session-tmp-dir` で解決）。
 
 `${SESSION_TMP_DIR}` が特定できた場合: `${SESSION_TMP_DIR}/pr-docs-sync-result.md` を書き出す:
 
 ```
 ## Docs Sync Result
 - Updated files: [list、または "none"]
-- Basis: git diff main...HEAD adopted as fact, pr-body.md referenced as supplement
+- Basis: git diff main...HEAD adopted as fact, docs-sync-handoff.md referenced as supplement
 - HARD STOP: none、または resolved by /init-docs documentation-only mode
 ```
 
@@ -271,6 +261,6 @@ C. 次のステップ: `/git-pr` が自動実行される（または手動で `
 ---
 
 ## 注意事項
-- git diff を「事実」、`pr-body.md` を「補助」として扱う。矛盾時は git diff を優先する
+- git diff を「事実」、`docs-sync-handoff.md` を「補助」として扱う。矛盾時は git diff を優先する
 - HARD STOP 時は /init-docs の documentation-only mode を必ず自動実行し（AI 判断でのスキップ・代替は禁止。停止してよいのは `/init-docs` が部分完了または失敗した場合のみ）、完了後は Phase 3 Step 3 へ合流して呼び出し元へ通常完了として制御を返す
 - push・PR 作成は行わない（`/git-pr` が担う）
