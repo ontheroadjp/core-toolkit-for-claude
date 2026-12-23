@@ -8,7 +8,7 @@
 /path/to/core-toolkit-for-claude/install.sh
 ```
 
-安装脚本将 `components/` 中的项目资源链接到目标仓库的 `.claude/` 和 `.codex/`，并更新 `CLAUDE.md` 中的托管区块。如果 `AGENTS.md` 不存在，则创建指向 `CLAUDE.md` 的符号链接。已有的独立文件或符号链接会保留。更新工具包后，请在每个目标仓库重新运行安装脚本并重启代理。
+安装脚本将 `components/` 中的项目资源链接到目标仓库的 `.claude/` 和 `.codex/`，并直接更新 `AGENTS.md` 中的托管区块（供 Claude Code v2.1.277+ 的默认 `claude-md-or-agents-md` 设置、Codex CLI 和 Antigravity 共享使用）。旧版布局（`CLAUDE.md` 配合 `AGENTS.md -> CLAUDE.md` 符号链接，或带有托管区块的 `CLAUDE.md`）会自动迁移为 `AGENTS.md`。如果仍存在独立的 `CLAUDE.md`（且未导入 `@AGENTS.md`），由于 Claude Code 默认优先读取 `CLAUDE.md` 而忽略 `AGENTS.md`，安装脚本会保留该文件并输出 `ACTION REQUIRED` 警告。更新工具包后，请在每个目标仓库重新运行安装脚本并重启代理。
 
 ## 可选的全局组件
 

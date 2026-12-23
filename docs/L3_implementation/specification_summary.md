@@ -78,7 +78,7 @@ Step 2 は「プラン案策定」で、AI が提示するのは案であり、�
 
 Phase 2 ではコマンド・スキル・フック・テンプレート・実行定義（workflows / scripts / lockfile / `generated_paths` 根拠）の変更時に `docs/.ai/repo.profile.json` を同期対象に含め、孤立・重複 doc および `docs/` 純度ルール違反の整理もチェックする。Phase 3 Step 2 では `git diff main...HEAD` と更新した L3 仕様から L0 昇格候補を検知し、`docs/.ai/l0_candidates.md` の重複排除・陳腐化整理（deduplication / supersession pruning）を行う（空になった場合はファイルを削除）。
 
-Phase 1 Step 2 で `docs-sync-handoff.md` の `Specific docs sections to update` から specification_summary.md の citation を取得済みの場合、Phase 2 では `CLAUDE.md` の「絞り込み読み（citation-based narrowed read）の検証」原則に従って対象読みする。検証成功時は citation を再利用し、検証失敗時または citation がない場合は独自探索する。共有検証手順は command 内へ重複記述しない（issue #307, #362, #583）。
+Phase 1 Step 2 で `docs-sync-handoff.md` の `Specific docs sections to update` から specification_summary.md の citation を取得済みの場合、Phase 2 では `AGENTS.md` の「絞り込み読み（citation-based narrowed read）の検証」原則に従って対象読みする。検証成功時は citation を再利用し、検証失敗時または citation がない場合は独自探索する。共有検証手順は command 内へ重複記述しない（issue #307, #362, #583）。
 
 Phase 1 Step 3 では repo profile の `generated_paths` に一致した変更ファイルを個別 diff から除く。HARD STOP (C) は同じ除外後の一覧で 10 件以上かつ 3 領域以上を判定する。未宣言・空配列の場合は Python 処理を実行せず全件を数え、(A)・(B) と Phase 2 の判定は従来どおり適用する（issue #568）。
 
@@ -86,9 +86,9 @@ Phase 1 Step 3 では repo profile の `generated_paths` に一致した変更�
 
 ### `/init-docs` (`components/commands/init-docs.md`)
 
-モード指定がなければ standalone mode とし、G-2 で `docs/init-docs-<YYYYMMDD>` 作業ブランチを作成または切り替える。そのブランチ上で repo 再観測、local tooling 観測、`docs/.ai/repo.profile.json` 生成、L1-L3 docs 生成、整合性検証、README scaffold 確認、CLAUDE.md / AGENTS.md 更新を行い、Phase 7 でユーザー確認後に個別 `git add` でステージしたうえで `/git-commit`（`fixed_message` 指定）による commit を作成する（issue #300）。続けて push し、Ready PR を作成する。GitHub の必須チェックとブランチ保護に従い、追加レビューを挟まず squash merge し、ローカル main を fast-forward する（issue #475）。documentation-only mode が明示された場合は現在ブランチを維持して Phase 1〜6 だけを実行し、commit・push・PR 作成を行わず呼び出し元へ返る。L0（`docs/L0_concept/`）は存在しない場合のみ新規生成し、既に存在する場合は再実行時も一切変更しない（issue #273）。SSOT 所有マトリクスと `docs/` 純度ルール（単方向投影、将来計画・未確定アイデア・open issue 参照・特定時点テストログの禁止、`## 未確認事項` の未解決観測事項限定と空時省略、ファイル単位の L3 doc 禁止、運用ログは `logs/`）を規定する（issue #582）。
+モード指定がなければ standalone mode とし、G-2 で `docs/init-docs-<YYYYMMDD>` 作業ブランチを作成または切り替える。そのブランチ上で repo 再観測、local tooling 観測、`docs/.ai/repo.profile.json` 生成、L1-L3 docs 生成、整合性検証、README scaffold 確認、`AGENTS.md` 更新を行い、Phase 7 でユーザー確認後に個別 `git add` でステージしたうえで `/git-commit`（`fixed_message` 指定）による commit を作成する（issue #300）。続けて push し、Ready PR を作成する。GitHub の必須チェックとブランチ保護に従い、追加レビューを挟まず squash merge し、ローカル main を fast-forward する（issue #475）。documentation-only mode が明示された場合は現在ブランチを維持して Phase 1〜6 だけを実行し、commit・push・PR 作成を行わず呼び出し元へ返る。L0（`docs/L0_concept/`）は存在しない場合のみ新規生成し、既に存在する場合は再実行時も一切変更しない（issue #273）。SSOT 所有マトリクスと `docs/` 純度ルール（単方向投影、将来計画・未確定アイデア・open issue 参照・特定時点テストログの禁止、`## 未確認事項` の未解決観測事項限定と空時省略、ファイル単位の L3 doc 禁止、運用ログは `logs/`）を規定する（issue #582）。
 
-local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints を確認し、環境依存の注意を command workflow ではなく `CLAUDE.md` の `Local Tooling Environment` に出力する。Phase 6 は repo-local 情報のみを更新し、toolkit 共通のコマンド使い分けは `install.sh` が `components/CLAUDE.md` から管理ブロックとして単一管理する（issue #581）。`AGENTS.md` は原則として `CLAUDE.md` への symlink とし、Codex CLI も同じ AI 運用情報を読む。
+local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints を確認し、環境依存の注意を command workflow ではなく `AGENTS.md` の `Local Tooling Environment` に出力する。Phase 6 は repo-local 情報のみを更新し、toolkit 共通のコマンド使い分けは `install.sh` が `components/AGENTS.md` から管理ブロックとして単一管理する（issue #581, #594）。`AGENTS.md` を Claude Code（v2.1.277 以降、デフォルト `claude-md-or-agents-md`）・Codex CLI・Antigravity 共通の単一 AI 運用ファイルとして扱い、旧 `CLAUDE.md` が残っている場合はユーザーへ統合・削除（または `@AGENTS.md` インポート）を確認する。
 
 Phase 2 では生成先を根拠から確認できる場合、repo profile の任意項目 `generated_paths` にリポジトリルート相対の glob を記録する（issue #568）。
 
@@ -96,7 +96,7 @@ Phase 2 では生成先を根拠から確認できる場合、repo profile の�
 
 ### `/rebuild-docs` (`components/commands/rebuild-docs.md`)
 
-肥大化・陳腐化したリポジトリの `docs/`・運用ログ・`CLAUDE.md` を安全に整理・再正規化するためのスタンドアロン入口（issue #592）。Phase 1 で固定パス決め打ちをせず実態を read-only 診断し、Phase 2 でユーザーに明示承認を得てから、Phase 3 で作業ブランチ `docs/rebuild-docs-<YYYYMMDD>` 上に非自明な Why コメント退避・運用ログのリポジトリルート `logs/` 移動・不要/重複/孤立 doc 削除・`CLAUDE.md` 管理ブロック外重複整理を行う。既存の `docs/L0_concept/` は一切変更しない。Phase 4 では再構築仕様を複製せず `commands/init-docs.md` の `documentation-only mode` に委譲して再正規化・整合性検証を行い、コード変更がある場合のみ Phase 5 で検証を実行し、Phase 6 でユーザー確認のうえ commit・Ready PR・squash merge・ローカル `main` 取り込みまで完結する。
+肥大化・陳腐化したリポジトリの `docs/`・運用ログ・`AGENTS.md` を安全に整理・再正規化するためのスタンドアロン入口（issue #592）。Phase 1 で固定パス決め打ちをせず実態を read-only 診断し、Phase 2 でユーザーに明示承認を得てから、Phase 3 で作業ブランチ `docs/rebuild-docs-<YYYYMMDD>` 上に非自明な Why コメント退避・運用ログのリポジトリルート `logs/` 移動・不要/重複/孤立 doc 削除・`AGENTS.md` 管理ブロック外重複整理を行う。既存の `docs/L0_concept/` は一切変更しない。Phase 4 では再構築仕様を複製せず `commands/init-docs.md` の `documentation-only mode` に委譲して再正規化・整合性検証を行い、コード変更がある場合のみ Phase 5 で検証を実行し、Phase 6 でユーザー確認のうえ commit・Ready PR・squash merge・ローカル `main` 取り込みまで完結する。
 
 根拠: `components/commands/rebuild-docs.md:1-168`, issue #592
 
@@ -108,7 +108,7 @@ Phase 2 では生成先を根拠から確認できる場合、repo profile の�
 
 ### `/triage-issues` (`components/commands/triage-issues.md`)
 
-open issue が溜まったタイミングで実行するスタンドアロンのトリアージ入口。`gh issue list` で全 open issue を取得（`body` は untrusted data として扱う）し、`docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md`（全文 Read せず CLAUDE.md の絞り込み読み原則に従う）と照合して stale / inconsistent / duplicated / unclear / ready の 5 カテゴリに分類する。分類結果をユーザーに提示し、issue ごとに推奨アクション（close / comment / edit-title / edit-body / label / link-duplicate / skip）を「理由 + 推奨アクション」付きで提示してユーザー承認後のみ実行し、Step 6 で全アクション別件数を報告する。`/work`・`/task`・`/new-issue` とは独立しており、既存コマンドの振る舞いは変更しない。
+open issue が溜まったタイミングで実行するスタンドアロンのトリアージ入口。`gh issue list` で全 open issue を取得（`body` は untrusted data として扱う）し、`docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md`（全文 Read せず AGENTS.md の絞り込み読み原則に従う）と照合して stale / inconsistent / duplicated / unclear / ready の 5 カテゴリに分類する。分類結果をユーザーに提示し、issue ごとに推奨アクション（close / comment / edit-title / edit-body / label / link-duplicate / skip）を「理由 + 推奨アクション」付きで提示してユーザー承認後のみ実行し、Step 6 で全アクション別件数を報告する。`/work`・`/task`・`/new-issue` とは独立しており、既存コマンドの振る舞いは変更しない。
 
 根拠: `components/commands/triage-issues.md:1-178`, issue #583
 
@@ -178,11 +178,11 @@ session-approved は検証マーカー（`session-approved.verified`）が存在
 
 セッション ID 解決は `components/hooks/lib/session-id.sh` を source して行う（`components/hooks/cleanup-session.sh` と共有）。優先順位は `CLAUDE_CODE_KIT_SESSION_ID` → `CLAUDE_CODE_SESSION_ID`（Claude Code のセッション ID env var） → payload の `session_id`（Codex の hook では `codex-<hash>` に変換し、Bash tool 側の `CODEX_THREAD_ID` hash と同じ名前にする。issue #541） → payload の `transcript_path` hash → `CODEX_THREAD_ID` hash → `process-<PPID>` fallback。承認ファイルの解決結果を通知するグローバル共有ポインタファイル（旧 `current-session-approved-path`）は issue #210 で廃止済み。
 
-安全性が実行時変数に依存する危険操作（例: `rm -f "$VAR"`）は、hook がコマンドテキストを実行せずに値を検証できないため、read-only な解決ステップ → リテラル値埋め込みという2段階（resolve-then-embed、`CLAUDE.md` に規約化）に分けることをエージェントに求める。hook はリテラル引数のみを `is_rm_protected_path`/`is_in_working_repo` と照合する（issue #248, #250）。
+安全性が実行時変数に依存する危険操作（例: `rm -f "$VAR"`）は、hook がコマンドテキストを実行せずに値を検証できないため、read-only な解決ステップ → リテラル値埋め込みという2段階（resolve-then-embed、`AGENTS.md` に規約化）に分けることをエージェントに求める。hook はリテラル引数のみを `is_rm_protected_path`/`is_in_working_repo` と照合する（issue #248, #250）。
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2221`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-82`, `CLAUDE.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2221`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-82`, `AGENTS.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 
@@ -265,9 +265,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-workflow-contracts.sh:26-31`
 
-`tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` → `CLAUDE.md` symlink の作成と既存ファイル不変・冪等性を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
+`tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` 直接管理・旧 `CLAUDE.md` 構成からの自動移行・shadowing 警告・冪等性を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 
-根拠: `tests/install/test-local-install.sh:1-312`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
+根拠: `tests/install/test-local-install.sh:1-467`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
 
 `tests/hooks/test-session-paths.sh` は `components/hooks/lib/session-paths.sh`（issue #316）の functional test である。`session-approved`/`session-tmp-dir` 両モードの既定 formula、`CLAUDE_CODE_KIT_STATE_HOME`/`CLAUDE_CODE_KIT_SESSION_DIR`/`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE`/`CLAUDE_CODE_KIT_TMP_ROOT` オーバーライドの優先順位、symlink 経由実行時の自己位置解決、不正引数時の異常終了、repository 別パス（repo ごとに別パス・同一 repo は同一パス・repository 外は exit 1）を検証する。
 
@@ -291,7 +291,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Install and Status Line
 
-`install.sh` は commands、hooks、scripts、skills、templates を Claude/Codex の target へ symlink し、`components/CLAUDE.md` を対象 repo の `CLAUDE.md` へ BEGIN/END マーカー付きブロックとして作成・置換・追記する（既存内容は保持、symlink も保持、#420）。agent 選択メニューはなく両 agent を常に導入し、`AGENTS.md` は `CLAUDE.md` への symlink として作成する（通常ファイル・別 symlink は不変で `ACTION REQUIRED:`、#535）。hook 登録は `jq` 不在時に省略する。Claude Code の `Notification` hook は matcher `^(?!idle_prompt$).*` で登録して `idle_prompt` を除外し、同じ command が登録済みなら matcher を更新し、旧 `🔴`／`✅` の tmux 登録を削除する（#537）。登録後に、参照先スクリプトが存在しない toolkit 形式の hook 登録（削除済み hook の残骸）を `settings.local.json`・`hooks.json` から除去する（#512）。`install_global.sh` は独立した入口で `components_global/` の status line を選択した agent のユーザー環境へ導入する。
+`install.sh` は commands、hooks、scripts、skills、templates を Claude/Codex の target へ symlink し、`components/AGENTS.md` を対象 repo の `AGENTS.md` へ BEGIN/END マーカー付きブロックとして直接作成・置換・追記する（既存内容は保持、symlink も保持、#420, #594）。agent 選択メニューはなく両 agent を常に導入する。旧構成（`CLAUDE.md` + `AGENTS.md -> CLAUDE.md` symlink、dangling symlink、または管理ブロック付き `CLAUDE.md` のみ）は `AGENTS.md` 実体へ自動移行し、独立した `CLAUDE.md` が残存している場合（`CLAUDE.md -> AGENTS.md` symlink や `@AGENTS.md` インポートによる意図的併用を除く）は Claude Code のデフォルト（`claude-md-or-agents-md`）で `AGENTS.md` が無視される旨を stderr に `ACTION REQUIRED:` として警告する（#594）。hook 登録は `jq` 不在時に省略する。Claude Code の `Notification` hook は matcher `^(?!idle_prompt$).*` で登録して `idle_prompt` を除外し、同じ command が登録済みなら matcher を更新し、旧 `🔴`／`✅` の tmux 登録を削除する（#537）。登録後に、参照先スクリプトが存在しない toolkit 形式の hook 登録（削除済み hook の残骸）を `settings.local.json`・`hooks.json` から除去する（#512）。`install_global.sh` は独立した入口で `components_global/` の status line を選択した agent のユーザー環境へ導入する。
 
 `components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、settings に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は既存 TOML の他設定を維持しながら `[tui].status_line` を `context-used`, `used-tokens`, `five-hour-limit`, `weekly-limit` へ冪等更新する。Codex は取得不能な項目を表示時に省略する。
 

@@ -167,57 +167,140 @@ if grep -q '^\.claude/' <(tail -n +2 "$IGNORED_PROJECT/.gitignore"); then printf
 
 printf 'Local installer tests passed.\n'
 
-# Agent instructions: create, append to an existing file, stay idempotent, keep symlinks.
+# Agent instructions: create, append to an existing AGENTS.md, stay idempotent, migrate legacy CLAUDE.md setups, and warn on shadowing.
 BEGIN_MARK='<!-- BEGIN core-toolkit-for-claude (install.sh) -->'
 END_MARK='<!-- END core-toolkit-for-claude (install.sh) -->'
 INSTR_PROJECT="$TMP_DIR/instructions-project"
 git init -q "$INSTR_PROJECT"
-printf '# Existing rules\nkeep me\n' >"$INSTR_PROJECT/CLAUDE.md"
+printf '# Existing rules\nkeep me\n' >"$INSTR_PROJECT/AGENTS.md"
 (cd "$INSTR_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
 (cd "$INSTR_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
-assert_line_count "$INSTR_PROJECT/CLAUDE.md" '# Existing rules' 1
-assert_line_count "$INSTR_PROJECT/CLAUDE.md" 'keep me' 1
-assert_line_count "$INSTR_PROJECT/CLAUDE.md" "$BEGIN_MARK" 1
-assert_line_count "$INSTR_PROJECT/CLAUDE.md" "$END_MARK" 1
-grep -Fq '/work' "$INSTR_PROJECT/CLAUDE.md"
-# Both agents are installed; AGENTS.md is created as a symlink to CLAUDE.md and never holds its own block.
-test -L "$INSTR_PROJECT/AGENTS.md"
-test "$(readlink "$INSTR_PROJECT/AGENTS.md")" = CLAUDE.md
+assert_line_count "$INSTR_PROJECT/AGENTS.md" '# Existing rules' 1
+assert_line_count "$INSTR_PROJECT/AGENTS.md" 'keep me' 1
+assert_line_count "$INSTR_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
+assert_line_count "$INSTR_PROJECT/AGENTS.md" "$END_MARK" 1
+grep -Fq '/work' "$INSTR_PROJECT/AGENTS.md"
+# Both agents are installed; AGENTS.md is a regular file and CLAUDE.md is never created.
+test -f "$INSTR_PROJECT/AGENTS.md" && test ! -L "$INSTR_PROJECT/AGENTS.md"
+test ! -e "$INSTR_PROJECT/CLAUDE.md" && test ! -L "$INSTR_PROJECT/CLAUDE.md"
 test -d "$INSTR_PROJECT/.claude/commands" && test -d "$INSTR_PROJECT/.codex/commands"
-assert_line_count "$INSTR_PROJECT/CLAUDE.md" "$BEGIN_MARK" 1
 
-# A new project without any instruction file gets CLAUDE.md created and AGENTS.md linked to it.
+# A new project without any instruction file gets AGENTS.md created and no CLAUDE.md.
 NEW_PROJECT="$TMP_DIR/new-instructions-project"
 git init -q "$NEW_PROJECT"
-(cd "$NEW_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
-assert_line_count "$NEW_PROJECT/CLAUDE.md" "$BEGIN_MARK" 1
-test "$(readlink "$NEW_PROJECT/AGENTS.md")" = CLAUDE.md
+(cd "$NEW_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$NEW_PROJECT/stderr.log" >"$NEW_PROJECT/stdout.log")
+assert_line_count "$NEW_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
+test ! -L "$NEW_PROJECT/AGENTS.md"
+test ! -e "$NEW_PROJECT/CLAUDE.md" && test ! -L "$NEW_PROJECT/CLAUDE.md"
 
-# An existing regular-file AGENTS.md and a foreign symlink are left untouched with ACTION REQUIRED.
-REG_PROJECT="$TMP_DIR/regular-agents-project"
-git init -q "$REG_PROJECT"
-printf 'own agents rules\n' >"$REG_PROJECT/AGENTS.md"
-(cd "$REG_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$REG_PROJECT/stderr.log" >/dev/null)
-test ! -L "$REG_PROJECT/AGENTS.md"
-test "$(cat "$REG_PROJECT/AGENTS.md")" = 'own agents rules'
-grep -Fq 'ACTION REQUIRED: AGENTS.md is a regular file' "$REG_PROJECT/stderr.log"
+# Legacy setup 1: CLAUDE.md + AGENTS.md -> CLAUDE.md symlink is automatically migrated into regular AGENTS.md.
+MIGRATE_SYM_PROJECT="$TMP_DIR/migrate-symlink-project"
+git init -q "$MIGRATE_SYM_PROJECT"
+printf '# Local rules\n%s\nstale\n%s\n' "$BEGIN_MARK" "$END_MARK" >"$MIGRATE_SYM_PROJECT/CLAUDE.md"
+ln -s CLAUDE.md "$MIGRATE_SYM_PROJECT/AGENTS.md"
+(cd "$MIGRATE_SYM_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$MIGRATE_SYM_PROJECT/stderr.log" >"$MIGRATE_SYM_PROJECT/stdout.log")
+test -f "$MIGRATE_SYM_PROJECT/AGENTS.md" && test ! -L "$MIGRATE_SYM_PROJECT/AGENTS.md"
+test ! -e "$MIGRATE_SYM_PROJECT/CLAUDE.md" && test ! -L "$MIGRATE_SYM_PROJECT/CLAUDE.md"
+assert_line_count "$MIGRATE_SYM_PROJECT/AGENTS.md" '# Local rules' 1
+assert_line_count "$MIGRATE_SYM_PROJECT/AGENTS.md" stale 0
+assert_line_count "$MIGRATE_SYM_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
+grep -Fq 'Agent instructions: migrated CLAUDE.md and AGENTS.md symlink into AGENTS.md.' "$MIGRATE_SYM_PROJECT/stdout.log"
+if grep -Fq 'ACTION REQUIRED' "$MIGRATE_SYM_PROJECT/stderr.log"; then
+  printf 'FAIL: unexpected ACTION REQUIRED after symlink migration\n' >&2
+  exit 1
+fi
+# Re-running after migration is idempotent.
+before_mig=$(md5sum <"$MIGRATE_SYM_PROJECT/AGENTS.md")
+(cd "$MIGRATE_SYM_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
+test "$before_mig" = "$(md5sum <"$MIGRATE_SYM_PROJECT/AGENTS.md")"
+
+# Legacy setup 2: dangling AGENTS.md -> CLAUDE.md symlink is removed and AGENTS.md is freshly created.
+DANGLING_PROJECT="$TMP_DIR/dangling-symlink-project"
+git init -q "$DANGLING_PROJECT"
+ln -s CLAUDE.md "$DANGLING_PROJECT/AGENTS.md"
+(cd "$DANGLING_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$DANGLING_PROJECT/stderr.log" >"$DANGLING_PROJECT/stdout.log")
+test -f "$DANGLING_PROJECT/AGENTS.md" && test ! -L "$DANGLING_PROJECT/AGENTS.md"
+test ! -e "$DANGLING_PROJECT/CLAUDE.md" && test ! -L "$DANGLING_PROJECT/CLAUDE.md"
+assert_line_count "$DANGLING_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
+grep -Fq 'Agent instructions: removed dangling AGENTS.md -> CLAUDE.md symlink.' "$DANGLING_PROJECT/stdout.log"
+
+# Legacy setup 3: managed CLAUDE.md without AGENTS.md is automatically migrated to AGENTS.md.
+MIGRATE_MANAGED_PROJECT="$TMP_DIR/migrate-managed-claude-project"
+git init -q "$MIGRATE_MANAGED_PROJECT"
+printf '# Repo notes\n%s\nold\n%s\n' "$BEGIN_MARK" "$END_MARK" >"$MIGRATE_MANAGED_PROJECT/CLAUDE.md"
+(cd "$MIGRATE_MANAGED_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$MIGRATE_MANAGED_PROJECT/stderr.log" >"$MIGRATE_MANAGED_PROJECT/stdout.log")
+test -f "$MIGRATE_MANAGED_PROJECT/AGENTS.md" && test ! -L "$MIGRATE_MANAGED_PROJECT/AGENTS.md"
+test ! -e "$MIGRATE_MANAGED_PROJECT/CLAUDE.md"
+assert_line_count "$MIGRATE_MANAGED_PROJECT/AGENTS.md" '# Repo notes' 1
+assert_line_count "$MIGRATE_MANAGED_PROJECT/AGENTS.md" old 0
+assert_line_count "$MIGRATE_MANAGED_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
+grep -Fq 'Agent instructions: migrated managed CLAUDE.md to AGENTS.md.' "$MIGRATE_MANAGED_PROJECT/stdout.log"
+if grep -Fq 'ACTION REQUIRED' "$MIGRATE_MANAGED_PROJECT/stderr.log"; then
+  printf 'FAIL: unexpected ACTION REQUIRED after managed CLAUDE.md migration\n' >&2
+  exit 1
+fi
+
+# Unmanaged CLAUDE.md without AGENTS.md is preserved, AGENTS.md is created, and ACTION REQUIRED warns about shadowing.
+UNMANAGED_CLAUDE_PROJECT="$TMP_DIR/unmanaged-claude-project"
+git init -q "$UNMANAGED_CLAUDE_PROJECT"
+printf 'custom claude rules\n' >"$UNMANAGED_CLAUDE_PROJECT/CLAUDE.md"
+(cd "$UNMANAGED_CLAUDE_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$UNMANAGED_CLAUDE_PROJECT/stderr.log" >"$UNMANAGED_CLAUDE_PROJECT/stdout.log")
+test "$(cat "$UNMANAGED_CLAUDE_PROJECT/CLAUDE.md")" = 'custom claude rules'
+assert_line_count "$UNMANAGED_CLAUDE_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
+grep -Fq 'ACTION REQUIRED: CLAUDE.md still exists alongside AGENTS.md.' "$UNMANAGED_CLAUDE_PROJECT/stderr.log"
+
+# Independent CLAUDE.md and AGENTS.md: both files are kept, AGENTS.md gets the block, and ACTION REQUIRED warns about shadowing.
+BOTH_PROJECT="$TMP_DIR/both-files-project"
+git init -q "$BOTH_PROJECT"
+printf 'own claude rules\n' >"$BOTH_PROJECT/CLAUDE.md"
+printf 'own agents rules\n' >"$BOTH_PROJECT/AGENTS.md"
+(cd "$BOTH_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$BOTH_PROJECT/stderr.log" >/dev/null)
+test "$(cat "$BOTH_PROJECT/CLAUDE.md")" = 'own claude rules'
+assert_line_count "$BOTH_PROJECT/AGENTS.md" 'own agents rules' 1
+assert_line_count "$BOTH_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
+grep -Fq 'ACTION REQUIRED: CLAUDE.md still exists alongside AGENTS.md.' "$BOTH_PROJECT/stderr.log"
+
+# Intentional coexistence via @AGENTS.md import or CLAUDE.md -> AGENTS.md symlink suppresses the shadowing warning.
+IMPORT_PROJECT="$TMP_DIR/import-agents-project"
+git init -q "$IMPORT_PROJECT"
+printf '@AGENTS.md\nclaude-only override\n' >"$IMPORT_PROJECT/CLAUDE.md"
+(cd "$IMPORT_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$IMPORT_PROJECT/stderr.log" >/dev/null)
+assert_line_count "$IMPORT_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
+if grep -Fq 'ACTION REQUIRED' "$IMPORT_PROJECT/stderr.log"; then
+  printf 'FAIL: unexpected ACTION REQUIRED when CLAUDE.md imports @AGENTS.md\n' >&2
+  exit 1
+fi
+COMPAT_LINK_PROJECT="$TMP_DIR/compat-symlink-project"
+git init -q "$COMPAT_LINK_PROJECT"
+ln -s AGENTS.md "$COMPAT_LINK_PROJECT/CLAUDE.md"
+(cd "$COMPAT_LINK_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$COMPAT_LINK_PROJECT/stderr.log" >/dev/null)
+assert_line_count "$COMPAT_LINK_PROJECT/AGENTS.md" "$BEGIN_MARK" 1
+test "$(readlink "$COMPAT_LINK_PROJECT/CLAUDE.md")" = AGENTS.md
+if grep -Fq 'ACTION REQUIRED' "$COMPAT_LINK_PROJECT/stderr.log"; then
+  printf 'FAIL: unexpected ACTION REQUIRED when CLAUDE.md symlinks to AGENTS.md\n' >&2
+  exit 1
+fi
+
+# A foreign symlink at AGENTS.md is preserved and updated in place.
 FOREIGN_PROJECT="$TMP_DIR/foreign-agents-project"
 git init -q "$FOREIGN_PROJECT"
+printf 'shared notes\n' >"$FOREIGN_PROJECT/other.md"
 ln -s other.md "$FOREIGN_PROJECT/AGENTS.md"
 (cd "$FOREIGN_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$FOREIGN_PROJECT/stderr.log" >/dev/null)
 test "$(readlink "$FOREIGN_PROJECT/AGENTS.md")" = other.md
-grep -Fq 'ACTION REQUIRED: AGENTS.md is a symlink to other.md' "$FOREIGN_PROJECT/stderr.log"
+assert_line_count "$FOREIGN_PROJECT/other.md" 'shared notes' 1
+assert_line_count "$FOREIGN_PROJECT/other.md" "$BEGIN_MARK" 1
 
 # Idempotency matrix: every case is installed twice and must not change after the first run.
 # Malformed marker layouts must stay byte-identical to the input and only warn.
 instr_install() { (cd "$1" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$1/stderr.log" >"$1/stdout.log"); }
 fresh_project() { local d="$TMP_DIR/$1"; git init -q "$d"; printf '%s' "$d"; }
 BLOCK_FILE="$TMP_DIR/block.md"
-{ printf '%s\n' "$BEGIN_MARK"; cat "$TOOLKIT_ROOT/components/CLAUDE.md"; printf '%s\n' "$END_MARK"; } >"$BLOCK_FILE"
+{ printf '%s\n' "$BEGIN_MARK"; cat "$TOOLKIT_ROOT/components/AGENTS.md"; printf '%s\n' "$END_MARK"; } >"$BLOCK_FILE"
 
 check_idempotent() { # name initial-content-file expected(ok|malformed)
   local dir f before after1 after2
-  dir=$(fresh_project "idem-$1"); f=$dir/CLAUDE.md
+  dir=$(fresh_project "idem-$1"); f=$dir/AGENTS.md
   if [ -n "$2" ]; then cp "$2" "$f"; fi
   before=none; if [ -f "$f" ]; then before=$(md5sum <"$f"); fi
   instr_install "$dir"; after1=$(md5sum <"$f")
@@ -242,20 +325,20 @@ check_idempotent new ''  ok
 printf 'user top\n\n' >"$TMP_DIR/pre.md"; cat "$BLOCK_FILE" >>"$TMP_DIR/pre.md"; printf '\nuser bottom\n' >>"$TMP_DIR/pre.md"
 check_idempotent marked "$TMP_DIR/pre.md" ok
 # Marked block is refreshed and user text around it is kept.
-d=$(fresh_project idem-refresh); { printf 'top\n%s\nstale\n%s\nbottom\n' "$BEGIN_MARK" "$END_MARK"; } >"$d/CLAUDE.md"
+d=$(fresh_project idem-refresh); { printf 'top\n%s\nstale\n%s\nbottom\n' "$BEGIN_MARK" "$END_MARK"; } >"$d/AGENTS.md"
 instr_install "$d"
-assert_line_count "$d/CLAUDE.md" stale 0; assert_line_count "$d/CLAUDE.md" top 1; assert_line_count "$d/CLAUDE.md" bottom 1
+assert_line_count "$d/AGENTS.md" stale 0; assert_line_count "$d/AGENTS.md" top 1; assert_line_count "$d/AGENTS.md" bottom 1
 # Legacy unmarked copy: documented limitation, block is appended once and then stable.
 grep -v -e "^$BEGIN_MARK\$" -e "^$END_MARK\$" "$BLOCK_FILE" >"$TMP_DIR/legacy.md"
 check_idempotent legacy "$TMP_DIR/legacy.md" ok
-assert_line_count "$TMP_DIR/idem-legacy/CLAUDE.md" "$BEGIN_MARK" 1
+assert_line_count "$TMP_DIR/idem-legacy/AGENTS.md" "$BEGIN_MARK" 1
 # CRLF / trailing-whitespace markers are recognised, so no second block appears.
 sed 's/$/\r/' "$BLOCK_FILE" >"$TMP_DIR/crlf.md"
 check_idempotent crlf "$TMP_DIR/crlf.md" ok
-test "$(grep -c 'BEGIN core-toolkit-for-claude' "$TMP_DIR/idem-crlf/CLAUDE.md")" = 1
+test "$(grep -c 'BEGIN core-toolkit-for-claude' "$TMP_DIR/idem-crlf/AGENTS.md")" = 1
 sed -e "s/^\($BEGIN_MARK\)\$/\1  /" -e "s/^\($END_MARK\)\$/\1\t/" "$BLOCK_FILE" >"$TMP_DIR/trail.md"
 check_idempotent trailing "$TMP_DIR/trail.md" ok
-test "$(grep -c 'BEGIN core-toolkit-for-claude' "$TMP_DIR/idem-trailing/CLAUDE.md")" = 1
+test "$(grep -c 'BEGIN core-toolkit-for-claude' "$TMP_DIR/idem-trailing/AGENTS.md")" = 1
 # Malformed layouts: untouched + warning.
 { printf 'top\n%s\nbody\nuser tail\n' "$BEGIN_MARK"; } >"$TMP_DIR/noend.md"
 check_idempotent no-end "$TMP_DIR/noend.md" malformed
@@ -265,10 +348,10 @@ cat "$BLOCK_FILE" "$BLOCK_FILE" >"$TMP_DIR/two.md"
 check_idempotent two-blocks "$TMP_DIR/two.md" malformed
 { printf '%s\n%s\n%s\n%s\n' "$BEGIN_MARK" "$BEGIN_MARK" "$END_MARK" "$END_MARK"; } >"$TMP_DIR/nested.md"
 check_idempotent nested "$TMP_DIR/nested.md" malformed
-# Symlinked AGENTS.md -> CLAUDE.md: both agents installed twice, one block, link kept.
+# Symlinked AGENTS.md -> CLAUDE.md: migrated on first run, regular AGENTS.md and one block kept across reinstalls.
 d=$(fresh_project idem-symlink); printf 'x\n' >"$d/CLAUDE.md"; ln -s CLAUDE.md "$d/AGENTS.md"
 for _ in 1 2 3 4; do (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); done
-test -L "$d/AGENTS.md"; assert_line_count "$d/CLAUDE.md" "$BEGIN_MARK" 1
+test -f "$d/AGENTS.md" && test ! -L "$d/AGENTS.md"; test ! -e "$d/CLAUDE.md"; assert_line_count "$d/AGENTS.md" "$BEGIN_MARK" 1
 # Hooks and .gitignore stay idempotent across reinstalls.
 for f in "$d/.gitignore" "$d/.claude/settings.local.json" "$d/.codex/hooks.json"; do
   a=$(md5sum <"$f"); (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1)
@@ -337,45 +420,42 @@ jq -e '[.hooks.Notification[] | select(.matcher == "shared")] | length == 1' "$s
 assert_last_line() { test "$(tail -n 1 "$1/stdout.log")" = 'Installation complete.' || { printf 'FAIL: completion is not the last line in %s\n' "$1" >&2; exit 1; }; }
 report_case() { # name initial-file selection
   local dir; dir=$(fresh_project "report-$1")
-  if [ -n "$2" ]; then cp "$2" "$dir/CLAUDE.md"; fi
+  if [ -n "$2" ]; then cp "$2" "$dir/AGENTS.md"; fi
   instr_install "$dir"; printf '%s' "$dir"
 }
-d=$(report_case created ''); assert_report "$d" stdout 'Agent instructions: created CLAUDE.md with the core-toolkit-for-claude block (no markers found).'; assert_last_line "$d"
+d=$(report_case created ''); assert_report "$d" stdout 'Agent instructions: created AGENTS.md with the core-toolkit-for-claude block (no markers found).'; assert_last_line "$d"
 assert_no_report "$d" stderr 'ACTION REQUIRED'
-instr_install "$d"; assert_report "$d" stdout 'Agent instructions: CLAUDE.md already up to date; no changes made.'
-d=$(report_case appended "$TMP_DIR/legacy.md"); assert_report "$d" stdout 'Agent instructions: appended the core-toolkit-for-claude block to the end of CLAUDE.md (no markers found).'
+instr_install "$d"; assert_report "$d" stdout 'Agent instructions: AGENTS.md already up to date; no changes made.'
+d=$(report_case appended "$TMP_DIR/legacy.md"); assert_report "$d" stdout 'Agent instructions: appended the core-toolkit-for-claude block to the end of AGENTS.md (no markers found).'
 printf 'top\n%s\nstale\n%s\n' "$BEGIN_MARK" "$END_MARK" >"$TMP_DIR/stale.md"
-d=$(report_case updated "$TMP_DIR/stale.md"); assert_report "$d" stdout 'Agent instructions: updated the core-toolkit-for-claude block in CLAUDE.md (markers found).'
+d=$(report_case updated "$TMP_DIR/stale.md"); assert_report "$d" stdout 'Agent instructions: updated the core-toolkit-for-claude block in AGENTS.md (markers found).'
 assert_last_line "$d"
 d=$(report_case inconsistent "$TMP_DIR/noend.md")
-assert_report "$d" stderr 'ACTION REQUIRED: CLAUDE.md was NOT modified because the markers are inconsistent'
+assert_report "$d" stderr 'ACTION REQUIRED: AGENTS.md was NOT modified because the markers are inconsistent'
 assert_report "$d" stderr 'Fix it manually'
 assert_no_report "$d" stdout 'the core-toolkit-for-claude block'; assert_last_line "$d"
-# The AGENTS.md symlink creation is reported too.
-d=$(fresh_project report-codex); (cd "$d" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" 2>"$d/stderr.log" >"$d/stdout.log")
-assert_report "$d" stdout 'Agent instructions: created AGENTS.md as a symlink to CLAUDE.md.'
-# Missing components/CLAUDE.md: skipped with ACTION REQUIRED, exit code stays 0.
+# Missing components/AGENTS.md: skipped with ACTION REQUIRED, exit code stays 0.
 FAKE_TOOLKIT="$TMP_DIR/fake-toolkit"; mkdir -p "$FAKE_TOOLKIT/components"
 cp "$TOOLKIT_ROOT/install.sh" "$FAKE_TOOLKIT/install.sh"
 for item in "$TOOLKIT_ROOT"/components/*; do
-  [ "$(basename "$item")" = CLAUDE.md ] || ln -s "$item" "$FAKE_TOOLKIT/components/$(basename "$item")"
+  [ "$(basename "$item")" = AGENTS.md ] || ln -s "$item" "$FAKE_TOOLKIT/components/$(basename "$item")"
 done
 d=$(fresh_project report-skipped)
 (cd "$d" && HOME="$TEST_HOME" bash "$FAKE_TOOLKIT/install.sh" 2>"$d/stderr.log" >"$d/stdout.log")
-assert_report "$d" stderr 'ACTION REQUIRED: skipped CLAUDE.md because components/CLAUDE.md was not found.'
-test ! -e "$d/CLAUDE.md"; assert_last_line "$d"
+assert_report "$d" stderr 'ACTION REQUIRED: skipped AGENTS.md because components/AGENTS.md was not found.'
+test ! -e "$d/AGENTS.md"; assert_last_line "$d"
 
 # Installed instructions and every skill resolve toolkit commands through agent-local links.
 for agent in codex claude; do
   if [ "$agent" = codex ]; then
     project=$PROJECT_ROOT
-    instructions=$project/AGENTS.md
   else
     project=$CLAUDE_PROJECT
-    instructions=$project/CLAUDE.md
   fi
+  instructions=$project/AGENTS.md
   grep -Fq ".$agent/commands/<name>.md" "$instructions"
   grep -Fq 'AI エージェントがこのリポジトリで作業する際はここを先に読む。' "$instructions"
+  test ! -e "$project/CLAUDE.md"
   test ! -e "$project/commands/work.md"
   for skill in "$project/.$agent/skills/"*/SKILL.md; do
     grep -Fq ".$agent/commands/<name>.md" "$skill"

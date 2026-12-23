@@ -64,7 +64,7 @@ assert_contains "$DOCS_SYNC" '**10 件以上** かつ **3 領域以上**' 'condi
 assert_contains "$INIT_DOCS" '生成先を確認できる根拠がある場合は、任意項目 `generated_paths`' 'init-docs requires evidence for generated path declarations'
 assert_contains "$DOCS_SYNC" '確認不要（既決の内容の文章化）' 'docs-sync does not reconfirm documentation uniquely determined by implementation and an approved plan'
 assert_contains "$DOCS_SYNC" '実装済みの挙動や承認済みプランを言い換えるだけの確認は行わない' 'docs-sync limits confirmation to unresolved documentation choices'
-assert_contains "$DOCS_SYNC" 'CLAUDE.md の「絞り込み読み（citation-based narrowed read）の検証」原則に従って' 'docs-sync reuses the shared narrowed-read verification principle'
+assert_contains "$DOCS_SYNC" 'AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」原則に従って' 'docs-sync reuses the shared narrowed-read verification principle'
 assert_not_contains "$DOCS_SYNC" '読み取った内容が対象ファイル（`Specific docs sections to update` フィールドが言及するファイル）に対応する `###` 見出しを含んでいるか検証する' 'docs-sync does not duplicate the narrowed-read verification procedure'
 
 assert_contains "$INIT_DOCS" '**standalone mode（デフォルト）**' 'init-docs keeps standalone mode as the default'
@@ -126,7 +126,7 @@ else
 fi
 
 PR_TEMPLATE="$REPO_DIR/components/templates/pr.md"
-SHARED_CLAUDE="$REPO_DIR/components/CLAUDE.md"
+SHARED_AGENTS="$REPO_DIR/components/AGENTS.md"
 assert_contains "$TASK" '停止して再承認を得る' 'task requires stop and re-approval on deviation from the approved plan'
 assert_contains "$TASK" 'ユーザー決定事項' 'task records interactive user decisions in the plan'
 assert_contains "$TASK" '「達成 / 未達 / 代替」に分類' 'task checks each Done Criteria item with evidence before PR creation'
@@ -145,10 +145,10 @@ assert_not_contains "$GIT_PR" '対象 issue のプラン承認を待つ' 'git-pr
 assert_contains "$TASK" '`check-delivery-snapshot.sh` が `OK` 以外を返した場合' 'task stops and reports when the delivery snapshot check fails'
 assert_not_contains "$TASK" '承認済みの「GitHub・push の確認結果」全体' 'task no longer hands over an approved confirmation result'
 assert_contains "$WORK_CMD" '配送先スナップショット' 'work G-2 defines the verifier delivery snapshot as the /task baseline'
-assert_contains "$SHARED_CLAUDE" '承認済みプランからの逸脱（Phase 1 の実装中のみ）' 'shared CLAUDE.md scopes the deviation principle to Phase 1'
+assert_contains "$SHARED_AGENTS" '承認済みプランからの逸脱（Phase 1 の実装中のみ）' 'shared AGENTS.md scopes the deviation principle to Phase 1'
 assert_contains "$TASK_MANAGER" '`commands/review-merge.md` を完全に Read' 'task-manager delegates reviewer invocation to review-merge.md'
 assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR template has a deviations section'
-assert_contains "$SHARED_CLAUDE" '承認済みプランからの逸脱' 'shared CLAUDE.md carries the deviation principle'
+assert_contains "$SHARED_AGENTS" '承認済みプランからの逸脱' 'shared AGENTS.md carries the deviation principle'
 assert_contains "$TASK" '検証コマンドを全件、準備済みの環境で PR 作成前にローカルで実行する' 'task runs the verification suite in the prepared local environment'
 assert_contains "$TASK" 'commands["test:ci"]' 'task prefers the shared CI verification entry point'
 assert_contains "$TASK" '環境構築・依存導入・公開のコマンドはローカル検証に含めない' 'task excludes CI setup and deployment from local validation'
@@ -184,15 +184,15 @@ assert_contains "$VERIFIER" 'amend)' 'verifier has the amend subcommand'
 
 assert_contains "$REVIEW_MERGE" 'プライマリレビュアー（Antigravity CLI: `agy`）' 'review-merge defines agy as the primary reviewer'
 assert_contains "$REVIEW_MERGE" 'reviewer_backend:' 'review-merge includes reviewer_backend in review_result'
-assert_contains "$SHARED_CLAUDE" '| `/review-merge` (`review-merge.md`) |' 'shared CLAUDE.md lists review-merge in the concise routing table'
-assert_not_contains "$SHARED_CLAUDE" '作業開始時に `README.md` の以下のセクションを読み' 'shared CLAUDE.md no longer mandates reading README.md at startup'
-assert_contains "$SHARED_CLAUDE" '`docs/.ai/repo.profile.json` と `docs/L3_implementation/specification_summary.md`' 'shared CLAUDE.md points agents to repo profile and specification_summary.md'
+assert_contains "$SHARED_AGENTS" '| `/review-merge` (`review-merge.md`) |' 'shared AGENTS.md lists review-merge in the concise routing table'
+assert_not_contains "$SHARED_AGENTS" '作業開始時に `README.md` の以下のセクションを読み' 'shared AGENTS.md no longer mandates reading README.md at startup'
+assert_contains "$SHARED_AGENTS" '`docs/.ai/repo.profile.json` と `docs/L3_implementation/specification_summary.md`' 'shared AGENTS.md points agents to repo profile and specification_summary.md'
 assert_not_contains "$WORK" 'README の Features・Design Principles・Usage を確認する' 'work Phase 1 G-2 no longer mandates reading README.md'
 assert_not_contains "$WORK" 'readme_sections_read:' 'work Phase 1 context omits mandatory readme_sections_read'
 assert_contains "$WORK" '`README.md` は人間向けの入口であり' 'work Phase 1 treats README.md as a human-facing entry point'
 assert_not_contains "$INIT_DOCS" '## Custom / Command の使い分け（AI向けルール）' 'init-docs Phase 6 no longer emits the obsolete command routing template'
 assert_not_contains "$INIT_DOCS" 'task.md: ドキュメント変更を伴う実装に特化' 'init-docs Phase 6 removes the obsolete 4-command list'
-assert_contains "$INIT_DOCS" '`install.sh` が `components/CLAUDE.md` から管理ブロック' 'init-docs Phase 6 defers shared command routing to components/CLAUDE.md via install.sh'
+assert_contains "$INIT_DOCS" '`install.sh` が `components/AGENTS.md` から管理ブロック' 'init-docs Phase 6 defers shared command routing to components/AGENTS.md via install.sh'
 
 # Issue #582: docs/ purity, SSOT ownership matrix, L3 per-file removal, repo.profile triggers, logs/ path, and l0_candidates hygiene.
 assert_contains "$INIT_DOCS" '## SSOT 所有マトリクスと `docs/` 純度ルール' 'init-docs defines SSOT ownership matrix and docs purity rules'
@@ -254,10 +254,10 @@ assert_contains "$GIT_PR" '内部引き継ぎファイルは公開 PR 本文に�
 assert_contains "$REVIEW_MERGE" 'Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`' 'review-merge reuses Step 1.2 gh pr view output for AGY'
 assert_contains "$REVIEW_MERGE" '親 chain の解決は重複走査しない' 'review-merge avoids triple-walking parent chain'
 assert_contains "$CLOSE_ISSUE" 'parent_chain=${2:-}' 'close-issue-plan accepts pre-resolved parent chain argument'
-assert_contains "$TRIAGE" '全文 Read せず、CLAUDE.md の「絞り込み読み（citation-based narrowed read）の検証」に従って' 'triage-issues uses narrowed read for specification_summary.md'
+assert_contains "$TRIAGE" '全文 Read せず、AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従って' 'triage-issues uses narrowed read for specification_summary.md'
 assert_contains "$TRIAGE" 'link-duplicate: N 件' 'triage-issues Step 6 report aligns with Step 5 actions'
-assert_not_contains "$SHARED_CLAUDE" 'Stop hook が削除' 'shared CLAUDE.md no longer falsely claims Stop hook deletes /tmp'
-assert_contains "$SHARED_CLAUDE" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared CLAUDE.md /tmp cleanup matches cleanup-session.sh'
+assert_not_contains "$SHARED_AGENTS" 'Stop hook が削除' 'shared AGENTS.md no longer falsely claims Stop hook deletes /tmp'
+assert_contains "$SHARED_AGENTS" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared AGENTS.md /tmp cleanup matches cleanup-session.sh'
 
 # Issue #592: standalone /rebuild-docs command and skill contracts.
 REBUILD_DOCS="$REPO_DIR/components/commands/rebuild-docs.md"
@@ -270,7 +270,7 @@ assert_contains "$REBUILD_DOCS" 'リポジトリルート `logs/` へ移動す�
 assert_contains "$REBUILD_DOCS" '該当コードの近傍へ簡潔な Why コメントを追記する' 'rebuild-docs migrates non-obvious Why rationale to in-code comments'
 assert_contains "$REBUILD_DOCS_SKILL" '`commands/rebuild-docs.md` is the single authoritative definition of the rebuild-docs workflow.' 'rebuild-docs skill points to commands/rebuild-docs.md'
 assert_contains "$REBUILD_DOCS_SKILL" 'Never modify, delete, or move `docs/L0_concept/` files.' 'rebuild-docs skill guards L0 immutability'
-assert_contains "$SHARED_CLAUDE" '| `/rebuild-docs` (`rebuild-docs.md`) |' 'shared CLAUDE.md lists /rebuild-docs'
+assert_contains "$SHARED_AGENTS" '| `/rebuild-docs` (`rebuild-docs.md`) |' 'shared AGENTS.md lists /rebuild-docs'
 
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")

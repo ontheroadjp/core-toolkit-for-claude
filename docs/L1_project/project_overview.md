@@ -17,7 +17,7 @@
 | 軽微修正 | `components/commands/patch.md` | docs 変更不要な修正を branch + commit で完了し、必要時 `/task` へエスカレーション | `components/commands/patch.md:1-120` |
 | docs 同期 | `components/commands/docs-sync.md` | 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` を最小更新・commit（HARD STOP 時は `/init-docs` documentation-only mode を自動実行） | `components/commands/docs-sync.md:1-266` |
 | docs 初期化 | `components/commands/init-docs.md` | repo 再観測、local tooling 観測、repo profile 生成、L0-L3 docs 生成（既存 L0 は不変）、整合性検証、standalone 時はユーザー確認後の Ready PR・squash merge・ローカル main 取り込み | `components/commands/init-docs.md:1-461` |
-| docs 再構築・整理 | `components/commands/rebuild-docs.md` | 肥大化・陳腐化した `docs/`・運用ログ・`CLAUDE.md` を L0 不変保護・read-only 診断・ユーザー承認付きで整理し、`/init-docs`（documentation-only mode）へ委譲して再正規化するスタンドアロン入口 | `components/commands/rebuild-docs.md:1-168` |
+| docs 再構築・整理 | `components/commands/rebuild-docs.md` | 肥大化・陳腐化した `docs/`・運用ログ・`AGENTS.md` を L0 不変保護・read-only 診断・ユーザー承認付きで整理し、`/init-docs`（documentation-only mode）へ委譲して再正規化するスタンドアロン入口 | `components/commands/rebuild-docs.md:1-168` |
 | L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示承認を経て `docs/L0_concept/` へ追記する唯一の経路 | `components/commands/concept-maker.md:1-92` |
 | batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した 2〜3 issue を入力順に完全直列で実装する delegated task workers と per-issue plan 承認を管理し、親として Phase 3 のレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-161` |
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後にアクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |

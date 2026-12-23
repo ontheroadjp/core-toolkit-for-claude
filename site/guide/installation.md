@@ -8,7 +8,7 @@ Run the installer from the target Git repository. It sets up both Claude Code an
 /path/to/core-toolkit-for-claude/install.sh
 ```
 
-The installer symlinks project assets from `components/` into `.claude/` and `.codex/`. It updates the managed block in `CLAUDE.md` and creates an `AGENTS.md` symlink to it when absent. Existing independent `AGENTS.md` files or links are preserved. After updating the toolkit, rerun the installer in each project and restart your agent.
+The installer symlinks project assets from `components/` into `.claude/` and `.codex/`. It updates the managed block directly in `AGENTS.md` (used by Claude Code v2.1.277+ via the default `claude-md-or-agents-md` setting, Codex CLI, and Antigravity). Previous toolkit setups (`CLAUDE.md` with an `AGENTS.md -> CLAUDE.md` symlink, or a managed `CLAUDE.md`) are automatically migrated into `AGENTS.md`. If an independent `CLAUDE.md` remains without importing `@AGENTS.md`, the installer leaves it untouched and emits an `ACTION REQUIRED` warning because Claude Code prioritizes `CLAUDE.md` over `AGENTS.md` by default. After updating the toolkit, rerun the installer in each project and restart your agent.
 
 ## Optional global components
 

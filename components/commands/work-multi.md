@@ -14,7 +14,7 @@
 pwd
 ```
 
-出力された絶対パスを `ORIGINAL_WORKDIR` として記録する。これは Step 0.3 の lazy linker `prepare` 引数にのみリテラル値として使用する（CLAUDE.md の resolve-then-embed 規約に従う）。
+出力された絶対パスを `ORIGINAL_WORKDIR` として記録する。これは Step 0.3 の lazy linker `prepare` 引数にのみリテラル値として使用する（AGENTS.md の resolve-then-embed 規約に従う）。
 
 ### 0.2 EnterWorktree を実行する
 

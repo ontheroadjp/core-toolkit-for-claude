@@ -1,11 +1,11 @@
 # /rebuild-docs
 
-肥大化・陳腐化・構造崩れが生じたリポジトリの `docs/`・運用ログ・`CLAUDE.md` を、実態診断とユーザー承認を経て整理（リセット）し、最新の SSOT 所有マトリクスと `docs/` 純度ルールに沿って再正規化するスタンドアロンコマンドです。
+肥大化・陳腐化・構造崩れが生じたリポジトリの `docs/`・運用ログ・`AGENTS.md` を、実態診断とユーザー承認を経て整理（リセット）し、最新の SSOT 所有マトリクスと `docs/` 純度ルールに沿って再正規化するスタンドアロンコマンドです。
 
 - `/work`・`/task`・`/patch`・`/docs-sync` とは独立したスタンドアロン入口です
 - **既存の `docs/L0_concept/`（L0）は一切変更しない**（削除・編集・移動のいずれも禁止。L0 への追記は `/concept-maker` 経由のみ）
 - **ユーザー承認前のファイル変更・削除・移動・ブランチ作成は禁止**（Phase 1 の read-only 診断 → Phase 2 の明示承認を経てから Phase 3 を実行する）
-- **ドキュメント再構築の仕様は複製しない**。整理後の再正規化・整合性検証・`docs/.ai/repo.profile.json`・`README.md`・`CLAUDE.md`/`AGENTS.md` 更新は `commands/init-docs.md` の **documentation-only mode** へ委譲する
+- **ドキュメント再構築の仕様は複製しない**。整理後の再正規化・整合性検証・`docs/.ai/repo.profile.json`・`README.md`・`AGENTS.md` 更新は `commands/init-docs.md` の **documentation-only mode** へ委譲する
 - 肥大化のパターンはリポジトリごとに異なるため、固定パス決め打ちで削除せず、必ずリポジトリ実体の観測に基づいて整理対象を特定する
 
 ---
@@ -55,8 +55,8 @@ git checkout -b docs/rebuild-docs-<YYYYMMDD>
    - 実装から自明な内容や単なる What 要約は退避対象にしない
 6. **`docs/` 純度違反の検出**
    - 残存させる L1〜L3 doc に、将来計画・予定・推測、未確定案、open issue 参照、特定時点のテスト実行ログ・件数スナップショット、空の `## 未確認事項` セクションが混在していないか確認する
-7. **`CLAUDE.md` の repo-local 重複の検出**
-   - `CLAUDE.md` の `install.sh` 管理ブロック（`<!-- BEGIN core-toolkit-for-claude (install.sh) -->` 〜 `<!-- END core-toolkit-for-claude (install.sh) -->`）の外側に、管理ブロックと重複する旧コマンド表・旧運用ルールが残っていないか確認する
+7. **`AGENTS.md` の repo-local 重複の検出**
+   - `AGENTS.md` の `install.sh` 管理ブロック（`<!-- BEGIN core-toolkit-for-claude (install.sh) -->` 〜 `<!-- END core-toolkit-for-claude (install.sh) -->`）の外側に、管理ブロックと重複する旧コマンド表・旧運用ルールが残っていないか確認する
 8. **`docs/.ai/l0_candidates.md` の確認**
    - 存在すれば件数のみ確認する（`/rebuild-docs` では自動削除・L0 昇格を行わず、完了報告で `/concept-maker` 実行を案内する）
 
@@ -71,8 +71,8 @@ Phase 1 の診断結果をもとに、以下の項目を含む再構築計画を
 - **残存させる主要 / トピック / 固有 doc 一覧**
 - **運用ログ移動一覧**（`docs/...` → `logs/...`。移動先に既存ファイルがある場合はマージ方針の提案を含む）
 - **コード内 Why コメント退避一覧**（対象ソースファイル・退避する判断理由の要約）
-- **`CLAUDE.md` repo-local 整理箇所**（管理ブロック本体は変更しない）
-- **後続の再正規化**: Phase 4 で `commands/init-docs.md`（documentation-only mode）を実行して `docs/.ai/repo.profile.json`・L1〜L3・`README.md`・`CLAUDE.md`/`AGENTS.md` を最新ルールで再構築・検証する旨
+- **`AGENTS.md` repo-local 整理箇所**（管理ブロック本体は変更しない）
+- **後続の再正規化**: Phase 4 で `commands/init-docs.md`（documentation-only mode）を実行して `docs/.ai/repo.profile.json`・L1〜L3・`README.md`・`AGENTS.md` を最新ルールで再構築・検証する旨
 - **スコープ外の案内**: `docs/.ai/l0_candidates.md` が存在する場合は `/concept-maker` で別途処理する旨
 
 ユーザーが残したい doc や方針修正を指示した場合は計画を更新して再提示し、承認を得る。
@@ -91,7 +91,7 @@ Phase 2 の承認を得たら、G-3 に従って作業ブランチ `docs/rebuild
 3. **不要・肥大化 doc の削除**
    - Phase 2 で承認されたファイルのみを `git rm` で削除する
    - `docs/L0_concept/` 配下は一切触れない
-4. **`CLAUDE.md` の repo-local 重複整理**
+4. **`AGENTS.md` の repo-local 重複整理**
    - Phase 2 で承認された管理ブロック外の重複記述のみを整理する（`install.sh` 管理ブロックは変更しない）
 
 ---
@@ -101,7 +101,7 @@ Phase 2 の承認を得たら、G-3 に従って作業ブランチ `docs/rebuild
 `commands/init-docs.md` を Read し、**documentation-only mode** で Phase 1〜6 を実行する。
 
 - 現在ブランチ（`docs/rebuild-docs-<YYYYMMDD>`）を維持し、commit・push・PR 作成は行わない
-- `docs/.ai/repo.profile.json`・L1〜L3・`README.md`・`CLAUDE.md`/`AGENTS.md` を、SSOT 所有マトリクスと `docs/` 純度ルールに従って再正規化・整合性検証する
+- `docs/.ai/repo.profile.json`・L1〜L3・`README.md`・`AGENTS.md` を、SSOT 所有マトリクスと `docs/` 純度ルールに従って再正規化・整合性検証する
 - 既存の `docs/L0_concept/` は変更しない
 
 ---
