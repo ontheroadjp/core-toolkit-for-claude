@@ -66,6 +66,7 @@ workflow や skill 内の `commands/<name>.md` および `templates/<name>.md` �
 | `/patch` (`patch.md`) | docs 変更不要の軽微修正（issue/PR なし、branch + commit）。拡大時は `/task` へ昇格 |
 | `/docs-sync` (`docs-sync.md`) | git diff を事実として docs を最小更新（HARD STOP 時は `/init-docs` doc-only を自動実行） |
 | `/init-docs` (`init-docs.md`) | repo の実態把握と設計 docs 再構築。既存 L0 は一切変更しない |
+| `/rebuild-docs` (`rebuild-docs.md`) | 肥大化・陳腐化した `docs/` を L0 保護・承認付きで整理し `/init-docs`（doc-only）で再正規化するスタンドアロン入口 |
 | `/concept-maker` (`concept-maker.md`) | `docs/.ai/l0_candidates.md` からユーザー承認付きで L0 へ追記する唯一の経路 |
 
 ## 重要な設計原則
