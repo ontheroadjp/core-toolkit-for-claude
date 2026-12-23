@@ -26,10 +26,10 @@
 Phase 1 の診断後、Phase 3 でファイルを変更する前に専用ブランチを作成する（Phase 1〜2 は read-only のため、承認前にブランチや作業ツリーを変更しない）。
 
 ```bash
-git checkout -b docs/rebuild-docs-<YYYYMMDD>
+git checkout -b docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>
 ```
 
-`<YYYYMMDD>` は実行日の日付。同名ブランチが既に存在する場合は、継続利用か別名ブランチ作成かをユーザーに確認する。
+`<YYYYMMDD>-<HHMMSS>` は実行時の日付・時刻（例: `docs/rebuild-docs-20260526-143025`）。同名ブランチが既に存在する場合は、継続利用か別名ブランチ作成かをユーザーに確認する。
 
 ---
 
@@ -81,7 +81,7 @@ Phase 1 の診断結果をもとに、以下の項目を含む再構築計画を
 
 ### Phase 3: クリーンアップ実行
 
-Phase 2 の承認を得たら、G-3 に従って作業ブランチ `docs/rebuild-docs-<YYYYMMDD>` を作成・切り替え、以下を順に実行する:
+Phase 2 の承認を得たら、G-3 に従って作業ブランチ `docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>` を作成・切り替え、以下を順に実行する:
 
 1. **Why コメントの退避**
    - 承認された退避対象のみ、`commands/coding-general.md`（原則 8）および対象言語の `commands/coding-*.md` に従って該当コードの近傍へ簡潔な Why コメントを追記する
@@ -100,7 +100,7 @@ Phase 2 の承認を得たら、G-3 に従って作業ブランチ `docs/rebuild
 
 `commands/init-docs.md` を Read し、**documentation-only mode** で Phase 1〜6 を実行する。
 
-- 現在ブランチ（`docs/rebuild-docs-<YYYYMMDD>`）を維持し、commit・push・PR 作成は行わない
+- 現在ブランチ（`docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>`）を維持し、commit・push・PR 作成は行わない
 - `docs/.ai/repo.profile.json`・L1〜L3・`README.md`・`AGENTS.md` を、SSOT 所有マトリクスと `docs/` 純度ルールに従って再正規化・整合性検証する
 - 既存の `docs/L0_concept/` は変更しない
 
@@ -125,14 +125,14 @@ Phase 4〜5 完了後、`origin` の fetch URL と push URL が同じ GitHub rep
 
 ```
 上記の変更内容を commit・push し、Ready PR の作成、squash merge、ローカル main への取り込みまで進めてよいですか？
-（作業ブランチ: docs/rebuild-docs-<YYYYMMDD>）
+（作業ブランチ: docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>）
 ```
 
 ユーザーが修正を求めた場合は対応して再確認する。
 
 #### 6-2. commit
 
-現在ブランチが `docs/rebuild-docs-<YYYYMMDD>` であることを確認する（`main` 上なら中止する）。変更ファイルを個別にステージしたうえで、`/git-commit` を実行する:
+現在ブランチが `docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>` であることを確認する（`main` 上なら中止する）。変更ファイルを個別にステージしたうえで、`/git-commit` を実行する:
 
 - パラメータ: `fixed_message="docs: rebuild and re-normalize project documentation (rebuild-docs)"`
 
