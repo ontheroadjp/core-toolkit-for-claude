@@ -18,9 +18,9 @@
 | docs 同期 | `components/commands/docs-sync.md` | 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` を最小更新・commit（HARD STOP 時は `/init-docs` documentation-only mode を自動実行） | `components/commands/docs-sync.md:1-266` |
 | docs 初期化 | `components/commands/init-docs.md` | repo 再観測、local tooling 観測、repo profile 生成、L0-L3 docs 生成（既存 L0 は不変）、整合性検証、standalone 時はユーザー確認後の Ready PR・squash merge・ローカル main 取り込み | `components/commands/init-docs.md:1-461` |
 | L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示承認を経て `docs/L0_concept/` へ追記する唯一の経路 | `components/commands/concept-maker.md:1-92` |
-| batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した 2〜3 issue を入力順に完全直列で実装する delegated task workers と per-issue plan 承認を管理し、親として Phase 3 のレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-177` |
+| batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した 2〜3 issue を入力順に完全直列で実装する delegated task workers と per-issue plan 承認を管理し、親として Phase 3 のレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-161` |
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後にアクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
-| issue 作成 | `components/commands/new-issue.md` | アイデアから整形済み issue を作成する任意 pre-`/work` 入口 | `components/commands/new-issue.md:1-199` |
+| issue 作成 | `components/commands/new-issue.md` | アイデアから整形済み issue を作成する任意 pre-`/work` 入口 | `components/commands/new-issue.md:1-187` |
 | 既存 PR レビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）・CI/merge 前検証・squash merge・ローカル `main` 同期・`/close-issue` 呼び出しの唯一の正本 | `components/commands/review-merge.md:1-194` |
 | issue close | `components/commands/close-issue.md` | issue および全 sub-issue が closed で親の Done Criteria を満たす親 chain を close するスタンドアロン入口 | `components/commands/close-issue.md:1-120` |
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layer を合成する汎用実装規約 | `components/commands/coding-general.md:1-59`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
@@ -32,7 +32,7 @@
 ## 技術スタック
 
 - コマンド仕様: Markdown。根拠: `components/commands/*.md`
-- hooks / 補助スクリプト / インストーラー: Bash（`components/hooks/*.sh`, `components/scripts/*.sh`, `components_global/scripts/*.sh`, `install.sh`, `install_global.sh`）と Python（`scripts/aggregate_native_logs.py`, `scripts/lib/analyze_common.py`）。根拠: `install.sh:1-3`, `pyproject.toml:1-15`
+- hooks / 補助スクリプト / インストーラー: Bash（`components/hooks/*.sh`, `components/scripts/*.sh`, `components_global/scripts/*.sh`, `install.sh`, `install_global.sh`）と Python（`scripts/aggregate_native_logs.py`, `scripts/lib/analyze_common.py`）。根拠: `install.sh:1-3`, `pyproject.toml:1-11`
 - 公開サイト: VitePress + npm。根拠: `site/package.json:1-14`, `site/package-lock.json`
 - CI: GitHub Actions + Node.js 24 + npm + ShellCheck。根拠: `.github/workflows/deploy.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/test.yml`
 - 外部 CLI / runtime: `docs/.ai/repo.profile.json:external_cli_deps` を正本とする。

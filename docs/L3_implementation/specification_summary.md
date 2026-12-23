@@ -40,7 +40,7 @@ issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS =
 
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
-根拠: `components/commands/task-manager.md:1-177`, issue #400, issue #406, issue #408, issue #414
+根拠: `components/commands/task-manager.md:1-161`, issue #400, issue #406, issue #408, issue #414
 
 ### `/mtg` (`components/commands/mtg.md`)
 
@@ -128,7 +128,7 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 
 委譲時の issue・label 操作は承認済みの repository に限定する。新規ラベルはプランで承認された場合に作成する。
 
-根拠: `components/commands/new-issue.md:1-199`, issue #301
+根拠: `components/commands/new-issue.md:1-187`, issue #301
 
 ### `/coding-*` (`components/commands/coding-*.md`)
 
@@ -176,7 +176,7 @@ session-approved は検証マーカー（`session-approved.verified`）が存在
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2225`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-82`, `CLAUDE.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2221`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-82`, `CLAUDE.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 
@@ -194,7 +194,7 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 `components/hooks/cleanup-session.sh` と `components/hooks/tmux-agent-status.sh` が共有する Stop の workflow 状態判定 helper（`workflow_stop_state`）。`last_assistant_message` の最後の非空行の `[workflow-status:<state>] <要約>` から `approval`・`answer`・`subagent`・`complete` を読み、実行中・待機中の subagent があれば `complete` と状態行なしを `subagent` にする。判定できない場合（状態行なし、不正な JSON、`jq` なし）は `none`。`cleanup-session.sh` は `complete` のときだけ session state を削除し、`tmux-agent-status.sh auto` は状態ごとに 🔔・💬・⏳・✅ を選ぶ。`notify-slack.sh` は独自のパーサを持つため、状態名の語彙を変える場合は両方を更新する（issue #539）。
 
-根拠: `components/hooks/lib/workflow-status.sh:1-36`, `tests/hooks/test-workflow-status.sh`
+根拠: `components/hooks/lib/workflow-status.sh:1-35`, `tests/hooks/test-workflow-status.sh`
 
 ### `components/hooks/lib/session-paths.sh`
 
@@ -271,7 +271,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-work-multi.sh:1-83`
 
-`tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・全 CI check success 必須・`--match-head-commit`・ローカル main 取り込み・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、completion comment、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse、削除済みコマンド参照の不在）を検証する。
+`tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・全 CI check success 必須・`--match-head-commit`・ローカル main 取り込み・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse、削除済みコマンド参照の不在）を検証する。
 
 根拠: `tests/commands/test-task-manager.sh:1-264`
 
