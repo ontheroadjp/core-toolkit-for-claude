@@ -521,8 +521,7 @@ _mask_quoted_heredoc_bodies() {
 # the start/end index of every TOP-LEVEL $(...) span. _extract_subshell_contents
 # and _strip_subshells both build on this single pass instead of each
 # reimplementing the grammar, which is what let fixes land in one function
-# but not the other across past review rounds (see
-# docs/L3_implementation/hooks/auto_approve_readonly.md).
+# but not the other across past review rounds.
 #
 # Prints "<start> <end>" (0-based, end = index of the matching ')') one pair
 # per line, in the order each top-level span closes.
@@ -733,9 +732,8 @@ _top_level_tokens() {
 #   -- end-of-options marker
 #
 # GNU long options (--replace, --max-args, ...) are NOT recognized and fall
-# through to reject: narrower initial scope (see
-# docs/L3_implementation/hooks/auto_approve_readonly.md), can be extended
-# later if a real need arises. Clustering (-rt for two booleans in one
+# through to reject (narrower initial scope; can be extended later if a real
+# need arises). Clustering (-rt for two booleans in one
 # token) is likewise NOT recognized, to keep token classification
 # unambiguous — each option must be its own token.
 _xargs_wrapped_command() {
