@@ -272,6 +272,11 @@ assert_contains "$REBUILD_DOCS_SKILL" '`commands/rebuild-docs.md` is the single 
 assert_contains "$REBUILD_DOCS_SKILL" 'Never modify, delete, or move `docs/L0_concept/` files.' 'rebuild-docs skill guards L0 immutability'
 assert_contains "$SHARED_AGENTS" '| `/rebuild-docs` (`rebuild-docs.md`) |' 'shared AGENTS.md lists /rebuild-docs'
 
+# Issue #596: timestamped date-based work branch names to avoid same-day collisions.
+assert_contains "$REBUILD_DOCS" 'docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>' 'rebuild-docs includes HHMMSS in work branch name'
+assert_contains "$INIT_DOCS" 'docs/init-docs-<YYYYMMDD>-<HHMMSS>' 'init-docs includes HHMMSS in work branch name'
+assert_contains "$CONCEPT_MAKER" 'concept/<YYYYMMDD>-<HHMMSS>' 'concept-maker includes HHMMSS in work branch name'
+
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")
   if grep -qE '^`\.codex/commands/' "$skill_file"; then

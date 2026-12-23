@@ -30,13 +30,13 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 standalone mode では、Phase 1 でリポジトリの観測・ドキュメント生成・更新を開始する前に、必ず作業ブランチへ切り替える。
 
 ```bash
-git checkout -b docs/init-docs-<YYYYMMDD>
+git checkout -b docs/init-docs-<YYYYMMDD>-<HHMMSS>
 ```
 
-`<YYYYMMDD>` は実行日の日付（例: `docs/init-docs-20260526`）。
+`<YYYYMMDD>-<HHMMSS>` は実行時の日付・時刻（例: `docs/init-docs-20260526-143025`）。
 
 同名ブランチが既に存在する場合は、以下のいずれかを行う:
-- そのブランチで作業を継続してよいことを確認できる場合: `git checkout docs/init-docs-<YYYYMMDD>` で切り替える
+- そのブランチで作業を継続してよいことを確認できる場合: `git checkout docs/init-docs-<YYYYMMDD>-<HHMMSS>` で切り替える
 - 既存ブランチの目的が異なる、または安全に判断できない場合: ユーザーに確認してから別名ブランチを作成する
 
 このブランチ作成・切り替えが完了するまで、docs/.ai/repo.profile.json、docs/*、README.md、AGENTS.md などのファイルを編集してはならない。
@@ -367,7 +367,7 @@ Phase 6 の報告後、`origin` の fetch URL と push URL が同じ GitHub repo
 
 ```
 上記の変更内容を commit・push し、Ready PR の作成、squash merge、ローカル main への取り込みまで進めてよいですか？
-（作業ブランチ: docs/init-docs-<YYYYMMDD>）
+（作業ブランチ: docs/init-docs-<YYYYMMDD>-<HHMMSS>）
 ```
 
 ユーザーが否定・修正を求めた場合はその指示に従い、再確認する。
@@ -378,7 +378,7 @@ Phase 6 の報告後、`origin` の fetch URL と push URL が同じ GitHub repo
 git branch --show-current
 ```
 
-現在ブランチが G-2 で作成・切り替えた `docs/init-docs-<YYYYMMDD>` であることを確認する。
+現在ブランチが G-2 で作成・切り替えた `docs/init-docs-<YYYYMMDD>-<HHMMSS>` であることを確認する。
 main ブランチ上である場合は、commit・push・PR 作成を中止し、G-2 へ戻って作業ブランチへ切り替える。
 
 #### 7-3. commit
@@ -405,7 +405,7 @@ docs: initialize project documentation (init-docs)
 `/git-commit` を実行する:
 - パラメータ: `fixed_message="<上記で組み立てたメッセージ>"`
 
-これにより、既存の `docs/init-docs-<YYYYMMDD>` ブランチを再開した際に HEAD から連続する `wip:` commit があれば `/git-commit` の WIP 正規化（Step 2）で自動的に squash されてから、この固定メッセージで commit される。non-WIP commit には一切触れない。
+これにより、既存の `docs/init-docs-<YYYYMMDD>-<HHMMSS>` ブランチを再開した際に HEAD から連続する `wip:` commit があれば `/git-commit` の WIP 正規化（Step 2）で自動的に squash されてから、この固定メッセージで commit される。non-WIP commit には一切触れない。
 
 #### 7-4. Ready PR 作成
 

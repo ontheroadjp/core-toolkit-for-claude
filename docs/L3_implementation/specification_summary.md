@@ -86,7 +86,7 @@ Phase 1 Step 3 では repo profile の `generated_paths` に一致した変更�
 
 ### `/init-docs` (`components/commands/init-docs.md`)
 
-モード指定がなければ standalone mode とし、G-2 で `docs/init-docs-<YYYYMMDD>` 作業ブランチを作成または切り替える。そのブランチ上で repo 再観測、local tooling 観測、`docs/.ai/repo.profile.json` 生成、L1-L3 docs 生成、整合性検証、README scaffold 確認、`AGENTS.md` 更新を行い、Phase 7 でユーザー確認後に個別 `git add` でステージしたうえで `/git-commit`（`fixed_message` 指定）による commit を作成する（issue #300）。続けて push し、Ready PR を作成する。GitHub の必須チェックとブランチ保護に従い、追加レビューを挟まず squash merge し、ローカル main を fast-forward する（issue #475）。documentation-only mode が明示された場合は現在ブランチを維持して Phase 1〜6 だけを実行し、commit・push・PR 作成を行わず呼び出し元へ返る。L0（`docs/L0_concept/`）は存在しない場合のみ新規生成し、既に存在する場合は再実行時も一切変更しない（issue #273）。SSOT 所有マトリクスと `docs/` 純度ルール（単方向投影、将来計画・未確定アイデア・open issue 参照・特定時点テストログの禁止、`## 未確認事項` の未解決観測事項限定と空時省略、ファイル単位の L3 doc 禁止、運用ログは `logs/`）を規定する（issue #582）。
+モード指定がなければ standalone mode とし、G-2 で `docs/init-docs-<YYYYMMDD>-<HHMMSS>` 作業ブランチを作成または切り替える。そのブランチ上で repo 再観測、local tooling 観測、`docs/.ai/repo.profile.json` 生成、L1-L3 docs 生成、整合性検証、README scaffold 確認、`AGENTS.md` 更新を行い、Phase 7 でユーザー確認後に個別 `git add` でステージしたうえで `/git-commit`（`fixed_message` 指定）による commit を作成する（issue #300）。続けて push し、Ready PR を作成する。GitHub の必須チェックとブランチ保護に従い、追加レビューを挟まず squash merge し、ローカル main を fast-forward する（issue #475）。documentation-only mode が明示された場合は現在ブランチを維持して Phase 1〜6 だけを実行し、commit・push・PR 作成を行わず呼び出し元へ返る。L0（`docs/L0_concept/`）は存在しない場合のみ新規生成し、既に存在する場合は再実行時も一切変更しない（issue #273）。SSOT 所有マトリクスと `docs/` 純度ルール（単方向投影、将来計画・未確定アイデア・open issue 参照・特定時点テストログの禁止、`## 未確認事項` の未解決観測事項限定と空時省略、ファイル単位の L3 doc 禁止、運用ログは `logs/`）を規定する（issue #582）。
 
 local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints を確認し、環境依存の注意を command workflow ではなく `AGENTS.md` の `Local Tooling Environment` に出力する。Phase 6 は repo-local 情報のみを更新し、toolkit 共通のコマンド使い分けは `install.sh` が `components/AGENTS.md` から管理ブロックとして単一管理する（issue #581, #594）。`AGENTS.md` を Claude Code（v2.1.277 以降、デフォルト `claude-md-or-agents-md`）・Codex CLI・Antigravity 共通の単一 AI 運用ファイルとして扱い、旧 `CLAUDE.md` が残っている場合はユーザーへ統合・削除（または `@AGENTS.md` インポート）を確認する。
 
@@ -96,13 +96,13 @@ Phase 2 では生成先を根拠から確認できる場合、repo profile の�
 
 ### `/rebuild-docs` (`components/commands/rebuild-docs.md`)
 
-肥大化・陳腐化したリポジトリの `docs/`・運用ログ・`AGENTS.md` を安全に整理・再正規化するためのスタンドアロン入口（issue #592）。Phase 1 で固定パス決め打ちをせず実態を read-only 診断し、Phase 2 でユーザーに明示承認を得てから、Phase 3 で作業ブランチ `docs/rebuild-docs-<YYYYMMDD>` 上に非自明な Why コメント退避・運用ログのリポジトリルート `logs/` 移動・不要/重複/孤立 doc 削除・`AGENTS.md` 管理ブロック外重複整理を行う。既存の `docs/L0_concept/` は一切変更しない。Phase 4 では再構築仕様を複製せず `commands/init-docs.md` の `documentation-only mode` に委譲して再正規化・整合性検証を行い、コード変更がある場合のみ Phase 5 で検証を実行し、Phase 6 でユーザー確認のうえ commit・Ready PR・squash merge・ローカル `main` 取り込みまで完結する。
+肥大化・陳腐化したリポジトリの `docs/`・運用ログ・`AGENTS.md` を安全に整理・再正規化するためのスタンドアロン入口（issue #592）。Phase 1 で固定パス決め打ちをせず実態を read-only 診断し、Phase 2 でユーザーに明示承認を得てから、Phase 3 で作業ブランチ `docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>` 上に非自明な Why コメント退避・運用ログのリポジトリルート `logs/` 移動・不要/重複/孤立 doc 削除・`AGENTS.md` 管理ブロック外重複整理を行う。既存の `docs/L0_concept/` は一切変更しない。Phase 4 では再構築仕様を複製せず `commands/init-docs.md` の `documentation-only mode` に委譲して再正規化・整合性検証を行い、コード変更がある場合のみ Phase 5 で検証を実行し、Phase 6 でユーザー確認のうえ commit・Ready PR・squash merge・ローカル `main` 取り込みまで完結する。
 
 根拠: `components/commands/rebuild-docs.md:1-168`, issue #592
 
 ### `/concept-maker` (`components/commands/concept-maker.md`)
 
-`/docs-sync` が `docs/.ai/l0_candidates.md` に積んだ L0 昇格候補を処理するスタンドアロン入口。候補ごとにソース文脈を確認し、`concept.md`/`policy.md` のどちらに追記すべきかを提示した上で、ドラフト提示 → ユーザー修正 → 再提示を繰り返し、明示的な承認を得てから追記する（機械的な一括生成はしない）。承認された候補は `concept/<YYYYMMDD>` branch 上で commit され、issue・PR は作らずユーザーが ff-merge する（`/patch` と同じ完結パターン）。承認候補が 0 件でもユーザーが削除を選んだ見送り候補があれば Step 3 を実行して `docs/.ai/l0_candidates.md` からの削除を永続化する（issue #582）。`docs/L0_concept/` への AI 書き込みは `/init-docs` の初回新規作成とこの経路のみに限定される。
+`/docs-sync` が `docs/.ai/l0_candidates.md` に積んだ L0 昇格候補を処理するスタンドアロン入口。候補ごとにソース文脈を確認し、`concept.md`/`policy.md` のどちらに追記すべきかを提示した上で、ドラフト提示 → ユーザー修正 → 再提示を繰り返し、明示的な承認を得てから追記する（機械的な一括生成はしない）。承認された候補は `concept/<YYYYMMDD>-<HHMMSS>` branch 上で commit され、issue・PR は作らずユーザーが ff-merge する（`/patch` と同じ完結パターン）。承認候補が 0 件でもユーザーが削除を選んだ見送り候補があれば Step 3 を実行して `docs/.ai/l0_candidates.md` からの削除を永続化する（issue #582）。`docs/L0_concept/` への AI 書き込みは `/init-docs` の初回新規作成とこの経路のみに限定される。
 
 根拠: `components/commands/concept-maker.md:1-92`, issue #582
 

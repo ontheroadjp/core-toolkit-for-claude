@@ -55,7 +55,7 @@
 
 承認された候補も、Step 2 で削除が確定した見送り候補も 0 件の場合のみ、この Step をスキップして Step 4 へ進む。承認された候補が 0 件でも、ユーザーが削除を選んだ見送り候補が 1 件以上ある場合はこの Step を実行し、`docs/.ai/l0_candidates.md` からの削除を永続化する。
 
-1. `git checkout -b concept/<YYYYMMDD>` でブランチを作成する（同名ブランチが既に存在する場合はユーザーに確認する）
+1. `git checkout -b concept/<YYYYMMDD>-<HHMMSS>` でブランチを作成する（`<YYYYMMDD>-<HHMMSS>` は実行時の日付・時刻。同名ブランチが既に存在する場合はユーザーに確認する）
 2. Step 2 で承認された候補がある場合のみ、対応する L0 ファイル（`concept.md` または `policy.md`）の末尾に追記する。各追記に `根拠: <source>` を添える（承認された候補が 0 件の場合は L0 ファイルを変更しない）
 3. 追記した候補および Step 2 で削除が確定した見送り候補を `docs/.ai/l0_candidates.md` から削除する。キューが空になった場合はファイル自体を削除する
 4. `/git-commit` を実行する（パラメータ: `issue_number=none`, `allowed_types=[docs]`）
@@ -66,12 +66,12 @@
 
 ```bash
 git checkout main
-git merge --ff concept/<YYYYMMDD>
+git merge --ff concept/<YYYYMMDD>-<HHMMSS>
 git push origin main
-git branch -d concept/<YYYYMMDD>
+git branch -d concept/<YYYYMMDD>-<HHMMSS>
 ```
 
-L0 は特に慎重な扱いを要するため、`/patch` と異なり merge 前に `git diff main concept/<YYYYMMDD> -- docs/L0_concept/`（削除のみの場合は `git diff main concept/<YYYYMMDD> -- docs/.ai/l0_candidates.md`）で最終差分を必ず確認するようユーザーに促す。
+L0 は特に慎重な扱いを要するため、`/patch` と異なり merge 前に `git diff main concept/<YYYYMMDD>-<HHMMSS> -- docs/L0_concept/`（削除のみの場合は `git diff main concept/<YYYYMMDD>-<HHMMSS> -- docs/.ai/l0_candidates.md`）で最終差分を必ず確認するようユーザーに促す。
 
 報告後、`git checkout main` で main に戻る。
 
