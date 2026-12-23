@@ -1,5 +1,0 @@
-- components/commands/work.md:176 — Batch execution treats completed merges as authoritative and reports recovery state instead of assuming rollback (issue #389)
-- components/commands/work.md:39-87 — `/work` atomically validates the complete issue input before mutation, acquires shared evidence once, and remains the cleanup owner (issue #400)
-- components/commands/task-manager.md:1-35 — Multi-issue orchestration must reuse `/work` and `/task` contracts instead of duplicating investigation, implementation, PR creation, or cleanup ownership (issue #400)
-- components/scripts/verify-session-approved.sh:1-27 — session-approved and its verification marker guard Phase 1 Step 3 only; later phases add no entries, the guard ends with `release`, and widening the scope requires user re-approval plus `amend` (issue #550)
-- components/commands/init-docs.md:54-74 — Docs follow a strict single-direction projection (`implementation code -> docs/`) with a per-fact SSOT ownership matrix, in-code Why comments replacing per-file L3 docs, pure confirmed-fact `docs/` content, and operational logs under repository-root `logs/` (issue #582)

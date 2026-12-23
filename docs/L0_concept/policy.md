@@ -45,3 +45,11 @@ workflow rule の追加、維持、緩和は execution evidence に基づいて�
 ## 8. L0 の変更を人間が管理する
 
 L0 は project の目的、価値判断、authority boundary を記録する。implementation diff への機械的な追従対象とはせず、追加・変更は人間の明示的な検討と承認を必要とする。
+
+## 9. Documentation は単方向投影・単一正本・確定事実のみで構成する
+
+documentation は implementation code からの単方向投影（`implementation code -> docs/`）として管理し、事実の種類ごとに唯一の正本（SSOT）を定めて情報の重複と乖離を避ける。ファイル局所の設計理由（Why）は実装コード内のコメントに置き、ファイル単位の冗長な doc を作らない。
+
+`docs/` に記載してよいのは現時点の実装から確認できる確定事実のみとする。将来計画・推測・未確定の議論は Issue へ、AI の運用ログは `docs/` 外の専用領域（`logs/`）へ分離し、`docs/` に混在させない。
+
+根拠: components/commands/init-docs.md:54-74
