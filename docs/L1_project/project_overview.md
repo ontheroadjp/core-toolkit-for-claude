@@ -17,6 +17,7 @@
 | 軽微修正 | `components/commands/patch.md` | docs 変更不要な修正を branch + commit で完了し、必要時 `/task` へエスカレーション | `components/commands/patch.md:1-120` |
 | docs 同期 | `components/commands/docs-sync.md` | 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` を最小更新・commit（HARD STOP 時は `/init-docs` documentation-only mode を自動実行） | `components/commands/docs-sync.md:1-266` |
 | docs 初期化 | `components/commands/init-docs.md` | repo 再観測、local tooling 観測、repo profile 生成、L0-L3 docs 生成（既存 L0 は不変）、整合性検証、standalone 時はユーザー確認後の Ready PR・squash merge・ローカル main 取り込み | `components/commands/init-docs.md:1-461` |
+| docs 再構築・整理 | `components/commands/rebuild-docs.md` | 肥大化・陳腐化した `docs/`・運用ログ・`CLAUDE.md` を L0 不変保護・read-only 診断・ユーザー承認付きで整理し、`/init-docs`（documentation-only mode）へ委譲して再正規化するスタンドアロン入口 | `components/commands/rebuild-docs.md:1-168` |
 | L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示承認を経て `docs/L0_concept/` へ追記する唯一の経路 | `components/commands/concept-maker.md:1-92` |
 | batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した 2〜3 issue を入力順に完全直列で実装する delegated task workers と per-issue plan 承認を管理し、親として Phase 3 のレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-161` |
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後にアクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
@@ -41,7 +42,7 @@
 
 - AI 実装の唯一の入口は `/work #x [#y] [#z]`（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-178`, `components/commands/work-multi.md:1-76`
 - Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:233-275`, `components/commands/review-merge.md:1-194`
-- 任意スタンドアロン入口: `/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）。
+- 任意スタンドアロン入口: `/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
 - 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-64`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
 
 ## Workflow authority と責務分担

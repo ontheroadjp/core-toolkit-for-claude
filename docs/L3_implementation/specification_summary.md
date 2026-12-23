@@ -94,6 +94,12 @@ Phase 2 では生成先を根拠から確認できる場合、repo profile の�
 
 根拠: `components/commands/init-docs.md:48-80`, `components/commands/init-docs.md:175-215`, `components/commands/init-docs.md:275-290`, `components/commands/init-docs.md:320-461`, issue #582
 
+### `/rebuild-docs` (`components/commands/rebuild-docs.md`)
+
+肥大化・陳腐化したリポジトリの `docs/`・運用ログ・`CLAUDE.md` を安全に整理・再正規化するためのスタンドアロン入口（issue #592）。Phase 1 で固定パス決め打ちをせず実態を read-only 診断し、Phase 2 でユーザーに明示承認を得てから、Phase 3 で作業ブランチ `docs/rebuild-docs-<YYYYMMDD>` 上に非自明な Why コメント退避・運用ログのリポジトリルート `logs/` 移動・不要/重複/孤立 doc 削除・`CLAUDE.md` 管理ブロック外重複整理を行う。既存の `docs/L0_concept/` は一切変更しない。Phase 4 では再構築仕様を複製せず `commands/init-docs.md` の `documentation-only mode` に委譲して再正規化・整合性検証を行い、コード変更がある場合のみ Phase 5 で検証を実行し、Phase 6 でユーザー確認のうえ commit・Ready PR・squash merge・ローカル `main` 取り込みまで完結する。
+
+根拠: `components/commands/rebuild-docs.md:1-168`, issue #592
+
 ### `/concept-maker` (`components/commands/concept-maker.md`)
 
 `/docs-sync` が `docs/.ai/l0_candidates.md` に積んだ L0 昇格候補を処理するスタンドアロン入口。候補ごとにソース文脈を確認し、`concept.md`/`policy.md` のどちらに追記すべきかを提示した上で、ドラフト提示 → ユーザー修正 → 再提示を繰り返し、明示的な承認を得てから追記する（機械的な一括生成はしない）。承認された候補は `concept/<YYYYMMDD>` branch 上で commit され、issue・PR は作らずユーザーが ff-merge する（`/patch` と同じ完結パターン）。承認候補が 0 件でもユーザーが削除を選んだ見送り候補があれば Step 3 を実行して `docs/.ai/l0_candidates.md` からの削除を永続化する（issue #582）。`docs/L0_concept/` への AI 書き込みは `/init-docs` の初回新規作成とこの経路のみに限定される。
