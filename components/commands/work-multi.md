@@ -38,7 +38,7 @@ Codex CLI では次を実行する:
 bash .codex/scripts/link-worktree-untracked.sh prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"
 ```
 
-`install.sh` が toolkit の `scripts/link-worktree-untracked.sh` をこれらの agent 別パスへ symlink として配布するため、対象 consumer repo にこのスクリプトが tracked file として存在する必要はない。詳細: `docs/L3_implementation/scripts/link-worktree-untracked.sh.md`
+`install.sh` が toolkit の `scripts/link-worktree-untracked.sh` をこれらの agent 別パスへ symlink として配布するため、対象 consumer repo にこのスクリプトが tracked file として存在する必要はない。詳細: `components/scripts/link-worktree-untracked.sh`
 
 作業中に untracked/ignored path が必要になった場合に限り、agent は次を実行する（例: `site/node_modules`）:
 

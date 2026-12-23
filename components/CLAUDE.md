@@ -14,7 +14,7 @@ workflow や skill 内の `commands/<name>.md` および `templates/<name>.md` �
 - Claude Code: `.claude/commands/<name>.md` / `.claude/templates/<name>.md`
 - Codex CLI: `.codex/commands/<name>.md` / `.codex/templates/<name>.md`
 
-対象リポジトリ自身の `commands/` は toolkit 仕様として扱わない。テンプレート実体は `components/templates/`（`issue.md` / `pr.md` / `readme.md`）。
+対象リポジトリ自身の `commands/` は toolkit 仕様として扱わない。テンプレート実体は `components/templates/`（`issue.md` / `pr.md` / `readme.md` / `log_ai_mistakes.md` / `log_workflow_stops.md`）。
 
 ## Custom / Command の使い分け（AI向けルール）
 
