@@ -259,6 +259,19 @@ assert_contains "$TRIAGE" 'link-duplicate: N 件' 'triage-issues Step 6 report a
 assert_not_contains "$SHARED_CLAUDE" 'Stop hook が削除' 'shared CLAUDE.md no longer falsely claims Stop hook deletes /tmp'
 assert_contains "$SHARED_CLAUDE" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared CLAUDE.md /tmp cleanup matches cleanup-session.sh'
 
+# Issue #592: standalone /rebuild-docs command and skill contracts.
+REBUILD_DOCS="$REPO_DIR/components/commands/rebuild-docs.md"
+REBUILD_DOCS_SKILL="$REPO_DIR/components/skills/rebuild-docs/SKILL.md"
+assert_contains "$REBUILD_DOCS" '**既存の `docs/L0_concept/`（L0）は一切変更しない**' 'rebuild-docs protects existing L0 files from mutation'
+assert_contains "$REBUILD_DOCS" '**ユーザー承認前のファイル変更・削除・移動・ブランチ作成は禁止**' 'rebuild-docs forbids mutations before user approval'
+assert_contains "$REBUILD_DOCS" '固定パス決め打ちで削除せず、必ずリポジトリ実体の観測に基づいて整理対象を特定する' 'rebuild-docs diagnoses repository bloat dynamically'
+assert_contains "$REBUILD_DOCS" '`commands/init-docs.md` を Read し、**documentation-only mode** で Phase 1〜6 を実行する' 'rebuild-docs delegates re-normalization to init-docs documentation-only mode'
+assert_contains "$REBUILD_DOCS" 'リポジトリルート `logs/` へ移動する' 'rebuild-docs moves operational logs under docs/ to repository-root logs/'
+assert_contains "$REBUILD_DOCS" '該当コードの近傍へ簡潔な Why コメントを追記する' 'rebuild-docs migrates non-obvious Why rationale to in-code comments'
+assert_contains "$REBUILD_DOCS_SKILL" '`commands/rebuild-docs.md` is the single authoritative definition of the rebuild-docs workflow.' 'rebuild-docs skill points to commands/rebuild-docs.md'
+assert_contains "$REBUILD_DOCS_SKILL" 'Never modify, delete, or move `docs/L0_concept/` files.' 'rebuild-docs skill guards L0 immutability'
+assert_contains "$SHARED_CLAUDE" '| `/rebuild-docs` (`rebuild-docs.md`) |' 'shared CLAUDE.md lists /rebuild-docs'
+
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")
   if grep -qE '^`\.codex/commands/' "$skill_file"; then
