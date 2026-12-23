@@ -8,7 +8,7 @@
 - **コマンド / スキル / フック / テンプレート**: `components/commands/*.md`、`components/skills/*/SKILL.md`、`components/hooks/*.sh`、`components/templates/*.md` の実体一覧が `docs/.ai/repo.profile.json` と一致すること。
 - **ドキュメント配置方針**: `README.md` はリポジトリルートにのみ置き、詳細ドキュメントは `docs/` 配下に集約されていること（`tests/commands/test-workflow-contracts.sh` でも静的検査する）。
 
-根拠: `docs/.ai/repo.profile.json`, `CLAUDE.md`, `tests/commands/test-workflow-contracts.sh`
+根拠: `docs/.ai/repo.profile.json`, `AGENTS.md`, `tests/commands/test-workflow-contracts.sh`
 
 ## 2. `docs/.ai/repo.profile.json` ↔ `docs/`
 
@@ -25,10 +25,10 @@
 
 根拠: `.github/workflows/`, `tests/run-ci.sh`, `docs/L2_development/cicd.md`, `docs/L2_development/test.md`
 
-## 4. README / CLAUDE.md / AGENTS.md / `logs/`
+## 4. README / AGENTS.md / `logs/`
 
 - `README.md` が `components/templates/readme.md` の必須セクション（`## Features`、`## Installation`、`## Usage`、`## Design Principles`）を持ち、実体と矛盾しないこと。
-- `CLAUDE.md` の管理ブロックが `components/CLAUDE.md`（`./install.sh` 生成結果）と一致し、`AGENTS.md` が `CLAUDE.md` への symlink であること。
+- `AGENTS.md` の管理ブロックが `components/AGENTS.md`（`./install.sh` 生成結果）と一致し、旧 `CLAUDE.md` が残存していないこと。
 - `logs/log_ai_mistakes.md` と `logs/log_workflow_stops.md` がリポジトリルート `logs/` に配置され、`.gitignore` の否定パターンで Git 追跡対象であること。
 - `docs/L0_concept/` は既存時に `/init-docs`・`/docs-sync` から変更されていないこと。
 

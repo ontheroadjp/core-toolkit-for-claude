@@ -189,15 +189,9 @@
       "source": "components/hooks/",
       "target": "<project>/.claude/hooks/"
     },
-    "claude_md": {
+    "agents_md": {
       "method": "managed block",
-      "source": "components/CLAUDE.md",
-      "target": "<project>/CLAUDE.md",
-      "installer": "./install.sh"
-    },
-    "codex_agents_md": {
-      "method": "managed block",
-      "source": "components/CLAUDE.md",
+      "source": "components/AGENTS.md",
       "target": "<project>/AGENTS.md",
       "installer": "./install.sh"
     },

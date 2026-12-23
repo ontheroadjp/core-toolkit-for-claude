@@ -4,14 +4,13 @@
 
 ```text
 core-toolkit-for-claude/
-├── AGENTS.md                        # CLAUDE.md（project-local）への symlink（Codex CLI 向け入口）
-├── CLAUDE.md                        # このリポジトリ自身の project-local な AI 運用指示（管理ブロックは install.sh で同期）
+├── AGENTS.md                        # このリポジトリ自身の project-local な AI 運用指示（管理ブロックは install.sh で同期）
 ├── README.md                        # 人間向け概要、インストール、利用手順
-├── install.sh                       # project-local symlink・hook 登録・CLAUDE.md 管理ブロック同期
+├── install.sh                       # project-local symlink・hook 登録・AGENTS.md 管理ブロック同期・旧 CLAUDE.md 移行
 ├── install_global.sh                # global components の独立 installer
 ├── agy/                             # Antigravity 連携インストーラー・hook アダプタ・statusline
 ├── components/                      # 対象 repository へ配布する toolkit 資産
-│   ├── CLAUDE.md                    # 対象 repository の CLAUDE.md へ書き込む共通管理ブロック正本
+│   ├── AGENTS.md                    # 対象 repository の AGENTS.md へ書き込む共通管理ブロック正本
 │   ├── commands/                    # Claude/Codex が読む Markdown command 仕様（workflow の正本）
 │   ├── hooks/                       # Claude Code / Codex hook scripts と共有 helper（lib/）
 │   ├── scripts/                     # project-local 配布用 shell scripts
@@ -109,6 +108,6 @@ Shell 検証スクリプト群と Python pytest suite、および CI・ローカ
 | 対象 | source | target | 方法 | 根拠 |
 |---|---|---|---|---|
 | Claude / Codex project-local assets | `components/{commands,hooks,scripts,skills,templates}` | `<project>/{.claude,.codex}/` | `install.sh` による symlink と hook 登録 | `install.sh` |
-| Agent instructions | `components/CLAUDE.md` | `<project>/CLAUDE.md`, `AGENTS.md -> CLAUDE.md` | `install.sh` による管理ブロック同期と symlink | `install.sh` |
+| Agent instructions | `components/AGENTS.md` | `<project>/AGENTS.md` | `install.sh` による管理ブロック同期・旧 `CLAUDE.md` 自動移行・shadowing 警告 | `install.sh` |
 | Global statusline | `components_global/scripts/` | `~/.claude/statusline.sh`, `~/.codex/config.toml` | `install_global.sh` | `install_global.sh` |
 | 公開サイト | `site/.vitepress/dist` | GitHub Pages | `.github/workflows/deploy.yml` | `.github/workflows/deploy.yml` |

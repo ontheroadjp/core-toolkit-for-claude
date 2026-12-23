@@ -70,7 +70,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 | `/git-commit` | Normalizes WIP commits when needed, checks staged changes, and creates a Conventional Commit. |
 | `/git-pr` | Reads PR title/body/docs-sync-result from session temp and creates a ready PR. This is the end of the `/work`/`/task` flow — the parent agent then reviews (fresh sub-agent, max 3 rounds), squash-merges, and refreshes local main. |
 | `/init-docs` | Re-observes the repository and reconstructs project design docs. In standalone mode, user approval covers Ready PR creation, squash merge, and fast-forwarding local main; explicit documentation-only mode preserves the current branch and skips commit, push, and PR creation. Creates L0 only when absent. |
-| `/rebuild-docs` | Standalone entry point that diagnoses bloated or stale `docs/`, cleans up legacy per-file L3 docs, redundant guides, operational logs under `docs/`, and `CLAUDE.md` duplicates with explicit user approval while keeping `docs/L0_concept/` untouched, then delegates re-normalization to `/init-docs` (documentation-only mode). |
+| `/rebuild-docs` | Standalone entry point that diagnoses bloated or stale `docs/`, cleans up legacy per-file L3 docs, redundant guides, operational logs under `docs/`, and `AGENTS.md` duplicates with explicit user approval while keeping `docs/L0_concept/` untouched, then delegates re-normalization to `/init-docs` (documentation-only mode). |
 | `/concept-maker` | Standalone entry point that processes L0 promotion candidates queued in `docs/.ai/l0_candidates.md` by `/docs-sync`, iterating on wording with the user until explicit approval, then appends to `docs/L0_concept/`. The only AI-facing write path to L0 besides `/init-docs`'s first-time creation. |
 | `skill-improvement <skill-name>` | Reviews native agent logs, records approved improvements, starts `work`, and measures effects after implementation. |
 | `/coding-general` | Language-independent coding principles. |
@@ -92,7 +92,7 @@ Choose either or both independent installers:
 
 Run `install.sh` from the root of the target Git repository (no agent selection). It installs both Claude Code and Codex CLI assets: it symlinks commands, hooks, project workflow scripts, skills, and templates from `components/` into that repository's `.claude/` and `.codex/` directory, registers project-local hooks when `jq` is available, and adds generated paths to `.gitignore`. It does not modify home-directory configuration.
 
-The installer writes `components/CLAUDE.md` as a managed block into the target `CLAUDE.md` only, and creates `AGENTS.md` as a symlink to `CLAUDE.md` for Codex CLI when it does not exist (an existing regular-file or foreign-symlink `AGENTS.md` is left untouched with an `ACTION REQUIRED:` message on stderr). Existing content and symlinks are preserved, and reinstalling replaces the block. If the BEGIN/END markers are inconsistent (missing END, multiple blocks, etc.), the file is left untouched with a warning; a legacy copy without markers is not detected and the block is appended again. At the end of the install, one line reports what happened to the file (created / appended / updated / unchanged on stdout; `ACTION REQUIRED:` on stderr when the markers are inconsistent or `components/CLAUDE.md` is missing). The exit code is unchanged. Workflow references to `commands/*.md` resolve through each agent's project-local `.claude/commands/` or `.codex/commands/` directory.
+The installer writes `components/AGENTS.md` as a managed block directly into the target `AGENTS.md` (shared by Claude Code v2.1.277+ via the default `claude-md-or-agents-md` fallback, Codex CLI, and Antigravity). Previous toolkit setups (`CLAUDE.md` with an `AGENTS.md -> CLAUDE.md` symlink, a dangling symlink, or a managed `CLAUDE.md` without `AGENTS.md`) are automatically migrated into a single regular `AGENTS.md`. If an independent `CLAUDE.md` remains without symlinking to `AGENTS.md` or importing `@AGENTS.md`, it is left untouched and an `ACTION REQUIRED:` warning is emitted on stderr because Claude Code prioritizes `CLAUDE.md` over `AGENTS.md` by default. Existing content and symlinks are preserved, and reinstalling replaces the block. If the BEGIN/END markers are inconsistent (missing END, multiple blocks, etc.), the file is left untouched with a warning; a legacy copy without markers is not detected and the block is appended again. At the end of the install, one line reports what happened to the file (created / appended / updated / unchanged on stdout; `ACTION REQUIRED:` on stderr when the markers are inconsistent, `components/AGENTS.md` is missing, or an unmigrated `CLAUDE.md` remains). The exit code is unchanged. Workflow references to `commands/*.md` resolve through each agent's project-local `.claude/commands/` or `.codex/commands/` directory.
 
 After updating the toolkit, run `install.sh` again in each target repository to replace symlinks to the previous layout. Restart the agent to discover installed commands and skills. Global links and hook registrations from older installations are not automatically removed; inspect those user settings separately before removing obsolete entries.
 
@@ -201,7 +201,7 @@ The project documentation is maintained under `docs/`, with `docs/.ai/repo.profi
 .github/workflows/shellcheck.yml  GitHub Actions running ShellCheck against all *.sh
 .github/workflows/test.yml        GitHub Actions running the approval hooks test suite
 components/                   installable toolkit assets
-  CLAUDE.md                   common instructions written into a target repo
+  AGENTS.md                   common instructions written into a target repo
   commands/                   workflow specifications (source of truth)
   skills/                     Codex wrappers for the command specifications
   hooks/                      agent hooks and shared helpers
@@ -216,6 +216,5 @@ site/                         VitePress documentation site
 tests/                        verification scripts
 install.sh                    project-local asset installer
 install_global.sh             global component installer
-CLAUDE.md                     this repository's own project-local AI operating guidance
-AGENTS.md                     symlink to CLAUDE.md (project-local) for Codex CLI
+AGENTS.md                     this repository's own project-local AI operating guidance
 ```
