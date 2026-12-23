@@ -31,7 +31,7 @@ gh issue list --state open --json number,title,body,labels,createdAt,updatedAt -
 以下を確認してトリアージの基準を確立する:
 
 - `docs/.ai/repo.profile.json` を Read してリポジトリの現在の構成を把握する
-- `docs/L3_implementation/specification_summary.md` は全文 Read せず、CLAUDE.md の「絞り込み読み（citation-based narrowed read）の検証」に従って見出し Grep で関連セクションを特定し、該当範囲のみ Read する
+- `docs/L3_implementation/specification_summary.md` は全文 Read せず、AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従って見出し Grep で関連セクションを特定し、該当範囲のみ Read する
 - 各 open issue の内容を上記と照合する
 
 ### Step 3: issue 分類

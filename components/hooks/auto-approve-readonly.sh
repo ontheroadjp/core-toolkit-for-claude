@@ -1635,7 +1635,7 @@ is_safe_kill_probe_command() {
 
 # mkdir -p restricted to the session tmp directory (or a descendant of
 # it): this repo's own documented convention for AI-agent scratch files
-# (see CLAUDE.md "一時ファイルの作成"). Only the exact `-p <single-path>`
+# (see AGENTS.md "一時ファイルの作成"). Only the exact `-p <single-path>`
 # shape is accepted — no other flags, no multiple paths — and the target
 # must resolve under SESSION_TMP_DIR, mirroring the Write/Edit tool's
 # existing is_session_tmp_file check.

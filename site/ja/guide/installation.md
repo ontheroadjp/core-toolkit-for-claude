@@ -8,7 +8,7 @@
 /path/to/core-toolkit-for-claude/install.sh
 ```
 
-`components/` の資産を対象リポジトリの `.claude/` と `.codex/` に symlink します。`CLAUDE.md` の管理ブロックを更新し、`AGENTS.md` がなければ `CLAUDE.md` への symlink を作ります。既存の独立した `AGENTS.md` や symlink は保持されます。更新後は対象リポジトリごとに再実行して、エージェントを再起動してください。
+`components/` の資産を対象リポジトリの `.claude/` と `.codex/` に symlink し、`AGENTS.md` の管理ブロックを直接更新します（Claude Code v2.1.277 以降のデフォルト設定 `claude-md-or-agents-md`、Codex CLI、Antigravity で共通利用されます）。旧構成（`CLAUDE.md` と `AGENTS.md -> CLAUDE.md` symlink、または管理ブロック付き `CLAUDE.md`）は自動的に `AGENTS.md` へ移行されます。独立した `CLAUDE.md` が残っている場合、Claude Code はデフォルトで `CLAUDE.md` を優先して `AGENTS.md` を無視するため、既存の `CLAUDE.md` は保持しつつ `ACTION REQUIRED` 警告を出力します（`AGENTS.md` への統合・削除、または `@AGENTS.md` のインポートを行ってください）。更新後は対象リポジトリごとに再実行して、エージェントを再起動してください。
 
 ## 任意のグローバル components
 

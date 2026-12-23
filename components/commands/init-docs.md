@@ -39,14 +39,14 @@ git checkout -b docs/init-docs-<YYYYMMDD>
 - そのブランチで作業を継続してよいことを確認できる場合: `git checkout docs/init-docs-<YYYYMMDD>` で切り替える
 - 既存ブランチの目的が異なる、または安全に判断できない場合: ユーザーに確認してから別名ブランチを作成する
 
-このブランチ作成・切り替えが完了するまで、docs/.ai/repo.profile.json、docs/*、README.md、CLAUDE.md などのファイルを編集してはならない。
+このブランチ作成・切り替えが完了するまで、docs/.ai/repo.profile.json、docs/*、README.md、AGENTS.md などのファイルを編集してはならない。
 
 documentation-only mode では G-2 のブランチ作成・切り替えをスキップし、呼び出し時の現在ブランチを維持する。main ブランチ上ではこのモードを実行してはならない。
 
 ---
 
 ## 実行方針（最重要）
-- まず現状分析 → local tooling 観測 → Repo Profile 生成 → ドキュメント生成 → 整合性検証 → CLAUDE.md / AGENTS.md 更新
+- まず現状分析 → local tooling 観測 → Repo Profile 生成 → ドキュメント生成 → 整合性検証 → AGENTS.md 更新
 - ドキュメントは「なぜそうなっているか」を必ず説明する
 - 冗長な百科事典は禁止。根拠と決定事項を中心に書く
 - 生成後、必ず差分サマリ（新規 / 更新 / 保留）を出す
@@ -111,7 +111,7 @@ documentation-only mode では G-2 のブランチ作成・切り替えをスキ
 
 #### Step 6. Local tooling の観測
 
-このステップは command workflow に環境依存の注意を固定しないために行う。観測結果は repo-local な AI 運用情報として Phase 6 で `CLAUDE.md` に出力する。
+このステップは command workflow に環境依存の注意を固定しないために行う。観測結果は repo-local な AI 運用情報として Phase 6 で `AGENTS.md` に出力する。
 
 以下を実行し、成功 / 失敗 / 未検出を分けて記録する:
 
@@ -317,9 +317,9 @@ scaffold 後、README.md の内容が実体と矛盾していないことを Pha
 
 ---
 
-### Phase 6: CLAUDE.md / AGENTS.md 更新
+### Phase 6: AGENTS.md 更新
 
-`CLAUDE.md` の repo-local な AI 運用情報を更新する。toolkit 共通のコマンド使い分け・運用ルールは `install.sh` が `components/CLAUDE.md` から管理ブロック（`<!-- BEGIN core-toolkit-for-claude (install.sh) -->` 〜 `<!-- END core-toolkit-for-claude (install.sh) -->`）として単一管理するため、Phase 6 では管理ブロックを書き換えず、独自のコマンド使い分けテンプレートも出力しない。
+`AGENTS.md` の repo-local な AI 運用情報を更新する。toolkit 共通のコマンド使い分け・運用ルールは `install.sh` が `components/AGENTS.md` から管理ブロック（`<!-- BEGIN core-toolkit-for-claude (install.sh) -->` 〜 `<!-- END core-toolkit-for-claude (install.sh) -->`）として単一管理するため、Phase 6 では管理ブロックを書き換えず、独自のコマンド使い分けテンプレートも出力しない。
 
 以下のセクションを必ず含め、Phase 1 Step 6 の local tooling 観測結果に合わせて更新する:
 
@@ -339,18 +339,7 @@ Notes:
 - Do not install or upgrade `gh`, Node.js, or npm automatically without explicit user confirmation.
 ```
 
-`AGENTS.md` は `CLAUDE.md` への symlink として作成し、Codex CLI も同じ AI 運用情報を読む構成にする。
-
-AGENTS.md の扱い:
-- `AGENTS.md` が存在しない場合: `ln -s CLAUDE.md AGENTS.md` で symlink を作成する
-- `AGENTS.md` が既に `CLAUDE.md` への symlink の場合: 何もしない
-- `AGENTS.md` が通常ファイルの場合:
-    - `CLAUDE.md` との差分を確認し、ユーザーに報告する
-    - ユーザーの明示的な確認を得てから、通常ファイルを `CLAUDE.md` への symlink に置き換える
-    - 確認が得られない場合は置き換えず、未確認事項として報告する
-- symlink を作成できない環境の場合:
-    - `AGENTS.md` を `CLAUDE.md` と同内容のコピーとして生成する
-    - ファイル先頭に「`CLAUDE.md` が source of truth であり、このファイルは同期コピーである」旨を明記する
+`AGENTS.md` は Claude Code（v2.1.277 以降、デフォルト `claude-md-or-agents-md`）・Codex CLI・Antigravity 共通の単一 AI 運用ファイルとして扱う。旧構成の `CLAUDE.md` が残っている場合は Claude Code が `CLAUDE.md` を優先して `AGENTS.md` を無視するため、ユーザーに報告して `AGENTS.md` への統合・`CLAUDE.md` 削除（または `@AGENTS.md` インポート）を確認する。
 
 Phase 6 完了後、以下の形式でドキュメント生成の結果を報告する。standalone mode は Phase 7 へ進み、documentation-only mode は Phase 7 をスキップして呼び出し元へ制御を返す。
 
@@ -408,8 +397,7 @@ docs: initialize project documentation (init-docs)
 - Add docs/.ai/repo.profile.json
 - Update repo.profile.json (add L0 doc_root, primary_docs)
 - Update README.md (add Installation, Design Principles sections)
-- Add/update CLAUDE.md (project-level AI guidance and local tooling notes)
-- Add/update AGENTS.md (symlink to CLAUDE.md, or copy fallback when symlinks are unavailable)
+- Add/update AGENTS.md (project-level AI guidance and local tooling notes)
 ```
 
 実際の変更内容に合わせて箇条書きを調整する。

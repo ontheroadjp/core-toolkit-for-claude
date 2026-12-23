@@ -158,12 +158,12 @@ ensure_gitignore_entries() {
 }
 
 ensure_agent_instructions() {
-  local file_name=$1 target="$PROJECT_ROOT/$1" source="$TOOLKIT_ROOT/components/CLAUDE.md" tmp state existed=no
+  local file_name=$1 target="$PROJECT_ROOT/$1" source="$TOOLKIT_ROOT/components/AGENTS.md" tmp state existed=no
   local begin='<!-- BEGIN core-toolkit-for-claude (install.sh) -->' end='<!-- END core-toolkit-for-claude (install.sh) -->'
   # Each return path reports its own outcome (no state is kept); callers run this last so the report is the final output.
   [ -f "$source" ] || {
     printf 'Warning: %s not found; skipped %s.\n' "$source" "$file_name" >&2
-    printf 'ACTION REQUIRED: skipped %s because components/CLAUDE.md was not found.\n' "$file_name" >&2
+    printf 'ACTION REQUIRED: skipped %s because components/AGENTS.md was not found.\n' "$file_name" >&2
     return
   }
   # Classify the managed markers (CR and trailing whitespace tolerated):
@@ -219,21 +219,46 @@ ensure_agent_instructions() {
   esac
 }
 
-ensure_agents_symlink() {
-  local link="$PROJECT_ROOT/AGENTS.md"
-  # Codex reads AGENTS.md; keep it as a link to CLAUDE.md so one managed block serves both agents.
-  if [ -L "$link" ]; then
-    [ "$(readlink "$link")" = CLAUDE.md ] && return 0
-    printf 'ACTION REQUIRED: AGENTS.md is a symlink to %s, not CLAUDE.md; left untouched. Point it at CLAUDE.md manually if Codex CLI should read the same instructions.\n' "$(readlink "$link")" >&2
+migrate_claude_md_to_agents_md() {
+  local agents="$PROJECT_ROOT/AGENTS.md" claude="$PROJECT_ROOT/CLAUDE.md"
+  local begin='<!-- BEGIN core-toolkit-for-claude (install.sh) -->'
+  [ -f "$TOOLKIT_ROOT/components/AGENTS.md" ] || return 0
+  # Previous toolkit versions wrote the managed block into CLAUDE.md and linked AGENTS.md -> CLAUDE.md.
+  # Promote that setup into a single regular AGENTS.md so Claude Code (v2.1.277+, claude-md-or-agents-md)
+  # reads AGENTS.md without being shadowed by CLAUDE.md.
+  if [ -L "$agents" ] && [ "$(readlink "$agents")" = CLAUDE.md ]; then
+    if [ -f "$claude" ] && [ ! -L "$claude" ]; then
+      rm -f "$agents"
+      mv "$claude" "$agents"
+      printf 'Agent instructions: migrated CLAUDE.md and AGENTS.md symlink into AGENTS.md.\n'
+    elif [ ! -e "$claude" ]; then
+      rm -f "$agents"
+      printf 'Agent instructions: removed dangling AGENTS.md -> CLAUDE.md symlink.\n'
+    fi
     return 0
   fi
-  if [ -e "$link" ]; then
-    printf 'ACTION REQUIRED: AGENTS.md is a regular file; left untouched. Replace it with a symlink to CLAUDE.md (ln -sf CLAUDE.md AGENTS.md) after merging its content into CLAUDE.md.\n' >&2
+  if [ ! -e "$agents" ] && [ ! -L "$agents" ] && [ -f "$claude" ] && [ ! -L "$claude" ]; then
+    if grep -qF "$begin" "$claude"; then
+      mv "$claude" "$agents"
+      printf 'Agent instructions: migrated managed CLAUDE.md to AGENTS.md.\n'
+    fi
+  fi
+}
+
+warn_if_claude_md_shadows_agents_md() {
+  local claude="$PROJECT_ROOT/CLAUDE.md"
+  # Claude Code prioritizes CLAUDE.md over AGENTS.md by default (claude-md-or-agents-md).
+  # Skip warning when CLAUDE.md intentionally delegates to AGENTS.md via symlink or @AGENTS.md import.
+  if [ ! -e "$claude" ] && [ ! -L "$claude" ]; then
     return 0
   fi
-  [ -e "$PROJECT_ROOT/CLAUDE.md" ] || return 0
-  ln -s CLAUDE.md "$link"
-  printf 'Agent instructions: created AGENTS.md as a symlink to CLAUDE.md.\n'
+  if [ -L "$claude" ] && [ "$(readlink "$claude")" = AGENTS.md ]; then
+    return 0
+  fi
+  if [ -f "$claude" ] && grep -qF '@AGENTS.md' "$claude"; then
+    return 0
+  fi
+  printf 'ACTION REQUIRED: CLAUDE.md still exists alongside AGENTS.md. Claude Code prioritizes CLAUDE.md and ignores AGENTS.md by default; merge its content into AGENTS.md and remove CLAUDE.md (or import @AGENTS.md from CLAUDE.md).\n' >&2
 }
 
 install_claude() {
@@ -265,6 +290,7 @@ install_codex() {
 install_claude
 install_codex
 # Run last so the instruction report is the final output before the completion line.
-ensure_agent_instructions CLAUDE.md
-ensure_agents_symlink
+migrate_claude_md_to_agents_md
+ensure_agent_instructions AGENTS.md
+warn_if_claude_md_shadows_agents_md
 printf '%s\n' 'Installation complete.'
