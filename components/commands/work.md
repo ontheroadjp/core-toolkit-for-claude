@@ -6,6 +6,7 @@
 /work #123
 /work #123 #456
 /work #123 #456 #789
+/work --container #123
 ```
 
 ## ミス・停止ログへの自動追記（共有契約）
@@ -45,6 +46,7 @@
 - issue token がある場合、各 token は `^#[1-9][0-9]*$` に一致し、重複がなく、1〜3件でなければならない。
 - 4件以上、不正形式、重複は理由を報告して batch 全体を終了する。queue や issue の自動選定は行わない。
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
+- `--container` は issue token の検証前に取り除く唯一の option である。指定時は `worker_runtime: container`、それ以外は `worker_runtime: host` とし、実行場所はここだけで決める。`container` は issue token を必須とし、repository root が `.claude/worktrees/` を含む場合は非対応として終了する。コンテナを使えない場合も `host` へ自動で切り替えず、理由を報告して停止する。
 
 ### P-1: repository と workspace の確認
 
@@ -106,6 +108,8 @@ stash の有無と識別情報は `/work` が completion まで保持し、委�
 
 ### G-2: project-wide context を一度だけ取得
 
+`worker_runtime: container` では G-2 の調査を行わない（同じ内容を親と worker で二重に読まないため、worker が行う）。`repository_root`・`base_sha`・`included_workspace_changes`・`stash_state` と Phase 0 の issue メタデータだけを整理して Phase 2 へ進む。
+
 `docs/.ai/repo.profile.json` を Read し、`primary_docs.investigation`（通常は `docs/L3_implementation/specification_summary.md`）があれば AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従い対象 section を narrowed read する。`README.md` は人間向けの入口であり、`docs/.ai/repo.profile.json` と `primary_docs.investigation` で足りる場合は Read を必須としない（`primary_docs` が未整備な場合や `README.md` 自体が作業対象の場合のみ必要箇所を読む）。
 
 この調査では Read・Grep・Glob・WebFetch・WebSearch、read-only の Git・GitHub 操作だけを使う。web download/write を行わず、session temp / session-approved 以外の Edit・Write を plan approval 前に行わない。
@@ -142,6 +146,10 @@ stash_state:
 ### R-0: branch classification
 
 `main`、または `worktree-` で始まるブランチは新規作業。それ以外の非 main branch は既存単一 issue work の再開として扱う。複数 issue invocation は既存作業 branch 上で開始せず、Phase 0 の conflicting work として停止する。
+
+### コンテナ実行
+
+`worker_runtime: container` の場合は、件数にかかわらず R-1 ではなく R-2 に従い、1〜3件の accepted issue を `worker_runtime: container` とともに `commands/task-manager.md` へ委譲する。`/patch` は対象外である。
 
 ### R-1: 単一 issue / 単一作業
 

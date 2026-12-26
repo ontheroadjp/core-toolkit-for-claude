@@ -43,6 +43,33 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 - 全 delegated worker は、Ready PR の final remote head を確定してから、approved final validation plan の full suite を **issue につき1回だけ** 実行する。base は payload の `Base SHA`（latest `origin/main`。handoff 直前に依然として latest であることを確認する）。全 command が成功した場合だけ head/base SHA に束縛した validation evidence を handoff に含める。
 - replacement worker は approved plan、既存 evidence/state、作業ブランチの有無を引き継ぐ。
 
+### container worker mode
+
+`/task-manager` が `worker_runtime: container` で、コンテナ内に起動した worker として実行する（payload の `Role: container task-worker`）。delegated worker mode と同じ契約に従い、次の点だけが異なる。GitHub の認証情報はなく、`.git/config`・`.git/hooks`・`.claude/`・`.codex/` は読み取り専用である。
+
+- project-wide context は渡されない。`commands/work.md` G-2 の調査（`docs/.ai/repo.profile.json` と `primary_docs.investigation` の絞り込み読みなど）を自分で行う。`/work` の preflight と workspace/stash gate は行わない。
+- 各回答は1回の実行の最終出力として返す。質問や承認待ちでは、推測で進めずその時点で回答を終える。同じ会話が再開される。
+- plan には Step 2 の全項目を含め、`state: awaiting_plan_approval` を付ける。Step 3.0 の停止は `state: needs_decision` とし、理由と選択肢を返す。
+- `approved-scope.txt`・`verify-session-approved.sh`・配送先スナップショット・会話名の更新は行わない（承認範囲の固定は親が行う）。承認後は作業ブランチの作成から始める。編集は承認された plan のファイルに限り、Step 3.0 と `/docs-sync` の範囲規則は同じく適用する。
+- Phase 2 は Step 1〜2（PR 文面の準備と `/docs-sync`）まで実行する。最後の commit の後に、承認済みの検証コマンドを全件1回実行する。push・PR 作成・`gh` は実行しない。
+- 次の形式の短い handoff を返して終了する。ソース・差分・テスト出力の全文は含めず、失敗した検証だけ要点を書く。`pr_body` には `pr-docs-sync-result.md` の内容も含める。
+
+```text
+state: completed | failed
+branch:
+base_sha:
+head_sha: <最後の commit。検証はこの SHA で実行する>
+changed_files:
+validation: <実行したコマンドごとの結果>
+deviations: <逸脱・未達 | none>
+stash: <task-phase2: auto stash の名前と復元方法 | none>
+log_entries: <ログ追記の見出し | none>
+pr_title:
+pr_body:
+```
+
+- レビュー指摘や CI 失敗を渡されて再開した場合は、修正・commit・全検証を行い、更新した handoff（PR 文面は変更がある場合だけ）を返す。
+
 ## ソースコード修正時の注意点
 ソースコードを修正する場合は、修正前に対象ファイルの言語に応じたコマンドを Read し、記載された原則を適用すること:
 - Python (.py): `commands/coding-py.md`

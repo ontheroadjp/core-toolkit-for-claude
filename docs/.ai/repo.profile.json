@@ -38,6 +38,9 @@
     "test:worktree-status": "bash tests/scripts/test-worktree-status.sh",
     "test:verify-session-approved": "bash tests/scripts/test-verify-session-approved.sh",
     "test:check-delivery-snapshot": "bash tests/scripts/test-check-delivery-snapshot.sh",
+    "test:container-worker": "bash tests/scripts/test-container-worker.sh",
+    "container-worker:build": "bash components/scripts/container-worker.sh build",
+    "container-worker:login": "bash components/scripts/container-worker.sh login",
     "test:analysis-scripts": "uv run --locked pytest tests/scripts/",
     "install:global": "./install_global.sh",
     "test:install-global": "bash tests/install/test-global-install.sh",
@@ -91,7 +94,8 @@
     "python3",
     "bc",
     "codex",
-    "curl"
+    "curl",
+    "docker"
   ],
   "ci": {
     "workflows": [

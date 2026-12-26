@@ -1,6 +1,6 @@
 # /task-manager
 
-`/work` から2〜3件の accepted implementation issue を受け取り、delegated `/task` worker を入力順に**完全直列で1件ずつ**実装し、親としてレビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。
+`/work` から2〜3件の accepted implementation issue を受け取り、delegated `/task` worker を入力順に**完全直列で1件ずつ**実装し、親としてレビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。`worker_runtime: container` の場合だけは1件でも受け取り、「コンテナ worker」節の差分を適用します。
 
 ユーザーへのプラン提示や委譲結果の待機で応答を終える場合は、`commands/work.md` の「Slack 通知に渡す状態」に従う。batch の完了通知は最終 cleanup を担う `/work` の親が記載する。
 
@@ -14,6 +14,7 @@ project_context: <complete Phase 1 structured project-wide evidence>
 base_sha: <validated base — 各 worker は起動時点の latest origin/main から branch を作る>
 workspace_owner: /work
 stash_state: <owned by /work>
+worker_runtime: host | container   # 省略時は host
 ```
 
 - input validation、issue readiness、project-wide investigation を再実行しない。
@@ -32,6 +33,35 @@ stash_state: <owned by /work>
 - delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。単発のレビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり、ここでは複製しない。`/task-manager` は最大3回のリトライループと修正時の worker 再開を所有する。worker は Ready PR handoff を返すだけで、レビュー・merge は行わない。
 - parent workspace と stash の cleanup owner は常に `/work`。
 - ミス・想定外の停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従う。各 worker は自分の plan（`task.md` Step 2）で承認された追記を自分の作業ブランチ上で行い、`/task-manager` は自分が `main` 上で検知した事象を、ファイルに追記せず `/work` への最終報告に事実のまま含める（作業ブランチが無い場面の扱い。共有契約 7）。Phase 3 でレビューが通らず停止した issue は、PR ブランチへの追記・commit・push を共有契約 7 に従って同じ worker に行わせてよい。
+
+## コンテナ worker（`worker_runtime: container` のときだけ）
+
+worker をサブエージェントではなく、対象リポジトリだけが見えるコンテナ内の Claude Code として動かす。直列実行、plan gate、レビュー・merge は以降の Phase と同じで、次の点だけが異なる。起動スクリプトは `<Command root>/../scripts/container-worker.sh` である。
+
+**起動と再開**
+
+1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、対象リポジトリで `container-worker.sh start <prompt-file>` を実行する。以降の承認・修正指示・レビュー指摘は、必ず `container-worker.sh resume <session_id> <prompt-file>` で同じ会話へ渡す。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。
+2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、Required 6 を `Commit, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。
+3. 出力は `worker_status`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
+
+**plan 承認後（親が行う）**
+
+1. `${SESSION_TMP_DIR}/approved-scope.txt` に、承認された plan の承認範囲を `commands/task.md` Step 2 の形式で Write する。
+2. `verify-session-approved.sh` を実行し、配送先スナップショットを固定する。同じ session に以前の issue の `session-approved` が既にある場合は、この issue の plan 承認に基づき `verify-session-approved.sh amend` を実行する。`OK` 以外なら worker を再開せず停止して報告する。
+3. 承認結果を `resume` で worker へ渡す。
+
+**container handoff 後（親が行う）**
+
+1. 現在の branch・HEAD が handoff と一致し、`Base SHA` を祖先に含み、ローカル `main` が動いておらず、作業ツリーが clean であることを確認する。一致しなければ push せず停止する。
+2. handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
+3. push 後の remote head が handoff の `head_sha` と一致し、`Base SHA` が latest `origin/main` のままで、全検証が成功している場合だけ、`full_validation_evidence` を組み立てて Phase 3 へ渡す。
+4. Phase 3 の修正は worker に `resume` で行わせる。worker は commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
+
+**失敗と中断**
+
+- `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。ユーザーが続行を指示した場合は、同じ `session_id` で `resume` する。
+- イメージがない場合は `container-worker.sh build`、未ログインの場合は別の端末での `container-worker.sh login` をユーザーへ案内する。
+- `container: LEFT BEHIND` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。
 
 ## Phase 1: serial worker lifecycle
 

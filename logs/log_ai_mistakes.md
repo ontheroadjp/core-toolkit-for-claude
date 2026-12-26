@@ -218,3 +218,18 @@ impact: 対象パスの対応を修正し、変更履歴の更新を再実行し
 preventable_by: none
 improvement: コマンドとシェルテストで確認済みの L3 文書パスをそのまま履歴更新に使用する。
 status: open
+
+### 2026-12-26-01 commit の成否を確認せずに Phase 1 のガードを解除した
+date: 2026-12-26
+agent: 親
+workflow: task
+step: task Phase 1 Step 3.2 から Phase 2 Step 0
+issue_pr: #601
+category: wrong_branch_or_git_state
+detected_by: hook
+what_happened: git commit と verify-session-approved.sh release を1つのコマンドにまとめ、間に成否の確認を置かずに実行した。commit は pre-commit フックの機密情報検査で拒否されたが、release はそのまま実行され、commit がない状態で Phase 1 のガードが外れた。
+root_cause: 仕様に従わなかった
+impact: 検出箇所の修正がガードの解除後になった。修正したのは承認済みの3ファイルだけである。
+preventable_by: none
+improvement: commit の成功と clean な作業ツリーを確認してから release を実行する。
+status: open

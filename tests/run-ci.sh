@@ -31,7 +31,10 @@ installer_tests() {
 }
 
 workflow_tests() {
-  run_tests tests/commands/test-work-multi.sh tests/commands/test-task-manager.sh
+  run_tests \
+    tests/commands/test-work-multi.sh \
+    tests/commands/test-task-manager.sh \
+    tests/scripts/test-container-worker.sh
 }
 
 run_shellcheck() {

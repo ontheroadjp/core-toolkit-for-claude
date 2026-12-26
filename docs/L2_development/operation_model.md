@@ -6,7 +6,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
-根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task/SKILL.md:1-22`, `components/skills/mtg/SKILL.md:1-25`, `components/commands/work.md:39-87`, `components/commands/mtg.md:1-15`
+根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task/SKILL.md:1-23`, `components/skills/mtg/SKILL.md:1-25`, `components/commands/work.md:40-89`, `components/commands/mtg.md:1-15`
 
 ## 通常作業フローとルーティング
 
@@ -17,8 +17,9 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
   - issue 起点、または docs 変更が必要な単一作業: `components/commands/task.md`（通常モード）へ委譲する。
   - issue なし、かつ docs 変更が不要な単一作業: `components/commands/patch.md` へ委譲する。
   - 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する（multi-issue patch は扱わない）。
+  - `--container` を指定した 1〜3 件の issue: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:39-178`, `components/commands/work-multi.md:1-76`
+根拠: `components/commands/work.md:40-186`, `components/commands/work-multi.md:1-76`
 
 ## 各ワークフローの役割
 
@@ -38,7 +39,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:142-158`, `components/commands/task-manager.md:157-161`
+根拠: `components/commands/work.md:146-166`, `components/commands/task-manager.md:187-191`
 
 ## インストール・ローカル開発コマンド
 
@@ -49,7 +50,7 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 - テスト・CI 検証: `bash tests/run-ci.sh`（詳細: `docs/L2_development/test.md`、`docs/L2_development/cicd.md`）
 - Python ログ集計: `python3 scripts/aggregate_native_logs.py`（詳細: `docs/L2_development/scripts/guides/python_scripts.md`）
 
-根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-64`
+根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-67`
 
 ## Slack 通知・tmux ステータス表示の運用設定
 
@@ -66,4 +67,4 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 
 AI のミス記録とワークフロー停止記録は、リポジトリルート直下の `logs/log_ai_mistakes.md` と `logs/log_workflow_stops.md` に AI が自動追記する（人間は閲覧専用）。契約の正本は `components/commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」にある。
 
-根拠: `components/commands/work.md:11-22`, `.gitignore:9-13`
+根拠: `components/commands/work.md:12-23`, `.gitignore:9-13`
