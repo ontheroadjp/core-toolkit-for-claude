@@ -7,6 +7,7 @@
 - 機械的な自動追記は行いません。候補ごとにドラフト提示 → ユーザーの修正 → 再提示のラウンドを経て、明示的な承認を得てから追記します
 - 追記は既存内容の書き換えではなく末尾への追加が基本です
 - 処理した候補はキューから削除します
+- 文言の承認後は、追加の確認なしで PR 作成・CI 成功後の squash merge・ローカル `main` 同期まで進みます。AI レビューは挟みません
 
 ---
 
@@ -33,7 +34,7 @@
 2. ...
 ```
 
-処理順（上から順）をユーザーに確認する。ユーザーが順序変更・一部スキップを希望する場合は従う。
+「全候補の承認または見送りが終わると、追加の確認なしで PR 作成と squash merge まで進みます」と伝え、処理順（上から順）をユーザーに確認する。ユーザーが順序変更・一部スキップを希望する場合は従う。
 
 ### Step 2: 候補ごとの壁打ち（1件ずつループ）
 
@@ -53,33 +54,38 @@
 
 ### Step 3: ブランチ作成・追記・commit
 
-承認された候補も、Step 2 で削除が確定した見送り候補も 0 件の場合のみ、この Step をスキップして Step 4 へ進む。承認された候補が 0 件でも、ユーザーが削除を選んだ見送り候補が 1 件以上ある場合はこの Step を実行し、`docs/.ai/l0_candidates.md` からの削除を永続化する。
+承認された候補も、Step 2 で削除が確定した見送り候補も 0 件の場合のみ、この Step と Step 4 をスキップして Step 5 へ進む。承認された候補が 0 件でも、ユーザーが削除を選んだ見送り候補が 1 件以上ある場合はこの Step を実行し、`docs/.ai/l0_candidates.md` からの削除を永続化する。
 
 1. `git checkout -b concept/<YYYYMMDD>-<HHMMSS>` でブランチを作成する（`<YYYYMMDD>-<HHMMSS>` は実行時の日付・時刻。同名ブランチが既に存在する場合はユーザーに確認する）
 2. Step 2 で承認された候補がある場合のみ、対応する L0 ファイル（`concept.md` または `policy.md`）の末尾に追記する。各追記に `根拠: <source>` を添える（承認された候補が 0 件の場合は L0 ファイルを変更しない）
 3. 追記した候補および Step 2 で削除が確定した見送り候補を `docs/.ai/l0_candidates.md` から削除する。キューが空になった場合はファイル自体を削除する
 4. `/git-commit` を実行する（パラメータ: `issue_number=none`, `allowed_types=[docs]`）
 
-### Step 4: 報告
+### Step 4: PR 作成と merge
 
-変更内容サマリ（追記した候補・見送った候補・キューに残った候補）と、以下の fast-forward merge 手順をユーザーに報告する:
+ユーザー確認を挟まずに進む。いずれかの確認を満たさない場合は、merge せず停止して報告する。
 
-```bash
-git checkout main
-git merge --ff concept/<YYYYMMDD>-<HHMMSS>
-git push origin main
-git branch -d concept/<YYYYMMDD>-<HHMMSS>
-```
+1. 差分を機械的に確認する。
+    - `git fetch origin main` の後、`git diff --name-only origin/main...HEAD` が `docs/L0_concept/concept.md`・`docs/L0_concept/policy.md`・`docs/.ai/l0_candidates.md` だけであること
+    - `git diff --numstat origin/main...HEAD -- docs/L0_concept/` の削除行が0件であること
+    - L0 に追加された行が、Step 2 で承認された文言と `根拠:` 行だけであること
+    - キューから消えた行が、追記した候補と、削除が確定した見送り候補だけであること
+2. `origin` の fetch URL と push URL が同じ GitHub repository を指すことを確認し、以降の `gh` 操作をその repository に固定する。
+3. `SESSION_TMP_DIR` を解決し、英語の `pr-title.txt`（`docs: <description>`）と `pr-body.md`（追記・見送りの一覧、ユーザーが文言を承認済みであること）を書き出す。`/git-pr` を `caller: concept-maker` で実行する。
+4. `commands/patch-merge.md` の「main 版スクリプトの取り出し」と「共通の merge 手順」に従い、確認した差分の head SHA で merge する。経路の判定は行わない（L0 は `/patch` の経路では必ず AI レビュー対象になるが、ここではユーザーの文言承認がレビューに当たる）。CI がない場合は同ファイルの「CI がないリポジトリ」に従う。
+5. `ci_failed`・`stopped` の場合は、承認済みの文言を変えずに停止し、PR URL と理由を報告する。
 
-L0 は特に慎重な扱いを要するため、`/patch` と異なり merge 前に `git diff main concept/<YYYYMMDD>-<HHMMSS> -- docs/L0_concept/`（削除のみの場合は `git diff main concept/<YYYYMMDD>-<HHMMSS> -- docs/.ai/l0_candidates.md`）で最終差分を必ず確認するようユーザーに促す。
+### Step 5: 報告
 
-報告後、`git checkout main` で main に戻る。
+- 変更内容サマリ（追記した候補・見送った候補・キューに残った候補）
+- PR URL、CI の結果、merge commit SHA、ローカル `main` の状態
+- 未 merge の場合は、その理由と次に取れる手
 
 ---
 
-## なぜ issue・PR を作らないか
+## なぜ issue と AI レビューを挟まないか
 
-L0 への変更は他のどの docs 更新よりもユーザー自身の判断が主体であるべきであり、Step 2 の壁打ちと明示的承認そのものが実質的なレビュープロセスを兼ねる。`/patch` と同様、軽量な branch + commit + ユーザー手動 ff-merge の形にすることで、承認の主体が最後までユーザー自身であることを保つ。
+L0 への変更は他のどの docs 更新よりもユーザー自身の判断が主体であるべきであり、Step 2 の壁打ちと明示的承認そのものがレビューを兼ねる。merge 前に差分が承認済みの文言と一致することを機械的に確認するため、承認の主体は最後までユーザー自身である。PR は記録と CI のために作る。
 
 ## なぜ機械的な一括生成をしないか
 

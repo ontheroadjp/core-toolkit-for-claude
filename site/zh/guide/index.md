@@ -11,7 +11,8 @@
 | `/new-issue` | 可选的 `/work` 前置步骤。将模糊的想法转化为规范的 GitHub issue；多个 issue 时可将技术上的先后顺序设置为原生 `blocked_by` 依赖。不执行实现。 |
 | `/review-merge` | 单次只读 PR 审查、CI/合并前校验、squash merge、本地 `main` 同步与 `/close-issue` 调用的唯一权威定义。支持独立调用（`changes_requested` 时不编辑/不推送并保持未合并退出）及 `/task`・`/task-manager` Phase 3 调用。不由 `/work` 路由。 |
 | `/close-issue` | 关闭 issue，并在每一层的所有子 issue 都已关闭时，沿 GitHub 原生父级关系向上关闭。 |
-| `/patch` | *（由 /work 委托）* 无文档变更的轻量修复。分支 + 提交 → 用户 ff-merge。 |
+| `/patch` | *（由 /work 委托）* 无文档变更的轻量修复。方案获批 → PR → CI → squash merge，仅较大或涉及受保护文件的改动需要 AI 审查。 |
+| `/patch-merge` | 对改动小且不涉及受保护文件的 patch PR，在 CI 通过后直接合并，无需 AI 审查。同时定义与 `/review-merge`、`/concept-maker` 共用的 CI、合并与同步流程。 |
 | `/task` | 方案获批后实施变更，同步文档并创建 Ready PR。 |
 | `/docs-sync` | 根据实现差异更新文档，再由 `/git-pr` 创建 Ready PR。 |
 | `/init-docs` | 完整重新观测和重建项目设计文档。在 `/docs-sync` 遇到 HARD STOP 时运行。 |
@@ -20,7 +21,7 @@
 
 1. 在修改前验证输入的全部 issue。满足条件的单个 `agenda` issue 会交给 `/mtg` 进行讨论。
 2. 加载一次项目上下文。明确指定实现 issue 或需要修改 `docs/` 时使用 `/task`。未指定 issue 且无需修改文档的小改动使用 `/patch`。
-3. 方案获批后开始实现。`/patch` 生成供用户合并的提交。`/task` 先同步文档再创建 Ready PR，父代理请新子代理审查，最多三轮。通过后执行 squash merge 并更新本地 `main`。
+3. 方案获批后开始实现。`/patch` 创建 PR，CI 通过后执行 squash merge。改动较大或涉及受保护文件时会先经过 AI 审查。`/task` 先同步文档再创建 Ready PR，父代理请新子代理审查，最多三轮。通过后执行 squash merge 并更新本地 `main`。
 4. 输入两到三个 issue 时，`/task-manager` 按输入顺序处理，每次合并后才开始下一项。`/work` 负责最终工作区清理。
 
 ## 下一步

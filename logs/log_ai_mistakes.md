@@ -248,3 +248,18 @@ impact: 一時ファイルを削除し、関数名から行範囲を求めて切
 preventable_by: none
 improvement: 既存ファイルの一部を切り出すときは、固定の行番号ではなく関数名や見出しから範囲を求める。
 status: open
+
+### 2026-12-26-03 テストの中で強制切替を使い、hook にコマンド全体を止められた
+date: 2026-12-26
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3.1
+issue_pr: #599
+category: tool_misuse
+detected_by: hook
+what_happened: 一時リポジトリを使うテストの初期化に、未コミットの変更を捨てる強制的なブランチ切替を書いた。破壊的操作の guard が検出し、スクリプトとテストを作成するコマンド全体を実行前に止めた。
+root_cause: 仕様に従わなかった
+impact: ファイルは作成されず、強制切替を使わない形に直して同じ内容を作り直した。作業リポジトリへの影響はない。
+preventable_by: none
+improvement: テストの初期化は、各ケースで変更をコミットするか専用ディレクトリを使い、破壊的な git 操作なしで行う。
+status: open

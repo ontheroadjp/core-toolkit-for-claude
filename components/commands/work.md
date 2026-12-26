@@ -35,7 +35,7 @@
 
 状態行はコードブロックや引用の外に、上記の形式で1行だけ書く。Slack に共有できる短い文で、作業対象と次に誰が何をするか、または確認した結果を記載する。秘密・コマンド出力・会話の引用は含めない。完了や待機を確認できない場合は状態行を省く。
 
-`/work` の親は Phase 3 の必要な処理がすべて成功した時点で完了を記載する。patch フローは検証済みコミットを引き渡し、手動の取り込みが残る場合は次の操作も記載する。Ready PR の引き渡し、子の応答終了、部分完了、失敗では完了を記載しない。
+`/work` の親は Phase 3 の必要な処理がすべて成功した時点で完了を記載する。patch フローも、PR の merge とローカル `main` への取り込みが成功した時点で完了を記載する。Ready PR の引き渡し、子の応答終了、部分完了、失敗では完了を記載しない。
 
 ## Phase 0: atomic read-only preflight（必須）
 
@@ -116,8 +116,8 @@ stash の有無と識別情報は `/work` が completion まで保持し、委�
 
 #### GitHub・push の確認結果（リモート書き込みの実行直前確認の契約）
 
-- **`/task`（および `/task-manager`）**: Step 2 のプラン項目にせず、また G-2 で `git remote` / `git config` / `git ls-remote` / `gh repo view` の手動シェル確認を二重実行しない。plan 承認後に `verify-session-approved.sh` が `check-delivery-snapshot.sh --emit` で対象 repository・base branch・解決後 fetch/push URL・push 関連設定・タグ/サブモジュール有無を配送先スナップショット（`session-paths.sh delivery-snapshot`、承認範囲ブロックの sha256 に束縛）として機械的に read-only 固定する。以降の各リモート書き込み直前に `check-delivery-snapshot.sh` が現在値と比較し、不一致・スナップショットなし・scope 不一致なら再承認を求めずキー名だけを示して停止・報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。スナップショットには URL 資格情報・タグ名・設定元パスを保存しない。
-- **`/patch`（スナップショットなし）**: 通常の `/patch` はリモート書き込みを行わないため、プラン本文の「GitHub・push の確認結果」に「リモート書き込み予定なし」と明記するだけで足り、push 関連のシェル確認は不要。リモート書き込みを予定する場合、または `/task` へエスカレーションして `gh issue create` を行う場合のみ、対象 repository（`gh repo view --json url,nameWithOwner,defaultBranchRef`）・予定 remote の fetch/push URL と push 設定（`git remote get-url` / `git config --show-origin --show-scope`）・タグ/サブモジュール有無を確認してプランで承認を得る。
+- **`/task`（および `/task-manager`）・`/patch`**: Step 2 のプラン項目にせず、また G-2 で `git remote` / `git config` / `git ls-remote` / `gh repo view` の手動シェル確認を二重実行しない。plan 承認後に `verify-session-approved.sh` が `check-delivery-snapshot.sh --emit` で対象 repository・base branch・解決後 fetch/push URL・push 関連設定・タグ/サブモジュール有無を配送先スナップショット（`session-paths.sh delivery-snapshot`、承認範囲ブロックの sha256 に束縛）として機械的に read-only 固定する。以降の各リモート書き込み直前に `check-delivery-snapshot.sh` が現在値と比較し、不一致・スナップショットなし・scope 不一致なら再承認を求めずキー名だけを示して停止・報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。スナップショットには URL 資格情報・タグ名・設定元パスを保存しない。
+- **`/patch` から `/task` へのエスカレーション**: `gh issue create` を行う前に、対象 repository（`gh repo view --json url,nameWithOwner,defaultBranchRef`）を確認し、issue のドラフトと一緒に承認を得る。
 
 確認結果とその根拠はユーザーへのプラン提示と実行担当間の非公開引き継ぎのみに使い、issue 本文・コメント、PR 本文・コメント、コミット、永続ログには転記しない（ユーザー提示時も URL 資格情報・秘密情報・設定元のユーザー固有パスは伏せる）。GitHub 書き込み先は `--repo` または完全な PR URL で固定し、範囲逸脱や対象未確認時は操作前に停止する。
 
@@ -183,4 +183,4 @@ stash_state:
 3. included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。
 4. `/task-manager` の途中停止や一部 merge を rollback しない。
 
-単一 issue の `/task` は Ready PR 作成後、`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー（最大3回）し、approve なら squash merge してローカル main へ取り込む。複数 issue は `/task-manager` が同じ Phase 3 を親として入力順に行う。
+`/patch` は PR 作成後、変更の大きさと対象に応じて AI レビューの要否を機械的に判定し、CI 成功後に squash merge してローカル main へ取り込む。単一 issue の `/task` は Ready PR 作成後、`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー（最大3回）し、approve なら squash merge してローカル main へ取り込む。複数 issue は `/task-manager` が同じ Phase 3 を親として入力順に行う。
