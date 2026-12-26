@@ -190,7 +190,11 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 
 Claude Code では PreToolUse、Codex CLI では PermissionRequest で動く共有 auto-approve hook。Read、session temp / session-listed file、read-only Bash、`git add`/`git commit -m`/`git fetch`/`git checkout main`・`git switch main` の narrow な allow-shape、履歴照合済みの WIP squash `git reset --soft <literal hash>`、session-approved tool category を自動承認する。WIP squash reset は、HEAD の連続 WIP range と first-parent 上の直前 non-WIP commit が target hash と完全一致した場合だけ許可する。Codex の安全な操作には PermissionRequest 専用の `hookSpecificOutput.decision.behavior: allow` を返し、古い PreToolUse invocation には neutral fallback を返す。Claude の PreToolUse response は従来どおり `decision: approve` である。Write / Edit / apply_patch は working repo（Claude/Codex 起動時の PWD が属する git リポジトリ）内であれば条件付き WIP commit 後に承認する動的防御を持つ。WIP commit は名前付き非 `main` branch に限定し、`main`・detached HEAD・branch 名取得失敗時はステージもコミットも行わない。Bash は quoted-delimiter heredoc body をプレースホルダーに置換した上で、session-approved fast path → repo 内 rm -rf 動的防御 → `rm [-f] <literal-path>`（保護対象パス`is_rm_protected_path`を除く repo 内のみ。session-approved ファイル自身は保護対象のため対象外、issue #250）の自動承認 → destructive guard → write redirect → quote-aware segment 分割 → read-only 判定の順で評価し、分類不能な構文や write mode は通常許可フローへ戻す。`$()` は中身を再帰的に `is_safe_segment` で検証し、全て read-only であれば承認する（backtick と `<()` は常時ブロック）。詳細な許可順序・対象・除外条件および不変条件は `components/hooks/auto-approve-readonly.sh` の実装とコード内コメントを正本とする。decision log は `agent=claude|codex` と `session=<id|n/a>`、および hook 自身の実行時間 `duration_ms=<ms|NA>`（`$EPOCHREALTIME` 計測。bash 5.0 未満では `NA`）を含む。デバッグ専用の `--explain "<command>"` エントリポイント（issue #283）があり、通常の hook 判定パスとは独立して stdin を読まずに動作し、実際の判定関数（`is_safe_<name>_command` 群、`check_session_approved` 等）を再利用しながらコマンドがどのセグメントに分割されどう判定されるかを報告する（副作用なし）。
 
-`sed` の `e` / `w`、external command を pipe する `awk getline`、`awk` の `print`/`printf` 出力リダイレクト、file output 等を含む curl short-option cluster は read-only とみなさない。Git write category は shared predicate により `+refspec` push、forced checkout/switch、forced branch deletion を除外する。write redirect 検出は quote-aware（シングルクォート内の比較演算子としての `>` を誤検知しない）で、`>&<数値fd|->` は fd 複製として background operator 扱いしない。
+`sed` の `e` / `w`、external command を pipe する `awk getline`、`awk` の `print`/`printf` 出力リダイレクト、file output 等を含む curl short-option cluster は read-only とみなさない。許可リストのコマンドでも、プログラムを実行する・ファイルへ書き込むオプション（`rg --pre`、`sort --compress-program`、`man -P`、`awk -f`、`curl -D <file>`、tmux format の `#(...)` 等）は通常許可フローへ戻す。判定は `_split_words` で引用符・エスケープを外した単語に対して行い、長いオプションの省略形、short-option cluster、オプションを生成しうる brace expansion も対象にする。`sed` と `awk` のスクリプトは文法に沿って走査し、正規表現や文字列の中の文字をコマンドと誤認しない。`fd -x` / `-X` は中のコマンドが read-only の場合だけ承認する。コマンドの解決や実行に影響する変数（`PATH`、`LD_*`、`GIT_SSH*` 等。一覧は `_is_execution_variable`）への代入と `for` 変数としての使用は承認しない。`tool:git_write` は `--upload-pack` / `--receive-pack` / `--exec` を含まない。`rg`・`fd` 等に渡る変数の値と、`xargs` が標準入力から受け取る引数は検査しない。
+
+`.git`（配下と symlink 経由を含む）と agent 設定ファイル（`.claude/settings.json`・`.claude/settings.local.json`・`.codex/hooks.json`・`.codex/config.toml`・`.mcp.json`）への Write / Edit / apply_patch / `rm` は、ブランチの破棄で元に戻せないため working repo 内でも自動承認しない（`is_protected_config_path`）。検証済み session-approved に `file:` で列挙された Write / Edit / apply_patch は承認する。それ以外の repo 内の編集（hooks・tests・CI・docs を含む）は動的防御の対象のままである。
+
+Git write category は shared predicate により `+refspec` push、forced checkout/switch、forced branch deletion を除外する。write redirect 検出は quote-aware（シングルクォート内の比較演算子としての `>` を誤検知しない）で、`>&<数値fd|->` は fd 複製として background operator 扱いしない。
 
 session-approved は検証マーカー（`session-approved.verified`）が存在し `approved_sha256` が現在の内容と一致する間だけ参照され（issue #516）、無効なら repository 未解決時と同じく通常の確認プロンプトへ fall back する。マーカーパスへの Write は block、Edit は確認、`rm` は自動承認しない。
 
@@ -200,7 +204,7 @@ session-approved は検証マーカー（`session-approved.verified`）が存在
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2221`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-82`, `AGENTS.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2754`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-82`, `AGENTS.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 

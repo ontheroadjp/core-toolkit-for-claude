@@ -233,3 +233,18 @@ impact: 検出箇所の修正がガードの解除後になった。修正した
 preventable_by: none
 improvement: commit の成功と clean な作業ツリーを確認してから release を実行する。
 status: open
+
+### 2026-12-26-02 テスト関数の定義範囲を確認せずに一部だけを切り出した
+date: 2026-12-26
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3.1
+issue_pr: #598
+category: tool_misuse
+detected_by: self
+what_happened: 追加テストだけを実行する一時ファイルを固定の行番号で切り出し、関数定義の途中で切れたため、テストが1件も実行されなかった。
+root_cause: 仕様に従わなかった
+impact: 一時ファイルを削除し、関数名から行範囲を求めて切り出し直した。コミットには含まれていない。
+preventable_by: none
+improvement: 既存ファイルの一部を切り出すときは、固定の行番号ではなく関数名や見出しから範囲を求める。
+status: open

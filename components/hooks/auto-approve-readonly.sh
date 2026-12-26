@@ -839,12 +839,440 @@ _find_exec_clauses_are_safe() {
     return 0
 }
 
+# --- Option scanning for allowlisted commands (issue #598) -----------------
+#
+# Some otherwise read-only commands accept options that run a program or write
+# a file. The predicates below judge the words bash would actually pass, not
+# the raw text: quoting ("--output=x"), escaping (-del\ete), ANSI-C quoting and
+# abbreviated long options would all slip past a literal-text regex.
+
+# Split $1 into the global arrays WORDS (quotes and escapes removed) and
+# WORD_STARTS / WORD_ENDS (offsets of the raw text, end exclusive). Returns 1
+# when a brace expansion could produce an option word (e.g. {-o,/tmp/x}), since
+# the words are then not what the text shows. src/{a,b} stays acceptable.
+_split_words() {
+    local input="$1"
+    local n="${#1}" i=0 char next quote="" in_word=0 word="" start=0 literal
+    # $word with quoted brace syntax masked: bash only expands unquoted braces.
+    local shadow="" risky=0
+    WORDS=(); WORD_STARTS=(); WORD_ENDS=()
+
+    while [ "$i" -le "$n" ]; do
+        char="${input:i:1}"
+        if [ "$i" -eq "$n" ] || { [ -z "$quote" ] && [[ "$char" == [[:space:]] ]]; }; then
+            if [ "$in_word" = "1" ]; then
+                WORDS+=("$word"); WORD_STARTS+=("$start"); WORD_ENDS+=("$i")
+                _brace_expands_to_option "$shadow" && risky=1
+                word=""; shadow=""; in_word=0
+            fi
+            i=$((i + 1)); continue
+        fi
+        [ "$in_word" = "0" ] && { in_word=1; start=$i; }
+        next="${input:i+1:1}"
+        literal=""
+
+        if [ "$quote" = "'" ]; then
+            if [ "$char" = "'" ]; then quote=""; else literal="$char"; fi
+        elif [ "$char" = "\\" ]; then
+            # Inside "..." a backslash only escapes these four characters.
+            if [ "$quote" = '"' ] && [[ "$next" != [\"\\\$\`] ]]; then
+                literal="$char"
+            else
+                literal="$next"; i=$((i + 1))
+            fi
+        elif [ "$quote" = '"' ]; then
+            if [ "$char" = '"' ]; then quote=""; else literal="$char"; fi
+        elif [ "$char" = '$' ] && [ "$next" = "'" ]; then
+            i=$((i + 2))
+            while [ "$i" -lt "$n" ] && [ "${input:i:1}" != "'" ]; do
+                [ "${input:i:1}" = "\\" ] && { literal+="\\"; i=$((i + 1)); }
+                literal+="${input:i:1}"; i=$((i + 1))
+            done
+            printf -v literal '%b' "$literal"
+        elif [ "$char" = "'" ] || [ "$char" = '"' ]; then
+            quote="$char"
+        else
+            word+="$char"; shadow+="$char"
+        fi
+        word+="$literal"; shadow+="${literal//[\{\},.]/q}"
+        i=$((i + 1))
+    done
+    [ "$risky" = "0" ]
+}
+
+_brace_expands_to_option() {
+    local expands='\{.*(,|\.\.).*\}' option='[{,]-|^-[-A-Za-z0-9]*\{|^\{.*\}-'
+    [[ "$1" =~ $expands ]] && [[ "$1" =~ $option ]]
+}
+
+# Return 0 if any word after the command name in WORDS is a denied option.
+#   $1 denied long names   $2 permitted long names that are a prefix of a denied one
+#   $3 denied short letters   $4 short letters that take a value
+# Abbreviations count as the denied option (getopt_long accepts any unique
+# prefix). A value-taking letter ends its cluster: -tx is `-t x`, not -t -x.
+# "--" does not stop the scan: it may itself be an option's value, so what
+# follows can still be an option.
+_words_have_option() {
+    local denied_longs="$1" permitted_longs=" $2 " denied_shorts="$3" valued_shorts="$4"
+    local i j word name denied letter
+    for ((i = 1; i < ${#WORDS[@]}; i++)); do
+        word="${WORDS[$i]}"
+        case "$word" in
+            # Sort keys legitimately start with "-" (--sort -committerdate).
+            --sort) i=$((i + 1)) ;;
+            --?*)
+                name="${word#--}"; name="${name%%=*}"
+                [[ "$permitted_longs" == *" $name "* ]] && continue
+                for denied in $denied_longs; do
+                    [ -n "$name" ] && [[ "$denied" == "$name"* ]] && return 0
+                done
+                ;;
+            --) ;;
+            -?*)
+                for ((j = 1; j < ${#word}; j++)); do
+                    letter="${word:j:1}"
+                    [[ "$denied_shorts" == *"$letter"* ]] && return 0
+                    [[ "$valued_shorts" == *"$letter"* ]] && break
+                done
+                ;;
+        esac
+    done
+    return 1
+}
+
+# fd -x/-X run a command per result. Accept them only when the wrapped command
+# is itself read-only, as for find -exec. $1 is the raw segment.
+_fd_exec_clauses_are_safe() {
+    local seg="$1" i j total word letter first last
+    # is_safe_segment below re-enters _split_words, so keep a private copy.
+    local -a words=("${WORDS[@]}") starts=("${WORD_STARTS[@]}") ends=("${WORD_ENDS[@]}")
+    total="${#words[@]}"
+    for ((i = 1; i < total; i++)); do
+        word="${words[$i]}"
+        case "$word" in
+            --exec|--exec-batch|-x|-X) ;;
+            --exec=*|--exec-batch=*) return 1 ;;
+            --*) continue ;;
+            -?*)
+                for ((j = 1; j < ${#word}; j++)); do
+                    letter="${word:j:1}"
+                    [[ "xX" == *"$letter"* ]] && return 1
+                    [[ "dteEcjSoC" == *"$letter"* ]] && break
+                done
+                continue
+                ;;
+            *) continue ;;
+        esac
+        first=$((i + 1)); last=$first
+        while [ "$last" -lt "$total" ] && [ "${words[$last]}" != ";" ]; do last=$((last + 1)); done
+        [ "$last" -gt "$first" ] || return 1
+        is_safe_segment "${seg:${starts[$first]}:${ends[$last-1]}-${starts[$first]}}" || return 1
+        i=$last
+    done
+    return 0
+}
+
+# uniq's second operand is an output file.
+_uniq_writes_file() {
+    local i word operands=0
+    for ((i = 1; i < ${#WORDS[@]}; i++)); do
+        word="${WORDS[$i]}"
+        case "$word" in
+            --skip-fields|--skip-chars|--check-chars) i=$((i + 1)) ;;
+            [\<\>]|[0-9][\<\>]) i=$((i + 1)) ;;
+            [\<\>]*|[0-9][\<\>]*) ;;
+            -|[!-]*) operands=$((operands + 1)) ;;
+            --*) ;;
+            -*[fsw]) i=$((i + 1)) ;;
+        esac
+    done
+    [ "$operands" -gt 1 ]
+}
+
+# Option checks for the tools in is_safe_unix_read_tool_command that are not
+# read-only for every flag. Variable values are deliberately not inspected
+# here: `rg foo "$DIR"` is ordinary work, so an option smuggled through a
+# variable is an accepted residual limitation.
+_read_tool_options_are_safe() {
+    local seg="$1" name="${1%%[[:space:]]*}"
+    case "$name" in
+        rg|fd|man|uniq|file|ss|apt-cache|printf) ;;
+        *) return 0 ;;
+    esac
+    _split_words "$seg" || return 1
+    case "$name" in
+        rg) ! _words_have_option "pre hostname-bin" "" "" "" ;;
+        fd) _fd_exec_clauses_are_safe "$seg" ;;
+        man) ! _words_have_option "pager html config-file" "" "PHC" "LmMSseEprRT" ;;
+        uniq) ! _uniq_writes_file ;;
+        file) ! _words_have_option "compile" "" "C" "mFfPe" ;;
+        ss) ! _words_have_option "kill diag" "" "KD" "fAFN" ;;
+        apt-cache)
+            [[ " ${WORDS[*]} " != *" gencaches "* ]] &&
+                ! _words_have_option "option config-file" "" "oc" "sp"
+            ;;
+        # -v assigns a variable, and evaluates $(...) in an array subscript.
+        printf) [[ "${WORDS[1]:-}" != -v* ]] ;;
+    esac
+}
+
+# Index just past the unescaped delimiter $3 that closes the text starting at
+# index $2 of $1. $4=1 means the text is a regex, where a delimiter inside
+# [...] is literal. Returns 1 if it is not closed.
+_skip_delimited() {
+    local input="$1" i="$2" delim="$3" is_regex="$4"
+    local n="${#1}" char in_bracket=0
+    while [ "$i" -lt "$n" ]; do
+        char="${input:i:1}"
+        if [ "$in_bracket" = "1" ]; then
+            [ "$char" = "]" ] && in_bracket=0
+        elif [ "$char" = "\\" ]; then
+            i=$((i + 1))
+        elif [ "$char" = "$delim" ]; then
+            SKIP_END=$((i + 1)); return 0
+        elif [ "$is_regex" = "1" ] && [ "$char" = "[" ]; then
+            in_bracket=1
+            [ "${input:i+1:1}" = "^" ] && i=$((i + 1))
+            [ "${input:i+1:1}" = "]" ] && i=$((i + 1))
+        fi
+        i=$((i + 1))
+    done
+    return 1
+}
+
+# Return 0 if sed script $1 has no e / w / W command and no e / w flag on s.
+# Walks the grammar so letters inside a regex, a label or appended text are not
+# mistaken for commands. Anything unrecognized is rejected.
+_sed_script_is_safe() {
+    local script="$1" n="${#1}" i=0 char delim newline=$'\n'
+    while [ "$i" -lt "$n" ]; do
+        char="${script:i:1}"
+        case "$char" in
+            [[:space:]]|';'|'{'|'}'|'!'|,|[0-9]|'$'|'~'|'+'|[=dDgGhHnNpPxzFlLqQ]) i=$((i + 1)) ;;
+            /)
+                _skip_delimited "$script" $((i + 1)) / 1 || return 1
+                i=$SKIP_END
+                while [[ "${script:i:1}" == [IM] ]]; do i=$((i + 1)); done
+                ;;
+            "\\")
+                _skip_delimited "$script" $((i + 2)) "${script:i+1:1}" 1 || return 1
+                i=$SKIP_END
+                while [[ "${script:i:1}" == [IM] ]]; do i=$((i + 1)); done
+                ;;
+            s|y)
+                delim="${script:i+1:1}"
+                [ -n "$delim" ] || return 1
+                if [ "$char" = s ]; then
+                    _skip_delimited "$script" $((i + 2)) "$delim" 1 || return 1
+                else
+                    _skip_delimited "$script" $((i + 2)) "$delim" 0 || return 1
+                fi
+                _skip_delimited "$script" "$SKIP_END" "$delim" 0 || return 1
+                i=$SKIP_END
+                if [ "$char" = s ]; then
+                    while [[ "${script:i:1}" == [gpiImM0-9] ]]; do i=$((i + 1)); done
+                fi
+                ;;
+            # Text or file name (read only) up to an unescaped newline.
+            a|i|c|r|R|'#')
+                while [ "$i" -lt "$n" ] && [ "${script:i:1}" != "$newline" ]; do
+                    [ "$char" != '#' ] && [ "${script:i:1}" = "\\" ] && i=$((i + 1))
+                    i=$((i + 1))
+                done
+                ;;
+            :|b|t|T|v)
+                while [ "$i" -lt "$n" ] && [[ "${script:i:1}" != [\;$newline] ]]; do i=$((i + 1)); done
+                ;;
+            *) return 1 ;;
+        esac
+    done
+    return 0
+}
+
+# Check the script operand(s) of a sed command held in WORDS.
+_sed_scripts_are_safe() {
+    local i word name operand="" has_operand=0 scripts="" has_scripts=0 newline=$'\n'
+    for ((i = 1; i < ${#WORDS[@]}; i++)); do
+        word="${WORDS[$i]}"
+        case "$word" in
+            --line-length) i=$((i + 1)) ;;
+            --?*)
+                name="${word#--}"; name="${name%%=*}"
+                [[ expression == "$name"* ]] || continue
+                has_scripts=1
+                if [[ "$word" == *=* ]]; then
+                    scripts+="${word#*=}$newline"
+                else
+                    i=$((i + 1)); scripts+="${WORDS[$i]:-}$newline"
+                fi
+                ;;
+            -l) i=$((i + 1)) ;;
+            -[!-]*)
+                [[ "$word" == *e* ]] || continue
+                has_scripts=1; word="${word#*e}"
+                [ -n "$word" ] || { i=$((i + 1)); word="${WORDS[$i]:-}"; }
+                scripts+="$word$newline"
+                ;;
+            -|--) ;;
+            *) [ "$has_operand" = "1" ] || { operand="$word"; has_operand=1; } ;;
+        esac
+    done
+    [ "$has_scripts" = "1" ] || scripts="$operand"
+    _sed_script_is_safe "$scripts"
+}
+
+# Return 0 if awk program text $1 has no pipe to or from a command, no
+# @load/@include/@indirect call, no system and no print redirect. Strings,
+# comments and regexes are blanked first so /a|b/ and "|" are not misread.
+_awk_program_is_safe() {
+    local program="$1" n="${#1}" i=0 char code="" before rest
+    local operand_end='([]A-Za-z0-9_$)"]|\+\+|--)$'
+    local keyword_end='(^|[^A-Za-z0-9_])(print|printf|return|in|case|do|else|getline)$'
+    local ambiguous_end='(\)|\+\+|--)$'
+    while [ "$i" -lt "$n" ]; do
+        char="${program:i:1}"
+        case "$char" in
+            '"')
+                _skip_delimited "$program" $((i + 1)) '"' 0 || return 1
+                code+='""'; i=$SKIP_END; continue
+                ;;
+            '#')
+                while [ "$i" -lt "$n" ] && [ "${program:i:1}" != $'\n' ]; do i=$((i + 1)); done
+                continue
+                ;;
+            "\\") [ "${program:i+1:1}" = $'\n' ] && { code+=" "; i=$((i + 2)); continue; } ;;
+            /)
+                before="${code%"${code##*[![:space:]]}"}"
+                if [[ "$before" =~ $operand_end ]] && ! [[ "$before" =~ $keyword_end ]]; then
+                    # After ")" or "++" this may be division or a regex. If the
+                    # two readings could hide code from this scan, give up.
+                    rest="${program:i+1}"; rest="${rest%%$'\n'*}"
+                    if [[ "$before" =~ $ambiguous_end ]] && [[ "$rest" == */* ]] &&
+                        [[ "${rest%%/*}" == *[\"\|\#]* ]]; then
+                        return 1
+                    fi
+                else
+                    _skip_delimited "$program" $((i + 1)) / 1 || return 1
+                    # Some awks end the regex at a "/" inside [...]; reject when
+                    # that reading would expose or hide other syntax.
+                    rest="${program:i+1:SKIP_END-i-2}"
+                    [[ "${rest//\\\//}" == */*[\"\|\#]* ]] && return 1
+                    code+='R'; i=$SKIP_END; continue
+                fi
+                ;;
+            '|')
+                [ "${program:i+1:1}" = '|' ] || return 1
+                code+='||'; i=$((i + 2)); continue
+                ;;
+            @) return 1 ;;
+        esac
+        code+="$char"; i=$((i + 1))
+    done
+    local system_word='(^|[^A-Za-z0-9_])system([^A-Za-z0-9_]|$)' redirect='print[^;}]*>'
+    [[ "$code" =~ $system_word ]] && return 1
+    while IFS= read -r rest; do
+        [[ "$rest" =~ $redirect ]] && return 1
+    done <<< "$code"
+    return 0
+}
+
+# Check every word of an awk command in WORDS that could be program text.
+_awk_programs_are_safe() {
+    local i word
+    for ((i = 1; i < ${#WORDS[@]}; i++)); do
+        word="${WORDS[$i]}"
+        case "$word" in
+            -F|-v|--field-separator|--assign) i=$((i + 1)); continue ;;
+            -e) continue ;;
+            -e*) word="${word#-e}" ;;
+            --source=*) word="${word#--source=}" ;;
+            -*) continue ;;
+        esac
+        _awk_program_is_safe "$word" || return 1
+    done
+    return 0
+}
+
+# curl options that write their value to a file are fine when it is a standard
+# stream (curl -D - URL is a common way to show headers).
+_curl_writes_file() {
+    local i j word name value letter denied
+    for ((i = 1; i < ${#WORDS[@]}; i++)); do
+        word="${WORDS[$i]}"; name=""; value="${WORDS[$i+1]:-}"
+        case "$word" in
+            --*=*) name="${word#--}"; name="${name%%=*}"; value="${word#*=}" ;;
+            --?*) name="${word#--}" ;;
+            -?*)
+                for ((j = 1; j < ${#word}; j++)); do
+                    letter="${word:j:1}"
+                    case "$letter" in
+                        D|c) name="dump-header" ;;
+                        w) name="write-out" ;;
+                        [AbCeEHhmPrtuUxyYz]) break ;;
+                        *) continue ;;
+                    esac
+                    [ "$((j + 1))" -lt "${#word}" ] && value="${word:j+1}"
+                    break
+                done
+                ;;
+        esac
+        [ -n "$name" ] || continue
+        if [ "$name" = "write-out" ]; then
+            [[ "$value" == *'%output{'* ]] && return 0
+            continue
+        fi
+        for denied in dump-header cookie-jar trace trace-ascii stderr; do
+            [[ "$denied" == "$name"* ]] || continue
+            case "$value" in
+                -|/dev/stdout|/dev/stderr|/dev/null) ;;
+                *) return 0 ;;
+            esac
+        done
+    done
+    return 1
+}
+
+# A date operand that is not +FORMAT sets the clock. BSD date's -j never does.
+_date_sets_clock() {
+    local i word
+    for ((i = 1; i < ${#WORDS[@]}; i++)); do
+        case "${WORDS[$i]}" in -[!-]*j*|-j*) return 1 ;; esac
+    done
+    for ((i = 1; i < ${#WORDS[@]}; i++)); do
+        word="${WORDS[$i]}"
+        case "$word" in
+            --date|--file|--reference|-d|-f|-r|-v|-z|-[!-dfrvzI]*[dfrvz]) i=$((i + 1)) ;;
+            [\<\>]*|[0-9][\<\>]*|-*|+*) ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# Names whose assignment changes which program later commands run, or what they
+# load or trace to. Matched as exact names or documented families so ordinary
+# names such as GIT_BRANCH or MY_PATH stay assignable.
+_is_execution_variable() {
+    case "$1" in
+        PATH|IFS|ENV|BASH_ENV|BASH_FUNC_*|SHELLOPTS|BASHOPTS|CDPATH|HOME|SHELL|PROMPT_COMMAND|PS4) return 0 ;;
+        XDG_CONFIG_HOME|LD_*|DYLD_*) return 0 ;;
+        PAGER|MANPAGER|MANOPT|LESS|LESSOPEN|LESSCLOSE|EDITOR|VISUAL|BROWSER|SSH_ASKPASS) return 0 ;;
+        GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE|GIT_EXEC_PATH|GIT_CONFIG*|GIT_SSH*|GIT_EXTERNAL_DIFF) return 0 ;;
+        GIT_PAGER|GIT_EDITOR|GIT_SEQUENCE_EDITOR|GIT_ASKPASS|GIT_PROXY_COMMAND|GIT_TEMPLATE_DIR|GIT_TRACE*) return 0 ;;
+        GH_PAGER|GH_BROWSER|GH_EDITOR|GH_CONFIG_DIR|GH_HOST|GH_PATH) return 0 ;;
+        NODE_OPTIONS|NODE_PATH|NPM_CONFIG_*|npm_config_*|PYTHON*|PERL5*|RUBY*) return 0 ;;
+        RIPGREP_CONFIG_PATH|CURL_HOME|AWKPATH|AWKLIBPATH) return 0 ;;
+    esac
+    return 1
+}
+
 # Return 0 if the segment looks like a pure variable assignment with no command execution.
 # Accepts: VAR=value, VAR="quoted string", VAR='quoted', VAR=__SUBSHELL_SAFE__
 # Rejects: VAR=value cmd arg  (env-var prefix — unquoted space after the value)
 _is_pure_assignment() {
     local seg="$1"
     printf '%s' "$seg" | grep -qE '^[A-Za-z_][A-Za-z0-9_]*=' || return 1
+    _is_execution_variable "${seg%%=*}" && return 1
     local value="${seg#*=}" i char q=""
     for ((i = 0; i < ${#value}; i++)); do
         char="${value:i:1}"
@@ -885,6 +1313,14 @@ is_safe_test_expression() {
     local expression="$1"
     has_unsupported_expansion "$expression" && return 1
     printf '%s' "$expression" | grep -qE '[;&|<>]' && return 1
+    # -v evaluates $(...) in an array subscript, even a single-quoted one.
+    if [[ "$expression" == *'['*'['* || "$expression" == test*'['* ]]; then
+        local i
+        _split_words "$expression" || return 1
+        for ((i = 1; i < ${#WORDS[@]}; i++)); do
+            [ "${WORDS[$i]}" = "-v" ] && [[ "${WORDS[$i+1]:-}" == *'['* ]] && return 1
+        done
+    fi
     printf '%s' "$expression" | grep -qE '^(test[[:space:]]+.+|\[[[:space:]].*[[:space:]]\])$'
 }
 
@@ -902,7 +1338,9 @@ is_safe_test_expression() {
 # mis-split into meaningless fragments. It falls through to the normal
 # confirmation prompt instead of being silently misclassified.
 is_safe_for_in_list() {
-    printf '%s' "$1" | grep -qE '^for[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]+in[[:space:]]+.+$'
+    local header='^for[[:space:]]+([A-Za-z_][A-Za-z0-9_]*)[[:space:]]+in[[:space:]]+.+$'
+    [[ "$1" =~ $header ]] || return 1
+    ! _is_execution_variable "${BASH_REMATCH[1]}"
 }
 
 # Return 0 if $1 is `dpkg` invoked with exactly one read-only query flag
@@ -944,6 +1382,11 @@ is_safe_git_read_command() {
     # segment referencing one as read-only.
     printf '%s' "$seg" | grep -qE '(^|[[:space:]])--output([=[:space:]]|$)' && return 1
 
+    if printf '%s' "$seg" | grep -qE '^git[[:space:]]+(status|log|diff|show|describe|rev-parse|ls-files|ls-tree|cat-file|blame|shortlog|merge-base|stash|worktree|branch|remote|tag|reflog|config)([[:space:]]|$)'; then
+        _split_words "$seg" || return 1
+        _words_have_option "output ext-diff textconv filters" "text filter" "" "" && return 1
+    fi
+
     printf '%s' "$seg" | grep -qE '^git[[:space:]]+(status|log|diff|show|describe|rev-parse|ls-files|ls-tree|cat-file|blame|shortlog|merge-base)([[:space:]]|$)' && return 0
     printf '%s' "$seg" | grep -qE '^git[[:space:]]+stash[[:space:]]+list([[:space:]]|$)' && return 0
     printf '%s' "$seg" | grep -qE '^git[[:space:]]+worktree[[:space:]]+list([[:space:]]|$)' && return 0
@@ -951,6 +1394,7 @@ is_safe_git_read_command() {
     [ "$seg" = "git branch" ] && return 0
     if printf '%s' "$seg" | grep -qE '^git[[:space:]]+branch[[:space:]]+'; then
         printf '%s' "$seg" | grep -qE '(^|[[:space:]])(-d|-D|-m|-M|-c|-C|--delete|--move|--copy|--edit-description|--set-upstream-to|--unset-upstream)([=[:space:]]|$)' && return 1
+        _words_have_option "delete move copy force edit-description set-upstream-to unset-upstream" "" "dDmMcCfu" "" && return 1
         printf '%s' "$seg" | grep -qE '(^|[[:space:]])(--list|--show-current|--contains|--no-contains|--merged|--no-merged|-a|-r|-v|-vv)([=[:space:]]|$)' && return 0
         return 1
     fi
@@ -961,6 +1405,7 @@ is_safe_git_read_command() {
     [ "$seg" = "git tag" ] && return 0
     if printf '%s' "$seg" | grep -qE '^git[[:space:]]+tag[[:space:]]+'; then
         printf '%s' "$seg" | grep -qE '(^|[[:space:]])(-d|-a|-s|-u|-m|-F|-f|--delete|--annotate|--sign|--local-user|--message|--file|--force)([=[:space:]]|$)' && return 1
+        _words_have_option "delete annotate sign local-user message file force" "" "dasumFf" "" && return 1
         printf '%s' "$seg" | grep -qE '(^|[[:space:]])(-l|-n|-v|--list|--contains|--no-contains|--points-at|--merged|--no-merged)([=[:space:]]|$)' && return 0
         return 1
     fi
@@ -1200,6 +1645,12 @@ check_session_approved() {
     local seg
     seg=$(normalize_git_directory_prefix "$1")
     [ -f "$SESSION_APPROVED_FILE" ] || return 1
+    # These options name a program to run on either end of the transport, which
+    # a grant for ordinary git writes does not cover.
+    if printf '%s' "$seg" | grep -qE '^git[[:space:]]+(fetch|pull|push)(\s|$)'; then
+        _split_words "$seg" || return 1
+        _words_have_option "upload-pack receive-pack exec" "" "" "" && return 1
+    fi
     while IFS= read -r category; do
         case "$category" in
             ''|\#*) continue ;;
@@ -1275,6 +1726,44 @@ is_in_working_repo() {
     esac
 }
 
+# .git and agent settings take effect immediately and outlive the work branch
+# (.git/hooks and hook registrations even run programs), so discarding the
+# branch does not undo a write to them. Checked both as written and with
+# symlinks resolved; case-insensitively because .GIT is .git on macOS.
+is_protected_config_path() {
+    local path="$1" candidate
+    case "$path" in /*) ;; *) path="${PWD}/${path}" ;; esac
+    for candidate in "$(realpath -ms "$path" 2>/dev/null || printf '%s' "$path")" \
+        "$(realpath -m "$path" 2>/dev/null || printf '%s' "$path")"; do
+        printf '%s' "$candidate" | grep -qiE '(/\.git(/|$)|/\.claude/settings(\.local)?\.json$|/\.codex/(hooks\.json|config\.toml)$|/\.mcp\.json$)' && return 0
+    done
+    return 1
+}
+
+# A recursive delete of the agent directory itself takes the settings with it.
+_is_agent_settings_dir() {
+    local dir="${1%/}"
+    case "${dir##*/}" in
+        .claude) [ -e "$dir/settings.json" ] || [ -e "$dir/settings.local.json" ] ;;
+        .codex) [ -e "$dir/hooks.json" ] || [ -e "$dir/config.toml" ] ;;
+        *) return 1 ;;
+    esac
+}
+
+# Return 0 if an apply_patch payload ($1) touches a protected path that has no
+# explicit file: grant.
+_patch_touches_protected_config() {
+    local path
+    while IFS= read -r path; do
+        is_protected_config_path "$path" || continue
+        [ "$SESSION_ID_IS_FALLBACK" = "0" ] && is_session_approved_file "$path" && continue
+        return 0
+    done < <(printf '%s' "$1" | jq -r '.tool_input | .. | strings' |
+        sed -nE 's/^[[:space:]]*\*\*\* (Add File|Update File|Delete File|Move to):[[:space:]]*//p' |
+        sed 's/[[:space:]]*$//')
+    return 1
+}
+
 # Best-effort safety net (callers ignore failure via `|| true` so git/disk errors never block
 # normal editing). On main or detached HEAD no WIP recovery point is created.
 do_wip_commit() {
@@ -1305,6 +1794,8 @@ is_rm_rf_on_working_repo_path() {
         ./*) abs_path="${PWD}/${path#./}" ;;
         *) abs_path="${PWD}/${path}" ;;
     esac
+    is_protected_config_path "$abs_path" && return 1
+    _is_agent_settings_dir "$abs_path" && return 1
     local repo_root norm_abs norm_root
     repo_root=$(detect_working_repo_root) || return 1
     norm_abs=$(realpath -m "$abs_path" 2>/dev/null || printf '%s' "$abs_path")
@@ -1332,6 +1823,7 @@ is_rm_protected_path() {
     local path="$1"
     is_session_approved_path "$path" && return 0
     is_session_marker_path "$path" && return 0
+    is_protected_config_path "$path" && return 0
     return 1
 }
 
@@ -1417,6 +1909,8 @@ is_safe_gh_command() {
         _has_variable_expansion "$seg" && return 1
         # -X/-f/-F accept an attached value with no separator (e.g. -XPOST, -fkey=value)
         printf '%s' "$seg" | grep -qE '(^|[[:space:]])(-X[^[:space:]]*|-f[^[:space:]]*|-F[^[:space:]]*|--method([=[:space:]]|$)|--field([=[:space:]]|$)|--raw-field([=[:space:]]|$)|--input([=[:space:]]|$))' && return 1
+        _split_words "$seg" || return 1
+        _words_have_option "method field raw-field input" "" "XfF" "Hqtp" && return 1
         return 0
     fi
     return 1
@@ -1426,13 +1920,16 @@ is_safe_cd_command() {
     printf '%s' "$1" | grep -qE '^cd(\s|$)'
 }
 
-# Standard read-only Unix tools (prefer fd over find). These are safe
-# regardless of arguments/flags (see _has_variable_expansion's docstring),
-# so normalizing a known-safe absolute-path prefix here needs no
-# additional variable-expansion guard beyond what already applies to
-# bare-name invocations.
+# Standard read-only Unix tools (prefer fd over find). Most are safe
+# regardless of arguments/flags (see _has_variable_expansion's docstring), so
+# normalizing a known-safe absolute-path prefix here needs no additional
+# variable-expansion guard; the few that are not are checked by
+# _read_tool_options_are_safe.
 is_safe_unix_read_tool_command() {
-    printf '%s' "$(normalize_absolute_path_prefix "$1")" | grep -qE '^(ls|ll|la|cat|head|tail|grep|egrep|fgrep|rg|fd|wc|uniq|cut|tr|echo|printf|pwd|which|type|printenv|du|df|stat|file|basename|dirname|uname|whoami|id|groups|ps|pgrep|jq|column|nl|sha256sum|strings|readlink|ss|apt-cache|desktop-file-validate|man|diff|sleep)(\s|$)'
+    local seg
+    seg=$(normalize_absolute_path_prefix "$1")
+    printf '%s' "$seg" | grep -qE '^(ls|ll|la|cat|head|tail|grep|egrep|fgrep|rg|fd|wc|uniq|cut|tr|echo|printf|pwd|which|type|printenv|du|df|stat|file|basename|dirname|uname|whoami|id|groups|ps|pgrep|jq|column|nl|sha256sum|strings|readlink|ss|apt-cache|desktop-file-validate|man|diff|sleep)(\s|$)' || return 1
+    _read_tool_options_are_safe "$seg"
 }
 
 is_safe_find_command() {
@@ -1442,7 +1939,17 @@ is_safe_find_command() {
     _has_variable_expansion "$seg" && return 1
     # -delete/-fls/-fprint* mutate or write files directly and don't wrap
     # a command — always reject, no recursive validation applies.
-    printf '%s' "$seg" | grep -qE '(^|[[:space:]])-(delete|fls|fprint|fprintf)([[:space:]]|$)' && return 1
+    local i
+    _split_words "$seg" || return 1
+    for ((i = 1; i < ${#WORDS[@]}; i++)); do
+        case "${WORDS[$i]}" in
+            -delete|-fls|-fprint|-fprint0|-fprintf) return 1 ;;
+            # A quoted spelling would be missed by the clause parser below.
+            -exec|-execdir|-ok|-okdir)
+                [ "${seg:${WORD_STARTS[$i]}:${WORD_ENDS[$i]}-${WORD_STARTS[$i]}}" = "${WORDS[$i]}" ] || return 1
+                ;;
+        esac
+    done
     # -exec/-execdir/-ok/-okdir wrap an arbitrary command; validate each
     # clause's wrapped command recursively instead of rejecting outright
     # (see _find_exec_clauses_are_safe).
@@ -1471,7 +1978,10 @@ is_safe_sed_command() {
     _has_variable_expansion "$seg" && return 1
     printf '%s' "$seg" | grep -qE '(^|[[:space:]])(-i|--in-place)([^[:space:]]*|$)' && return 1
     printf '%s' "$seg" | grep -qE "(^|[^[:alnum:]_-])([0-9,$]+)?[ew]([[:space:]]|['\"]|$)" && return 1
-    return 0
+    _split_words "$seg" || return 1
+    # -f runs a script file whose content this scan cannot see.
+    _words_have_option "in-place file" "" "if" "el" && return 1
+    _sed_scripts_are_safe
 }
 
 is_safe_sort_command() {
@@ -1480,7 +1990,8 @@ is_safe_sort_command() {
     # A variable reference can smuggle -o/--output past this exclusion scan.
     _has_variable_expansion "$seg" && return 1
     printf '%s' "$seg" | grep -qE '(^|[[:space:]])(-o|--output)([=[:space:]]|$)' && return 1
-    return 0
+    _split_words "$seg" || return 1
+    ! _words_have_option "output compress-program" "" "o" "kStT"
 }
 
 is_safe_yq_command() {
@@ -1489,7 +2000,9 @@ is_safe_yq_command() {
     # A variable reference can smuggle -i/--inplace past this exclusion scan.
     _has_variable_expansion "$seg" && return 1
     printf '%s' "$seg" | grep -qE '(^|[[:space:]])(-i|--inplace)([=[:space:]]|$)' && return 1
-    return 0
+    printf '%s' "$seg" | grep -qE '(^|[^[:alnum:]_])system[[:space:]]*\(' && return 1
+    _split_words "$seg" || return 1
+    ! _words_have_option "inplace in-place split-exp split-exp-file" "" "is" "oIpf"
 }
 
 is_safe_awk_command() {
@@ -1511,7 +2024,10 @@ is_safe_awk_command() {
     # string, e.g. print "a>b") since a false prompt-fallback here is
     # harmless but a missed file write is not.
     printf '%s' "$seg" | grep -qE '\b(print|printf)\b.*>' && return 1
-    return 0
+    _split_words "$seg" || return 1
+    # Program files, extensions and profile/dump outputs are opaque or write.
+    _words_have_option "file exec include load pretty-print dump-variables profile" "" "fEilodpW" "Fve" && return 1
+    _awk_programs_are_safe
 }
 
 is_safe_env_command() {
@@ -1524,7 +2040,9 @@ is_safe_date_command() {
     # A variable reference can smuggle -s/--set past this exclusion scan.
     _has_variable_expansion "$seg" && return 1
     printf '%s' "$seg" | grep -qE '(^|[[:space:]])(-s|--set)([=[:space:]]|$)' && return 1
-    return 0
+    _split_words "$seg" || return 1
+    _words_have_option "set" "" "s" "dfrvzI" && return 1
+    ! _date_sets_clock
 }
 
 is_safe_hostname_command() {
@@ -1538,7 +2056,8 @@ is_safe_journalctl_command() {
     # A variable reference can smuggle --vacuum-*/--rotate/etc past this exclusion scan.
     _has_variable_expansion "$seg" && return 1
     printf '%s' "$seg" | grep -qE '(^|[[:space:]])(--vacuum-size|--vacuum-time|--vacuum-files|--rotate|--flush|--sync|--relinquish-var|--smart-relinquish-var|--setup-keys|--update-catalog|--force)([=[:space:]]|$)' && return 1
-    return 0
+    _split_words "$seg" || return 1
+    ! _words_have_option "vacuum-size vacuum-time vacuum-files rotate flush sync relinquish-var smart-relinquish-var setup-keys update-catalog force cursor-file" "cursor" "" ""
 }
 
 # gsettings — allow read-only introspection subcommands only
@@ -1572,7 +2091,15 @@ is_safe_gresource_command() {
 # tmux — allow read-only introspection subcommands only; send-keys can
 # inject input into another pane/session and kill-* can terminate them
 is_safe_tmux_command() {
-    printf '%s' "$1" | grep -qE '^tmux[[:space:]]+(display-message|list-windows|list-sessions|list-panes|show-options)(\s|$)'
+    printf '%s' "$1" | grep -qE '^tmux[[:space:]]+(display-message|list-windows|list-sessions|list-panes|show-options)(\s|$)' || return 1
+    local i
+    _split_words "$1" || return 1
+    for ((i = 1; i < ${#WORDS[@]}; i++)); do
+        # #(...) in a format runs a shell command; a trailing ";" chains
+        # another tmux command such as run-shell.
+        [[ "${WORDS[$i]}" == *'#('* || "${WORDS[$i]}" == *';' ]] && return 1
+    done
+    return 0
 }
 
 # Runtime version / help-only invocations
@@ -1664,13 +2191,19 @@ is_safe_curl_command() {
     # A variable reference can smuggle -o/-X/--data/etc past this exclusion scan.
     _has_variable_expansion "$seg" && return 1
     printf '%s' "$seg" | grep -qE '(^|[[:space:]])(-[^-[:space:]]*[oOXdFTK][^[:space:]]*|--output|--remote-name|--remote-name-all|--request|--data[^[:space:]]*|--form[^[:space:]]*|--upload-file|--json|--config)([=[:space:]]|$)' && return 1
-    return 0
+    _split_words "$seg" || return 1
+    _words_have_option "output remote-name remote-name-all request data form upload-file json config etag-save hsts alt-svc libcurl output-dir remote-header-name quote engine mail-from mail-rcpt mail-auth" \
+        "" "oOXdFTKJQ" "AbcCDeEHhmPrtuUwxyYz" && return 1
+    ! _curl_writes_file
 }
 
 # npm — allow metadata inspection only; scripts and package mutations require a prompt
 is_safe_npm_command() {
     local seg="$1"
     printf '%s' "$seg" | grep -qE '^npm(\s|$)' || return 1
+    _split_words "$seg" || return 1
+    # Each of these names a program to run or a config file that can name one.
+    _words_have_option "viewer git node-options script-shell userconfig globalconfig" "global" "" "" && return 1
     printf '%s' "$seg" | grep -qE '^npm[[:space:]]+(view|info|show|search|list|ls|outdated|explain|why|prefix|root|help)([[:space:]]|$)' && return 0
     printf '%s' "$seg" | grep -qE '^npm[[:space:]]+config[[:space:]]+(get|list|ls)([[:space:]]|$)' && return 0
     printf '%s' "$seg" | grep -qE '^npm[[:space:]]+run[[:space:]]*$' && return 0
@@ -2062,7 +2595,7 @@ if [ "$tool_name" = "Write" ]; then
         emit_approval
         exit 0
     fi
-    if is_in_working_repo "$file_path"; then
+    if is_in_working_repo "$file_path" && ! is_protected_config_path "$file_path"; then
         do_wip_commit "Write $(basename "$file_path")" 2>/dev/null || true
         log_decision "approved" "Write" "$file_path (working-repo)"
         emit_approval
@@ -2091,7 +2624,7 @@ if [ "$tool_name" = "Edit" ]; then
         emit_approval
         exit 0
     fi
-    if is_in_working_repo "$file_path"; then
+    if is_in_working_repo "$file_path" && ! is_protected_config_path "$file_path"; then
         do_wip_commit "Edit $(basename "$file_path")" 2>/dev/null || true
         log_decision "approved" "Edit" "$file_path (working-repo)"
         emit_approval
@@ -2104,7 +2637,7 @@ fi
 
 # apply_patch tool: approve if PWD is within a git repo (working repo dynamic defense)
 if [ "$tool_name" = "apply_patch" ]; then
-    if detect_working_repo_root > /dev/null 2>&1; then
+    if detect_working_repo_root > /dev/null 2>&1 && ! _patch_touches_protected_config "$payload"; then
         do_wip_commit "apply_patch" 2>/dev/null || true
         log_decision "approved" "apply_patch" "(working-repo)"
         emit_approval

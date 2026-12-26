@@ -22,7 +22,7 @@ bash tests/hooks/test-workflow-status.sh
 bash tests/hooks/test-session-paths.sh
 ```
 
-- `test-approval-hooks.sh`: `auto-approve-readonly.sh`・`guard-destructive-cmd.sh`・`cleanup-session.sh` の破壊的操作ブロック、read-only/session 承認、session temp 境界、working repo 動的防御、guard JSON 出力を検証する（要 `jq`・git repository）。
+- `test-approval-hooks.sh`: `auto-approve-readonly.sh`・`guard-destructive-cmd.sh`・`cleanup-session.sh` の破壊的操作ブロック、read-only/session 承認、session temp 境界、working repo 動的防御、許可リストのコマンドの実行・書き込みオプションと `.git`・agent 設定ファイルへの書き込みの除外、guard JSON 出力を検証する（要 `jq`・git repository）。
 - `test-notify-slack.sh`: `curl` モックで `notify-slack.sh` の状態判定・秘匿フィルタ・`repo` 解決・ペイン URL 付与・Codex 非通知を検証する。
 - `test-tmux-agent-status.sh`: 偽 `tmux` で `tmux-agent-status.sh` の絵文字付与・prefix 正規化・`auto` モード・診断ログ opt-in を検証する。
 - `test-workflow-status.sh`: `components/hooks/lib/workflow-status.sh` の `workflow_stop_state` 判定を検証する。
