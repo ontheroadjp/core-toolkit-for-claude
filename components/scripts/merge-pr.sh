@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared CI wait, squash merge and local main sync for /patch-merge, /review-merge and
+# Shared CI wait, squash merge, local main sync and branch cleanup for /patch-merge, /review-merge and
 # /concept-maker (issue #599). Approval is the caller's job: this script never judges it.
 #
 # Usage: merge-pr.sh --pr <PR URL> --head <full SHA>
@@ -10,7 +10,8 @@
 #   --validation-unavailable  no CI and no test command exist; the caller holds an approval.
 #
 # Output (key=value lines on stdout) and exit code:
-#   status=merged     0   ci=, merge_commit=, local_main=synced|fetched|unsynced
+#   status=merged     0   ci=, merge_commit=, local_main=synced|fetched|unsynced,
+#                         branch_cleanup=deleted|kept: <reason>
 #   status=ci_failed  3   reason= names the failed checks
 #   status=stopped    4   not merged; reason=
 #   status=pending    5   checks still running when --wait-seconds ran out; run again
@@ -97,10 +98,10 @@ ci=''
 previous=''
 SECONDS=0
 while :; do
-    view="$(gh pr view "$pr" --json state,isDraft,isCrossRepository,baseRefName,headRefOid,mergeable 2>/dev/null)" \
+    view="$(gh pr view "$pr" --json state,isDraft,isCrossRepository,baseRefName,headRefOid,mergeable,headRefName 2>/dev/null)" \
         || stopped 'cannot read the PR'
-    IFS=$'\t' read -r state draft fork base_name current_head mergeable < <(
-        jq -r '[.state, .isDraft, .isCrossRepository, .baseRefName, .headRefOid, .mergeable] | map(tostring) | @tsv' <<<"$view"
+    IFS=$'\t' read -r state draft fork base_name current_head mergeable branch < <(
+        jq -r '[.state, .isDraft, .isCrossRepository, .baseRefName, .headRefOid, .mergeable, .headRefName] | map(tostring) | @tsv' <<<"$view"
     ) || stopped 'cannot read the PR'
     [ "$current_head" = "$head" ] || stopped 'PR head moved'
     # An interrupted earlier run may already have merged; only the sync is left.
@@ -182,4 +183,31 @@ case "$repo_root" in
     *)
         if sync_main >/dev/null 2>&1; then local_main=synced; else local_main=unsynced; fi ;;
 esac
-finish 0 merged "ci=${ci}" "merge_commit=${merge_commit}" "local_main=${local_main}"
+
+# Deletes the merged PR's branch, never by force (issue #600). A squash merge leaves the
+# branch unmerged for git, so `git branch -d` relies on its upstream origin/<branch>:
+# the local branch has to go before the remote one.
+cleanup_branch() {
+    local ref tip
+    # A rerun on an already merged PR skips the fork and base checks above.
+    if [ "$fork" != false ] || [ "$base_name" != main ] || [ "$branch" = main ]; then
+        echo 'kept: not a work branch of this repository merged into main'; return
+    fi
+    git fetch --quiet -p origin 2>/dev/null || { echo 'kept: cannot fetch origin'; return; }
+    for ref in "refs/heads/${branch}" "refs/remotes/origin/${branch}"; do
+        tip="$(git rev-parse --quiet --verify "$ref")" || continue
+        [ "$tip" = "$head" ] || { echo "kept: ${ref} is not at the merged head"; return; }
+    done
+    if git show-ref --quiet --verify "refs/heads/${branch}"; then
+        # Git's own message can hold a worktree path, so it is not repeated here.
+        git branch -d -- "$branch" >/dev/null 2>&1 \
+            || { echo 'kept: git branch -d refused (checked out, or no matching upstream)'; return; }
+    fi
+    if git show-ref --quiet --verify "refs/remotes/origin/${branch}"; then
+        git push --quiet origin --delete "refs/heads/${branch}" >/dev/null 2>&1 \
+            || { echo 'kept: local branch deleted, but the remote branch could not be deleted'; return; }
+    fi
+    echo deleted
+}
+branch_cleanup="$(cleanup_branch)"
+finish 0 merged "ci=${ci}" "merge_commit=${merge_commit}" "local_main=${local_main}" "branch_cleanup=${branch_cleanup}"

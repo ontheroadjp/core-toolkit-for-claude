@@ -34,8 +34,11 @@ case "$1 $2" in
         esac ;;
     'pr merge')
         if [ -f "$FAKE/merge_error" ]; then cat "$FAKE/merge_error" >&2; exit 1; fi
-        git -C "$FAKE_WORK" push -q origin "$FAKE_HEAD:main"
-        jq --arg oid "$FAKE_HEAD" '.state = "MERGED" | .mergeCommit = {oid: $oid}' "$FAKE/view" > "$FAKE/view.new"
+        oid=$FAKE_HEAD
+        # squash: a new commit on main, so the branch itself stays unmerged for git.
+        if [ -f "$FAKE/squash" ]; then oid=$(git -C "$FAKE_WORK" commit-tree -p origin/main -m squash "$FAKE_HEAD^{tree}"); fi
+        git -C "$FAKE_WORK" push -q origin "$oid:main"
+        jq --arg oid "$oid" '.state = "MERGED" | .mergeCommit = {oid: $oid}' "$FAKE/view" > "$FAKE/view.new"
         mv "$FAKE/view.new" "$FAKE/view"
         [ ! -f "$FAKE/merge_reply_lost" ] || exit 1 ;;
     *) exit 1 ;;
@@ -72,12 +75,15 @@ setup() {
     git checkout -q -b patch/x
     printf 'b\n' > a.txt; git commit -q -am change
     FAKE_HEAD="$(git rev-parse HEAD)"; export FAKE_HEAD
+    git push -q -u origin patch/x
+    # Newer Git creates origin/HEAD on fetch; create it here so every Git version sees the same refs.
+    git remote set-head origin main >/dev/null
     echo 0 > "$FAKE/polls"
     view '.'
     : > "$FAKE/calls"
 }
 view() {
-    jq -n --arg head "$FAKE_HEAD" '{state:"OPEN",isDraft:false,isCrossRepository:false,baseRefName:"main",headRefOid:$head,mergeable:"MERGEABLE"}' | jq "$1" > "$FAKE/view"
+    jq -n --arg head "$FAKE_HEAD" '{state:"OPEN",isDraft:false,isCrossRepository:false,baseRefName:"main",headRefOid:$head,mergeable:"MERGEABLE",headRefName:"patch/x"}' | jq "$1" > "$FAKE/view"
 }
 checks() { local n=1 c; for c in "$@"; do printf '%s\n' "$c" > "$FAKE/checks.$n"; n=$((n + 1)); done; }
 run() { RC=0; OUT="$(bash "$SCRIPT" --pr "$PR" --head "$FAKE_HEAD" --poll-seconds 0 --register-seconds 0 --wait-seconds 5 "$@" 2>&1)" || RC=$?; }
@@ -162,6 +168,48 @@ run; expect 0 'local_main=unsynced' yes 'a failed sync keeps the merged status'
 setup with .claude/worktrees/wt; checks "$PASSED"; run
 expect 0 'local_main=fetched' yes 'a worktree only fetches'
 if [ "$(git branch --show-current)" = patch/x ]; then pass 'a worktree keeps its branch'; else fail 'a worktree keeps its branch'; fi
+
+# Issue #600: the merged branch is deleted without force; a cleanup problem never changes the merge result.
+refs() { # <expected refs besides main, space separated> <description>
+    local left
+    left="$(cd "$FAKE_WORK" && { git for-each-ref --format='%(refname)' refs/heads refs/remotes; git ls-remote --heads origin | sed 's/.*refs/remote:refs/'; } | grep -v '/main$' | grep -vx 'refs/remotes/origin/HEAD' | paste -sd' ' -)" || true
+    if [ "$left" = "$1" ]; then pass "$2"; else fail "$2 (left: $left)"; fi
+}
+ALL='refs/heads/patch/x refs/remotes/origin/patch/x remote:refs/heads/patch/x'
+squash() { : > "$FAKE/squash"; }
+setup with; checks "$PASSED"; squash; run
+expect 0 'branch_cleanup=deleted' yes 'the branch is deleted after a squash merge'
+refs '' 'local, remote and tracking branches are gone'
+if git show-ref -q --verify refs/heads/main && git ls-remote --exit-code --heads origin main >/dev/null; then pass 'main is kept'; else fail 'main is kept'; fi
+run; expect 0 'branch_cleanup=deleted' yes 'a rerun after the cleanup succeeds'
+
+setup with; checks "$PASSED"; squash; git branch -q other; git push -q origin other; run
+refs 'refs/heads/other refs/remotes/origin/other remote:refs/heads/other' 'unrelated branches at the same commit are kept'
+
+setup with; checks "$PASSED"; squash; git commit -q --allow-empty -m unpushed; run
+expect 0 'branch_cleanup=kept: refs/heads/patch/x is not' yes 'an unpushed commit keeps the merged status'
+refs "$ALL" 'an unpushed commit keeps every branch'
+
+setup with; checks "$PASSED"; squash
+git push -q origin "$(git commit-tree -p HEAD -m other 'HEAD^{tree}'):refs/heads/patch/x"; run
+expect 0 'branch_cleanup=kept: refs/remotes/origin/patch/x is not' yes 'a moved remote branch keeps the merged status'
+refs "$ALL" 'a moved remote branch keeps every branch'
+
+setup with; checks "$PASSED"; squash; git branch -q --unset-upstream; run
+expect 0 'branch_cleanup=kept: git branch -d refused' yes 'a branch without an upstream keeps the merged status'
+refs "$ALL" 'a branch without an upstream is never forced'
+
+setup with; checks "$PASSED"; squash; git checkout -q main; git worktree add -q ../wt patch/x; run
+expect 0 'branch_cleanup=kept: git branch -d refused' yes 'use by another worktree keeps the merged status'
+refs "$ALL" 'a branch used by another worktree is kept'
+
+setup with; checks "$PASSED"; squash; git -C ../origin config receive.denyDeletes true; run
+expect 0 'branch_cleanup=kept: local branch deleted' yes 'a refused remote deletion keeps the merged status'
+refs 'refs/remotes/origin/patch/x remote:refs/heads/patch/x' 'a refused remote deletion leaves the remote branch'
+
+setup with; checks "$PASSED"; view '.state = "MERGED" | .isCrossRepository = true | .mergeCommit = {oid: .headRefOid}'; run
+expect 0 'branch_cleanup=kept: not a work branch' no 'a merged fork PR deletes nothing'
+refs "$ALL" 'a merged fork PR keeps same-named branches'
 
 for args in "--pr 7 --head $FAKE_HEAD" "--pr $PR --head abc" "--pr $PR --head $FAKE_HEAD --admin"; do
     RC=0

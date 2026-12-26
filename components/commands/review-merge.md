@@ -12,7 +12,7 @@ PR に対する単発（single-shot）の read-only レビュー・判定検証�
 
 - この command が所有するのは **1 回分のレビュー実行、判定フォーマット検証、CI/merge 前検証、squash merge、ローカル `main` 同期、`close-issue` 呼び出し** のみである。
 - **全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・`/git-commit`・commit・`git push`・PR ブランチへの checkout による修正・リトライループの実行を明示的に禁止する。**
-- PR の作り直し、`/git-pr` の再実行、force push、branch protection の回避、最新 `main` の自動 conflict 解決、作業ブランチの削除、新規 worktree 作成、stash の作成・操作も全モードで禁止する。
+- PR の作り直し、`/git-pr` の再実行、force push、branch protection の回避、最新 `main` の自動 conflict 解決、共通の merge 手順以外での作業ブランチの削除、新規 worktree 作成、stash の作成・操作も全モードで禁止する。
 - `changes_requested` や修正可能な `ci_failed` に対するコード修正・commit・delivery-snapshot 検証・push・最大3回のリトライループは、呼び出し元（`commands/task.md` Phase 3 / `commands/task-manager.md` Phase 3 / `commands/patch.md` Phase 3）の責務である。`standalone` モードでは blocking 指摘や失敗理由を報告して未 merge のまま終了する。
 - この command を実行しているエージェントが「親エージェント」である。プライマリレビュアーとして Antigravity CLI（`agy`）を read-only サンドボックスで起動し、フォールバック条件（親自身が AGY、`agy` 未導入・起動失敗等）に該当する場合は新規コンテキストの read-only サブエージェントへフォールバックする。この command 自身がサブエージェントとして起動された場合、または AGY を利用できずサブエージェントも起動できない環境では、レビューも merge も行わず、`status: stopped`（`standalone` ではその旨を報告）で終了する。
 
@@ -46,7 +46,7 @@ review_result:
   criteria: <6観点の判定行 | none>
   findings: <blocking / non-blocking 指摘一覧 | none>
   malformed_or_retry_note: <形式不正や head 不一致再試行の記録 | none>
-merge_result: <CI 結果（検証手段なしを含む）・merge commit SHA・ローカル main 取り込み結果（未同期時はコマンド含む） | none>
+merge_result: <CI 結果（検証手段なしを含む）・merge commit SHA・ローカル main 取り込み結果（未同期時はコマンド含む）・branch_cleanup（kept なら理由と手動手順） | none>
 close_issue_result: <close した issue・親、保留した親、未 close と理由 | none>
 stop_reason: <未 merge 時の理由（ci_failed 時は失敗 check 情報を含む） | none>
 log_events: <ミス・想定外の停止の記録一覧 | none>
@@ -173,7 +173,7 @@ CI の判定・待機・squash merge・ローカル `main` 同期は、`commands
    - テストコマンドもない場合は `--validation-unavailable` を付け、`merge_result` に「検証手段なし」と記録する。
    - CI が失敗した PR をローカルテスト成功で merge してはならない。
 3. `--head <reviewed_head_sha>` を指定して共通手順を実行する。結果の `merged` / `ci_failed` / `stopped` をそのまま `status` に、`reason` を `stop_reason` に対応させる。`local_main=unsynced` の場合も停止せず `status: merged` のまま、`merge_result` に「merge 済み・ローカル main 未同期」と実行すべきコマンドを記録する。
-4. 作業ブランチの削除は行わない（破壊的操作禁止）。
+4. 作業ブランチの削除は `merge-pr.sh` が行う。`branch_cleanup` の結果を `merge_result` に記録し、`kept` でも `status: merged` を変えない。自分で追加の削除や強制削除をしない。
 5. merge 成功後、対象 `issue` 番号がある場合のみ `commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。親 chain の解決は重複走査しない:
    - `standalone`: Step 1.8 で解決・宣言済みの親 chain をそのまま再利用し、`/parent` を再走査しない。
    - `task` / `task-manager`: 呼び出し元から `parent_issue: none` を受け取っている場合は親 chain を `none` として `/parent` を走査しない。`parent_issue` が指定済みならその親から、未指定なら `<N>` から 1 回だけ `gh api repos/:owner/:repo/issues/.../parent` で祖先を解決する（read のみ）。
@@ -189,7 +189,7 @@ CI の判定・待機・squash merge・ローカル `main` 同期は、`commands
 - PR URL、最初の head SHA、merge 時の head SHA（未 merge 時はレビュー対象の head SHA）
 - レビュー結果（verdict、6観点の `criteria`、blocking 指摘の要約）と reviewer backend（`AGY` または `sub-agent (fallback: <理由>)`）
 - non-blocking 指摘の一覧（なければ「なし」）
-- merge 結果（merge commit SHA とローカル `main` 取り込み結果）。未 merge の場合は理由（`changes_requested` / `ci_failed` / `stopped`）と、ユーザーが取れる次の手（コード修正後に再実行する等）
+- merge 結果（merge commit SHA、ローカル `main` 取り込み結果、作業ブランチの削除結果。残した場合は理由と手動手順）。未 merge の場合は理由（`changes_requested` / `ci_failed` / `stopped`）と、ユーザーが取れる次の手（コード修正後に再実行する等）
 - close-issue の結果（close した issue（親を含む）、保留した親（open な兄弟、または未達・判定不能・なしの完了条件）、未 close とその理由）
 - ローカル `main` 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
 - `log_events`（該当があれば事象の事実と、追記用 `/work` 実行の提案。なければ `none`）
