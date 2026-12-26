@@ -8,7 +8,7 @@
 | `worktree-status.sh` | 現在セッションが記録したリンク・venv を除外して status を取得する |
 | `container-worker.sh` | `/work --container` の worker を、対象リポジトリに範囲を限定したコンテナ内で起動・再開する |
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
-| `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力） |
+| `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力、`--scope` で現在の承認範囲に対する記録の有無だけを確認） |
 | `select-patch-merge-path.sh` | `/patch` の変更を `/patch-merge`・`/review-merge`・`/task` のどれで扱うか判定する |
 | `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
 | `require-pr-for-main.sh` | 既定ブランチへの変更を PR だけに限定し、CI の `ci-gate` を必須にする GitHub の ruleset を作る（`install.sh` のリンク対象外） |
@@ -112,7 +112,7 @@ bash .claude/scripts/container-worker.sh login
 - `build` はホストと同じ版の Claude Code を入れる。Dockerfile を変更した場合や、Claude Code を更新する場合は再実行する。
 - ログインと会話履歴は named volume `claude-code-kit-worker-config` に保存され、ホストの `~/.claude` とは独立している。
 
-以降は `/work --container #N` で使う。`start` と `resume` は `/task-manager` が実行する。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで除去する。Docker に確認できない間、`stop` はエラーで終わる。
+以降は `/work --container #N` で使う。`start` と `resume` は `/task-manager` が実行する。対象リポジトリは既定で読み取り専用であり、plan 承認後の `resume --approved` だけが書き込める。承認記録を確認できない場合、`--approved` は終了コード 2 で拒否される。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで除去する。Docker に確認できない間、`stop` はエラーで終わる。
 
 ```bash
 bash .claude/scripts/container-worker.sh stop

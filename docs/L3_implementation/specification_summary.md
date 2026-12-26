@@ -40,7 +40,7 @@ issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS =
 
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
-根拠: `components/commands/task-manager.md:1-188`, issue #400, issue #406, issue #408, issue #414
+根拠: `components/commands/task-manager.md:1-189`, issue #400, issue #406, issue #408, issue #414
 
 ### コンテナ worker（`/work --container`）
 
@@ -53,8 +53,10 @@ GitHub・push の確認は plan 項目ではなく実行直前の確認契約で
 
 `container-worker.sh` は `start` / `resume` ごとに使い捨てのコンテナを1つ動かす。会話はログインと同じ named volume に残るため、コンテナを消しても同じ `session_id` で再開できる。`session_id` は起動前に決めるので、中断した初回の会話も再開できる。見えるホストのパスは次に限る（ホストと同じ絶対パスを使うのは、導入済みの symlink が絶対パスのため）。
 
-- 対象リポジトリ（書き込み可。`.git/config`・`.git/hooks`・`.claude/`・`.codex/` は、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用。`.git/hooks` と `.codex/` がなければ、実行中だけ空のディレクトリを置いて保護する）
+- 対象リポジトリ（既定は全体が読み取り専用。承認後の `resume --approved` だけ書き込み可で、その場合も `.git/config`・`.git/hooks`・`.claude/`・`.codex/` は、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用。`.git/hooks` と `.codex/` がなければ、実行中だけ空のディレクトリを置いて保護する）
 - toolkit と、`core.hooksPath` の共有 Git フックを含むリポジトリ（読み取り専用。対象リポジトリ自身なら追加しない）。そのリポジトリがホームディレクトリ自体、またはホーム・対象リポジトリ・toolkit の上位にある場合は、フックのディレクトリだけを渡す。フックのディレクトリ自体が該当すれば起動を拒否する
+
+plan の作成・修正と再承認待ちの間は、worker への指示ではなくマウントで書き込みを防ぐ。`start` と `--approved` なしの `resume` は、承認記録の有無にかかわらず読み取り専用である。`--approved` は `check-delivery-snapshot.sh --scope` で、同じセッションに現在の `approved-scope.txt` と一致する承認記録があることを確認し、確認できなければコンテナを起動せず終了コード 2 で拒否する。承認記録は会話ではなくセッションとリポジトリに結び付くため、issue ごとに承認後だけ `--approved` を付けることは `/task-manager` が担う（issue #619）。
 
 コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。linked worktree は対象外である。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
 
@@ -328,9 +330,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、削除済みコマンド参照の不在）を検証する。
 
-根拠: `tests/commands/test-task-manager.sh:1-291`
+根拠: `tests/commands/test-task-manager.sh:1-296`
 
-`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。
+`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。
 
 根拠: `tests/scripts/test-container-worker.sh`
 
@@ -344,7 +346,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/scripts/test-link-worktree-untracked.sh:1-208`
 
-`tests/scripts/test-check-delivery-snapshot.sh` は配送先スナップショットの取得（資格情報・ローカルパスを保存しない）・一致・新しいタグで停止しないこと・各種不一致の停止（キー名のみ出力）・hook による Write block を検証する（issue #517）。`tests/scripts/test-verify-session-approved.sh` は verifier の通過・拒否・STOP・マーカー・固定 entry と hook の参照可否を検証する。`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path と通常 worktree の status を保持する。
+`tests/scripts/test-check-delivery-snapshot.sh` は配送先スナップショットの取得（資格情報・ローカルパスを保存しない）・一致・新しいタグで停止しないこと・各種不一致の停止（キー名のみ出力）・`--scope` による承認記録だけの確認・hook による Write block を検証する（issue #517）。`tests/scripts/test-verify-session-approved.sh` は verifier の通過・拒否・STOP・マーカー・固定 entry と hook の参照可否を検証する。`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path と通常 worktree の status を保持する。
 
 根拠: `tests/scripts/test-rename-thread.sh:1-48`, `tests/scripts/test-worktree-status.sh:1-95`
 
@@ -362,7 +364,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `components/scripts/verify-session-approved.sh [verify|release|amend]` は `/task`・`/patch` が承認後に呼ぶ Phase 1 ガード用 verifier である（issue #516, #550, #583）。承認範囲ブロック（`approved-scope.txt`）を検証し（未知カテゴリ・相対パス・glob・`..`・`.git`・リポジトリ外・余剰/欠落を拒否）、初回 `verify` で `session-approved` が未作成なら検証済み `approved-scope.txt` から原子的に生成する（既存時は照合し改ざんを拒否）。通過時に `tool:git_write` が無ければ追記し、`approved_sha256` と `scope_sha256` を束縛した検証マーカーを書く。NG は `NG:`（exit 1）、STOP は `STOP:`（exit 3、3回連続 NG・承認範囲ブロック不正・`release` 後の再 verify）、環境不備は exit 2。通過時には配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL（資格情報除去）・push 関連設定・サブモジュールの有無。push はタグを送らず、`main` の取得でタグが増え得るため、タグは含めない）も `session-approved.verified.delivery-snapshot` に read-only で固定する（承認範囲ブロックの sha256 に束縛、mode 0600、未解決項目は `unresolved`、issue #517）。`release` はマーカーのみ外して `.released` を残し（スナップショット維持）、`amend` はユーザー再承認後に `approved-scope.txt` から再生成・再検証し `.amend-log` に記録する。`components/scripts/check-delivery-snapshot.sh` は `/git-pr` の push 直前（連続する push・PR 作成をまとめて検証）と Phase 3 の修正 push 直前に現在値と比較し、不一致・スナップショットなし・scope 不一致・未解決なら再承認を求めずキー名だけを出して停止（exit 3）する。`install.sh` は他の workflow scripts と同様に `.claude/scripts/`・`.codex/scripts/` へ symlink する。
 
-根拠: `components/scripts/verify-session-approved.sh:1-261`, `components/scripts/check-delivery-snapshot.sh:1-156`, issue #583
+根拠: `components/scripts/verify-session-approved.sh:1-261`, `components/scripts/check-delivery-snapshot.sh:1-167`, issue #583
 
 `components/scripts/link-worktree-untracked.sh` は `components/commands/work-multi.md` から呼ばれる lazy linker である。`prepare <source>` は source worktree と空 manifest を session tmp directory に記録する。`link <relative-path>` は `.git`・`.claude`・absolute path・parent traversal を拒否し、source 側が `??`/`!!` として報告する path だけを current worktree に link する。同じ source target は冪等に扱い、成功した path は manifest に一度だけ記録する。`components/scripts/worktree-status.sh` はこの manifest を使い、`??`/`!!` の完全一致または親 directory の entry だけを除外して残りの porcelain status を返す。manifest が空または不在なら通常の status を返す。
 

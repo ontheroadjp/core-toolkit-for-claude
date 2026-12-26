@@ -46,7 +46,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:146-166`, `components/commands/task-manager.md:184-188`
+根拠: `components/commands/work.md:146-166`, `components/commands/task-manager.md:185-189`
 
 ## インストール・ローカル開発コマンド
 

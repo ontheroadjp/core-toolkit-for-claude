@@ -121,7 +121,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
                        -> per-issue plan approval -> per-issue sub-agent review + merge (parent) -> work cleanup
 
 /work --container #x [#y] [#z] (opt-in, needs Docker)
-  task-manager -> container worker: investigate -> plan -> (approval) -> implement, related tests, /docs-sync, commit, full test suite once
+  task-manager -> container worker: investigate -> plan (repository read-only) -> (approval) -> implement, related tests, /docs-sync, commit, full test suite once
                -> host: push + ready PR -> review + merge; review fixes resume the same worker conversation
 
 /work-multi (opt-in, for deliberate concurrent sessions)
