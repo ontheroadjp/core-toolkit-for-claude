@@ -40,7 +40,7 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 
 **起動と再開**
 
-1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、対象リポジトリで `container-worker.sh start <prompt-file>` を実行する。以降の承認・修正指示・レビュー指摘は、必ず `container-worker.sh resume <session_id> <prompt-file>` で同じ会話へ渡す。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。
+1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、対象リポジトリで `container-worker.sh start <prompt-file>` を実行する。以降の質問への回答・修正指示・承認・レビュー指摘は、必ず `container-worker.sh resume <session_id> <prompt-file>` で同じ会話へ渡す。リポジトリは `start` と `resume` の既定で読み取り専用であり、書き込めるのは「plan 承認後」の手順を終えた `resume --approved <session_id> <prompt-file>` だけである。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。
 2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、Required 6 を `Run related tests only, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。
 3. 出力は `worker_status`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
 
@@ -49,18 +49,19 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 1. `${SESSION_TMP_DIR}/approved-scope.txt` に、承認された plan の承認範囲を `commands/task.md` Step 2 の形式で Write する。
 2. `verify-session-approved.sh` を実行し、配送先スナップショットを固定する。同じ session に以前の issue の `session-approved` が既にある場合は、この issue の plan 承認に基づき `verify-session-approved.sh amend` を実行する。`OK` 以外なら worker を再開せず停止して報告する。
 3. `OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する。親は実装ファイルを編集しないため Phase 1 のガードは不要で、残すと自動承認が続く。配送先スナップショットは残る。失敗した場合は停止して報告する。
-4. 承認結果を `resume` で worker へ渡す。
+4. 承認結果を `resume --approved` で worker へ渡す。スクリプトは、現在の承認範囲に対する承認記録を確認できなければ、コンテナを起動せず終了コード 2 で拒否する。
+5. worker が `state: needs_decision` で停止した場合、再承認までの再開には `--approved` を付けない。再承認後に 1〜3（2 は `amend`）を行い、`--approved` を付けて再開する。
 
 **container handoff 後（親が行う）**
 
 1. 現在の branch・HEAD が handoff と一致し、`Base SHA` を祖先に含み、ローカル `main` が動いておらず、作業ツリーが clean であることを確認する。一致しなければ push せず停止する。
 2. handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
 3. push 後の remote head が handoff の `head_sha` と一致することを確認し、Phase 3 へ進む。
-4. Phase 3 の修正は worker に `resume` で行わせる。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
+4. Phase 3 の修正は worker に `resume --approved` で行わせる。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
 
 **失敗と中断**
 
-- `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。ユーザーが続行を指示した場合は、同じ `session_id` で `resume` する。
+- `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。ユーザーが続行を指示した場合は、同じ `session_id` で `resume` する。`--approved` は、失敗した実行に付けていた場合だけ付ける。
 - イメージがない場合は `container-worker.sh build`、未ログインの場合は別の端末での `container-worker.sh login` をユーザーへ案内する。
 - `container: LEFT BEHIND`・`UNKNOWN` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。`UNKNOWN` は Docker に確認できなかったことを示すため、`stop` が成功するまで削除済みとして扱わない。
 

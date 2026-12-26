@@ -61,6 +61,8 @@ rm -f "$SNAPSHOT"
 check
 assert_eq "$RC" "3" 'missing snapshot stops (exit 3)'
 assert_contains "$OUT" 'no delivery snapshot' 'missing snapshot is reported'
+run bash "$SCRIPT" --scope
+assert_eq "$RC" "3" '--scope stops without a snapshot'
 
 # --- verifier captures a redacted snapshot ---
 verify
@@ -78,6 +80,23 @@ assert_contains "$SNAP_TEXT" 'base_branch=main' 'snapshot records the base branc
 check
 assert_eq "$RC" "0" 'unchanged environment matches'
 assert_eq "$OUT" "OK" 'match prints OK'
+
+# --- --scope: approval record only, usable before the work branch exists (issue #619) ---
+git -C "$WORK" checkout -q main
+check
+assert_eq "$RC" "3" 'the full check stops on the base branch'
+run bash "$SCRIPT" --scope
+assert_eq "$RC:$OUT" "0:OK" '--scope accepts the approved scope on the base branch'
+printf 'tool:gh_label_write\n' >> "$SCOPE"
+run bash "$SCRIPT" --scope
+assert_eq "$RC" "3" '--scope stops when the scope changed after the approval'
+rm -f "$SCOPE"
+run bash "$SCRIPT" --scope
+assert_eq "$RC" "3" '--scope stops without an approved scope'
+run bash "$SCRIPT" --scope extra
+assert_eq "$RC" "2" 'extra arguments are a usage error'
+git -C "$WORK" checkout -q feat/1-x
+verify
 
 # --- mismatch classes: key names only, never values ---
 expect_stop() {

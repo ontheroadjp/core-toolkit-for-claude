@@ -6,8 +6,12 @@
 #   container-worker.sh build                              build the image
 #   container-worker.sh login                              log in once (needs a terminal)
 #   container-worker.sh start <prompt-file>                start a new worker conversation
-#   container-worker.sh resume <session-id> <prompt-file>  continue the same conversation
+#   container-worker.sh resume [--approved] <session-id> <prompt-file>
+#                                                          continue the same conversation
 #   container-worker.sh stop                               remove a leftover worker container
+#
+# The repository is read-only unless --approved is given. --approved is refused (exit 2) when this
+# session has no verified approval for the current scope (issue #619).
 #
 # start / resume print a fixed header, a `---` line and the worker's answer (or the error):
 #   worker_status: ok | failed | timeout | interrupted
@@ -23,7 +27,7 @@ readonly CONTAINER_CONFIG_DIR=/opt/worker/.claude
 readonly DEFAULT_TIMEOUT_SECONDS=7200
 readonly TIMEOUT_EXIT_CODE=124
 readonly KILLED_EXIT_CODE=137
-readonly USAGE='usage: container-worker.sh build | login | start <prompt-file> | resume <session-id> <prompt-file> | stop'
+readonly USAGE='usage: container-worker.sh build | login | start <prompt-file> | resume [--approved] <session-id> <prompt-file> | stop'
 
 die() {
     printf 'container-worker.sh: %s\n' "$*" >&2
@@ -108,10 +112,17 @@ is_too_broad() {
     return 1
 }
 
+# The caller's flag alone is not proof of an approval, so the record that
+# verify-session-approved.sh left for this session and scope must exist too.
+require_approval() {
+    local verdict
+    verdict="$(bash "$TOOLKIT_ROOT/components/scripts/check-delivery-snapshot.sh" --scope)" \
+        || die "--approved refused, the approval state is unknown: ${verdict:-check failed}"
+}
+
 CREATED_DIRS=()
-# Host paths are reused as is, because the installed toolkit links are absolute symlinks.
-collect_mounts() {
-    local path hooks_path hooks_root
+mount_writable_repository() {
+    local path
     # An absent path cannot be mounted read-only, and the worker could create it. Empty
     # directories hold its place during the run; cleanup removes them again.
     for path in .git/hooks .codex; do
@@ -124,6 +135,18 @@ collect_mounts() {
     for path in .git/config .git/hooks .claude .codex; do
         bind_mount "$REPO_ROOT/$path" readonly
     done
+}
+
+# Host paths are reused as is, because the installed toolkit links are absolute symlinks.
+collect_mounts() {
+    local access=$1 hooks_path hooks_root
+    # Anything but an explicit approval gets the read-only mount. It covers the protected paths
+    # as well, so no placeholder directories are needed.
+    if [ "$access" = writable ]; then
+        mount_writable_repository
+    else
+        bind_mount "$REPO_ROOT" readonly
+    fi
     [ "$TOOLKIT_ROOT" = "$REPO_ROOT" ] || bind_mount "$TOOLKIT_ROOT" readonly
 
     hooks_path="$(git config --type=path core.hooksPath || true)"
@@ -183,8 +206,8 @@ remove_container() {
 }
 
 run_worker() {
-    local prompt_file=$1 session_id=$2 exit_code=0 status removal started_at elapsed
-    shift 2
+    local access=$1 prompt_file=$2 session_id=$3 exit_code=0 status removal started_at elapsed
+    shift 3
     local timeout_seconds="${CLAUDE_CODE_KIT_WORKER_TIMEOUT:-$DEFAULT_TIMEOUT_SECONDS}"
 
     [ -f "$prompt_file" ] || die "prompt file not found: $prompt_file"
@@ -192,6 +215,7 @@ run_worker() {
     resolve_repository
     [ -d "$REPO_ROOT/.git" ] || die 'linked worktrees and submodules are not supported; use a normal checkout'
     [ -e "$REPO_ROOT/.claude/commands/task.md" ] || die 'the toolkit is not installed in this repository; run install.sh'
+    [ "$access" != writable ] || require_approval
     require_image
     case "$(container_state "name=^/${CONTAINER_NAME}\$")" in
         present) die "a worker container already exists for this repository ($CONTAINER_NAME); if it is a leftover, run: container-worker.sh stop" ;;
@@ -201,7 +225,7 @@ run_worker() {
     WORK_DIR="$(mktemp -d)"
     trap cleanup EXIT
     trap on_signal INT TERM HUP
-    collect_mounts
+    collect_mounts "$access"
 
     # The identity goes to the container's global config: GIT_AUTHOR_* would also override the
     # identities that a repository's own tests set up.
@@ -273,11 +297,17 @@ case "${1:-}:$#" in
     start:2)
         # Chosen here, not by Claude Code, so that an interrupted first run can still be resumed.
         session_id="$(cat /proc/sys/kernel/random/uuid)"
-        run_worker "$2" "$session_id" --session-id "$session_id"
+        run_worker readonly "$2" "$session_id" --session-id "$session_id"
         ;;
-    resume:3)
+    resume:3|resume:4)
+        access='readonly'
+        if [ $# -eq 4 ]; then
+            [ "$2" = --approved ] || die "$USAGE"
+            access=writable
+            shift
+        fi
         [[ "$2" =~ ^[0-9a-f-]{36}$ ]] || die 'resume needs the session_id printed by start'
-        run_worker "$3" "$2" --resume "$2"
+        run_worker "$access" "$3" "$2" --resume "$2"
         ;;
     *) die "$USAGE" ;;
 esac
