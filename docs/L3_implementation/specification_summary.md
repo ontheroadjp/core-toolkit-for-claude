@@ -107,6 +107,16 @@ merge 経路は push 前に `select-patch-merge-path.sh` が決める。`patch-m
 
 根拠: `components/commands/patch-merge.md`, `components/scripts/select-patch-merge-path.sh`, `components/scripts/merge-pr.sh`
 
+### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
+
+指定したリポジトリの既定ブランチに、PR を必須とする ruleset を1件作る（issue #604）。承認は0件、bypass はなし、対象は `~DEFAULT_BRANCH` である。既定では予定の内容を表示し、`--apply` の場合だけ作成して読み戻す。`install.sh` のリンク対象ではなく、toolkit から直接実行する。
+
+必須にする check は、全リポジトリで同じ名前の `ci-gate` だけである。個々のジョブ名を ruleset に書かないため、CI の内容が変わっても設定を変えずに済む。名前の正本はスクリプトの `GATE_CHECK` で、提供元を GitHub Actions に固定する。PR が報告しない check を必須にすると全 PR が merge できなくなるため、最後に merge された PR、または `--gate-pr` で指定した PR で、`pull_request` イベントの `ci-gate` が成功している場合だけ必須にする。それ以外は PR 必須だけを設定して理由を示し、check を取得できない場合は何も設定しない。`merge-pr.sh` はブランチを最新化しないため、base の最新化は要求しない。
+
+既存の ruleset は、同名のものも含めて変更しない。差異があれば `differs` と解除コマンドを示す。GitHub がプランの変更を求める 403 は `unsupported` として報告し、次のリポジトリの処理を続ける。
+
+根拠: `components/scripts/require-pr-for-main.sh`
+
 ### `/docs-sync` (`components/commands/docs-sync.md`)
 
 単方向投影モデル（`implementation code -> docs/`）に従い、PR branch 上で `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` のすべての投影更新を担う。SSOT 所有マトリクスと `docs/` 純度ルール（確定事実のみ、将来計画・未確定アイデア・open issue 参照・特定時点テストログの禁止、空の `## 未確認事項` 省略、L3 per-file doc および `git log` 自動貼付の廃止、運用ログは `logs/`）を適用する（issue #582）。G-4（PR 存在確認）は廃止。呼び出し元（`/task`）から引き継いだ `SESSION_TMP_DIR` と読み込み済み `docs/.ai/repo.profile.json` を再利用し、補助情報は公開 `pr-body.md` ではなく専用の `${SESSION_TMP_DIR}/docs-sync-handoff.md`（`## Handoff Notes for /docs-sync`）から取得する（存在しない場合は git diff のみで判断、issue #583）。HARD STOP 時は `/init-docs` の documentation-only mode を必ず自動実行し（AI 判断での省略・代替・基準の読み替えは禁止。停止してよいのは部分完了・失敗時のみ。issue #498）、包括的な再構築が完了したら commit・`pr-docs-sync-result.md` 書き出しへ復帰して呼び出し元へ通常完了として返す。push・PR 作成は行わない（`/git-pr` が担う）。L0（`docs/L0_concept/`）には一切書き込まず、L0 相当の記述を検知した場合は `docs/.ai/l0_candidates.md` へ候補を積んで `/concept-maker` の実行を案内するに留める（issue #273）。4 フェーズ構成（Phase 4 は最終報告）。確認は、git diff と実装前にユーザーが承認した作業プランを読んでも文書化の意味・範囲に複数の妥当な選択肢が残る場合だけに求める。実装済みの振る舞いと承認済みプランから一意に定まる仕様サマリの要約は、既決事項の文章化として確認なしで反映する（issue #354）。
@@ -326,7 +336,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/scripts/test-select-patch-merge-path.sh` は、行数・ファイル数の上限、各保護対象、リネーム、バイナリ・symlink・mode の変更、`docs/`、判定エラーに加え、書き換えた判定スクリプトが自分の経路を選べないことを検証する。`tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、CI がない場合の代替、head のずれなどの停止条件、merge の SHA 固定、merge 後の確認失敗、同期失敗と worktree の扱い、merge 済みブランチの削除と、未 push・リモート不一致・upstream なし・worktree 使用中・リモート削除の拒否・fork での保持を検証する。
 
-根拠: `tests/scripts/test-select-patch-merge-path.sh`, `tests/scripts/test-merge-pr.sh`
+`tests/scripts/test-require-pr-for-main.sh` は偽の `gh` を使い、ruleset の作成と読み戻し、`ci-gate` を必須にする条件、CI がない場合や check を取得できない場合、`--gate-pr`、既存の ruleset を変更しないこと、未対応リポジトリの後も処理を続けることを検証する。`tests/commands/test-workflow-contracts.sh` は、`ci-gate` の名前がスクリプトの定義と一致すること、`needs` の漏れがないこと、判定行が失敗・キャンセル・全件スキップで失敗することを検証する（issue #604）。
+
+根拠: `tests/scripts/test-select-patch-merge-path.sh`, `tests/scripts/test-merge-pr.sh`, `tests/scripts/test-require-pr-for-main.sh`, `tests/commands/test-workflow-contracts.sh`
 
 `tests/scripts/test-link-worktree-untracked.sh` は lazy linker の functional test である。`prepare` が source と空 manifest だけを記録し、`link` が指定された untracked/ignored path だけを作成・manifest へ一度だけ記録することを確認する。tracked path、unsafe path、unavailable path は拒否する。
 
@@ -338,7 +350,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Install and Status Line
 
-`install.sh` は commands、hooks、scripts、skills、templates を Claude/Codex の target へ symlink し、`components/AGENTS.md` を対象 repo の `AGENTS.md` へ BEGIN/END マーカー付きブロックとして直接作成・置換・追記する（既存内容は保持、symlink も保持、#420, #594）。agent 選択メニューはなく両 agent を常に導入する。旧構成（`CLAUDE.md` + `AGENTS.md -> CLAUDE.md` symlink、dangling symlink、または管理ブロック付き `CLAUDE.md` のみ）は `AGENTS.md` 実体へ自動移行し、独立した `CLAUDE.md` が残存している場合（`CLAUDE.md -> AGENTS.md` symlink や `@AGENTS.md` インポートによる意図的併用を除く）は Claude Code のデフォルト（`claude-md-or-agents-md`）で `AGENTS.md` が無視される旨を stderr に `ACTION REQUIRED:` として警告する（#594）。hook 登録は `jq` 不在時に省略する。Claude Code の `Notification` hook は matcher `^(?!idle_prompt$).*` で登録して `idle_prompt` を除外し、同じ command が登録済みなら matcher を更新し、旧 `🔴`／`✅` の tmux 登録を削除する（#537）。登録後に、参照先スクリプトが存在しない toolkit 形式の hook 登録（削除済み hook の残骸）を `settings.local.json`・`hooks.json` から除去する（#512）。`install_global.sh` は独立した入口で `components_global/` の status line を選択した agent のユーザー環境へ導入する。
+`install.sh` は commands、hooks、scripts（`require-pr-for-main.sh` を除く）、skills、templates を Claude/Codex の target へ symlink し、`components/AGENTS.md` を対象 repo の `AGENTS.md` へ BEGIN/END マーカー付きブロックとして直接作成・置換・追記する（既存内容は保持、symlink も保持、#420, #594）。agent 選択メニューはなく両 agent を常に導入する。旧構成（`CLAUDE.md` + `AGENTS.md -> CLAUDE.md` symlink、dangling symlink、または管理ブロック付き `CLAUDE.md` のみ）は `AGENTS.md` 実体へ自動移行し、独立した `CLAUDE.md` が残存している場合（`CLAUDE.md -> AGENTS.md` symlink や `@AGENTS.md` インポートによる意図的併用を除く）は Claude Code のデフォルト（`claude-md-or-agents-md`）で `AGENTS.md` が無視される旨を stderr に `ACTION REQUIRED:` として警告する（#594）。hook 登録は `jq` 不在時に省略する。Claude Code の `Notification` hook は matcher `^(?!idle_prompt$).*` で登録して `idle_prompt` を除外し、同じ command が登録済みなら matcher を更新し、旧 `🔴`／`✅` の tmux 登録を削除する（#537）。登録後に、参照先スクリプトが存在しない toolkit 形式の hook 登録（削除済み hook の残骸）を `settings.local.json`・`hooks.json` から除去する（#512）。`install_global.sh` は独立した入口で `components_global/` の status line を選択した agent のユーザー環境へ導入する。
 
 `components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、settings に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は既存 TOML の他設定を維持しながら `[tui].status_line` を `context-used`, `used-tokens`, `five-hour-limit`, `weekly-limit` へ冪等更新する。Codex は取得不能な項目を表示時に省略する。
 
@@ -364,6 +376,6 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 3言語のトップページは Skill・Hook・Scripts・Template の4区分からガイドに案内し、Claude Code と Codex CLI への対応および `/work` の流れを紹介する。
 
-`.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしならローカルで全グループを検証する。
+`.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。同 workflow の `ci-gate` は、pull request で他の全ジョブの結果を1つの check にまとめる。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしならローカルで全グループを検証する。
 
-根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-69`
+根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-70`

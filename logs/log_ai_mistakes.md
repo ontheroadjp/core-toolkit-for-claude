@@ -338,3 +338,18 @@ impact: CI の `workflow-tests` が失敗し、修正 commit が1件必要にな
 preventable_by: doc
 improvement: 参照の一覧を比較するテストでは、Git の版によって変わる参照を fixture で固定し、比較から除く。
 status: open
+
+### 2026-12-26-09 リンクされないスクリプトを、リンク済みとして利用ガイドに書いた
+date: 2026-12-26
+agent: container worker
+workflow: docs-sync
+step: docs-sync Phase 3 Step 1
+issue_pr: #604 / PR #617
+category: wrong_assumption
+detected_by: reviewer
+what_happened: 利用ガイドの実行例を `bash .claude/scripts/require-pr-for-main.sh` と書いた。`install.sh` はリンクするスクリプトを名前で列挙しており、新しいスクリプトは含まれていないため、この例は失敗する。列挙の内容は確認していなかった。
+root_cause: 仕様に従わなかった
+impact: レビューで blocking 指摘となり、docs の修正 commit が1件必要になった。スクリプトの動作には影響しない。
+preventable_by: doc
+improvement: `components/scripts/` にスクリプトを追加するときは、`install.sh` の列挙を確認してから、利用ガイドの実行パスを書く。
+status: open

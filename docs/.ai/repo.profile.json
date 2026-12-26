@@ -41,6 +41,7 @@
     "test:container-worker": "bash tests/scripts/test-container-worker.sh",
     "test:select-patch-merge-path": "bash tests/scripts/test-select-patch-merge-path.sh",
     "test:merge-pr": "bash tests/scripts/test-merge-pr.sh",
+    "test:require-pr-for-main": "bash tests/scripts/test-require-pr-for-main.sh",
     "container-worker:build": "bash components/scripts/container-worker.sh build",
     "container-worker:login": "bash components/scripts/container-worker.sh login",
     "test:analysis-scripts": "uv run --locked pytest tests/scripts/",
@@ -116,15 +117,6 @@
         ]
       },
       {
-        "file": ".github/workflows/shellcheck.yml",
-        "trigger": "push to main and pull_request",
-        "runtime": "ubuntu-latest (preinstalled shellcheck)",
-        "commands": [
-          "bash tests/run-ci.sh shellcheck"
-        ],
-        "purpose": "Run ShellCheck against every *.sh file in the repository"
-      },
-      {
         "file": ".github/workflows/test.yml",
         "trigger": "push to main and pull_request",
         "runtime": "ubuntu-latest, timeout-minutes: 10",
@@ -132,9 +124,10 @@
           "bash tests/run-ci.sh approval-hooks",
           "bash tests/run-ci.sh installer-tests",
           "bash tests/run-ci.sh workflow-tests",
-          "bash tests/run-ci.sh site-build"
+          "bash tests/run-ci.sh site-build",
+          "bash tests/run-ci.sh shellcheck"
         ],
-        "purpose": "Run approval hooks, session-state and workflow tests, installer tests, and the pull-request VitePress build",
+        "purpose": "Run approval hooks, session-state and workflow tests, installer tests, ShellCheck on every *.sh file, and the pull-request VitePress build; the ci-gate job judges all of them on pull requests",
         "setup_commands": [
           "sudo apt-get update",
           "sudo apt-get install -y ripgrep",

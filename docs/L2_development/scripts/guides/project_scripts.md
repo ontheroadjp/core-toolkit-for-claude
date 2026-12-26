@@ -1,6 +1,6 @@
 # Project-local スクリプトの利用ガイド
 
-`components/scripts/` は対象リポジトリごとにインストールする shell スクリプトを保持する。`install.sh` は `.claude/scripts/` と `.codex/scripts/` の両方にリンクする。根拠: `install.sh`, `components/scripts/`。
+`components/scripts/` は対象リポジトリごとにインストールする shell スクリプトと、toolkit から直接実行する `require-pr-for-main.sh` を保持する。`install.sh` は `require-pr-for-main.sh` 以外を `.claude/scripts/` と `.codex/scripts/` の両方にリンクする。根拠: `install.sh`, `components/scripts/`。
 
 | スクリプト | 用途 |
 |---|---|
@@ -11,6 +11,7 @@
 | `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力） |
 | `select-patch-merge-path.sh` | `/patch` の変更を `/patch-merge`・`/review-merge`・`/task` のどれで扱うか判定する |
 | `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
+| `require-pr-for-main.sh` | 既定ブランチへの変更を PR だけに限定し、CI の `ci-gate` を必須にする GitHub の ruleset を作る（`install.sh` のリンク対象外） |
 | `verify-session-approved.sh` | 承認範囲ブロック（`approved-scope.txt`）を検証して `session-approved` を生成・照合し、検証マーカーと配送先スナップショットを固定する（`release` で Phase 1 ガード終了、`amend` で再承認後の再構築） |
 
 worktree の準備や書き込み境界は `components/commands/work-multi.md` を、実装仕様の概要は `docs/L3_implementation/specification_summary.md` を参照する。
@@ -38,6 +39,66 @@ bash .claude/scripts/verify-session-approved.sh
 ```bash
 bash .claude/scripts/select-patch-merge-path.sh
 ```
+
+## `main` を PR 必須にする
+
+`require-pr-for-main.sh` は、GitHub の認証があるホストで、リポジトリの管理者が実行する。`gh` と `jq` が必要である。`install.sh` は対象リポジトリへリンクしないため、toolkit のリポジトリルートで実行し、対象は引数で指定する。
+
+```bash
+# 設定予定の内容を表示する（変更しない）
+bash components/scripts/require-pr-for-main.sh OWNER/REPO [OWNER/REPO...]
+
+# 適用し、GitHub から読み戻して確認する
+bash components/scripts/require-pr-for-main.sh --apply OWNER/REPO
+```
+
+ruleset は既定ブランチへの直接 push を拒否する。承認者数は0件で、例外（bypass）はなく、所有者にも適用される。
+
+`ci-gate` を必須にするのは、最後に merge された PR で `ci-gate` が成功している場合だけである。それ以外では PR 必須だけを設定し、`ci=not required: <理由>` を表示する。このとき CI は merge の条件になっていない。
+
+| `status` | 意味 |
+|---|---|
+| `planned` | 表示だけで、適用していない |
+| `configured` | PR と `ci-gate` を必須にした |
+| `pr_only` | PR だけを必須にした。CI は必須ではない |
+| `unchanged` | 同じ内容の ruleset が既にある |
+| `differs` | 同名の ruleset の内容が異なる。変更していない |
+| `unsupported` | そのリポジトリでは ruleset を利用できない |
+| `failed` | エラー。終了コードは1になる |
+
+他の方法で作られた ruleset は変更せず、名前だけを `other_rulesets` に表示する。
+
+### 新しいリポジトリでの手順
+
+1. PR で動くジョブを1つの workflow にまとめ、次の `ci-gate` を加える。`needs` には、同じ workflow の他の全ジョブを書く。
+
+   ```yaml
+     ci-gate:
+       if: always() && github.event_name == 'pull_request'
+       needs: [test, lint]
+       runs-on: ubuntu-latest
+       env:
+         RESULTS: ${{ join(needs.*.result, ' ') }}
+       steps:
+         - run: '[[ "$RESULTS" =~ ^(success|skipped)( (success|skipped))*$ && "$RESULTS" == *success* ]]'
+   ```
+
+2. この workflow の `pull_request` には `paths`・`branches` の絞り込みを付けない。起動しない PR では `ci-gate` が待機のままになり、merge できない。
+3. この変更を PR で merge してから、スクリプトを `--apply` で実行する。merge 前に適用する場合は `--gate-pr <PR 番号>` でその PR を指定する。この場合、`ci-gate` を持たない他の PR は、取り込みを終えるまで merge できない。
+
+CI がないリポジトリでは、1〜2 を省いて PR 必須だけを設定できる。後から `ci-gate` を加えた場合は、ruleset を解除して再実行する。
+
+### 解除と作り直し
+
+スクリプトが `remove=` に表示するコマンドを実行する。GitHub の Settings → Rules からも解除できる。
+
+```bash
+gh api -X DELETE repos/OWNER/REPO/rulesets/<ID>
+```
+
+`ci-gate` の改名・削除や、`ci-gate` を加えた変更の revert は、先に ruleset を解除してから行う。スクリプトは既存の ruleset を変更しないため、内容を変える場合も解除してから再実行する。
+
+根拠: `components/scripts/require-pr-for-main.sh`, `.github/workflows/test.yml`, `install.sh:24-29`
 
 ## コンテナ worker の準備と利用
 
