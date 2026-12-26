@@ -109,7 +109,7 @@ merge 経路は push 前に `select-patch-merge-path.sh` が決める。`patch-m
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
-指定したリポジトリの既定ブランチに、PR を必須とする ruleset を1件作る（issue #604）。承認は0件、bypass はなし、対象は `~DEFAULT_BRANCH` である。既定では予定の内容を表示し、`--apply` の場合だけ作成して読み戻す。
+指定したリポジトリの既定ブランチに、PR を必須とする ruleset を1件作る（issue #604）。承認は0件、bypass はなし、対象は `~DEFAULT_BRANCH` である。既定では予定の内容を表示し、`--apply` の場合だけ作成して読み戻す。`install.sh` のリンク対象ではなく、toolkit から直接実行する。
 
 必須にする check は、全リポジトリで同じ名前の `ci-gate` だけである。個々のジョブ名を ruleset に書かないため、CI の内容が変わっても設定を変えずに済む。名前の正本はスクリプトの `GATE_CHECK` で、提供元を GitHub Actions に固定する。PR が報告しない check を必須にすると全 PR が merge できなくなるため、最後に merge された PR、または `--gate-pr` で指定した PR で、`pull_request` イベントの `ci-gate` が成功している場合だけ必須にする。それ以外は PR 必須だけを設定して理由を示し、check を取得できない場合は何も設定しない。`merge-pr.sh` はブランチを最新化しないため、base の最新化は要求しない。
 
@@ -350,7 +350,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Install and Status Line
 
-`install.sh` は commands、hooks、scripts、skills、templates を Claude/Codex の target へ symlink し、`components/AGENTS.md` を対象 repo の `AGENTS.md` へ BEGIN/END マーカー付きブロックとして直接作成・置換・追記する（既存内容は保持、symlink も保持、#420, #594）。agent 選択メニューはなく両 agent を常に導入する。旧構成（`CLAUDE.md` + `AGENTS.md -> CLAUDE.md` symlink、dangling symlink、または管理ブロック付き `CLAUDE.md` のみ）は `AGENTS.md` 実体へ自動移行し、独立した `CLAUDE.md` が残存している場合（`CLAUDE.md -> AGENTS.md` symlink や `@AGENTS.md` インポートによる意図的併用を除く）は Claude Code のデフォルト（`claude-md-or-agents-md`）で `AGENTS.md` が無視される旨を stderr に `ACTION REQUIRED:` として警告する（#594）。hook 登録は `jq` 不在時に省略する。Claude Code の `Notification` hook は matcher `^(?!idle_prompt$).*` で登録して `idle_prompt` を除外し、同じ command が登録済みなら matcher を更新し、旧 `🔴`／`✅` の tmux 登録を削除する（#537）。登録後に、参照先スクリプトが存在しない toolkit 形式の hook 登録（削除済み hook の残骸）を `settings.local.json`・`hooks.json` から除去する（#512）。`install_global.sh` は独立した入口で `components_global/` の status line を選択した agent のユーザー環境へ導入する。
+`install.sh` は commands、hooks、scripts（`require-pr-for-main.sh` を除く）、skills、templates を Claude/Codex の target へ symlink し、`components/AGENTS.md` を対象 repo の `AGENTS.md` へ BEGIN/END マーカー付きブロックとして直接作成・置換・追記する（既存内容は保持、symlink も保持、#420, #594）。agent 選択メニューはなく両 agent を常に導入する。旧構成（`CLAUDE.md` + `AGENTS.md -> CLAUDE.md` symlink、dangling symlink、または管理ブロック付き `CLAUDE.md` のみ）は `AGENTS.md` 実体へ自動移行し、独立した `CLAUDE.md` が残存している場合（`CLAUDE.md -> AGENTS.md` symlink や `@AGENTS.md` インポートによる意図的併用を除く）は Claude Code のデフォルト（`claude-md-or-agents-md`）で `AGENTS.md` が無視される旨を stderr に `ACTION REQUIRED:` として警告する（#594）。hook 登録は `jq` 不在時に省略する。Claude Code の `Notification` hook は matcher `^(?!idle_prompt$).*` で登録して `idle_prompt` を除外し、同じ command が登録済みなら matcher を更新し、旧 `🔴`／`✅` の tmux 登録を削除する（#537）。登録後に、参照先スクリプトが存在しない toolkit 形式の hook 登録（削除済み hook の残骸）を `settings.local.json`・`hooks.json` から除去する（#512）。`install_global.sh` は独立した入口で `components_global/` の status line を選択した agent のユーザー環境へ導入する。
 
 `components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、settings に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は既存 TOML の他設定を維持しながら `[tui].status_line` を `context-used`, `used-tokens`, `five-hour-limit`, `weekly-limit` へ冪等更新する。Codex は取得不能な項目を表示時に省略する。
 

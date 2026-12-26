@@ -1,6 +1,6 @@
 # Project-local スクリプトの利用ガイド
 
-`components/scripts/` は対象リポジトリごとにインストールする shell スクリプトを保持する。`install.sh` は `.claude/scripts/` と `.codex/scripts/` の両方にリンクする。根拠: `install.sh`, `components/scripts/`。
+`components/scripts/` は対象リポジトリごとにインストールする shell スクリプトと、toolkit から直接実行する `require-pr-for-main.sh` を保持する。`install.sh` は `require-pr-for-main.sh` 以外を `.claude/scripts/` と `.codex/scripts/` の両方にリンクする。根拠: `install.sh`, `components/scripts/`。
 
 | スクリプト | 用途 |
 |---|---|
@@ -11,7 +11,7 @@
 | `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力） |
 | `select-patch-merge-path.sh` | `/patch` の変更を `/patch-merge`・`/review-merge`・`/task` のどれで扱うか判定する |
 | `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
-| `require-pr-for-main.sh` | 既定ブランチへの変更を PR だけに限定し、CI の `ci-gate` を必須にする GitHub の ruleset を作る |
+| `require-pr-for-main.sh` | 既定ブランチへの変更を PR だけに限定し、CI の `ci-gate` を必須にする GitHub の ruleset を作る（`install.sh` のリンク対象外） |
 | `verify-session-approved.sh` | 承認範囲ブロック（`approved-scope.txt`）を検証して `session-approved` を生成・照合し、検証マーカーと配送先スナップショットを固定する（`release` で Phase 1 ガード終了、`amend` で再承認後の再構築） |
 
 worktree の準備や書き込み境界は `components/commands/work-multi.md` を、実装仕様の概要は `docs/L3_implementation/specification_summary.md` を参照する。
@@ -42,14 +42,14 @@ bash .claude/scripts/select-patch-merge-path.sh
 
 ## `main` を PR 必須にする
 
-`require-pr-for-main.sh` は、GitHub の認証があるホストで、リポジトリの管理者が実行する。`gh` と `jq` が必要である。
+`require-pr-for-main.sh` は、GitHub の認証があるホストで、リポジトリの管理者が実行する。`gh` と `jq` が必要である。`install.sh` は対象リポジトリへリンクしないため、toolkit のリポジトリルートで実行し、対象は引数で指定する。
 
 ```bash
 # 設定予定の内容を表示する（変更しない）
-bash .claude/scripts/require-pr-for-main.sh OWNER/REPO [OWNER/REPO...]
+bash components/scripts/require-pr-for-main.sh OWNER/REPO [OWNER/REPO...]
 
 # 適用し、GitHub から読み戻して確認する
-bash .claude/scripts/require-pr-for-main.sh --apply OWNER/REPO
+bash components/scripts/require-pr-for-main.sh --apply OWNER/REPO
 ```
 
 ruleset は既定ブランチへの直接 push を拒否する。承認者数は0件で、例外（bypass）はなく、所有者にも適用される。
@@ -98,7 +98,7 @@ gh api -X DELETE repos/OWNER/REPO/rulesets/<ID>
 
 `ci-gate` の改名・削除や、`ci-gate` を加えた変更の revert は、先に ruleset を解除してから行う。スクリプトは既存の ruleset を変更しないため、内容を変える場合も解除してから再実行する。
 
-根拠: `components/scripts/require-pr-for-main.sh`, `.github/workflows/test.yml`
+根拠: `components/scripts/require-pr-for-main.sh`, `.github/workflows/test.yml`, `install.sh:24-29`
 
 ## コンテナ worker の準備と利用
 

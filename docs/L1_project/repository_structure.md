@@ -51,7 +51,7 @@ Claude Code / Codex hook scripts と共有 helper（`components/hooks/lib/`）�
 
 ### `components/scripts/`
 
-対象リポジトリへ配布する workflow 補助 shell scripts を置く。`install.sh` が `.claude/scripts/` と `.codex/scripts/` へ symlink する。一覧と利用例は `docs/L2_development/scripts/guides/project_scripts.md` を参照する。
+対象リポジトリへ配布する workflow 補助 shell scripts を置く。`install.sh` が `.claude/scripts/` と `.codex/scripts/` へ symlink する。ただし `require-pr-for-main.sh` は symlink せず、toolkit から直接実行する。一覧と利用例は `docs/L2_development/scripts/guides/project_scripts.md` を参照する。
 
 根拠: `components/scripts/`, `install.sh:23-28`, `docs/L2_development/scripts/guides/project_scripts.md`
 
