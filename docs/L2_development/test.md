@@ -10,6 +10,8 @@ bash tests/run-ci.sh
 
 引数なしで実行すると `approval-hooks`・`installer-tests`・`workflow-tests`・`shellcheck`・`site-build` の全グループを実行する。グループ単体での実行は `bash tests/run-ci.sh <group>` を用いる。
 
+`/task` と `/patch` では、計画中は全検証を実行せず、実装中は関連テストだけを実行する。全検証は最後の commit 後、push 前に1回実行し、後の修正でコードが変わった場合だけ再実行する。同じ検証の重複を避けるためで、CI の成功は引き続き merge の条件である（根拠: `components/commands/task.md:260-270`, `components/commands/patch.md`）。
+
 根拠: `tests/run-ci.sh:1-69`, `.github/workflows/test.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/deploy.yml`
 
 ## Hook safety / status / session-path tests（CI `approval-hooks` グループ）
