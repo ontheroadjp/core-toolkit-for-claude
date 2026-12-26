@@ -40,7 +40,7 @@ issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS =
 
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
-根拠: `components/commands/task-manager.md:1-191`, issue #400, issue #406, issue #408, issue #414
+根拠: `components/commands/task-manager.md:1-192`, issue #400, issue #406, issue #408, issue #414
 
 ### コンテナ worker（`/work --container`）
 
@@ -49,14 +49,14 @@ GitHub・push の確認は plan 項目ではなく実行直前の確認契約で
 | 担当 | 責務 |
 |---|---|
 | worker（コンテナ内、`task.md` の container worker mode） | 調査、plan、実装、テスト、`/docs-sync`、commit、PR 文面。GitHub の認証情報を持たず、push しない |
-| `/task-manager`（ホスト） | plan 承認の仲介、配送先スナップショットの固定、handoff と Git 状態の照合、push、PR 作成、レビュー・merge |
+| `/task-manager`（ホスト） | plan 承認の仲介、配送先スナップショットの固定と Phase 1 ガードの解除（worker の再開前）、handoff と Git 状態の照合、push、PR 作成、レビュー・merge |
 
 `container-worker.sh` は `start` / `resume` ごとに使い捨てのコンテナを1つ動かす。会話はログインと同じ named volume に残るため、コンテナを消しても同じ `session_id` で再開できる。`session_id` は起動前に決めるので、中断した初回の会話も再開できる。見えるホストのパスは次に限る（ホストと同じ絶対パスを使うのは、導入済みの symlink が絶対パスのため）。
 
-- 対象リポジトリ（書き込み可。`.git/config`・`.git/hooks`・`.claude/`・`.codex/` は、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用）
-- toolkit と、`core.hooksPath` の共有 Git フックを含むリポジトリ（読み取り専用。対象リポジトリ自身なら追加しない）
+- 対象リポジトリ（書き込み可。`.git/config`・`.git/hooks`・`.claude/`・`.codex/` は、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用。`.git/hooks` と `.codex/` がなければ、実行中だけ空のディレクトリを置いて保護する）
+- toolkit と、`core.hooksPath` の共有 Git フックを含むリポジトリ（読み取り専用。対象リポジトリ自身なら追加しない）。そのリポジトリがホームディレクトリ自体、またはホーム・対象リポジトリ・toolkit の上位にある場合は、フックのディレクトリだけを渡す。フックのディレクトリ自体が該当すれば起動を拒否する
 
-コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`session_id`・コンテナの残存有無のヘッダー付きで返す。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。linked worktree は対象外である。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
+コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。linked worktree は対象外である。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
 
 根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, issue #601
 
@@ -297,9 +297,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・全 CI check success 必須・`--match-head-commit`・ローカル main 取り込み・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse、削除済みコマンド参照の不在）を検証する。
 
-根拠: `tests/commands/test-task-manager.sh:1-276`
+根拠: `tests/commands/test-task-manager.sh:1-289`
 
-`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。
+`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。
 
 根拠: `tests/scripts/test-container-worker.sh`
 

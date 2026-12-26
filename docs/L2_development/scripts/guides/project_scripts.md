@@ -43,7 +43,7 @@ bash .claude/scripts/container-worker.sh login
 - `build` はホストと同じ版の Claude Code を入れる。Dockerfile を変更した場合や、Claude Code を更新する場合は再実行する。
 - ログインと会話履歴は named volume `claude-code-kit-worker-config` に保存され、ホストの `~/.claude` とは独立している。
 
-以降は `/work --container #N` で使う。`start` と `resume` は `/task-manager` が実行する。強制終了などでコンテナが残った場合は、対象リポジトリで除去する。
+以降は `/work --container #N` で使う。`start` と `resume` は `/task-manager` が実行する。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで除去する。Docker に確認できない間、`stop` はエラーで終わる。
 
 ```bash
 bash .claude/scripts/container-worker.sh stop
