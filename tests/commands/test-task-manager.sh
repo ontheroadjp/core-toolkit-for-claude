@@ -256,6 +256,18 @@ assert_contains "$TASK_MANAGER" '後続 issue を起動せず batch を停止し
 assert_contains "$TASK_MANAGER" 'PR コメントへの1行 disposition ログ記録' 'task-manager logs one-line dispositions as a PR comment'
 assert_contains "$TASK_MANAGER" 'gh pr comment <PR>' 'task-manager posts disposition logs via gh pr comment'
 
+# Opt-in container workers (issue #601).
+assert_contains "$WORK" '指定時は `worker_runtime: container`、それ以外は `worker_runtime: host`' 'work decides the worker runtime in one place and defaults to the host'
+assert_contains "$WORK" '`host` へ自動で切り替えず' 'work never falls back from container to host silently'
+assert_contains "$WORK" '`worker_runtime: container` では G-2 の調査を行わない' 'work does not read the project context twice for container workers'
+assert_contains "$TASK_MANAGER" 'container-worker.sh resume <session_id> <prompt-file>' 'task-manager resumes the same container conversation'
+assert_contains "$TASK_MANAGER" '自動で再実行もホスト実行への切り替えもせず' 'task-manager stops and reports on container failure'
+assert_contains "$TASK_MANAGER" '`check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する' 'the host checks the delivery target before pushing container fixes'
+assert_contains "$TASK" '### container worker mode' 'task defines container worker mode'
+assert_contains "$TASK" 'push・PR 作成・`gh` は実行しない' 'container workers never write to GitHub'
+assert_contains "$TASK_SKILL" 'In container worker mode' 'task skill covers container worker mode'
+assert_contains "$TASK_MANAGER_SKILL" 'worker_runtime: container' 'task-manager skill covers the container runtime'
+
 # AGY primary reviewer with sub-agent fallback (issue #575).
 assert_contains "$REVIEW_MERGE" 'agy --model gemini-4-neon-medium --mode plan --sandbox --disable-slash-commands --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p' 'review-merge invokes agy with pinned gemini-4-neon-medium model and sandboxed plan print flags'
 assert_contains "$REVIEW_MERGE" '`--effort` は指定しない' 'review-merge does not override --effort'

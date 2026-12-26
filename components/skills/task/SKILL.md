@@ -17,9 +17,10 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 1. Read `commands/task.md`.
 2. Execute that workflow exactly as written.
 3. In delegated worker mode, reuse the project-wide context from `/work`, return the issue-specific plan for approval, and continue as the same worker through Ready PR creation, then return the handoff and wait. In ordinary mode, after Ready PR creation run Phase 3 (sub-agent review, merge, local main refresh) yourself.
-4. Never rerun `/work` gates or take ownership of parent workspace cleanup or stash restoration. In delegated worker mode, never merge the Ready PR, launch its review, or refresh local main (the parent does). In ordinary mode, run the Phase 3 review and merge yourself as `commands/task.md` specifies.
-5. Do not reinterpret, simplify, or merge it with other workflows unless `commands/task.md` explicitly instructs you to do so.
-6. If any instruction conflicts with your assumptions, follow `commands/task.md`.
+4. In container worker mode, investigate the project yourself, stop after the final commit, and return the container handoff; never push or use GitHub.
+5. Never rerun `/work` gates or take ownership of parent workspace cleanup or stash restoration. In delegated worker mode, never merge the Ready PR, launch its review, or refresh local main (the parent does). In ordinary mode, run the Phase 3 review and merge yourself as `commands/task.md` specifies.
+6. Do not reinterpret, simplify, or merge it with other workflows unless `commands/task.md` explicitly instructs you to do so.
+7. If any instruction conflicts with your assumptions, follow `commands/task.md`.
 
 ## Scope Guard
 

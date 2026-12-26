@@ -20,7 +20,8 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 4. Validate the complete issue input atomically before project-wide investigation or mutation.
 5. Pass the complete project-wide context to delegated workflows and preserve `/work` ownership of workspace cleanup and stash restoration.
 6. Do not reinterpret, simplify, or merge it with other workflows unless `commands/work.md` explicitly instructs you to do so.
-7. If any instruction conflicts with your assumptions, follow `commands/work.md`.
+7. Run workers in a container only when the input contains `--container`, as defined in `commands/work.md`; never fall back to the host silently.
+8. If any instruction conflicts with your assumptions, follow `commands/work.md`.
 
 ## Scope Guard
 
