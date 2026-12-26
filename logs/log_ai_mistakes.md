@@ -308,3 +308,18 @@ impact: セッション用の一時ディレクトリへ移動した。リポジ
 preventable_by: hook
 improvement: 一時ディレクトリは `session-paths.sh session-tmp-dir` の出力の下に作る。
 status: open
+
+### 2026-12-26-07 挙動確認用の一時リポジトリとテスト出力を /tmp 直下に作成した
+date: 2026-12-26
+agent: container worker
+workflow: task
+step: task Phase 1 Step 1 / Step 3.2
+issue_pr: #600
+category: tool_misuse
+detected_by: self
+what_happened: git の挙動を確認する一時リポジトリを、保存先を指定しない `mktemp -d` で `/tmp` 直下に作成した。関連テストの出力ファイルも `/tmp` 直下に作成し、実行後に削除した。
+root_cause: 仕様に従わなかった
+impact: リポジトリの内容への影響はない。同日の 04・06 と同じ種類のミスである。
+preventable_by: hook
+improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
+status: open

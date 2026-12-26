@@ -15,7 +15,7 @@
 | agenda 対話 | `components/commands/mtg.md` | `agenda` label の issue を人間主導で検討し、明示指示時のみ `/new-issue` へ進む | `components/commands/mtg.md:1-85` |
 | docs あり実装 | `components/commands/task.md` | ordinary/delegated 共通の issue-specific 実装フロー（Phase 1 は実装・テスト・コード内 Why コメントのみ、Phase 2 で `/docs-sync`・`/git-pr`、Phase 3 で親によるレビュー・merge） | `components/commands/task.md:1-348` |
 | 軽微修正 | `components/commands/patch.md` | docs 変更不要な修正を、プラン承認後に PR・CI・squash merge まで完了し、必要時 `/task` へエスカレーション | `components/commands/patch.md:1-162` |
-| 軽微な PR の merge | `components/commands/patch-merge.md` | merge 経路の機械的な判定、AI レビューなしの merge、および `/review-merge`・`/concept-maker` と共有する CI・merge・同期手順の正本 | `components/commands/patch-merge.md` |
+| 軽微な PR の merge | `components/commands/patch-merge.md` | merge 経路の機械的な判定、AI レビューなしの merge、および `/review-merge`・`/concept-maker` と共有する CI・merge・同期・ブランチ削除手順の正本 | `components/commands/patch-merge.md` |
 | docs 同期 | `components/commands/docs-sync.md` | 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` を最小更新・commit（HARD STOP 時は `/init-docs` documentation-only mode を自動実行） | `components/commands/docs-sync.md:1-266` |
 | docs 初期化 | `components/commands/init-docs.md` | repo 再観測、local tooling 観測、repo profile 生成、L0-L3 docs 生成（既存 L0 は不変）、整合性検証、standalone 時はユーザー確認後の Ready PR・squash merge・ローカル main 取り込み | `components/commands/init-docs.md:1-449` |
 | docs 再構築・整理 | `components/commands/rebuild-docs.md` | 肥大化・陳腐化した `docs/`・運用ログ・`AGENTS.md` を L0 不変保護・read-only 診断・ユーザー承認付きで整理し、`/init-docs`（documentation-only mode）へ委譲して再正規化するスタンドアロン入口 | `components/commands/rebuild-docs.md:1-168` |
