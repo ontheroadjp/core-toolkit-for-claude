@@ -28,6 +28,15 @@ assert_contains "$CMD" '新しい承認や許可リストの追加は必要と�
 assert_contains "$CMD" '設定した `blocked_by` 依存関係（blocked issue → blocker）を一覧し' 'Step 6 reports created dependencies'
 assert_contains "$CMD" '本文・コメントへフォールバックしない' 'no prose/comment fallback for dependencies'
 
+# The agent decides the issue structure; the user only sees it in the single approval.
+assert_contains "$CMD" '### Step 3: スコープ判定（AI が決定する）' 'Step 3 is decided by the agent'
+assert_absent "$CMD" 'ユーザー選択必須' 'Step 3 no longer requires a user selection'
+assert_absent "$CMD" 'ユーザーが選択するまで' 'Step 3 does not block on a user selection'
+assert_contains "$CMD" '不足している事実だけを Step 2 に戻って確認する' 'missing facts are asked for instead of a structure'
+assert_contains "$CMD" '- Step 3 で決定した issue の形態と、その理由' 'single approval presents the structure and its reason'
+assert_contains "$CMD" '- 形態の変更を求められた場合:' 'a requested structure change leads to redrafting'
+assert_contains "$CMD" 'まとめて承認しますか？' 'the single approval before creation is retained'
+
 # Step order: dependency setting happens after sub-issue linking and before Step 6.
 sub=$(grep -n '各子issueを親issueの native sub-issue として紐付ける' "$CMD" | head -1 | cut -d: -f1)
 dep=$(grep -n 'blocked by` 依存関係の設定' "$CMD" | head -1 | cut -d: -f1)
