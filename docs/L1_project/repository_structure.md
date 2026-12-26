@@ -33,7 +33,7 @@ core-toolkit-for-claude/
 
 ### `components/commands/`
 
-Claude Code / Codex CLI が読む Markdown command 仕様の正本を置く。`work.md` が単一・複数 issue の統一実装入口、`task.md` が docs あり実装フロー、`task-manager.md` が 2〜3 issue の直列オーケストレーター、`review-merge.md` が単発 read-only PR レビュー・merge の正本を担う。全量一覧は `docs/.ai/repo.profile.json:active_commands` を正本とする。
+Claude Code / Codex CLI が読む Markdown command 仕様の正本を置く。`work.md` が単一・複数 issue の統一実装入口、`task.md` が docs あり実装フロー、`task-manager.md` が 2〜3 issue の直列オーケストレーター、`review-merge.md` が単発 read-only PR レビューの正本、`patch-merge.md` が merge 経路の判定と共通の merge 手順の正本を担う。全量一覧は `docs/.ai/repo.profile.json:active_commands` を正本とする。
 
 根拠: `components/commands/work.md:1-186`, `components/commands/task.md:1-331`, `components/commands/task-manager.md:1-192`, `components/commands/review-merge.md:1-194`
 
@@ -108,7 +108,7 @@ VitePress の公開ドキュメントサイト（en / ja / zh）を置く。`sit
 
 Shell 検証スクリプト群と Python pytest suite、および CI・ローカル共有の検証入口 `tests/run-ci.sh` を置く（詳細: `docs/L2_development/test.md`）。
 
-根拠: `tests/run-ci.sh:1-67`, `docs/L2_development/test.md`
+根拠: `tests/run-ci.sh:1-69`, `docs/L2_development/test.md`
 
 ## デプロイ構成
 

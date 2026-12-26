@@ -26,12 +26,13 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 - **mtg flow** (`components/commands/mtg.md`): `agenda` issue を起点に、方向性・フェーズ・スコープ・保留を非線形に検討する。決定・issue 起案・close は人間が明示的に行う。
 - **task flow** (`components/commands/task.md`): ordinary/delegated 共通の issue-specific workflow。Phase 1 は実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行 → `/git-pr` による Ready PR 作成を行う。通常モードでは親（トップレベル agent）が Phase 3 で `commands/review-merge.md`（`caller_mode: task`）を最大 3 回呼び出し、approve 時に squash merge・ローカル `main` 同期・`/close-issue` まで完了する。
 - **task-manager flow** (`components/commands/task-manager.md`): `/work` が検証した 2〜3 issue を入力順に完全直列で 1 件ずつ処理する internal orchestrator（`MAX_TASK_WORKERS = 1`）。各 worker は `origin/main` から共有 working tree 上で作業ブランチを作成し、Ready PR handoff を返す。親の `/task-manager` が `commands/review-merge.md`（`caller_mode: task-manager`）でレビュー・merge を行い、`#k` の merge 完了後に `#(k+1)` を起動する。
-- **patch flow** (`components/commands/patch.md`): docs 変更不要の軽微修正専用（issue/PR なし）。`patch/<slug>` で commit し、ユーザーが `main` へ fast-forward merge する。docs 変更が必要になった場合は `/task` へエスカレーションする。
+- **patch flow** (`components/commands/patch.md`): docs 変更不要の軽微修正専用（issue なし）。プラン承認後は追加の確認なしで、commit・PR 作成・CI 成功後の squash merge・ローカル `main` 同期まで進む。小さく保護対象に触れない変更は `/patch-merge`、それ以外は `/review-merge` で merge する。docs 変更が必要になった場合は PR を作る前に `/task` へエスカレーションする。
+- **patch-merge** (`components/commands/patch-merge.md`): merge 経路の判定と、CI 待機・squash merge・ローカル `main` 同期の共通手順の正本。判定と merge のスクリプトは toolkit の `origin/main` から取り出して実行する。
 - **docs-sync flow** (`components/commands/docs-sync.md`): 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新・孤立 doc 整理・`docs/.ai/l0_candidates.md` の整理を行う。HARD STOP 時は `/init-docs` documentation-only mode を自動実行する。`docs/L0_concept/` には書き込まない。
 - **init-docs flow** (`components/commands/init-docs.md`): repo 再観測・local tooling 観測・repo profile 生成・L1〜L3 docs 再構築・整合性検証・README 検証・`AGENTS.md` 更新を行う。既存 `docs/L0_concept/` は変更しない。standalone mode はユーザー確認後に commit・Ready PR・squash merge・ローカル `main` 取り込みまで実施し、documentation-only mode は Phase 6 で制御を返す。
-- **concept-maker flow** (`components/commands/concept-maker.md`): `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの対話・明示承認を経て `docs/L0_concept/` へ追記する唯一の経路（初回作成を除く）。
+- **concept-maker flow** (`components/commands/concept-maker.md`): `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの対話・明示承認を経て `docs/L0_concept/` へ追記する唯一の経路（初回作成を除く）。文言の承認後は、差分を機械的に確認して PR 経由で merge する。
 - **triage-issues flow** (`components/commands/triage-issues.md`): open issue を `repo.profile.json` と `specification_summary.md` に照合して分類し、ユーザー承認後のみ操作を実行する。
-- **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`agy` プライマリ + サブエージェントフォールバック）・CI/merge 検証・squash merge・ローカル `main` 同期・`/close-issue` 呼び出しの正本。
+- **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`agy` プライマリ + サブエージェントフォールバック）と `/close-issue` 呼び出しの正本。approve 後の merge は `patch-merge.md` の共通手順を使う。
 
 根拠: `components/commands/*.md`, `docs/L3_implementation/specification_summary.md`
 
@@ -50,7 +51,7 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 - テスト・CI 検証: `bash tests/run-ci.sh`（詳細: `docs/L2_development/test.md`、`docs/L2_development/cicd.md`）
 - Python ログ集計: `python3 scripts/aggregate_native_logs.py`（詳細: `docs/L2_development/scripts/guides/python_scripts.md`）
 
-根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-67`
+根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-69`
 
 ## Slack 通知・tmux ステータス表示の運用設定
 
