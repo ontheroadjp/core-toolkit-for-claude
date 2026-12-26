@@ -24,9 +24,9 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 ## 各ワークフローの役割
 
 - **mtg flow** (`components/commands/mtg.md`): `agenda` issue を起点に、方向性・フェーズ・スコープ・保留を非線形に検討する。決定・issue 起案・close は人間が明示的に行う。
-- **task flow** (`components/commands/task.md`): ordinary/delegated 共通の issue-specific workflow。Phase 1 は実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行 → 全検証 → `/git-pr` による Ready PR 作成を行う。通常モードでは親（トップレベル agent）が Phase 3 で `commands/review-merge.md`（`caller_mode: task`）を最大 3 回呼び出し、approve 時に squash merge・ローカル `main` 同期・`/close-issue` まで完了する。
+- **task flow** (`components/commands/task.md`): ordinary/delegated 共通の issue-specific workflow。Phase 1 は実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行 → `/git-pr` による Ready PR 作成を行う。通常モードでは親（トップレベル agent）が Phase 3 で `commands/review-merge.md`（`caller_mode: task`）を最大 3 回呼び出し、approve 時に squash merge・ローカル `main` 同期・`/close-issue` まで完了する。
 - **task-manager flow** (`components/commands/task-manager.md`): `/work` が検証した 2〜3 issue を入力順に完全直列で 1 件ずつ処理する internal orchestrator（`MAX_TASK_WORKERS = 1`）。各 worker は `origin/main` から共有 working tree 上で作業ブランチを作成し、Ready PR handoff を返す。親の `/task-manager` が `commands/review-merge.md`（`caller_mode: task-manager`）でレビュー・merge を行い、`#k` の merge 完了後に `#(k+1)` を起動する。
-- **patch flow** (`components/commands/patch.md`): docs 変更不要の軽微修正専用（issue なし）。プラン承認後は追加の確認なしで、commit・全検証・PR 作成・CI 成功後の squash merge・ローカル `main` 同期まで進む。小さく保護対象に触れない変更は `/patch-merge`、それ以外は `/review-merge` で merge する。docs 変更が必要になった場合は PR を作る前に `/task` へエスカレーションする。
+- **patch flow** (`components/commands/patch.md`): docs 変更不要の軽微修正専用（issue なし）。プラン承認後は追加の確認なしで、commit・PR 作成・CI 成功後の squash merge・ローカル `main` 同期まで進む。小さく保護対象に触れない変更は `/patch-merge`、それ以外は `/review-merge` で merge する。docs 変更が必要になった場合は PR を作る前に `/task` へエスカレーションする。
 - **patch-merge** (`components/commands/patch-merge.md`): merge 経路の判定と、CI 待機・squash merge・ローカル `main` 同期の共通手順の正本。判定と merge のスクリプトは toolkit の `origin/main` から取り出して実行する。
 - **docs-sync flow** (`components/commands/docs-sync.md`): 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新・孤立 doc 整理・`docs/.ai/l0_candidates.md` の整理を行う。HARD STOP 時は `/init-docs` documentation-only mode を自動実行する。`docs/L0_concept/` には書き込まない。
 - **init-docs flow** (`components/commands/init-docs.md`): repo 再観測・local tooling 観測・repo profile 生成・L1〜L3 docs 再構築・整合性検証・README 検証・`AGENTS.md` 更新を行う。既存 `docs/L0_concept/` は変更しない。standalone mode はユーザー確認後に commit・Ready PR・squash merge・ローカル `main` 取り込みまで実施し、documentation-only mode は Phase 6 で制御を返す。
@@ -40,13 +40,13 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 `/task`・`/patch`・`/task-manager` は、承認時に変更前後の要約と質問1つを見せる。ユーザーの判断や作業、取り消せない影響がある場合だけ1〜2行を加える。詳細な内部プランは保持し、ユーザーが求めれば全文を表示する。要約への承認は内部プラン全体に及び、方法・範囲・完了条件を変える場合は再承認を求める。
 
-根拠: `components/commands/task.md:122-172`
+根拠: `components/commands/task.md:129-178`
 
 ## State continuity の現状
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:146-166`, `components/commands/task-manager.md:188-192`
+根拠: `components/commands/work.md:146-166`, `components/commands/task-manager.md:184-188`
 
 ## インストール・ローカル開発コマンド
 
