@@ -74,3 +74,28 @@ jobs:
 
       - name: Build VitePress site
         run: bash tests/run-ci.sh site-build
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Run ShellCheck
+        run: bash tests/run-ci.sh shellcheck
+
+  # The only check the main ruleset requires (issue #604). Its name is fixed by
+  # components/scripts/require-pr-for-main.sh. GitHub counts a skipped required job as
+  # passed, so it always runs on PRs and judges the results itself. Skipped jobs are
+  # accepted, but at least one job must have succeeded.
+  ci-gate:
+    if: always() && github.event_name == 'pull_request'
+    needs: [approval-hooks, installer-tests, workflow-tests, site-build, shellcheck]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      RESULTS: ${{ join(needs.*.result, ' ') }}
+    steps:
+      - name: Check the results of all needed jobs
+        run: '[[ "$RESULTS" =~ ^(success|skipped)( (success|skipped))*$ && "$RESULTS" == *success* ]]'

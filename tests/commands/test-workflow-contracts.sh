@@ -195,13 +195,45 @@ fi
 assert_contains "$PATCH" '結果が `task`: ガードを終了せず、push もせず' 'escalation keeps the guard'
 assert_contains "$PATCH" '新しい承認範囲は `verify-session-approved.sh amend` で検証する' 'escalation verifies the task scope with amend'
 assert_contains "$TASK" '代わりに `verify-session-approved.sh amend` を実行する' 'task uses amend when a verified scope already exists'
-for group in approval-hooks installer-tests workflow-tests site-build; do
+for group in approval-hooks installer-tests workflow-tests site-build shellcheck; do
   assert_contains "$REPO_DIR/.github/workflows/test.yml" "run: bash tests/run-ci.sh $group" "CI uses the shared $group verification"
 done
-assert_contains "$REPO_DIR/.github/workflows/shellcheck.yml" 'run: bash tests/run-ci.sh shellcheck' 'CI uses the shared ShellCheck verification'
 assert_contains "$REPO_DIR/.github/workflows/deploy.yml" 'run: bash tests/run-ci.sh site-build' 'deployment uses the shared site build verification'
 assert_not_contains "$REPO_DIR/tests/run-ci.sh" 'apt-get' 'shared verification omits apt setup'
 assert_not_contains "$REPO_DIR/tests/run-ci.sh" 'npm ci' 'shared verification omits npm setup'
+
+# The ruleset requires only the gate job, so a PR job outside its needs could fail unnoticed (issue #604).
+check() { # <description> <command...>
+  local description=$1
+  shift
+  if "$@"; then
+    printf 'PASS: %s\n' "$description"
+  else
+    printf 'FAIL: %s\n' "$description"
+    failures=$((failures + 1))
+  fi
+}
+CI_WORKFLOW="$REPO_DIR/.github/workflows/test.yml"
+gate=$(sed -n 's/^readonly GATE_CHECK=//p' "$REPO_DIR/components/scripts/require-pr-for-main.sh")
+jobs=$(sed -n '/^jobs:/,$p' "$CI_WORKFLOW" | sed -nE 's/^  ([A-Za-z0-9_-]+):.*/\1/p' | sort)
+gate_job=$(awk -v gate="  ${gate}:" '$0 == gate { inside = 1; next } inside && /^  [^ ]/ { exit } inside' "$CI_WORKFLOW")
+needs=$(sed -nE 's/^    needs: \[(.*)\]$/\1/p' <<<"$gate_job" | tr -d ' ' | tr ',' '\n' | sort)
+check 'the gate job has the name the ruleset requires' grep -qxF -- "$gate" <<<"$jobs"
+check 'the gate needs every other job in test.yml' [ "$needs" = "$(grep -vxF -- "$gate" <<<"$jobs")" ]
+check 'test.yml is the only workflow that runs on pull requests' \
+  [ "$(grep -lE '\bpull_request' "$REPO_DIR"/.github/workflows/*.y*ml)" = "$CI_WORKFLOW" ]
+check 'the gate runs even when a needed job failed' grep -qF 'if: always() && ' <<<"$gate_job"
+
+gate_command=$(sed -nE "s/^        run: '(.*)'$/\1/p" <<<"$gate_job")
+gate_passes() { [ -n "$gate_command" ] && RESULTS=$1 bash -ec "$gate_command"; }
+gate_fails() { [ -n "$gate_command" ] && ! RESULTS=$1 bash -ec "$gate_command"; }
+for results in 'success' 'success success' 'skipped success'; do
+  check "the gate passes for: $results" gate_passes "$results"
+done
+for results in 'success failure' 'cancelled success' 'skipped skipped' 'success unknown' ''; do
+  check "the gate fails for: ${results:-no results}" gate_fails "$results"
+done
+
 assert_not_contains "$TASK" '`/docs-sync` が更新しがちな索引' 'task plan no longer asks to pre-list docs-sync index targets'
 assert_contains "$TASK" 'README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務であり、plan の変更対象に含めない' 'task keeps docs-sync targets out of the Phase 1 plan'
 assert_not_contains "$TASK" 'session-approved を再書き込み' 'task has no instruction to rewrite session-approved after verification'
