@@ -10,53 +10,70 @@
 
 ### auto-approve-readonly.sh
 
-消除安全的只读工具调用的权限提示。
+对只读或易于撤销的工具调用，省去权限提示。
 
 - 自动批准 `Read` 工具（所有输入）
-- 自动批准只读 `Bash` 命令：`git status/log/diff`、`ls`、`cat`、`grep`、`fd`、`curl`（无文件下载）、`npm`（无安装）、`pytest` 等
-- 自动批准当前 `session-approved` 文件中列出的会话作用域写入
+- 自动批准只读 `Bash` 命令：`git status/log/diff`、`ls`、`cat`、`grep`、`fd`、`curl`（无文件下载）等
+- 对于 `npm`，仅自动批准显示信息的命令，例如 `npm view` 和 `npm ls`
+- 自动批准工作仓库内的文件编辑，但受保护的路径除外：`.git`、`.claude/settings.json`、`.claude/settings.local.json`、`.codex/hooks.json`、`.codex/config.toml` 和 `.mcp.json`。在 `main` 以外的分支上，会先将未提交的更改保存到 `wip:` 提交
+- 自动批准当前 `session-approved` 文件中列出的操作，但仅在工作流验证该文件之后，且内容未改变时有效
 - 复合命令（`&&`、`||`、`;`、`|`）会被拆分——只有每个部分都安全才会批准
-- 写入重定向（`>`）按正常权限流程处理
+- 无法判定为安全的命令，包括 `pytest`、`npm install` 和写入重定向（`>`），按正常权限流程处理
 
 ### guard-destructive-cmd.sh
 
-在 Claude 执行危险命令之前阻止或委托给用户。
+在代理执行破坏性命令之前将其阻止。检测到的命令一律阻止。如果确实需要执行，请在自己的终端中运行。
 
-- **Level 0（立即阻止）：** 对系统目录执行 `rm -rf`、`dd`/`mkfs`、fork bomb、`git filter-branch`
-- **Level 1（交给用户）：** `git push --force`、`git reset --hard`、`git clean -fd`、`git branch -D`
-
-### Token 使用量（已移除的 `log-token-usage.sh`）
-
-按会话记录 token 使用量的 hook 与 `/analyze-token-usage` 已移除。请改用每周聚合查看 token 趋势：`python3 scripts/aggregate_native_logs.py` 会按 ISO 周将 token 数、缓存比例、会话数和轮次追加到 `logs/native-weekly/summary.jsonl`。如果之前的安装在 `.claude/settings.local.json`（或 `.codex/hooks.json`）中注册了 `log-token-usage.sh`，请手动删除该 Stop 条目；重新运行 `install.sh` 不会删除它。
-
-### 访问日志（已移除的 `log-access-*.sh`）
-
-访问日志 hook（`log-access-prompt.sh`、`log-access-tool.sh`、`log-access-stop.sh`）和 `/analyze-access` 已被移除。如果之前的安装已将它们注册到 `.claude/settings.local.json`（或 `.codex/hooks.json`），请手动删除这些 UserPromptSubmit、PostToolUse 和 Stop 条目；重新运行 `install.sh` 不会删除它们。
-
-### `logs/` 下的现有文件
-
-`logs/` 已被 gitignore，仅存在于本机。日志系统退役后，现有文件原样保留：`logs/access/`、`logs/token-usage/`、`logs/work-runs/`、`logs/reports/` 是不再有写入方的历史数据，`logs/auto-approve/` 的过往月份可能含旧格式。任何工具都不会删除或移动它们；不再需要时请手动删除。当前输出为 `logs/auto-approve/YYYY-MM.log`（仅 blocked 判定）和 `logs/native-weekly/summary.jsonl`。
+- **系统：** 对系统目录执行 `rm -rf`、向设备写入的 `dd`、`mkfs`、`wipefs`、fork bomb
+- **Git 历史与分支：** `git push --force`、`git filter-branch`、`git filter-repo`、`git branch -D`
+- **未提交的工作：** `git reset --hard`、`git clean -fd`、`git checkout .`、`git restore .`、`git stash drop`、`git stash clear`
 
 ### cleanup-session.sh
 
-在会话结束时删除 `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/session-approved` 下当前会话的批准文件，防止批准权限延续到下一个会话或在并发会话之间混用。
+删除当前会话在所有仓库中的批准状态，包括 `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/<repo-key>/session-approved`。仅当一轮以 `[workflow-status:complete]` 结束且没有仍在运行的子代理时才会删除。其他情况下停止时会保留状态，以便工作流继续。
 
-### notify-slack.sh
+### notify-slack.sh {#notify-slack}
 
-配置后将工作流状态更新发送到 Slack。
+通过在同一台机器上运行的通知中继（notify-server）将代理状态发送到 Slack。该中继不包含在本工具包中。如果没有令牌文件，此 hook 不执行任何操作。
+
+| 设置 | 必需 | 说明 |
+|---|---|---|
+| `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` | 是 | 与中继共享的令牌文件（64 个小写十六进制字符） |
+| `NOTIFY_PORT` | 否 | 中继的端口，默认为 `8787` |
+| `TMUX_DASHBOARD_BASE_URL` | 否 | tmux 仪表板的基础 URL。在 tmux 中运行时，会在消息中添加当前窗格的链接 |
+
+会通知以下状态：
+
+- 需要批准，或需要回答
+- 正在等待子代理
+- 工作完成，或响应结束
+
+每条消息包含简短摘要、项目名称、分支和缩短的会话 ID。被判定为包含凭据、URL、电子邮件地址或主目录路径的行不会用于摘要。
 
 ### tmux-agent-status.sh
 
 在 tmux 窗口标题左端以表情符号前缀实时显示 AI agent 状态。在 tmux 外部运行时静默退出。
 
-| 事件 | 表情符号 | 含义 |
+| 事件 | Claude Code | Codex CLI | 含义 |
+|---|---|---|---|
+| `UserPromptSubmit` | 🔵 | 🔵 | 新提示开始执行 |
+| `PreToolUse` | 🔵 | 🔵 | 工具执行开始或恢复 |
+| `PostToolUse` | 🔵 | 🔵 | 工具执行后 AI 仍在处理 |
+| `Notification` | 🔔 / 💬 | 🔴 | Claude Code：请求输入时为 💬，权限确认及其他通知为 🔔。Codex CLI：等待许可或输入 |
+| `Stop` | 🔔 / 💬 / ⏳ / ✅ | ✅ | Claude Code：🔔 等待批准，💬 等待回答，⏳ 等待子代理，✅ 完成或空闲。Codex CLI：空闲 |
+
+## 日志 {#logs}
+
+| 文件 | 内容 | 由 Git 跟踪 |
 |---|---|---|
-| `UserPromptSubmit` | 🔵 | 新提示开始执行 |
-| `PreToolUse` | 🔵 | 工具执行开始或恢复 |
-| `PostToolUse` | 🔵 | 工具执行后 AI 仍在处理 |
-| `Notification` | 🔴 | 等待许可/输入 |
-| `Stop` | ✅ | 空闲 |
+| `logs/log_ai_mistakes.md` | 代理在 `/work` 执行期间出现的错误 | 是 |
+| `logs/log_workflow_stops.md` | 工作流的意外停止及其原因 | 是 |
+| `logs/auto-approve/YYYY-MM.log` | 被 `auto-approve-readonly.sh` 阻止的操作 | 否 |
+| `logs/native-weekly/summary.jsonl` | 由 `python3 scripts/aggregate_native_logs.py` 追加的每周 token 与会话汇总 | 否 |
+| `logs/skill-improvement/records.jsonl` | 已批准的 `skill-improvement` 方案记录 | 否 |
+
+代理将两个 Markdown 文件写入其正在处理的仓库。其他文件位于工具包的 checkout 中，并已被 gitignore。
 
 ## 状态栏
 
-运行[全局安装脚本](./installation)并选择 Claude Code 或 Codex CLI，即可配置对应的状态栏。
+运行[全局安装脚本](./installation#optional-global-components)并选择 Claude Code 或 Codex CLI，即可配置对应的状态栏。

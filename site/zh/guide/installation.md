@@ -8,20 +8,44 @@
 /path/to/core-toolkit-for-claude/install.sh
 ```
 
-安装脚本将 `components/` 中的项目资源链接到目标仓库的 `.claude/` 和 `.codex/`，并直接更新 `AGENTS.md` 中的托管区块（供 Claude Code v2.1.277+ 的默认 `claude-md-or-agents-md` 设置、Codex CLI 和 Antigravity 共享使用）。旧版布局（`CLAUDE.md` 配合 `AGENTS.md -> CLAUDE.md` 符号链接，或带有托管区块的 `CLAUDE.md`）会自动迁移为 `AGENTS.md`。如果仍存在独立的 `CLAUDE.md`（且未导入 `@AGENTS.md`），由于 Claude Code 默认优先读取 `CLAUDE.md` 而忽略 `AGENTS.md`，安装脚本会保留该文件并输出 `ACTION REQUIRED` 警告。更新工具包后，请在每个目标仓库重新运行安装脚本并重启代理。
+安装脚本将 `components/` 中的项目资源以符号链接的形式放入 `.claude/` 和 `.codex/`，并在 `AGENTS.md` 中添加或更新托管区块。Claude Code（v2.1.277+ 的默认设置 `claude-md-or-agents-md`）、Codex CLI 和 Antigravity 都会读取 `AGENTS.md`。区块以外的内容会保留。
 
-## 可选的全局组件
+默认情况下，如果两个文件同时存在，Claude Code 会读取 `CLAUDE.md` 而不是 `AGENTS.md`。如果仓库有自己的 `CLAUDE.md`，安装脚本不会修改它，而是输出 `ACTION REQUIRED` 警告。请将其内容合并到 `AGENTS.md` 后删除 `CLAUDE.md`，或在 `CLAUDE.md` 中导入 `@AGENTS.md`。如果 `CLAUDE.md` 已导入 `@AGENTS.md`，或是指向 `AGENTS.md` 的符号链接，则不会显示警告。
 
-从任意目录运行独立的全局安装器：
+更新工具包后，请在每个目标仓库重新运行安装脚本并重启代理。Codex 用户应通过 `/hooks` 检查并信任已注册的项目 hook。
+
+## 可选的全局组件 {#optional-global-components}
+
+从任意目录运行独立的全局安装脚本：
 
 ```bash
 /path/to/core-toolkit-for-claude/install_global.sh
 ```
 
-选择 Claude Code 或 Codex CLI。目前 `components_global/` 中的组件为状态栏配置；重新运行可更新旧状态栏链接。仓库安装器不修改用户目录配置，全局安装器不修改仓库。
+选择 Claude Code 或 Codex CLI。`components_global/` 中的资源用于配置状态栏。项目安装脚本不修改全局配置，全局安装脚本不修改仓库。
 
-旧版全局 hook 和链接不会自动删除，请先检查用户设置，再移除不需要的条目。Codex 用户应通过 `/hooks` 检查并信任项目 hook。
+## Antigravity {#antigravity}
+
+要在 Antigravity（`agy`）中使用工具包，请先在目标仓库中运行 `install.sh`，然后在自己的终端中运行 Antigravity 安装脚本。`--dry-run` 只显示计划的更改，不写入任何内容。
+
+```bash
+/path/to/core-toolkit-for-claude/agy/install_for_agy.sh --dry-run
+/path/to/core-toolkit-for-claude/agy/install_for_agy.sh
+```
+
+安装脚本将工具包的 skill 和 hook 注册到 `~/.gemini/config/`。如果 Antigravity CLI 尚未配置状态栏，也会一并配置。其他设置会保留。
+
+在 `agy` 中运行 `/skills reload`，并确认 `/skills` 和 `/hooks` 中列出了工具包的条目。
+
+要移除工具包的条目：
+
+```bash
+/path/to/core-toolkit-for-claude/agy/install_for_agy.sh --uninstall
+```
 
 ## 依赖
 
-Git、所选代理，以及自动配置 hook 所需的 `jq`。GitHub 工作流需要 `gh` 身份验证。
+- Git 和所使用的代理
+- `jq`：用于自动配置 hook、Antigravity 安装脚本和 `/work --container`
+- `gh` 身份验证：用于 GitHub 工作流
+- Docker：用于 [`/work --container`](./#container)
