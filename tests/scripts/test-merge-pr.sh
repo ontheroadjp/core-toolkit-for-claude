@@ -25,14 +25,19 @@ case "$1 $2" in
         cat "$FAKE/checks.$n" ;;
     'pr view')
         case "$*" in
-            *mergeCommit*) jq -r 'select(.state == "MERGED") | .mergeCommit.oid' "$FAKE/view" ;;
+            # confirm_failures: how many reads after the merge still fail.
+            *mergeCommit*)
+                left=$(cat "$FAKE/confirm_failures" 2>/dev/null || echo 0)
+                if [ "$left" -gt 0 ]; then echo $((left - 1)) > "$FAKE/confirm_failures"; exit 1; fi
+                jq -r 'select(.state == "MERGED") | .mergeCommit.oid' "$FAKE/view" ;;
             *) cat "$FAKE/view" ;;
         esac ;;
     'pr merge')
         if [ -f "$FAKE/merge_error" ]; then cat "$FAKE/merge_error" >&2; exit 1; fi
         git -C "$FAKE_WORK" push -q origin "$FAKE_HEAD:main"
         jq --arg oid "$FAKE_HEAD" '.state = "MERGED" | .mergeCommit = {oid: $oid}' "$FAKE/view" > "$FAKE/view.new"
-        mv "$FAKE/view.new" "$FAKE/view" ;;
+        mv "$FAKE/view.new" "$FAKE/view"
+        [ ! -f "$FAKE/merge_reply_lost" ] || exit 1 ;;
     *) exit 1 ;;
 esac
 GH
@@ -136,6 +141,20 @@ setup with; checks "$PASSED"; view '.mergeable = "UNKNOWN"'; run --wait-seconds 
 expect 5 'status=pending' no 'unknown mergeability is not mergeable'
 setup with; checks "$PASSED"; printf 'blocked by rules\n' > "$FAKE/merge_error"; run
 expect 4 'reason=merge not confirmed: blocked by rules' yes 'a refused merge is reported as stopped'
+
+if grep -qx 'status=unconfirmed' <<<"$OUT"; then fail 'a refused merge is not unconfirmed'; else pass 'a refused merge is not unconfirmed'; fi
+
+# Issue #609: a read failure after the merge must never look like "not merged".
+setup with; checks "$PASSED"; echo 2 > "$FAKE/confirm_failures"; run
+expect 0 'status=merged' yes 'a temporary read failure after the merge is retried'
+setup with; checks "$PASSED"; echo 2 > "$FAKE/confirm_failures"; : > "$FAKE/merge_reply_lost"; run
+expect 0 'status=merged' yes 'a lost merge reply is resolved by the PR state'
+setup with; checks "$PASSED"; echo 99 > "$FAKE/confirm_failures"; run
+expect 6 'status=unconfirmed' yes 'an unreadable result is unconfirmed, not stopped'
+echo 0 > "$FAKE/confirm_failures"; run
+expect 0 'status=merged' yes 'a rerun settles an unconfirmed merge'
+setup with; checks "$PASSED"; view '.state = "MERGED"'; echo 99 > "$FAKE/confirm_failures"; run
+expect 6 'status=unconfirmed' no 'an already merged PR is never reported as stopped'
 
 setup with; checks "$PASSED"
 git checkout -q main; printf 'local\n' > local.txt; git add -A; git commit -q -m diverged; git checkout -q patch/x

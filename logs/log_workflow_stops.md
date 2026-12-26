@@ -95,3 +95,17 @@ avoidance_idea: CI の依存準備コマンドには、ローカルで導入済�
 user_action: ユーザーは導入済みの rg の動作確認で代替する方法を承認した。
 resumed: yes
 status: open
+
+### 2026-12-26-01 Antigravity CLI のレビューが、許可されないコマンドの拒否により結果なしで終わった
+date: 2026-12-26
+workflow: review-merge
+stopped_at: task Phase 3 の1回目のレビュー（review-merge Step 2）
+issue_pr: #599 / PR #608
+stop_type: tool_or_permission_block
+stop_reason: Antigravity CLI が許可されていないコマンドを実行しようとし、headless mode で拒否され、レビュー結果を返さずに終了した。作業ブランチの完了後に気付いたため、当時は記録していなかった。
+was_necessary: no
+could_avoid_by: skill_change
+avoidance_idea: レビュアーにはファイル読み取りだけを使わせ、コマンドを使わずに判定を返すよう指示する。判定のない出力はサブエージェントへ切り替える。
+user_action: なし。仕様どおり新しいサブエージェントがレビューし、PR は承認・merge された。
+resumed: yes
+status: addressed(#609)

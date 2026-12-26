@@ -14,12 +14,15 @@
 #   status=ci_failed  3   reason= names the failed checks
 #   status=stopped    4   not merged; reason=
 #   status=pending    5   checks still running when --wait-seconds ran out; run again
+#   status=unconfirmed 6  the merge may have completed but its result is unreadable; run again
 #   (usage error)     2   message on stderr
 # Callers treat missing output as stopped.
 #
 # Run the copy extracted from the toolkit's origin/main (see commands/patch-merge.md), so
 # a change under delivery cannot rewrite its own merge conditions. Keep it self-contained.
 set -euo pipefail
+
+readonly CONFIRM_ATTEMPTS=4
 
 usage() {
     printf 'merge-pr.sh: %s\n' "$*" >&2
@@ -142,13 +145,30 @@ while :; do
     sleep "$poll_seconds"
 done
 
+merge_refused=no
 if [ "$state" != MERGED ]; then
     # A failing exit code can still follow a completed merge, so the PR state decides.
-    gh pr merge "$pr" --squash --match-head-commit "$head" >/dev/null 2>"$err_file" || true
+    gh pr merge "$pr" --squash --match-head-commit "$head" >/dev/null 2>"$err_file" || merge_refused=yes
 fi
-merge_commit="$(gh pr view "$pr" --json state,mergeCommit \
-    --jq 'select(.state == "MERGED") | .mergeCommit.oid' 2>/dev/null)" || merge_commit=''
-[ -n "$merge_commit" ] || stopped "merge not confirmed: $(tr '\n' ' ' < "$err_file")"
+merge_commit=''
+state_readable=no
+for ((attempt = 1; attempt <= CONFIRM_ATTEMPTS; attempt++)); do
+    if merge_commit="$(gh pr view "$pr" --json state,mergeCommit \
+        --jq 'select(.state == "MERGED") | .mergeCommit.oid' 2>/dev/null)"; then
+        state_readable=yes
+        [ -z "$merge_commit" ] || break
+    else
+        merge_commit='' state_readable=no
+    fi
+    [ "$attempt" -eq "$CONFIRM_ATTEMPTS" ] || sleep "$poll_seconds"
+done
+if [ -z "$merge_commit" ]; then
+    # Only a refused merge on a PR that reads as unmerged is known not to have merged.
+    if [ "$merge_refused" = yes ] && [ "$state_readable" = yes ]; then
+        stopped "merge not confirmed: $(tr '\n' ' ' < "$err_file")"
+    fi
+    finish 6 unconfirmed 'reason=the merge result cannot be read yet'
+fi
 
 # The merge is final from here on: a sync problem is reported, never turned into a failure.
 sync_main() {

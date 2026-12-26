@@ -1,6 +1,6 @@
 ---
 name: git-pr
-description: Push the work branch and open a Ready PR via commands/git-pr.md when /git-pr is requested.
+description: Push the work branch and open a Ready PR via commands/git-pr.md when /git-pr is requested or when task, patch, or concept-maker reaches its PR creation step.
 ---
 
 # Git PR Skill

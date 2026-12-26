@@ -41,7 +41,7 @@ bash "<SESSION_TMP_DIR>/select-patch-merge-path.sh" <head SHA>
 
 | `path` | 意味 |
 |---|---|
-| `patch-merge` | 3ファイル以内かつ追加・削除の合計が30行以内で、保護対象（hooks・guard scripts・CI・テスト・workflow 定義・L0）に触れない |
+| `patch-merge` | 3ファイル以内かつ追加・削除の合計が30行以内で、保護対象（hooks・guard scripts・CI・テスト・依存とビルドの定義・エージェント設定と workflow 定義・L0 など）に触れない |
 | `review-merge` | 上記以外。`/review-merge` の approve が必要 |
 | `task` | L0 以外の `docs/` を変更している。`/patch` の対象外 |
 
@@ -60,6 +60,7 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 | `status=merged` | 完了。`ci`・`merge_commit`・`local_main` を報告する |
 | `status=ci_failed` | merge されていない。失敗した check 名を呼び出し元へ返す |
 | `status=pending` | CI が未完了。同じコマンドを再実行する。4回続けて `pending` なら `stopped` として扱う |
+| `status=unconfirmed` | merge 済みの可能性がある。同じコマンドを再実行する。4回続くか、再実行が PR を読めずに止まったら、`stopped`・`stop_reason: merge 結果未確認` として返す。「未 merge」と報告しない |
 | `status=stopped`・出力なし・その他の終了コード | merge されていない。`reason` を返す |
 
 - 1回の実行は最長で約9分待つ。前景実行の時間制限が短い環境では、制限を延ばすか background で実行する。
@@ -71,7 +72,7 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 
 ワークフローも check もない場合だけ、ローカル検証で代替できる。
 
-1. 呼び出し元の `full_validation_evidence` が `validation_scope: full`・`validation_outcome: success` で、`validated_head_sha` が対象の head と完全一致する場合は、再実行せず成功として使う（`/review-merge` はより厳しい自身の条件に従う）。それ以外は `docs/.ai/repo.profile.json` の `commands["test:ci"]`、なければ test コマンドを、対象の head を checkout した clean な状態で実行する。
+1. `docs/.ai/repo.profile.json` の `commands["test:ci"]`、なければ test コマンドを、対象の head を checkout した clean な状態で実行する。
 2. 全て成功したら `--local-validation <head SHA>` を付けて共通手順を実行する。失敗したら `status: ci_failed` とする。
 3. テストコマンドもない場合、`/patch-merge` は merge せず `status: review_required` を返す。`/review-merge` は approve 後に `--validation-unavailable` を付けて実行し、「検証手段なし」と記録する。`/concept-maker` もユーザーの文言承認後に同じ指定と記録を行う。
 
@@ -84,7 +85,6 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 ```text
 caller_mode: standalone | patch
 pr: <#N | N | 完全な PR URL>     # patch では完全な PR URL
-full_validation_evidence: <同じ head の全検証の結果 | none>     # 省略時は none
 ```
 
 ```text
