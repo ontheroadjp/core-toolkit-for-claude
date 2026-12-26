@@ -76,6 +76,8 @@ setup() {
     printf 'b\n' > a.txt; git commit -q -am change
     FAKE_HEAD="$(git rev-parse HEAD)"; export FAKE_HEAD
     git push -q -u origin patch/x
+    # Newer Git creates origin/HEAD on fetch; create it here so every Git version sees the same refs.
+    git remote set-head origin main >/dev/null
     echo 0 > "$FAKE/polls"
     view '.'
     : > "$FAKE/calls"
@@ -170,7 +172,7 @@ if [ "$(git branch --show-current)" = patch/x ]; then pass 'a worktree keeps its
 # Issue #600: the merged branch is deleted without force; a cleanup problem never changes the merge result.
 refs() { # <expected refs besides main, space separated> <description>
     local left
-    left="$(cd "$FAKE_WORK" && { git for-each-ref --format='%(refname)' refs/heads refs/remotes; git ls-remote --heads origin | sed 's/.*refs/remote:refs/'; } | grep -v '/main$' | paste -sd' ' -)" || true
+    left="$(cd "$FAKE_WORK" && { git for-each-ref --format='%(refname)' refs/heads refs/remotes; git ls-remote --heads origin | sed 's/.*refs/remote:refs/'; } | grep -v '/main$' | grep -vx 'refs/remotes/origin/HEAD' | paste -sd' ' -)" || true
     if [ "$left" = "$1" ]; then pass "$2"; else fail "$2 (left: $left)"; fi
 }
 ALL='refs/heads/patch/x refs/remotes/origin/patch/x remote:refs/heads/patch/x'

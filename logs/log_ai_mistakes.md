@@ -323,3 +323,18 @@ impact: リポジトリの内容への影響はない。同日の 04・06 と同
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
 status: open
+
+### 2026-12-26-08 ローカルの Git の挙動だけを前提に、残る参照の一覧をテストで比較した
+date: 2026-12-26
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3.1
+issue_pr: #600 / PR #616
+category: wrong_assumption
+detected_by: ci
+what_happened: `test-merge-pr.sh` の補助関数 `refs` が、fetch 後に残る参照を一覧で比較していた。CI の新しい Git は fetch 時に `refs/remotes/origin/HEAD` を作るため、7件の assertion が失敗した。コンテナの Git は作らないため、ローカルでは成功していた。
+root_cause: 文脈不足
+impact: CI の `workflow-tests` が失敗し、修正 commit が1件必要になった。`merge-pr.sh` の動作には影響しない。
+preventable_by: doc
+improvement: 参照の一覧を比較するテストでは、Git の版によって変わる参照を fixture で固定し、比較から除く。
+status: open
