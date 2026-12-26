@@ -10,7 +10,7 @@ bash tests/run-ci.sh
 
 引数なしで実行すると `approval-hooks`・`installer-tests`・`workflow-tests`・`shellcheck`・`site-build` を実行する。`docker-integration` は起動中の Docker が必要なため含まれず、個別に指定する。グループ単体での実行は `bash tests/run-ci.sh <group>` を用いる。
 
-`/task` と `/patch` では、変更に関連するテストだけをローカルで実行し、全検証は CI に任せる。CI の成功は merge の条件である。CI がないリポジトリでは、merge 時に全検証をローカルで実行する（根拠: `components/commands/task.md:72-78`, `components/commands/patch-merge.md`）。
+`/task` と `/patch` では、変更に関連するテストだけをローカルで実行し、全検証は CI に任せる。CI の成功は merge の条件である。CI がないリポジトリでは、merge 時に全検証をローカルで実行する（根拠: `components/commands/task.md:77-83`, `components/commands/patch-merge.md`）。
 
 根拠: `tests/run-ci.sh:1-77`, `.github/workflows/test.yml`, `.github/workflows/deploy.yml`
 

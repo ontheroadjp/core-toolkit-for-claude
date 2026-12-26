@@ -77,4 +77,4 @@ EOF
 gh issue comment 123 --body-file /tmp/claude-code-kit/${SESSION_ID}/${REPO_KEY}/comment.md
 ```
 
-根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-82`, `components/hooks/lib/session-paths.sh:1-62`, `components/scripts/verify-session-approved.sh:1-267`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`
+根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-82`, `components/hooks/lib/session-paths.sh:1-67`, `components/scripts/verify-session-approved.sh:1-267`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`

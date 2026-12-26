@@ -7,6 +7,7 @@
 /work #123 #456
 /work #123 #456 #789
 /work --container #123
+/work --container
 ```
 
 ## ミス・停止ログへの自動追記（共有契約）
@@ -46,7 +47,7 @@
 - issue token がある場合、各 token は `^#[1-9][0-9]*$` に一致し、重複がなく、1〜3件でなければならない。
 - 4件以上、不正形式、重複は理由を報告して batch 全体を終了する。queue や issue の自動選定は行わない。
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
-- `--container` は issue token の検証前に取り除く唯一の option である。指定時は `worker_runtime: container`、それ以外は `worker_runtime: host` とし、実行場所はここだけで決める。`container` は issue token を必須とし、repository root が `.claude/worktrees/` を含む場合は非対応として終了する。コンテナを使えない場合も `host` へ自動で切り替えず、理由を報告して停止する。
+- `--container` は issue token の検証前に取り除く唯一の option である。指定時は `worker_runtime: container`、それ以外は `worker_runtime: host` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host` と同じである。`container` で repository root が `.claude/worktrees/` を含む場合は非対応として終了する。コンテナを使えない場合も `host` へ自動で切り替えず、理由を報告して停止する。
 
 ### P-1: repository と workspace の確認
 
@@ -108,7 +109,7 @@ stash の有無と識別情報は `/work` が completion まで保持し、委�
 
 ### G-2: project-wide context を一度だけ取得
 
-`worker_runtime: container` では G-2 の調査を行わない（同じ内容を親と worker で二重に読まないため、worker が行う）。`repository_root`・`base_sha`・`included_workspace_changes`・`stash_state` と Phase 0 の issue メタデータだけを整理して Phase 2 へ進む。
+`worker_runtime: container` では G-2 の調査を行わない（同じ内容を親と worker で二重に読まないため、worker が行う）。`repository_root`・`base_sha`・`included_workspace_changes`・`stash_state` と Phase 0 の issue メタデータ（issue token がない場合は P-0 で確認した作業内容）だけを整理して Phase 2 へ進む。
 
 `docs/.ai/repo.profile.json` を Read し、`primary_docs.investigation`（通常は `docs/L3_implementation/specification_summary.md`）があれば AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従い対象 section を narrowed read する。`README.md` は人間向けの入口であり、`docs/.ai/repo.profile.json` と `primary_docs.investigation` で足りる場合は Read を必須としない（`primary_docs` が未整備な場合や `README.md` 自体が作業対象の場合のみ必要箇所を読む）。
 
@@ -149,7 +150,9 @@ stash_state:
 
 ### コンテナ実行
 
-`worker_runtime: container` の場合は、件数にかかわらず R-1 ではなく R-2 に従い、1〜3件の accepted issue を `worker_runtime: container` とともに `commands/task-manager.md` へ委譲する。`/patch` は対象外である。
+`worker_runtime: container` の場合は、件数にかかわらず R-1 ではなく R-2 に従い、1〜3件の accepted issue を `worker_runtime: container` とともに `commands/task-manager.md` へ委譲する。
+
+issue token がない場合は、P-0 で確認した作業内容を `work_request` として1件だけ委譲する。`/task` と `/patch` のどちらで進めるかは、調査を行う worker が R-1 と同じ条件（docs 変更の要否）で選ぶ。issue が明示されている場合は R-1 と同じく常に `/task` とする。
 
 ### R-1: 単一 issue / 単一作業
 
@@ -183,4 +186,4 @@ stash_state:
 3. included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。
 4. `/task-manager` の途中停止や一部 merge を rollback しない。
 
-`/patch` は PR 作成後、変更の大きさと対象に応じて AI レビューの要否を機械的に判定し、CI 成功後に squash merge してローカル main へ取り込む。単一 issue の `/task` は Ready PR 作成後、`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー（最大3回）し、approve なら squash merge してローカル main へ取り込む。複数 issue は `/task-manager` が同じ Phase 3 を親として入力順に行う。
+`/patch` は PR 作成後、変更の大きさと対象に応じて AI レビューの要否を機械的に判定し、CI 成功後に squash merge してローカル main へ取り込む。単一 issue の `/task` は Ready PR 作成後、`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー（最大3回）し、approve なら squash merge してローカル main へ取り込む。複数 issue は `/task-manager` が同じ Phase 3 を親として入力順に行う。コンテナ実行では、`/task`・`/patch` のどちらも `/task-manager` が親として merge まで行う。

@@ -16,8 +16,9 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 1. Read `commands/patch.md`.
 2. Execute that workflow exactly as written.
-3. Do not reinterpret, simplify, or merge it with other workflows unless `commands/patch.md` explicitly instructs you to do so.
-4. If any instruction conflicts with your assumptions, follow `commands/patch.md`.
+3. In a container worker, stop after the commits and return the container handoff defined in `commands/task.md`; the task-manager continues from the merge path decision.
+4. Do not reinterpret, simplify, or merge it with other workflows unless `commands/patch.md` explicitly instructs you to do so.
+5. If any instruction conflicts with your assumptions, follow `commands/patch.md`.
 
 ## Scope Guard
 

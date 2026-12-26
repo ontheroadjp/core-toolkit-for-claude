@@ -36,9 +36,10 @@
 
 ```text
 /work --container #123
+/work --container
 ```
 
-- One to three issue numbers are required.
+- Pass one to three issue numbers, or none to describe a single piece of work. Without a number, the worker investigates and chooses `/patch` or `/task`. If it chooses `/task`, the issue is created after you approve the plan.
 - Docker and `jq` are required, and [the project installer](./installation) must have been run in the repository.
 - Git worktrees, including `/work-multi` sessions, are not supported.
 - If the container cannot be used, `/work` stops and reports the reason. It does not switch to the host.

@@ -36,9 +36,10 @@
 
 ```text
 /work --container #123
+/work --container
 ```
 
-- 必须指定一到三个 issue 编号。
+- 可以指定一到三个 issue 编号，也可以不指定编号，直接描述一项工作。不指定编号时，worker 会先调查，再选择 `/patch` 或 `/task`。如果选择 `/task`，会在方案获批后创建 issue。
 - 需要 Docker 和 `jq`，并且已在目标仓库中运行[项目安装脚本](./installation)。
 - 不支持 Git worktree，包括 `/work-multi` 会话。
 - 如果无法使用容器，`/work` 会报告原因并停止，不会切换到宿主机运行。
