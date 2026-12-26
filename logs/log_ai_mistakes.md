@@ -353,3 +353,18 @@ impact: レビューで blocking 指摘となり、docs の修正 commit が1件
 preventable_by: doc
 improvement: `components/scripts/` にスクリプトを追加するときは、`install.sh` の列挙を確認してから、利用ガイドの実行パスを書く。
 status: open
+
+### 2026-12-26-10 テスト出力を `/tmp` 直下のファイルに書いた
+date: 2026-12-26
+agent: container worker
+workflow: task
+step: task Phase 1 Step 1
+issue_pr: #619
+category: tool_misuse
+detected_by: self
+what_happened: plan 作成中に変更前の関連テストを実行し、出力を `/tmp` 直下のファイルに書いた。`AGENTS.md` は `/tmp` 直下への作成を禁止している。
+root_cause: 仕様に従わなかった
+impact: リポジトリの内容への影響はない。同日の 07 などと同じ種類のミスである。
+preventable_by: hook
+improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
+status: open

@@ -25,7 +25,7 @@ ${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/<repo-ke
 
 `components/commands/work.md` は `session-approved` を削除・空書き込みしない。Stop hook が前回の workflow 完了時に削除した absent 状態を維持し、次の実承認内容を初回 write として扱わせるためである（issue #261）。
 
-**目的:** `auto-approve-readonly.sh` は `session-approved.verified` が有効な間だけ `session-approved` を参照して Phase 1 Step 3 の承認済みスコープ内操作を自動許可する。`check-delivery-snapshot.sh` は `delivery-snapshot` を用いてリモート書き込み直前に配送先変更を検出する。
+**目的:** `auto-approve-readonly.sh` は `session-approved.verified` が有効な間だけ `session-approved` を参照して Phase 1 Step 3 の承認済みスコープ内操作を自動許可する。`check-delivery-snapshot.sh` は `delivery-snapshot` を用いてリモート書き込み直前に配送先変更を検出する。`container-worker.sh resume --approved` も、`--scope` を通じて承認記録の確認に使う。
 
 ---
 

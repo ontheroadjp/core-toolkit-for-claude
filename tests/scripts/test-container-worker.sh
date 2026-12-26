@@ -21,6 +21,10 @@ check() {
 }
 has() { grep -qF -- "$1" "$2"; }
 lacks() { ! grep -qF -- "$1" "$2"; }
+mounts() { grep -qxF "type=bind,src=$1,dst=$1${2:+,$2}" "$FAKE_STATE/args"; }
+# Every bind mount must be read-only; only the login volume may be writable.
+only_readonly_binds() { ! grep '^type=bind' "$FAKE_STATE/args" | grep -qv ',readonly$'; }
+never_ran() { [ ! -e "$FAKE_STATE/args" ]; }
 no_container() { [ ! -e "$FAKE_STATE/container" ]; }
 
 # The fake keeps the container after `run`, so the tests prove that the script removes it.
@@ -80,6 +84,19 @@ touch "$TARGET/.claude/commands/task.md"
 cd "$TARGET"
 printf 'do it\n' >"$TMP_DIR/prompt"
 
+# The approval record that verify-session-approved.sh leaves for this session.
+export CLAUDE_CODE_KIT_SESSION_ID=worker-test
+export CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/kit-state"
+export CLAUDE_CODE_KIT_TMP_ROOT="$TMP_DIR/kit-tmp"
+unset CLAUDE_CODE_KIT_SESSION_DIR CLAUDE_CODE_KIT_SESSION_APPROVED_FILE
+SCOPE_FILE=$(bash "$REPO_DIR/components/hooks/lib/session-paths.sh" approved-scope)
+SNAPSHOT_FILE=$(bash "$REPO_DIR/components/hooks/lib/session-paths.sh" delivery-snapshot)
+mkdir -p "$(dirname "$SCOPE_FILE")" "$(dirname "$SNAPSHOT_FILE")"
+approve() {
+  printf 'tool:git_write\n' >"$SCOPE_FILE"
+  printf 'scope_sha256=%s\n' "$(sha256sum <"$SCOPE_FILE" | cut -d' ' -f1)" >"$SNAPSHOT_FILE"
+}
+
 OUT="$TMP_DIR/out"
 # Each run gets its own empty state directory.
 new_state() { FAKE_STATE=$(mktemp -d "$TMP_DIR/state.XXXXXX"); export FAKE_STATE; }
@@ -99,7 +116,24 @@ check 'the prompt reaches the worker' has 'do it' "$FAKE_STATE/prompt"
 check 'the container is removed after success' no_container
 session_id=$(sed -n 's/^session_id: //p' "$OUT")
 check 'the reported session id is the one passed to Claude Code' has "$session_id" "$FAKE_STATE/args"
-check 'the repository is writable' grep -qxF "type=bind,src=$TARGET,dst=$TARGET" "$FAKE_STATE/args"
+check 'start mounts the repository read-only' mounts "$TARGET" readonly
+check 'start has no writable bind mount' only_readonly_binds
+# Repository, toolkit, shared hooks and the login volume.
+check 'start mounts nothing else' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 4 ]
+check 'a read-only run creates no placeholder directory' [ ! -e "$TARGET/.codex" ]
+
+# An earlier approval in the session must not open the default modes.
+approve
+run ok start "$TMP_DIR/prompt"
+check 'start stays read-only even with an approval record' only_readonly_binds
+run ok resume "$session_id" "$TMP_DIR/prompt"
+check 'resume without --approved mounts the repository read-only' mounts "$TARGET" readonly
+check 'resume without --approved has no writable bind mount' only_readonly_binds
+
+run ok resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'an approved resume succeeds' [ "$code" -eq 0 ]
+check 'an approved resume continues the same session' grep -qxF -- "$session_id" "$FAKE_STATE/args"
+check 'an approved resume makes the repository writable' mounts "$TARGET"
 for path in "$TARGET/.git/config" "$TARGET/.git/hooks" "$TARGET/.claude" "$TARGET/.codex" "$REPO_DIR" "$SHARED"; do
   check "read-only mount: ${path##*/}" grep -qxF "type=bind,src=$path,dst=$path,readonly" "$FAKE_STATE/args"
 done
@@ -108,9 +142,24 @@ check 'nothing else is mounted' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 8
 check 'a protected directory that was absent is removed again' [ ! -e "$TARGET/.codex" ]
 check 'a protected directory that existed is kept' [ -d "$TARGET/.git/hooks" ]
 mv "$TARGET/.git/hooks" "$TMP_DIR/hooks-aside"
-run ok start "$TMP_DIR/prompt"
+run ok resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'absent Git hooks are protected too' grep -qxF "type=bind,src=$TARGET/.git/hooks,dst=$TARGET/.git/hooks,readonly" "$FAKE_STATE/args"
 mv "$TMP_DIR/hooks-aside" "$TARGET/.git/hooks"
+
+printf 'tool:gh_label_write\n' >>"$SCOPE_FILE"
+run ok resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'an approval for another scope is refused' [ "$code" -eq 2 ]
+check 'an approval for another scope starts no container' never_ran
+rm -f "$SNAPSHOT_FILE"
+run ok resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'a missing approval record is refused' [ "$code" -eq 2 ]
+check 'a missing approval record is explained' has 'approval state is unknown' "$OUT"
+check 'a missing approval record starts no container' never_ran
+approve
+CLAUDE_CODE_KIT_SESSION_ID=other-session run ok resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'an approval from another session is refused' [ "$code" -eq 2 ]
+run ok resume --unknown "$session_id" "$TMP_DIR/prompt"
+check 'an unknown resume option is refused' [ "$code" -eq 2 ]
 
 # Shared hooks inside a home directory that is itself a Git repository.
 FAKE_HOME="$TMP_DIR/home"

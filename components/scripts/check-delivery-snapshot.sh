@@ -6,6 +6,7 @@
 # Usage:
 #   check-delivery-snapshot.sh --emit    print the current snapshot lines (key=value)
 #   check-delivery-snapshot.sh           compare the stored snapshot with the current values
+#   check-delivery-snapshot.sh --scope   only check that a snapshot exists for the current approved scope
 #
 # Check result (one line on stdout):
 #   OK                                  exit 0  every key matches
@@ -89,14 +90,17 @@ emit_snapshot() {
     printf 'submodules=%s\n' "$([ -f "$(git rev-parse --show-toplevel)/.gitmodules" ] && echo yes || echo no)"
 }
 
+readonly USAGE='usage: check-delivery-snapshot.sh [--emit|--scope]'
+[ $# -le 1 ] || die "$USAGE"
+SCOPE_ONLY=no
 case "${1:-}" in
     --emit)
-        [ $# -eq 1 ] || die 'usage: check-delivery-snapshot.sh [--emit]'
         emit_snapshot
         exit 0
         ;;
+    --scope) SCOPE_ONLY=yes ;;
     '') ;;
-    *) die 'usage: check-delivery-snapshot.sh [--emit]' ;;
+    *) die "$USAGE" ;;
 esac
 
 _SCRIPT="${BASH_SOURCE[0]}"
@@ -122,6 +126,13 @@ fi
 expected_scope="$(sha256_of < "$SCOPE_FILE")"
 stored_scope="$(sed -n 's/^scope_sha256=//p' "$SNAPSHOT_FILE" | head -n 1)"
 [ "$stored_scope" = "$expected_scope" ] || stop 'no delivery snapshot for the current approved scope; stop and report'
+
+# container-worker.sh asks this right after the approval, when the work branch does not exist
+# yet, so the full comparison below would always stop on working_branch (issue #619).
+if [ "$SCOPE_ONLY" = yes ]; then
+    printf 'OK\n'
+    exit 0
+fi
 
 # The snapshot must have been captured with every target resolved.
 if grep -q '=unresolved$' "$SNAPSHOT_FILE"; then
