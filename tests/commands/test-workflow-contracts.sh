@@ -195,7 +195,7 @@ fi
 assert_contains "$PATCH" '結果が `task`: ガードを終了せず、push もせず' 'escalation keeps the guard'
 assert_contains "$PATCH" '新しい承認範囲は `verify-session-approved.sh amend` で検証する' 'escalation verifies the task scope with amend'
 assert_contains "$TASK" '代わりに `verify-session-approved.sh amend` を実行する' 'task uses amend when a verified scope already exists'
-for group in approval-hooks installer-tests workflow-tests site-build shellcheck; do
+for group in approval-hooks installer-tests workflow-tests site-build shellcheck docker-integration; do
   assert_contains "$REPO_DIR/.github/workflows/test.yml" "run: bash tests/run-ci.sh $group" "CI uses the shared $group verification"
 done
 assert_contains "$REPO_DIR/.github/workflows/deploy.yml" 'run: bash tests/run-ci.sh site-build' 'deployment uses the shared site build verification'
