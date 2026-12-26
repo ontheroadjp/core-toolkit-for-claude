@@ -24,14 +24,17 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 #### Step 2: プラン確認（必須・スキップ不可）
 
-以下を提示してユーザーの明確な許可を得る:
+次の内部プランを作り、実装・範囲確認・レビューに使う。計画中は全検証を実行しない:
 
-- 変更内容サマリ
-- 承認後の動作: 「承認後は commit・push・PR 作成・CI 成功後の squash merge・ローカル `main` 同期まで、追加の確認なしで進めます。制限を超える変更は AI レビューを通します」と明記する。配送先は承認後に固定したスナップショットと push 直前に照合する（`/work` G-2）
+- 変更内容サマリと完了条件
+- 検証方法: 実装中に実行する関連テストと、最後の commit の後に1回実行する全検証（選び方は `commands/task.md` Step 2 の「検証方法」と同じ）
 - 利用ツール: `tool:git_write`（git add / commit / stash / checkout 等）
 - 新規作成ファイル（絶対パス）
 - 編集ファイル（絶対パス）
-- **ログ追記（毎回、最終項目として必ず提示する）**: 「ミスが起きたら `logs/log_ai_mistakes.md` に、想定外の停止が起きたら `logs/log_workflow_stops.md` に追記します」。この項目の承認が追記の承認を兼ねる。契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」
+
+ユーザーには内部プランを見せず、`commands/task.md` Step 2 の「ユーザーへの提示」の形式（変更前と変更後、承認の質問1つ、該当する場合だけの追加行）で明確な許可を得る。内部プランは求められたら全文を表示する。承認の質問には「承認後は merge まで、追加の確認なしで進めます」と明記する。要約への承認は内部プラン全体への承認とする。
+
+配送先は承認後に固定したスナップショットと push 直前に照合する（`/work` G-2）。`logs/log_ai_mistakes.md` と `logs/log_workflow_stops.md` への追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」による常設規則であり、プラン項目にしない。
 
 ユーザーから OK が出た場合:
     - 承認範囲ブロックのパスを解決する（`hooks/lib/session-paths.sh` が repository 別の絶対パスを 1 行で返す。issue #316/#515）:
@@ -67,7 +70,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
     - Next.js（`next` dependencyまたはNext.js configで判定）: 上記に加えて `commands/coding-nextjs.md`
     - Shell script (.sh): `commands/coding-sh.md`
     - その他の言語: `commands/coding-general.md`
-- 変更を実施する（ユーザー確認不要）
+- 変更を実施し、関連テストだけを実行する（ユーザー確認不要）。全検証は Phase 2 で1回だけ行う
 - 実行中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、`patch/<slug>` 上で該当ログへ追記し、通常の commit に含める
 - コミットは複数回でも可。各コミットで `/git-commit` を実行する
     - パラメータ: `issue_number=none`, `allowed_types=[fix, refactor, chore, style, test, docs]`
@@ -86,18 +89,23 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
     - `git -C "<toolkit_root>" show origin/main:components/commands/patch-merge.md` を読み、「main 版スクリプトの取り出し」と「経路の判定」を `HEAD` に実行する。取得できなければ結果を `review-merge` とみなす
     - 結果が `patch-merge` / `review-merge`: 理由とともに記録して次へ進む
     - 結果が `task`: push せず、下記「エスカレーション（patch → task）」へ進む
-4. `SESSION_TMP_DIR` に次を書き出す（英語）。
+4. 全検証を、最後の commit の head で1回実行し、full head SHA と結果を記録する。
+    - 失敗したら push しない。承認済みプランの範囲内で直せる場合だけ、修正・関連テスト・`/git-commit` を行い、2 からやり直す。範囲外の修正や実行できないコマンドがある場合は停止して報告する
+    - 検証コマンドが repository に存在しない場合は「検証手段なし」と記録して進む
+5. `SESSION_TMP_DIR` に次を書き出す（英語）。
     - `pr-title.txt`: `<type>: <description>`（主な commit と同じ type）
     - `pr-body.md`: `${TEMPLATES_DIR}/pr.md` をもとにした本文。`Closes` 行は削除する。判定結果（`path`・`reason`）を `Notes for Reviewers` に書く
-5. `/git-pr` を `caller: patch` で実行する。push 直前の `check-delivery-snapshot.sh` が `OK` 以外なら、push せず停止して報告する。
+6. `/git-pr` を `caller: patch` で実行する。push 直前の `check-delivery-snapshot.sh` が `OK` 以外なら、push せず停止して報告する。
 
 ### Phase 3: merge
 
-PR の URL と push した full SHA を使い、判定された経路で merge する。CI 失敗の修正とレビュー指摘の修正は、合わせて最大3回とする。
+PR の URL と push した full SHA を使い、判定された経路で merge する。CI 失敗の修正とレビュー指摘の修正は、合わせて最大3回とする。コードを変更する修正では、commit 後・push 前に全検証を1回再実行し、失敗したら push しない。
+
+全検証が成功し、remote head が検証した head と一致する場合は、`commands/task.md` Phase 2 Step 3 の形式で `full_validation_evidence` を作り、merge 経路へ渡す（それ以外は `none`）。`validated_base_sha` は latest `origin/main` とする。
 
 #### `patch-merge` の場合
 
-Phase 2 で読んだ `origin/main` 版の `commands/patch-merge.md` を `caller_mode: patch` で実行する。
+Phase 2 で読んだ `origin/main` 版の `commands/patch-merge.md` を `caller_mode: patch` と `full_validation_evidence` で実行する。
 
 - `merged`: Phase 4 へ進む。
 - `review_required`: ユーザーに確認せず、下記「`review-merge` の場合」へ進む。
@@ -123,6 +131,7 @@ merge せずに終了する場合も、repository root が `.claude/worktrees/` 
 `/patch` が終了したら、ユーザー向けの最終応答に以下を必ず含める。`/work` から呼ばれた場合も、cleanup 後にユーザーへ返す最終応答に掲載する。
 
 - 変更内容サマリ
+- 全検証の結果
 - PR URL
 - merge 経路（`patch-merge` / `review-merge`）と選ばれた理由。レビューした場合は回数・判定・non-blocking 指摘
 - CI の結果、merge commit SHA、ローカル `main` の状態。検証手段がなかった場合は「検証手段なし」と書く

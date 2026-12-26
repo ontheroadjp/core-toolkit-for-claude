@@ -71,7 +71,7 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 
 ワークフローも check もない場合だけ、ローカル検証で代替できる。
 
-1. `docs/.ai/repo.profile.json` の `commands["test:ci"]`、なければ test コマンドを、対象の head を checkout した clean な状態で実行する。
+1. 呼び出し元の `full_validation_evidence` が `validation_scope: full`・`validation_outcome: success` で、`validated_head_sha` が対象の head と完全一致する場合は、再実行せず成功として使う（`/review-merge` はより厳しい自身の条件に従う）。それ以外は `docs/.ai/repo.profile.json` の `commands["test:ci"]`、なければ test コマンドを、対象の head を checkout した clean な状態で実行する。
 2. 全て成功したら `--local-validation <head SHA>` を付けて共通手順を実行する。失敗したら `status: ci_failed` とする。
 3. テストコマンドもない場合、`/patch-merge` は merge せず `status: review_required` を返す。`/review-merge` は approve 後に `--validation-unavailable` を付けて実行し、「検証手段なし」と記録する。`/concept-maker` もユーザーの文言承認後に同じ指定と記録を行う。
 
@@ -84,6 +84,7 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 ```text
 caller_mode: standalone | patch
 pr: <#N | N | 完全な PR URL>     # patch では完全な PR URL
+full_validation_evidence: <同じ head の全検証の結果 | none>     # 省略時は none
 ```
 
 ```text

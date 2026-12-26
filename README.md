@@ -56,15 +56,15 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 
 | Command | Purpose |
 |---|---|
-| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, includes GitHub destinations and push scope in plan approval, routes single work to task/patch and accepted batches to task-manager, and owns final cleanup. With `--container`, workers run in a container that sees only the target repository, the toolkit, and shared Git hooks. |
+| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes single work to task/patch and accepted batches to task-manager, and owns final cleanup. With `--container`, workers run in a container that sees only the target repository, the toolkit, and shared Git hooks. |
 | `/work-multi` | Explicit opt-in entry point that runs the exact same `/work` workflow inside a dedicated `EnterWorktree`-isolated worktree, for deliberate concurrent-session use. Records the original working tree and links only explicitly needed untracked/ignored paths; its self-created links are automatically excluded from status checks. |
-| `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds including evidence-backed re-evaluations; classifies blocking findings as `fix`/`rebut`/`hold` and logs one-line dispositions to the PR), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
+| `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals as short before/after summaries; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds including evidence-backed re-evaluations; classifies blocking findings as `fix`/`rebut`/`hold` and logs one-line dispositions to the PR), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue; implementation issues are created only when the user explicitly runs `/new-issue`. |
 | `/triage-issues` | Standalone entry point for reviewing and cleaning up open issues so they are ready for `/work #N`. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more GitHub issues; for multi-issue batches it can also set native `blocked_by` dependencies for technical ordering. |
 | `/review-merge` | Single source of truth for single-shot, read-only PR review, verdict validation, and `/close-issue` invocation; merges only approved PRs, through the procedure shared with `/patch-merge`. Uses Antigravity CLI (`agy` with `--model gemini-4-neon-medium` in sandboxed plan mode via session temp files) as the primary reviewer and falls back to a fresh-context sub-agent when `agy` is unavailable/fails or the caller is already AGY, recording `reviewer_backend` in `review_result` and final reports. Initial reviews omit implementer rationale; optional `rebuttals` allows at most one primary-evidence-backed re-evaluation per blocking finding while keeping security/privacy unconditionally blocking and non-rebuttable. Works standalone (invoking it is the merge approval; reports blocking findings and exits unmerged on `changes_requested` without editing/committing/pushing) and as the review/merge engine called by Phase 3 of `/task`, `/task-manager`, and `/patch`. Not routed by `/work`. |
 | `/close-issue` | Closes an issue and, when every sub-issue of its parent is closed, the parent chain, decided only by GitHub sub-issue state. Called after the squash merge by `/review-merge` (in both standalone and `/task` / `/task-manager` caller modes; not routed by `/work`). Parent issue numbers are resolved by `review-merge.md` (read-only) and passed in; session-approved does not carry them and the hook is unchanged. |
-| `/patch` | Delegated by `/work` for lightweight fixes without docs changes. Plan approval is the only user approval: it commits, opens a PR, waits for CI, squash-merges, and syncs local main. |
+| `/patch` | Delegated by `/work` for lightweight fixes without docs changes. Plan approval is the only user approval: it commits, runs the full test suite once, opens a PR, waits for CI, squash-merges, and syncs local main. |
 | `/patch-merge` | Merges a patch PR after CI without an AI review when it changes at most 3 files and 30 lines and touches no hooks, guard scripts, CI, tests, workflow definitions, or L0; anything else goes to `/review-merge`. Also defines the CI, squash merge, and local `main` sync procedure shared with `/review-merge` and `/concept-maker`. The selection and merge scripts run from the toolkit's `origin/main`, so a change cannot rewrite the rules that judge it. |
 | `/task` | Delegated by `/work` for implementation that requires docs changes. After the Ready PR, the parent agent runs a fresh sub-agent review (max 3 rounds including evidence-backed re-evaluations, with a non-rebuttable security/privacy check), classifies blocking findings (`fix`/`rebut`/`hold`), logs one-line dispositions to the PR, pushes fixes to the same PR, then squash-merges and pulls local main; delegated workers stop at the Ready PR handoff. |
 | `/docs-sync` | Syncs `docs/*` and README from `git diff`; on HARD STOP, automatically delegates comprehensive regeneration to `/init-docs` in documentation-only mode, then resumes and writes Docs Sync Result for `/git-pr`. |
@@ -110,10 +110,10 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
 /work #x [#y] [#z] (only implementation entry)
   all issues -> atomic read-only preflight -> project context loaded once
   agenda-labeled issue -> /mtg -> human-led discussion and decision making
-  one issue, docs not required -> patch flow: branch -> commit -> PR -> CI -> squash merge + local main pull
+  one issue, docs not required -> patch flow: branch -> commit -> full test suite once -> PR -> CI -> squash merge + local main pull
                        (larger or protected changes get an AI review first)
-  one issue, docs required     -> task flow: issue -> implement -> /docs-sync -> ready PR
-                       HARD STOP -> /docs-sync runs /init-docs documentation-only -> resumes -> ready PR
+  one issue, docs required     -> task flow: issue -> implement -> /docs-sync -> full test suite once -> ready PR
+                       HARD STOP -> /docs-sync runs /init-docs documentation-only -> resumes -> full test suite once -> ready PR
                        -> parent agent: fresh sub-agent review (max 3 rounds; fixes pushed to same PR)
                        -> approve: squash merge + local main pull / 3 rounds failed: no merge, reason reported
   two or three issues -> task-manager -> fully serial: one issue at a time in input order,
@@ -121,7 +121,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
                        -> per-issue plan approval -> per-issue sub-agent review + merge (parent) -> work cleanup
 
 /work --container #x [#y] [#z] (opt-in, needs Docker)
-  task-manager -> container worker: investigate -> plan -> (approval) -> implement, test, /docs-sync, commit
+  task-manager -> container worker: investigate -> plan -> (approval) -> implement, related tests, /docs-sync, commit, full test suite once
                -> host: push + ready PR -> review + merge; review fixes resume the same worker conversation
 
 /work-multi (opt-in, for deliberate concurrent sessions)
@@ -187,6 +187,8 @@ For Python tests, install `uv` and run `uv sync --locked` once to create the ign
 - Treat agreed work contracts, normally represented by implementation-ready Issues, as the basic units of continuous development.
 - Keep requirement refinement flexible, but do not let the agent silently decide unresolved direction or scope.
 - Do not allow the agent to skip mandatory gates, procedure order, required artifacts, or approval points.
+- Plan approval shows a short before/after summary and one question; the full internal plan still governs implementation and review, and is shown on request.
+- Run only related tests while implementing and the full suite once after the last commit; rerun it only when a later fix changes the code. CI remains a merge requirement.
 - Use deterministic procedures where they improve safety, correctness, reproducibility, or token efficiency.
 - Use agentic fallback for exceptional cases without bypassing guardrails or approval boundaries.
 - Improve workflow rules from observed execution evidence rather than preference for autonomy or procedure.

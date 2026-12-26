@@ -79,7 +79,7 @@ assert_contains "$INIT_DOCS" 'fixed_message="<上記で組み立てたメッセ�
 
 assert_contains "$TASK" '`/docs-sync` が停止または失敗として返った場合' 'task stops only when docs-sync reports failure or stop'
 assert_contains "$TASK" 'HARD STOP 時の `/init-docs` documentation-only mode によるドキュメント同期は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される' 'docs-sync owns documentation sync on hard stop and it always runs'
-assert_contains "$TASK" '`/docs-sync` 完了後、ユーザー確認なしに即座に `/git-pr` を実行する' 'task remains unaware of docs-sync internal escalation'
+assert_contains "$TASK" 'Step 2.5 の成功後、ユーザー確認なしに即座に `/git-pr` を実行する' 'task creates the PR without confirmation only after the final run succeeds'
 assert_not_contains "$TASK" '追加の変更はありますか' 'task does not ask for additional changes before docs-sync'
 assert_contains "$TASK" '追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）' 'task always runs docs-sync automatically without a confirmation prompt'
 assert_contains "$TASK" '（plan の承認対象ではなく固定動作）' 'HARD STOP recovery is a fixed Phase 2 behavior, not a plan item'
@@ -150,6 +150,46 @@ assert_contains "$TASK_MANAGER" '`commands/review-merge.md` を完全に Read' '
 assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR template has a deviations section'
 assert_contains "$SHARED_AGENTS" '承認済みプランからの逸脱' 'shared AGENTS.md carries the deviation principle'
 assert_contains "$TASK" '検証コマンドを全件、準備済みの環境で PR 作成前にローカルで実行する' 'task runs the verification suite in the prepared local environment'
+
+# Plan approval shows a summary; the internal plan stays complete (issue #610).
+assert_contains "$TASK" '##### ユーザーへの提示（`/task`・`/patch`・`/task-manager` 共通の正本）' 'task owns the shared plan presentation rule'
+assert_contains "$TASK" '- 変更前と変更後: ' 'the approval request shows before and after'
+assert_contains "$TASK" '承認の質問を1つ: 承認後は merge まで続けて進めることを明記する' 'the approval request has one question that covers the merge'
+assert_contains "$TASK" '該当する場合は省略してはならない' 'applicable conditional lines are mandatory'
+assert_contains "$TASK" 'ファイル一覧・検証方法・タスク一覧・利用ツール・ログ追記の説明は、ユーザーが求めない限り見せない' 'plan details are hidden unless requested'
+assert_contains "$TASK" '内部プランは保持し、求められたら全文を表示する' 'the full plan stays available on request'
+assert_contains "$TASK" '項目や深さを減らさない' 'the internal plan keeps its content and depth'
+assert_contains "$TASK" '要約への承認は内部プラン全体への承認とする' 'summary approval covers the internal plan'
+assert_contains "$TASK" '方法・範囲・完了条件を変える場合は、Step 3.0 に従って再承認を得る' 'plan changes still require approval again'
+assert_contains "$PATCH" '`commands/task.md` Step 2 の「ユーザーへの提示」の形式' 'patch uses the shared presentation rule'
+assert_contains "$PATCH" '要約への承認は内部プラン全体への承認とする' 'patch summary approval covers the internal plan'
+assert_contains "$TASK_MANAGER" '`commands/task.md` Step 2 の「ユーザーへの提示」の形式で要約だけをユーザーへ提示する' 'task-manager relays only the summary'
+assert_contains "$WORK" 'ログ追記は `/work` の常設規則であり、プラン項目として毎回提示しない' 'log entries are a standing rule'
+assert_not_contains "$PATCH" '最終項目として必ず提示する' 'patch no longer shows a fixed log item'
+for log_doc in "$LOG_MISTAKES_TEMPLATE" "$LOG_STOPS_TEMPLATE" "$REPO_DIR/logs/log_ai_mistakes.md" "$REPO_DIR/logs/log_workflow_stops.md"; do
+  assert_contains "$log_doc" '常設規則に従って自動で追記する' "$log_doc describes the standing log rule"
+done
+
+# The full suite runs once, after the last commit and before the push (issue #610).
+assert_contains "$TASK" '計画中は全検証を実行しない' 'task does not run the full suite while planning'
+assert_contains "$PATCH" '計画中は全検証を実行しない' 'patch does not run the full suite while planning'
+assert_contains "$TASK" '承認済みプランの関連テストだけを実行する' 'task runs only related tests during implementation'
+assert_contains "$PATCH" '関連テストだけを実行する' 'patch runs only related tests during implementation'
+assert_contains "$TASK" '後から修正がなければこの1回だけとし' 'task runs the full suite once in every mode'
+assert_contains "$PATCH" '全検証を、最後の commit の head で1回実行し' 'patch runs the full suite once after the last commit'
+assert_contains "$TASK" '- 失敗: push しない。' 'task does not push after a failed final run'
+assert_contains "$PATCH" '- 失敗したら push しない。' 'patch does not push after a failed final run'
+assert_contains "$TASK" 'コードを変更する修正では、commit 後・push 前に全検証を1回再実行し' 'task reruns the full suite only for code fixes'
+assert_contains "$PATCH" 'コードを変更する修正では、commit 後・push 前に全検証を1回再実行し' 'patch reruns the full suite only for code fixes'
+docs_sync_line=$(grep -nF '#### Step 2. ドキュメントの更新' "$TASK" | cut -d: -f1)
+final_run_line=$(grep -nF '#### Step 2.5. 最終検証' "$TASK" | cut -d: -f1)
+pr_line=$(grep -nF '#### Step 3. PR の作成' "$TASK" | cut -d: -f1)
+if [ "${docs_sync_line:-0}" -gt 0 ] && [ "${docs_sync_line:-0}" -lt "${final_run_line:-0}" ] && [ "${final_run_line:-0}" -lt "${pr_line:-0}" ]; then
+  printf 'PASS: the final run sits between docs-sync and PR creation\n'
+else
+  printf 'FAIL: the final run must sit between docs-sync and PR creation\n'
+  failures=$((failures + 1))
+fi
 assert_contains "$TASK" 'commands["test:ci"]' 'task prefers the shared CI verification entry point'
 assert_contains "$TASK" '環境構築・依存導入・公開のコマンドはローカル検証に含めない' 'task excludes CI setup and deployment from local validation'
 for group in approval-hooks installer-tests workflow-tests site-build; do
@@ -287,7 +327,7 @@ for command_file in "$REPO_DIR"/components/commands/*.md; do
   assert_not_contains "$command_file" 'git merge --ff' "$command_name does not merge into main locally"
 done
 assert_contains "$PATCH" 'プラン承認後にユーザー確認は挟まない' 'patch asks for no confirmation after plan approval'
-assert_contains "$PATCH" '追加の確認なしで進めます' 'patch plan tells the user that approval covers delivery'
+assert_contains "$PATCH" '承認後は merge まで、追加の確認なしで進めます' 'patch plan tells the user that approval covers delivery'
 assert_contains "$PATCH" 'show origin/main:components/commands/patch-merge.md' 'patch reads the merge path rules from origin/main'
 assert_contains "$PATCH" 'show origin/main:components/commands/review-merge.md' 'patch reads the review rules from origin/main'
 assert_contains "$PATCH" 'ユーザーに確認せず、下記「`review-merge` の場合」へ進む' 'patch moves to the AI review without asking'
@@ -296,6 +336,7 @@ assert_contains "$PATCH" 'push せず、下記「エスカレーション（patc
 assert_contains "$TASK" 'ユーザー確認なしに即座に Phase 2 へ進む' 'task continues to Phase 2 without confirmation'
 assert_contains "$PATCH_MERGE" '作業ツリー版で代用もしない' 'patch-merge never falls back to working tree scripts'
 assert_contains "$PATCH_MERGE" '終了コードが0以外、出力なし、上記以外の値は `review-merge` とみなす' 'an undecided path means an AI review'
+assert_contains "$PATCH_MERGE" '`validated_head_sha` が対象の head と完全一致する場合は、再実行せず成功として使う' 'patch-merge reuses a full run of the same head when there is no CI'
 assert_contains "$PATCH_MERGE" 'merge せず `status: review_required` を返す' 'patch-merge refuses PRs that nothing can validate'
 assert_contains "$PATCH_MERGE_SKILL" 'Never merge a PR whose selected path is not `patch-merge`' 'patch-merge skill guards the selected path'
 assert_contains "$REVIEW_MERGE" '「共通の merge 手順」' 'review-merge uses the shared merge procedure'
