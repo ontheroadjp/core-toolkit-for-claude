@@ -6,6 +6,7 @@
 |---|---|
 | `link-worktree-untracked.sh` | `/work-multi` の worktree に必要な untracked・ignored path の symlink や per-worktree venv を準備する |
 | `worktree-status.sh` | 現在セッションが記録したリンク・venv を除外して status を取得する |
+| `container-worker.sh` | `/work --container` の worker を、対象リポジトリに範囲を限定したコンテナ内で起動・再開する |
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
 | `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・タグ/サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力） |
 | `verify-session-approved.sh` | 承認範囲ブロック（`approved-scope.txt`）を検証して `session-approved` を生成・照合し、検証マーカーと配送先スナップショットを固定する（`release` で Phase 1 ガード終了、`amend` で再承認後の再構築） |
@@ -29,3 +30,23 @@ bash .claude/scripts/verify-session-approved.sh
 ```
 
 承認範囲ブロックは `bash .claude/hooks/lib/session-paths.sh approved-scope` が返す session tmp 配下の `approved-scope.txt` に置く。hook はこのスクリプトが書く検証マーカー（`session-approved.verified`）が有効な間だけ `session-approved` を参照する。
+
+## コンテナ worker の準備と利用
+
+Docker と `jq` が必要である。最初に一度、対象リポジトリで次を実行する。`login` は対話できる端末で行う。
+
+```bash
+bash .claude/scripts/container-worker.sh build
+bash .claude/scripts/container-worker.sh login
+```
+
+- `build` はホストと同じ版の Claude Code を入れる。Dockerfile を変更した場合や、Claude Code を更新する場合は再実行する。
+- ログインと会話履歴は named volume `claude-code-kit-worker-config` に保存され、ホストの `~/.claude` とは独立している。
+
+以降は `/work --container #N` で使う。`start` と `resume` は `/task-manager` が実行する。強制終了などでコンテナが残った場合は、対象リポジトリで除去する。
+
+```bash
+bash .claude/scripts/container-worker.sh stop
+```
+
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`

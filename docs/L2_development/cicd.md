@@ -22,10 +22,10 @@
 - **shellcheck (`shellcheck.yml`)**: `ubuntu-latest` で `bash tests/run-ci.sh shellcheck` を実行する。
 - **approval-hooks (`test.yml`)**: `ubuntu-latest`（`timeout-minutes: 10`）で `bash tests/run-ci.sh approval-hooks` を実行する（hook safety・notify-slack・tmux-agent-status・workflow-status・session-paths・verify-session-approved・check-delivery-snapshot・workflow-contracts）。
 - **installer-tests (`test.yml`)**: `bash tests/run-ci.sh installer-tests` でローカル・グローバルインストーラーおよび Codex statusline 設定を検証する。
-- **workflow-tests (`test.yml`)**: `ripgrep` を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` 契約を検証する。
+- **workflow-tests (`test.yml`)**: `ripgrep` を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` の契約、および `container-worker.sh`（偽の `docker` を使用）を検証する。
 - **site-build (`test.yml`)**: Node.js 24 と `site/` の `npm ci` を準備し、PR 上で `bash tests/run-ci.sh site-build` を検証する。
 
-根拠: `.github/workflows/deploy.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/test.yml`, `tests/run-ci.sh:1-64`
+根拠: `.github/workflows/deploy.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/test.yml`, `tests/run-ci.sh:1-67`
 
 ## ローカルでの同等確認
 
@@ -37,4 +37,4 @@ bash tests/run-ci.sh
 
 `tests/commands/test-mtg.sh`・`tests/commands/test-coding-guidelines.sh`・`tests/commands/test-close-issue.sh`・`tests/commands/test-new-issue.sh`・`tests/install/test-install.sh`・`tests/scripts/test-link-worktree-untracked.sh`・`tests/scripts/test-rename-thread.sh`・`tests/scripts/test-worktree-status.sh` および pytest（`uv run --locked pytest tests/scripts/`）は CI には未登録であり、ローカル検証で実行する（詳細: `docs/L2_development/test.md`）。
 
-根拠: `tests/run-ci.sh:1-64`, `.github/workflows/test.yml`, `docs/L2_development/test.md`
+根拠: `tests/run-ci.sh:1-67`, `.github/workflows/test.yml`, `docs/L2_development/test.md`

@@ -12,7 +12,7 @@
 
 この構成は command directory を全面移行するための暫定互換層ではなく、Claude Code と Codex の公開機構を分けながら workflow definition を一元化する実装である。
 
-根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-29`, `docs/.ai/repo.profile.json`
+根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task-manager/SKILL.md:1-30`, `docs/.ai/repo.profile.json`
 
 ## Command Specifications
 
@@ -24,7 +24,7 @@ preflight 通過後だけ main/worktree branch と dirty workspace を扱い、p
 
 G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.sh --emit`）が配送先スナップショットを機械的に固定するため手動シェル確認を二重実行せず、Phase 0 で取得した issue メタデータ（`title,body,parent` 等）を委譲先へ引き継いで `gh issue view` の再実行を省く（issue #583）。`/patch` はリモート書き込み予定なしとプランに記載し、リモート書き込みや `/task` 移行時の `gh issue create` 時のみ対象確認を行う。リモート書き込み前の再確認で範囲に変更があれば該当操作の前に停止し、`/patch` は再承認、`/task` はキー名のみ報告して停止する。
 
-根拠: `components/commands/work.md:1-178`, issue #400, issue #583
+根拠: `components/commands/work.md:1-186`, issue #400, issue #583
 
 ### `/work-multi` (`components/commands/work-multi.md`)
 
@@ -40,7 +40,25 @@ issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS =
 
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
-根拠: `components/commands/task-manager.md:1-161`, issue #400, issue #406, issue #408, issue #414
+根拠: `components/commands/task-manager.md:1-191`, issue #400, issue #406, issue #408, issue #414
+
+### コンテナ worker（`/work --container`）
+
+`/work` の P-0 が `--container` を取り除いて `worker_runtime`（`host` / `container`）を決める。既定は `host` で、コンテナを使えない場合も `host` へ自動では切り替えない。`container` では1〜3件すべてを `/task-manager` が受け取り、サブエージェントの代わりに `components/scripts/container-worker.sh` で Claude Code をコンテナ内に起動する。同じ内容を二重に読まないため、`/work` は G-2 の調査を省き、worker が調査する。
+
+| 担当 | 責務 |
+|---|---|
+| worker（コンテナ内、`task.md` の container worker mode） | 調査、plan、実装、テスト、`/docs-sync`、commit、PR 文面。GitHub の認証情報を持たず、push しない |
+| `/task-manager`（ホスト） | plan 承認の仲介、配送先スナップショットの固定、handoff と Git 状態の照合、push、PR 作成、レビュー・merge |
+
+`container-worker.sh` は `start` / `resume` ごとに使い捨てのコンテナを1つ動かす。会話はログインと同じ named volume に残るため、コンテナを消しても同じ `session_id` で再開できる。`session_id` は起動前に決めるので、中断した初回の会話も再開できる。見えるホストのパスは次に限る（ホストと同じ絶対パスを使うのは、導入済みの symlink が絶対パスのため）。
+
+- 対象リポジトリ（書き込み可。`.git/config`・`.git/hooks`・`.claude/`・`.codex/` は、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用）
+- toolkit と、`core.hooksPath` の共有 Git フックを含むリポジトリ（読み取り専用。対象リポジトリ自身なら追加しない）
+
+コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`session_id`・コンテナの残存有無のヘッダー付きで返す。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。linked worktree は対象外である。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
+
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, issue #601
 
 ### `/mtg` (`components/commands/mtg.md`)
 
@@ -60,9 +78,9 @@ Step 0 では `/work` Phase 0 または delegated payload で取得済みの iss
 
 Step 2 は「プラン案策定」で、AI が提示するのは案であり、ユーザー承認で初めて確定する（#529）。Phase 1 Step 3 は実装のみ（コード・テスト・コード内 Why コメント）を行い、`docs/*` および `README.md` は一切編集しない（L3 per-file doc は廃止、issue #582）。すべての `docs/*`・`README.md` の投影更新は Phase 2 Step 2 の `/docs-sync` が担う。Step 2 の plan 案は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみで、承認済みプランからの逸脱の停止・再承認（Step 3.0）は Phase 1 の実装中だけに適用する。Phase 2 以降の異常（docs-sync・HARD STOP 時のドキュメント同期・`/git-pr` の失敗、remote 範囲の逸脱など）とリポジトリ外操作は、task.md の1つの節で再承認なしの「停止して報告」（リポジトリ外はワークスペース統括レベルの委譲を案内）として扱う。AI 運用ログの配置先は `logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md` とする。GitHub・push の確認結果は `/work` G-2 の実行直前確認の契約として書き込み担当が確認する（issue #517）。
 
-ローカル検証は repo profile の `commands["test:ci"]` を優先し、準備済みの環境で CI と同じ検証を実行する。CI の環境構築と公開はローカル検証の対象外である。根拠: `components/commands/task.md:103`、`components/commands/task.md:163`。
+ローカル検証は repo profile の `commands["test:ci"]` を優先し、準備済みの環境で CI と同じ検証を実行する。CI の環境構築と公開はローカル検証の対象外である。根拠: `components/commands/task.md:130`、`components/commands/task.md:190`。
 
-根拠: `components/commands/task.md:1-304`, issue #400, issue #414, issue #582, issue #583
+根拠: `components/commands/task.md:1-331`, issue #400, issue #414, issue #582, issue #583
 
 ### `/patch` (`components/commands/patch.md`)
 
@@ -92,7 +110,7 @@ local tooling 観測では `gh`、`node`、`npm`、Node.js runtime manager hints
 
 Phase 2 では生成先を根拠から確認できる場合、repo profile の任意項目 `generated_paths` にリポジトリルート相対の glob を記録する（issue #568）。
 
-根拠: `components/commands/init-docs.md:48-80`, `components/commands/init-docs.md:175-215`, `components/commands/init-docs.md:275-290`, `components/commands/init-docs.md:320-461`, issue #582
+根拠: `components/commands/init-docs.md:48-80`, `components/commands/init-docs.md:175-215`, `components/commands/init-docs.md:275-290`, `components/commands/init-docs.md:320-449`, issue #582
 
 ### `/rebuild-docs` (`components/commands/rebuild-docs.md`)
 
@@ -160,7 +178,7 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 
 コマンド用の `components/skills/*/SKILL.md` は wrapper で、対応する `components/commands/*.md` を実行 agent の project-local `.claude/commands/` または `.codex/commands/` から Source of Truth として読む。`mtg` skill は `/new-issue` と close をユーザー明示指示に限定する。`task-manager` skillは実 `task-worker`、親model継承、親としてのレビュー・merge ループ（`task-manager.md` Phase 3 / `commands/review-merge.md` 委譲）を固定する。
 
-根拠: `components/skills/init-docs/SKILL.md:1-14`, `components/skills/mtg/SKILL.md`, `components/skills/task-manager/SKILL.md:1-29`, `components/skills/` 実体一覧
+根拠: `components/skills/init-docs/SKILL.md:1-14`, `components/skills/mtg/SKILL.md`, `components/skills/task-manager/SKILL.md:1-30`, `components/skills/` 実体一覧
 
 `skill-improvement` はスキル名を受け取る直接呼び出し型のスキル。Claude Code と Codex の実行ログから改善案を提示し、ユーザーが承認した範囲と基準値を保存して、同じ会話で `work` を開始する。改善不要なら記録と分析位置を更新せずに終了する。
 
@@ -279,7 +297,11 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・全 CI check success 必須・`--match-head-commit`・ローカル main 取り込み・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse、削除済みコマンド参照の不在）を検証する。
 
-根拠: `tests/commands/test-task-manager.sh:1-264`
+根拠: `tests/commands/test-task-manager.sh:1-276`
+
+`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。
+
+根拠: `tests/scripts/test-container-worker.sh`
 
 `tests/scripts/test-link-worktree-untracked.sh` は lazy linker の functional test である。`prepare` が source と空 manifest だけを記録し、`link` が指定された untracked/ignored path だけを作成・manifest へ一度だけ記録することを確認する。tracked path、unsafe path、unavailable path は拒否する。
 
@@ -319,4 +341,4 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしならローカルで全グループを検証する。
 
-根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-64`
+根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-67`

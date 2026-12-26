@@ -56,7 +56,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 
 | Command | Purpose |
 |---|---|
-| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, includes GitHub destinations and push scope in plan approval, routes single work to task/patch and accepted batches to task-manager, and owns final cleanup. |
+| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, includes GitHub destinations and push scope in plan approval, routes single work to task/patch and accepted batches to task-manager, and owns final cleanup. With `--container`, workers run in a container that sees only the target repository, the toolkit, and shared Git hooks. |
 | `/work-multi` | Explicit opt-in entry point that runs the exact same `/work` workflow inside a dedicated `EnterWorktree`-isolated worktree, for deliberate concurrent-session use. Records the original working tree and links only explicitly needed untracked/ignored paths; its self-created links are automatically excluded from status checks. |
 | `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds including evidence-backed re-evaluations; classifies blocking findings as `fix`/`rebut`/`hold` and logs one-line dispositions to the PR), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue; implementation issues are created only when the user explicitly runs `/new-issue`. |
@@ -118,6 +118,10 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
                        each worker branching from post-squash latest main (no per-issue worktree)
                        -> per-issue plan approval -> per-issue sub-agent review + merge (parent) -> work cleanup
 
+/work --container #x [#y] [#z] (opt-in, needs Docker)
+  task-manager -> container worker: investigate -> plan -> (approval) -> implement, test, /docs-sync, commit
+               -> host: push + ready PR -> review + merge; review fixes resume the same worker conversation
+
 /work-multi (opt-in, for deliberate concurrent sessions)
   EnterWorktree -> new isolated worktree -> lazily link needed untracked files -> runs /work unchanged
 
@@ -128,6 +132,8 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
   Ready PR handoff -> sub-agent review (max 3) + squash merge in input order -> #(k+1) starts after #k is merged -> cleanup state to /work
   not a speedup: a 3-issue batch's wall time is ~3x one issue
 ```
+
+Prepare container workers once with `container-worker.sh build` and `container-worker.sh login`; see the [project scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
 
 Site commands are under `site/`:
 
@@ -141,7 +147,7 @@ The deployment workflow installs dependencies in `site/` and calls `bash tests/r
 A separate CI workflow runs ShellCheck against every `*.sh` file on push and pull request.
 Another CI workflow runs `tests/hooks/test-approval-hooks.sh`, the notification and status hook tests (`test-notify-slack.sh`, `test-tmux-agent-status.sh`, `test-workflow-status.sh`), and the session-state and workflow-contract suites (`test-session-paths.sh`, `test-verify-session-approved.sh`, `test-check-delivery-snapshot.sh`, `test-workflow-contracts.sh`) on push and pull request.
 
-The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi and task-manager tests. Pull requests also build the VitePress site without deploying it.
+The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, and container worker tests. Pull requests also build the VitePress site without deploying it.
 
 Run the same CI verification groups from an already prepared local environment with `bash tests/run-ci.sh`. GitHub Actions prepares its runner and calls the same script by group.
 
@@ -162,6 +168,7 @@ bash tests/scripts/test-rename-thread.sh
 bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-verify-session-approved.sh
 bash tests/scripts/test-check-delivery-snapshot.sh
+bash tests/scripts/test-container-worker.sh
 uv run --locked pytest tests/scripts/
 shellcheck -x $(find . -not -path "./node_modules/*" -not -path "./site/node_modules/*" -not -path "./.git/*" -iname "*.sh")
 ```
