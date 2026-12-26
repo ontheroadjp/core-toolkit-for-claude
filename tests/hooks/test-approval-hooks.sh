@@ -1734,4 +1734,360 @@ mark_verified "$VERIFY_FILE"
 output=$(run_auto_verify_write "$VERIFY_FILE" $'tool:git_write\nfile:/abs/new.md')
 assert_json_decision "$output" "block"
 
+# --- issue #598: execution/file-writing forms of allowlisted commands -------
+# Quoted heredocs keep each case exactly as an agent would type it.
+run_case_lines() {
+    local expected="$1" line
+    local -a cases=()
+    while IFS= read -r line; do
+        [ -n "$line" ] && cases+=("$line")
+    done
+    run_parallel_group "$expected" "${cases[@]}"
+}
+
+# No session grant: only the unconditional allow-shapes are under test here.
+rm -f "$SESSION_FILE" "${SESSION_FILE}.verified"
+
+run_case_lines "NO_OUTPUT" <<'EOF'
+git log -p --ext-diff
+git diff --ext-diff
+git show --textconv HEAD
+git cat-file --filters HEAD:a
+git log --outpu=/tmp/x
+git diff "--output=/tmp/x"
+git diff --out\put=/tmp/x
+git diff $'--output=/tmp/x'
+git branch -a -f main HEAD~1
+git branch -a --force main HEAD~1
+git branch -a -u origin/x
+git branch --list --edit-desc
+git tag -n -afoo
+gh api -iXPOST repos/x
+gh api "-XPOST" repos/x
+rg --pre sh foo
+rg --pre=/tmp/x foo
+rg "--pre=sh" foo
+rg $'\x2d-pre=sh' foo
+rg --hostname-bin /tmp/x foo
+rg {--pre=sh,foo}
+rg --{pre,x}=sh foo
+rg {,x}--pre=sh foo
+/usr/bin/rg --pre x y
+fd -x sh -c id
+fd . -X rm
+fd -Hx rm
+fd -xrm
+fd --exec rm
+fd --exec-batch=rm
+fd -x cat {} \; -x rm
+fd . "-x" rm
+find . -fprint0 /tmp/x
+find . "-delete"
+find . -del\ete
+find . '-exec' rm {} +
+find . {-delete,}
+man -P sh ls
+man -P/tmp/x ls
+man --pager=sh ls
+man -H/tmp/x ls
+man --html=x ls
+man -C /tmp/conf ls
+man --config-file=/tmp/conf ls
+sort -ofile a
+sort -uo file a
+sort --outp=file a
+sort "-o" file a
+sort {-o,/tmp/x} a
+sort --compress-program=/tmp/x a
+uniq in out
+uniq -c in out
+uniq -f 1 in out
+sed -ni p a
+sed -Ei s/a/b/ a
+sed "-i" s/a/b/ a
+sed --in-pl s/a/b/ a
+sed -f script a
+sed --file=script a
+sed 's/a/id/ge' a
+sed 's/a/b/w/tmp/x' a
+sed 's/[/]/id/ge' a
+sed -n 'w/tmp/x' a
+sed -n '/x/w/tmp/x' a
+sed -n '1,/x/!{p;w/tmp/x' a
+sed 'W /tmp/x' a
+sed 'eid' a
+sed -n -e p -e 'eid' a
+awk '{print | "sh"}' f
+awk '{print|"sh"}' f
+awk '{print |& "sh"}' f
+awk 'BEGIN{"id" |& getline x}' f
+awk '{print /"/; print | "sh"}' f
+awk '/[/"]/; {print | "sh"}' f
+awk '{if (1) /"/; print | "sh"}' f
+awk -f prog.awk f
+awk -fprog.awk f
+awk --file=prog f
+awk -E prog
+awk -i inplace 1 f
+awk --include=inplace 1 f
+awk -l ext 1 f
+awk -o/tmp/x 1 f
+awk -d/tmp/x 1 f
+awk -p/tmp/x 1 f
+awk --profile=/tmp/x 1 f
+awk -W exec prog
+awk -e '{print | "sh"}' f
+awk '@load "filefuncs"; 1' f
+awk '@include "x"' f
+awk 'BEGIN{f="system"; @f("id")}'
+yq -Pi . f
+yq --inpl . f
+yq -s .a f
+yq --split-exp .a f
+yq '.a = system("id")' f
+curl -D /tmp/x https://x
+curl -sD /tmp/x https://x
+curl --dump-header /tmp/x https://x
+curl -c /tmp/jar https://x
+curl --cookie-jar=/tmp/jar https://x
+curl --trace /tmp/x https://x
+curl --trace-ascii /tmp/x https://x
+curl --stderr /tmp/x https://x
+curl --etag-save /tmp/x https://x
+curl --hsts /tmp/x https://x
+curl --alt-svc /tmp/x https://x
+curl --libcurl /tmp/x https://x
+curl --output-dir /tmp https://x
+curl -sJ https://x
+curl -w '%output{/tmp/x}a' https://x
+curl --write-out '%output{/tmp/x}a' https://x
+curl -Q "DELE x" ftp://x
+curl --quote "DELE x" ftp://x
+curl --engine x https://x
+curl --mail-from a smtp://x
+curl --outp /tmp/x https://x
+curl "-o" /tmp/x https://x
+date -us 10
+date -uset x
+date --s=x
+date 01010000
+journalctl --cursor-file=/tmp/x
+journalctl --vacuum-si=1
+file -C -m x
+file --compile -m x
+ss -K dst 192.0.2.1
+ss --kill
+ss -D /tmp/x
+ss --diag=/tmp/x
+apt-cache -o Dir::Bin=x show y
+apt-cache -c /tmp/x show y
+apt-cache gencaches
+npm help x --viewer=/tmp/x
+npm view x --git=/tmp/x
+npm view x --node-options=--require=/tmp/x
+npm view x --script-shell=/tmp/x
+npm config list --userconfig /tmp/x
+npm config list --globalconfig /tmp/x
+tmux display-message -p '#(id)'
+tmux list-panes -F "#(id)"
+tmux list-panes \; run-shell id
+tmux list-panes ';' run-shell id
+printf -v PATH /tmp/x
+printf -v 'a[$(id)]' x
+test -v 'a[$(id)]'
+[ -v 'a[$(id)]' ]
+if [ -v 'a[$(id)]' ]; then echo x; fi
+echo $(rg --pre sh foo)
+xargs rg --pre sh
+find . -exec rg --pre sh foo {} +
+sort {"-o",/tmp/x} a
+curl $'-o' x https://x
+sed -n $'1p\nw/tmp/x' a
+sed --expression 'eid' a
+awk '{print "a\"b" | "sh"}' f
+awk '{x++ /"/; print | "sh"}' f
+awk '{print /[/ | "sh" #]/}' f
+awk $'{print $1 \\\n > "/tmp/x"}' f
+curl -sSLD/tmp/x https://x
+uniq -- in out
+uniq in out 2>&1
+fd -x rg --pre sh foo
+PATH=/tmp/x
+PATH=/tmp/x; git status
+IFS=x
+BASH_ENV=/tmp/x
+LD_PRELOAD=/tmp/x
+DYLD_INSERT_LIBRARIES=/tmp/x
+HOME=/tmp/x; git log
+PAGER=/tmp/x
+GIT_EXTERNAL_DIFF=/tmp/x; git diff
+GIT_SSH_COMMAND=/tmp/x; git fetch
+GIT_CONFIG_COUNT=1
+GH_HOST=x; gh pr view 1
+NODE_OPTIONS=--require=/tmp/x
+npm_config_viewer=/tmp/x
+RIPGREP_CONFIG_PATH=/tmp/x; rg foo
+for PATH in /tmp/x; do git status; done
+for GIT_EXTERNAL_DIFF in /tmp/x; do git diff; done
+EOF
+
+run_case_lines "approve" <<'EOF'
+git log --text --output-indicator-new=x -p
+git branch -a --sort -committerdate
+git branch -r --contains HEAD
+git tag -l --sort -v:refname
+git log @{-1}
+git diff -- src/{a,b}.ts
+GIT_BRANCH=$(git branch --show-current)
+gh api -i -H "Accept: text/plain" repos/x -q .name
+rg -n --pre-glob '*.pdf' foo
+rg -g '*.{ts,js}' foo src/{a,b}
+rg -g*.{ts,js} foo
+rg -tpy -e 'a -o b' src
+F=README.md; rg foo $F
+D=$(git rev-parse --show-toplevel); rg foo "$D"
+for f in a b; do rg foo "$f"; done
+fd -t x -e md
+fd -tx foo
+fd -e md -x cat
+fd -e md -x head -5 {} \; -H
+find . -name "*.sh" -o -name '-delete.md'
+man -k foo
+man 3 printf
+sort -t o -k 2,2 a
+sort -rn --parallel=2 a
+sort -u a 2>&1
+uniq -c
+uniq -c -f 1 in
+sort a | uniq -c | sort -rn
+sed -n '1,280p' a
+sed 's/a/e/' a
+sed 's/[/]/w/g' a
+sed -n '/start/,/end/{s/w/e/;p;}' a
+sed -E 's#^(w|e)/#\1#g; /^$/d' a
+sed -e '1i\' -e 'header' a
+sed '$!N;y/we/ew/;P;D' a
+sed -ne '/foo/{=;p}' a
+sed '/x/a appended text' a
+awk -F'|' '{print $1 "|" $2}' f
+awk -F '|' '$1 || $2 {print $1}' f
+awk '/a|b/ {print}' f
+awk '$0 ~ /a|b/ && !/c|d/ {print $1/$2}' f
+awk '{print ($1+$2)/2}' f
+awk -v s='a|b' 'BEGIN{print s}'
+awk '{ split($0, a, /[|,]/); print a[1] } # note | here' f
+awk '/^[^/]+$/ {n++} END {print n+0}' f
+sed 's/x/y/;# we comment' f
+man -s 3 -- printf
+yq -r .a f
+yq -o=json -I2 .a f
+yq -ojson .is f
+curl -sD - https://x
+curl -D /dev/stderr https://x
+curl --trace-ascii - https://x
+curl -sw '%{http_code}' https://x
+curl -u user:cDJQ https://x
+curl -m 5 -H 'X-Code: -c' https://x
+date +%F
+date -u +%F
+date -d '2 days ago' +%F
+date -Iseconds
+date -r README.md +%s
+date -j -f %Y 2026 +%s
+journalctl --cursor=abc -u ssh
+file -b README.md
+ss -tlnp state listening
+apt-cache policy cd
+npm ls --global
+npm view x dist-tags --json
+tmux display-message -p '#{pane_id}'
+tmux list-panes -F '#{pane_id};#{pane_title}'
+printf '%s -v\n' x
+test -v HOME
+[ -n "$X" ] && echo x
+VERSION=1; HOMEPAGE=x; MY_PATH=y
+for path in a b; do echo x; done
+EOF
+
+# tool:git_write must not extend to options that name a program to run.
+printf '%s\n' 'tool:git_write' > "$SESSION_FILE"
+mark_verified "$SESSION_FILE"
+run_case_lines "NO_OUTPUT" <<'EOF'
+git fetch --upload-pack=/tmp/x origin
+git fetch origin --upload-pack /tmp/x
+git fetch "--upload-pack=/tmp/x" origin
+git pull --ff-only --upload-pack=/tmp/x origin main
+git push --receive-pack=/tmp/x origin main
+git push --rec=/tmp/x origin main
+git push --exec=/tmp/x origin main
+EOF
+run_case_lines "approve" <<'EOF'
+git fetch --prune origin
+git push -u origin fix/x
+git pull --ff-only origin main
+git commit -m "use --exec and --upload-pack"
+EOF
+
+# Writes to .git and agent settings are not recoverable by discarding a branch.
+PROTECT_REPO="${TMP_DIR}/protect-repo"
+mkdir -p "$PROTECT_REPO/.claude/hooks" "$PROTECT_REPO/.claude/worktrees/w/src" "$PROTECT_REPO/.codex" \
+    "$PROTECT_REPO/components/hooks" "$PROTECT_REPO/tests" "$PROTECT_REPO/.github/workflows" "$PROTECT_REPO/docs"
+git -C "$PROTECT_REPO" init -q
+printf '{}\n' > "$PROTECT_REPO/.claude/settings.local.json"
+printf '{}\n' > "$PROTECT_REPO/.codex/hooks.json"
+printf 'gitdir: x\n' > "$PROTECT_REPO/.claude/worktrees/w/.git"
+ln -s .git "$PROTECT_REPO/gitlink"
+ln -s .claude/settings.local.json "$PROTECT_REPO/settings-link"
+ln -s ../../components/hooks/h.sh "$PROTECT_REPO/.claude/hooks/h.sh"
+
+run_protect_payload() {
+    env -u CODEX_MANAGED_BY_NPM -u CODEX_MANAGED_BY_BUN -u CODEX_CI -u CODEX_THREAD_ID \
+        CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" \
+        CLAUDE_CODE_KIT_SESSION_ID="$SESSION_ID" \
+        CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="$SESSION_FILE" \
+        CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" \
+        bash -c "cd '$PROTECT_REPO' && bash '$AUTO_HOOK'"
+}
+run_protect_file() {
+    jq -cn --arg cwd "$PROTECT_REPO" --arg tool "$1" --arg p "$2" \
+        '{cwd:$cwd,tool_name:$tool,tool_input:{file_path:$p,content:"x"}}' | run_protect_payload
+}
+run_protect_patch() {
+    jq -cn --arg cwd "$PROTECT_REPO" --arg patch "$1" \
+        '{cwd:$cwd,tool_name:"apply_patch",tool_input:{command:$patch}}' | run_protect_payload
+}
+run_protect_bash() {
+    jq -cn --arg cwd "$PROTECT_REPO" --arg c "$1" \
+        '{cwd:$cwd,tool_name:"Bash",tool_input:{command:$c}}' | run_protect_payload
+}
+
+for path in .git .git/config .git/hooks/pre-commit .GIT/config gitlink/config settings-link \
+    .claude/settings.json .claude/settings.local.json .codex/hooks.json .codex/config.toml .mcp.json \
+    .claude/worktrees/w/.git docs/../.git/config; do
+    assert_no_output "$(run_protect_file Write "$PROTECT_REPO/$path")"
+    assert_no_output "$(run_protect_file Edit "$PROTECT_REPO/$path")"
+    assert_no_output "$(run_protect_patch "*** Begin Patch
+*** Update File: $path
+*** End Patch")"
+done
+assert_no_output "$(run_protect_patch $'*** Begin Patch\n*** Update File: docs/a.md\n*** Move to: .git/hooks/pre-commit\n*** End Patch')"
+for command in 'rm -f .claude/settings.local.json' 'rm .codex/hooks.json' 'rm -rf .claude' 'rm -rf .codex/' \
+    'rm -rf .claude/settings.local.json' 'rm -rf .claude/worktrees/w/.git' 'rm -f .claude/worktrees/w/.git'; do
+    assert_no_output "$(run_protect_bash "$command")"
+done
+
+for path in .gitignore .github/workflows/test.yml .claude/hooks/h.sh .claude/worktrees/w/src/a.ts \
+    components/hooks/h.sh tests/t.sh docs/a.md settings.json AGENTS.md; do
+    assert_json_decision "$(run_protect_file Write "$PROTECT_REPO/$path")" "approve"
+    assert_json_decision "$(run_protect_file Edit "$PROTECT_REPO/$path")" "approve"
+done
+assert_json_decision "$(run_protect_patch $'*** Begin Patch\n*** Add File: docs/a.md\n+see .git/config\n*** End Patch')" "approve"
+assert_json_decision "$(run_protect_bash 'rm -rf .claude/worktrees/w')" "approve"
+
+# An explicit file: grant in the verified session-approved file still wins.
+printf '%s\n' "file:${PROTECT_REPO}/.mcp.json" > "$SESSION_FILE"
+mark_verified "$SESSION_FILE"
+assert_json_decision "$(run_protect_file Write "$PROTECT_REPO/.mcp.json")" "approve"
+rm -f "$SESSION_FILE" "${SESSION_FILE}.verified"
+
 printf 'approval hook tests passed\n'
