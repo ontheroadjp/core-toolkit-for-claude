@@ -56,7 +56,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 
 | Command | Purpose |
 |---|---|
-| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes single work to task/patch and accepted batches to task-manager, and owns final cleanup. With `--container`, workers run in a container that sees only the target repository, the toolkit, and shared Git hooks. |
+| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes single work to task/patch and accepted batches to task-manager, and owns final cleanup. With `--container`, `/task` and `/patch` workers run in a container that sees only the target repository, the toolkit, and shared Git hooks. |
 | `/work-multi` | Explicit opt-in entry point that runs the exact same `/work` workflow inside a dedicated `EnterWorktree`-isolated worktree, for deliberate concurrent-session use. Records the original working tree and links only explicitly needed untracked/ignored paths; its self-created links are automatically excluded from status checks. |
 | `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals as short before/after summaries; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds including evidence-backed re-evaluations; classifies blocking findings as `fix`/`rebut`/`hold` and logs one-line dispositions to the PR), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue; implementation issues are created only when the user explicitly runs `/new-issue`. |
@@ -110,18 +110,18 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
 /work #x [#y] [#z] (only implementation entry)
   all issues -> atomic read-only preflight -> project context loaded once
   agenda-labeled issue -> /mtg -> human-led discussion and decision making
-  one issue, docs not required -> patch flow: branch -> commit -> full test suite once -> PR -> CI -> squash merge + local main pull
+  one issue, docs not required -> patch flow: branch -> related tests -> commit -> PR -> CI -> squash merge + local main pull
                        (larger or protected changes get an AI review first)
-  one issue, docs required     -> task flow: issue -> implement -> /docs-sync -> full test suite once -> ready PR
-                       HARD STOP -> /docs-sync runs /init-docs documentation-only -> resumes -> full test suite once -> ready PR
+  one issue, docs required     -> task flow: issue -> implement -> related tests -> /docs-sync -> ready PR
+                       HARD STOP -> /docs-sync runs /init-docs documentation-only -> resumes -> ready PR
                        -> parent agent: fresh sub-agent review (max 3 rounds; fixes pushed to same PR)
                        -> approve: squash merge + local main pull / 3 rounds failed: no merge, reason reported
   two or three issues -> task-manager -> fully serial: one issue at a time in input order,
                        each worker branching from post-squash latest main (no per-issue worktree)
                        -> per-issue plan approval -> per-issue sub-agent review + merge (parent) -> work cleanup
 
-/work --container #x [#y] [#z] (opt-in, needs Docker)
-  task-manager -> container worker: investigate -> plan (repository read-only) -> (approval) -> implement, related tests, /docs-sync, commit, full test suite once
+/work --container [#x] [#y] [#z] (opt-in, needs Docker; without an issue number, the worker chooses /patch or /task)
+  task-manager -> container worker: investigate -> plan (repository read-only) -> (approval) -> (/task without an issue: create the issue) -> implement, related tests, /docs-sync (/task only), commit
                -> host: push + ready PR -> review + merge; review fixes resume the same worker conversation
 
 /work-multi (opt-in, for deliberate concurrent sessions)

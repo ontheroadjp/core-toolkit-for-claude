@@ -6,7 +6,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
-根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task/SKILL.md:1-23`, `components/skills/mtg/SKILL.md:1-25`, `components/commands/work.md:40-89`, `components/commands/mtg.md:1-15`
+根拠: `components/skills/work/SKILL.md:1-22`, `components/skills/task/SKILL.md:1-23`, `components/skills/mtg/SKILL.md:1-27`, `components/commands/work.md:41-90`, `components/commands/mtg.md:1-15`
 
 ## 通常作業フローとルーティング
 
@@ -17,9 +17,9 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
   - issue 起点、または docs 変更が必要な単一作業: `components/commands/task.md`（通常モード）へ委譲する。
   - issue なし、かつ docs 変更が不要な単一作業: `components/commands/patch.md` へ委譲する。
   - 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する（multi-issue patch は扱わない）。
-  - `--container` を指定した 1〜3 件の issue: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。
+  - `--container` を指定した 1〜3 件の issue、または issue 番号のない1件の作業: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。番号がない場合は、worker が docs 変更の要否で `/patch` か `/task` を選ぶ。
 
-根拠: `components/commands/work.md:40-186`, `components/commands/work-multi.md:1-76`
+根拠: `components/commands/work.md:41-189`, `components/commands/work-multi.md:1-76`
 
 ## 各ワークフローの役割
 
@@ -40,13 +40,13 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 `/task`・`/patch`・`/task-manager` は、承認時に変更前後の要約と質問1つを見せる。ユーザーの判断や作業、取り消せない影響がある場合だけ1〜2行を加える。詳細な内部プランは保持し、ユーザーが求めれば全文を表示する。要約への承認は内部プラン全体に及び、方法・範囲・完了条件を変える場合は再承認を求める。
 
-根拠: `components/commands/task.md:129-178`
+根拠: `components/commands/task.md:134-183`
 
 ## State continuity の現状
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:146-166`, `components/commands/task-manager.md:185-189`
+根拠: `components/commands/work.md:147-169`, `components/commands/task-manager.md:204-208`
 
 ## インストール・ローカル開発コマンド
 
@@ -74,4 +74,4 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 
 AI のミス記録とワークフロー停止記録は、リポジトリルート直下の `logs/log_ai_mistakes.md` と `logs/log_workflow_stops.md` に AI が自動追記する（人間は閲覧専用）。契約の正本は `components/commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」にある。
 
-根拠: `components/commands/work.md:12-23`, `.gitignore:9-13`
+根拠: `components/commands/work.md:13-24`, `.gitignore:9-13`

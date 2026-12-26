@@ -24,7 +24,7 @@ preflight 通過後だけ main/worktree branch と dirty workspace を扱い、p
 
 G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.sh --emit`）が配送先スナップショットを機械的に固定するため手動シェル確認を二重実行せず、Phase 0 で取得した issue メタデータ（`title,body,parent` 等）を委譲先へ引き継いで `gh issue view` の再実行を省く（issue #583）。`/patch` も同じスナップショットを使う（issue #599）。リモート書き込み前の照合で配送先に変更があれば、再承認を求めずキー名だけを報告して停止する。`/patch` から `/task` へ移行して `gh issue create` を行う場合は、対象 repository を確認し、ドラフトと一緒に承認を得る。
 
-根拠: `components/commands/work.md:1-186`, issue #400, issue #583
+根拠: `components/commands/work.md:1-189`, issue #400, issue #583
 
 ### `/work-multi` (`components/commands/work-multi.md`)
 
@@ -40,33 +40,35 @@ issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS =
 
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
-根拠: `components/commands/task-manager.md:1-189`, issue #400, issue #406, issue #408, issue #414
+根拠: `components/commands/task-manager.md:1-208`, issue #400, issue #406, issue #408, issue #414
 
 ### コンテナ worker（`/work --container`）
 
-`/work` の P-0 が `--container` を取り除いて `worker_runtime`（`host` / `container`）を決める。既定は `host` で、コンテナを使えない場合も `host` へ自動では切り替えない。`container` では1〜3件すべてを `/task-manager` が受け取り、サブエージェントの代わりに `components/scripts/container-worker.sh` で Claude Code をコンテナ内に起動する。同じ内容を二重に読まないため、`/work` は G-2 の調査を省き、worker が調査する。
+`/work` の P-0 が `--container` を取り除いて `worker_runtime`（`host` / `container`）を決める。既定は `host` で、コンテナを使えない場合も `host` へ自動では切り替えない。`container` では1〜3件の issue、または issue 番号のない1件の作業（`work_request`）を `/task-manager` が受け取り、サブエージェントの代わりに `components/scripts/container-worker.sh` で Claude Code をコンテナ内に起動する。同じ内容を二重に読まないため、`/work` は G-2 の調査を省き、worker が調査する。
 
 | 担当 | 責務 |
 |---|---|
-| worker（コンテナ内、`task.md` の container worker mode） | 調査、plan、実装、テスト、`/docs-sync`、commit、PR 文面。GitHub の認証情報を持たず、push しない |
-| `/task-manager`（ホスト） | plan 承認の仲介、配送先スナップショットの固定と Phase 1 ガードの解除（worker の再開前）、handoff と Git 状態の照合、push、PR 作成、レビュー・merge |
+| worker（コンテナ内、`task.md` の container worker mode） | 調査、`/patch` と `/task` の選択（issue 番号がない場合）、plan、実装、テスト、`/docs-sync`（`/task` のみ）、commit、PR 文面。GitHub の認証情報を持たず、push しない |
+| `/task-manager`（ホスト） | plan 承認の仲介、issue の作成（issue 番号なしで `/task` が選ばれた場合）、配送先スナップショットの固定と Phase 1 ガードの解除（worker の再開前）、handoff と Git 状態の照合、`/patch` の merge 経路の判定、push、PR 作成、レビュー・merge |
+
+issue が明示されていれば常に `/task` である。番号がない場合は、worker が `/work` R-1 と同じ条件（docs 変更の要否）で選び、プランに `workflow: patch | task` を付ける。`/task` なら、親がプランの承認後に issue を作成し、番号を渡して worker を再開する。`/patch` なら、worker は commit で停止し、親が `patch.md` Phase 2 の経路の判定から merge まで進める。コンテナの手順は `task-manager.md` の1か所にあり、`/patch` 用の別手順はない。承認後に `/patch` の前提が崩れた場合は、読み取り専用のまま修正プランを作り、issue のドラフトと合わせて1回の再承認を得てから `/task` として続ける（issue #624）。
 
 `container-worker.sh` は `start` / `resume` ごとに使い捨てのコンテナを1つ動かす。会話はログインと同じ named volume に残るため、コンテナを消しても同じ `session_id` で再開できる。`session_id` は起動前に決めるので、中断した初回の会話も再開できる。見えるホストのパスは次に限る（ホストと同じ絶対パスを使うのは、導入済みの symlink が絶対パスのため）。
 
 - 対象リポジトリ（既定は全体が読み取り専用。承認後の `resume --approved` だけ書き込み可で、その場合も `.git/config`・`.git/hooks`・`.claude/`・`.codex/` は、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用。`.git/hooks` と `.codex/` がなければ、実行中だけ空のディレクトリを置いて保護する）
 - toolkit と、`core.hooksPath` の共有 Git フックを含むリポジトリ（読み取り専用。対象リポジトリ自身なら追加しない）。そのリポジトリがホームディレクトリ自体、またはホーム・対象リポジトリ・toolkit の上位にある場合は、フックのディレクトリだけを渡す。フックのディレクトリ自体が該当すれば起動を拒否する
 
-plan の作成・修正と再承認待ちの間は、worker への指示ではなくマウントで書き込みを防ぐ。`start` と `--approved` なしの `resume` は、承認記録の有無にかかわらず読み取り専用である。`--approved` は `check-delivery-snapshot.sh --scope` で、同じセッションに現在の `approved-scope.txt` と一致する承認記録があることを確認し、確認できなければコンテナを起動せず終了コード 2 で拒否する。承認記録は会話ではなくセッションとリポジトリに結び付くため、issue ごとに承認後だけ `--approved` を付けることは `/task-manager` が担う（issue #619）。
+plan の作成・修正と再承認待ちの間は、worker への指示ではなくマウントで書き込みを防ぐ。`start` と `--approved` なしの `resume` は、承認記録の有無にかかわらず読み取り専用である。`--approved` は `check-delivery-snapshot.sh --scope` で、同じセッションに現在の `approved-scope.txt` と一致する承認記録があることを確認し、確認できなければコンテナを起動せず終了コード 2 で拒否する。承認記録は会話ではなくセッションとリポジトリに結び付くため、作業ごとに承認後だけ `--approved` を付けることは `/task-manager` が担う（issue #619）。
 
 コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。linked worktree は対象外である。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
 
-根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, issue #601
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/patch.md`, issue #601, issue #624
 
 ### `/mtg` (`components/commands/mtg.md`)
 
 `agenda` label の issue を人間と AI が非線形に検討する workflow。開始時には issue 本文と全コメントを読み、必要に応じて Facts、Assessment、Opinions、Proposals を使うが、方向性・実装境界・close は人間だけが決定する。今回の mtg の終了をユーザーが明示した場合は、日付・開始時刻・終了時刻を含む議事録を issue に投稿する。この投稿は issue close と独立しており、`/new-issue` はユーザーの明示指示でのみ実行する。
 
-根拠: `components/commands/mtg.md:1-85`
+根拠: `components/commands/mtg.md:1-87`
 
 ### `/task` (`components/commands/task.md`)
 
@@ -82,9 +84,9 @@ Step 2 は「プラン案策定」で、AI が提示するのは案であり、�
 
 承認時にユーザーへ見せるのは、変更前後の要約、merge まで続けて進める旨の質問1つ、該当する場合だけの追加行（ユーザーの判断、ユーザーの作業、取り消せない影響や副作用）である。内部プランの項目と深さは減らさず、求められたら全文を表示する。要約への承認は内部プラン全体に及び、方法・範囲・完了条件の変更には再承認が必要である。この提示規則は `task.md` Step 2 が正本で、`/patch` と `/task-manager` が参照する。承認画面を短く保ちつつ、範囲確認とレビューの基準を弱めないためである（issue #610）。ログ追記は `work.md` の常設規則で、プラン項目として提示しない。
 
-テスト実行の規則は `task.md` の1か所にあり、`/task` と `/patch`、ホストとコンテナで共通である。ローカルでは変更に関連するテストと lint だけを実行し、失敗したまま push しない。全検証は CI に任せる。同じ検証を手元と CI で重ねないためで、CI の成功は merge の条件のままである。CI がないリポジトリでは、merge 時に対象の head で全検証をローカル実行する（issue #609）。根拠: `components/commands/task.md:72-78`。
+テスト実行の規則は `task.md` の1か所にあり、`/task` と `/patch`、ホストとコンテナで共通である。ローカルでは変更に関連するテストと lint だけを実行し、失敗したまま push しない。全検証は CI に任せる。同じ検証を手元と CI で重ねないためで、CI の成功は merge の条件のままである。CI がないリポジトリでは、merge 時に対象の head で全検証をローカル実行する（issue #609）。根拠: `components/commands/task.md:77-83`。
 
-根拠: `components/commands/task.md:1-348`, issue #400, issue #414, issue #582, issue #583
+根拠: `components/commands/task.md:1-353`, issue #400, issue #414, issue #582, issue #583
 
 ### `/patch` (`components/commands/patch.md`)
 
@@ -94,7 +96,7 @@ Step 2 は「プラン案策定」で、AI が提示するのは案であり、�
 
 merge 経路は push 前に `select-patch-merge-path.sh` が決める。`patch-merge` は `/patch-merge`、`review-merge` は `/review-merge`（`caller_mode: patch`、`task.md` Phase 3 と同じ最大3回のループ）へ、ユーザーに確認せず進む。一度 `review-merge` に入ったら `patch-merge` へは戻らない。`task`（L0 以外の `docs/` を変更）の場合は PR を作らず、ガードを残したまま、issue のドラフトと作成先の承認を得て task flow へ移行する。task のプラン承認後は、`/patch` の承認範囲を `amend` で置き換える。toolkit 自身を変更する場合に作業ブランチの規則を使わないよう、`/patch` は `patch-merge.md`・`review-merge.md` とスクリプトを toolkit の `origin/main` から読む。
 
-根拠: `components/commands/patch.md:1-162`, issue #582, issue #583, issue #599, issue #609
+根拠: `components/commands/patch.md:1-164`, issue #582, issue #583, issue #599, issue #609
 
 ### `/patch-merge` (`components/commands/patch-merge.md`)
 
@@ -193,7 +195,7 @@ Step 2 は個別の内容確認を求めず、Step 4 で決定した形態とそ
 
 コミット作成手順を定義するスラッシュコマンド。WIP commits の正規化では、HEAD が `wip:` の場合のみ first-parent 上の連続 WIP range の直前にある non-WIP commit へ `git reset --soft` し、差分を staging area に展開する。この完全な reset 形は approval hook が現在履歴と literal hash を照合して自動承認し、照合に失敗する reset は通常の許可フローに戻る。staged diff 取得、個人情報等のチェック、Conventional Commits message 作成、commit 実行も定義する。`task.md`・`patch.md`・`docs-sync.md` から `/git-commit` として呼び出される。
 
-根拠: `components/commands/git-commit.md:1-109`
+根拠: `components/commands/git-commit.md:1-111`
 
 ### `/git-pr` (`components/commands/git-pr.md`)
 
@@ -257,19 +259,19 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 `components/commands/task.md`・`patch.md`・`docs-sync.md`・`git-pr.md`が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-verified|session-tmp-dir|approved-scope>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。session state は repository 別で、repo-key（`<basename>-<hash8>`）は `session-id.sh` の `repo_key_resolve "$PWD"` が `git rev-parse --show-toplevel` から導出し、repository 外では exit 1 となる（issue #515）。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-verified` は検証マーカー（`<session-approved>.verified`）、`approved-scope` は session tmp 配下の承認範囲ブロック `approved-scope.txt`（issue #516）、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
 
-根拠: `components/hooks/lib/session-paths.sh:1-62`, issue #316
+根拠: `components/hooks/lib/session-paths.sh:1-67`, issue #316
 
 ### `components/hooks/guard-destructive-cmd.sh`
 
 PreToolUse Bash guard の互換 wrapper。Bash 以外は何も出力せず終了する。Bash の場合は `components/hooks/lib/approval-safety.sh` を読み込み、破壊的操作に該当する場合のみ JSON block decision を返す。平文 stdout は出力しない。
 
-根拠: `components/hooks/guard-destructive-cmd.sh:1-24`, `components/hooks/lib/approval-safety.sh:1-119`
+根拠: `components/hooks/guard-destructive-cmd.sh:1-24`, `components/hooks/lib/approval-safety.sh:1-126`
 
 ### `components/hooks/cleanup-session.sh`
 
 Stop hook。応答が `[workflow-status:complete]` で終わり実行中の subagent がいない（共通 helper `workflow_stop_state` が `complete` を返す）場合に限り、`components/hooks/lib/session-id.sh` を source してセッション ID を解決し、現在の hook セッションに対応する `sessions/<session-id>/`（repository 別 `<repo-key>/session-approved` を含む）を再帰削除する（`STATE_ROOT/sessions` 配下限定・symlink 非追従・他セッションは保持。issue #515）。SESSION_TMP_DIR（`/tmp/claude-code-kit/<session-id>/<repo-key>/`）は削除しない。Stop hook はターン終了ごとに発火するため、スキル間（`/task` → `/docs-sync` → `/git-pr`）で temp ファイルが消えてしまう問題を避けるためである。SESSION_TMP_DIR の保持期間と削除時期は host OS の `/tmp` policy に依存し、repository からは確定できない。
 
-根拠: `components/hooks/cleanup-session.sh:1-47`
+根拠: `components/hooks/cleanup-session.sh:1-52`
 
 詳細（生成される中間ファイルと削除タイミング全体）: `docs/L3_implementation/intermediate-files.md`
 
@@ -279,7 +281,7 @@ Standalone helper called by Claude Code / Codex hooks to display AI agent status
 
 Semantic mapping: `UserPromptSubmit` / `PreToolUse` / `PostToolUse` → 🔵 (executing or execution resuming), Claude Code `Notification` and `Stop` → `auto` (Codex keeps explicit 🔴 for `Notification` and ✅ for `Stop`). `PreToolUse`-style events keep 🔵; the installer excludes `idle_prompt` from the Claude `Notification` hooks by matcher. `PreToolUse` and `PostToolUse` are included so permission/input acknowledgements that do not emit `UserPromptSubmit` can still return the tmux prefix to executing state. The installer registers this helper in each agent’s project-local hook settings; it accepts no argument to clear the prefix.
 
-根拠: `components/hooks/tmux-agent-status.sh:1-106`, `install.sh:63-142`
+根拠: `components/hooks/tmux-agent-status.sh:1-111`, `install.sh:63-142`
 
 ### `components/hooks/notify-slack.sh`
 
@@ -306,11 +308,11 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-mtg.sh` は exact `agenda` label による単独委譲とバッチ全体の停止、非線形の検討、明示指示だけでの `/new-issue`、ユーザー主導の close、command/skill contract を静的検証する。
 
-根拠: `tests/commands/test-mtg.sh:1-57`
+根拠: `tests/commands/test-mtg.sh:1-67`
 
 `tests/commands/test-coding-guidelines.sh` はReact/Next.js layerの依存順、代表anti-pattern、task/patch routing、およびcoding commandにlocal absolute pathやrepository名が混入しないことを静的検証する。
 
-根拠: `tests/commands/test-coding-guidelines.sh:1-53`
+根拠: `tests/commands/test-coding-guidelines.sh:1-56`
 
 `tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/patch`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/patch`・`/concept-maker` が承認後に PR 経由で merge まで進むこと、判定規則を `origin/main` から読むこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、`/task` と `/patch` が同じテスト規則に従うこと、`/patch` が経路の判定後にだけガードを外すことも固定する（issue #609, #610）。
 
@@ -328,9 +330,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-work-multi.sh:1-83`
 
-`tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、削除済みコマンド参照の不在）を検証する。
+`tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、削除済みコマンド参照の不在）、コンテナ worker の契約（承認前の読み取り専用、issue 番号なしの作業、`/patch` と `/task` で共通の手順）を検証する。
 
-根拠: `tests/commands/test-task-manager.sh:1-296`
+根拠: `tests/commands/test-task-manager.sh:1-313`
 
 `tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。
 
@@ -348,7 +350,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/scripts/test-link-worktree-untracked.sh` は lazy linker の functional test である。`prepare` が source と空 manifest だけを記録し、`link` が指定された untracked/ignored path だけを作成・manifest へ一度だけ記録することを確認する。tracked path、unsafe path、unavailable path は拒否する。
 
-根拠: `tests/scripts/test-link-worktree-untracked.sh:1-208`
+根拠: `tests/scripts/test-link-worktree-untracked.sh:1-209`
 
 `tests/scripts/test-check-delivery-snapshot.sh` は配送先スナップショットの取得（資格情報・ローカルパスを保存しない）・一致・新しいタグで停止しないこと・各種不一致の停止（キー名のみ出力）・`--scope` による承認記録だけの確認・hook による Write block を検証する（issue #517）。`tests/scripts/test-verify-session-approved.sh` は verifier の通過・拒否・STOP・マーカー・固定 entry と hook の参照可否を検証する。`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path と通常 worktree の status を保持する。
 
@@ -368,7 +370,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `components/scripts/verify-session-approved.sh [verify|release|amend]` は `/task`・`/patch` が承認後に呼ぶ Phase 1 ガード用 verifier である（issue #516, #550, #583）。承認範囲ブロック（`approved-scope.txt`）を検証し（未知カテゴリ・相対パス・glob・`..`・`.git`・リポジトリ外・余剰/欠落を拒否）、初回 `verify` で `session-approved` が未作成なら検証済み `approved-scope.txt` から原子的に生成する（既存時は照合し改ざんを拒否）。通過時に `tool:git_write` が無ければ追記し、`approved_sha256` と `scope_sha256` を束縛した検証マーカーを書く。NG は `NG:`（exit 1）、STOP は `STOP:`（exit 3、3回連続 NG・承認範囲ブロック不正・`release` 後の再 verify）、環境不備は exit 2。通過時には配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL（資格情報除去）・push 関連設定・サブモジュールの有無。push はタグを送らず、`main` の取得でタグが増え得るため、タグは含めない）も `session-approved.verified.delivery-snapshot` に read-only で固定する（承認範囲ブロックの sha256 に束縛、mode 0600、未解決項目は `unresolved`、issue #517）。`release` はマーカーのみ外して `.released` を残し（スナップショット維持）、`amend` はユーザー再承認後に `approved-scope.txt` から再生成・再検証し `.amend-log` に記録する。`components/scripts/check-delivery-snapshot.sh` は `/git-pr` の push 直前（連続する push・PR 作成をまとめて検証）と Phase 3 の修正 push 直前に現在値と比較し、不一致・スナップショットなし・scope 不一致・未解決なら再承認を求めずキー名だけを出して停止（exit 3）する。`install.sh` は他の workflow scripts と同様に `.claude/scripts/`・`.codex/scripts/` へ symlink する。
 
-根拠: `components/scripts/verify-session-approved.sh:1-261`, `components/scripts/check-delivery-snapshot.sh:1-167`, issue #583
+根拠: `components/scripts/verify-session-approved.sh:1-267`, `components/scripts/check-delivery-snapshot.sh:1-167`, issue #583
 
 `components/scripts/link-worktree-untracked.sh` は `components/commands/work-multi.md` から呼ばれる lazy linker である。`prepare <source>` は source worktree と空 manifest を session tmp directory に記録する。`link <relative-path>` は `.git`・`.claude`・absolute path・parent traversal を拒否し、source 側が `??`/`!!` として報告する path だけを current worktree に link する。同じ source target は冪等に扱い、成功した path は manifest に一度だけ記録する。`components/scripts/worktree-status.sh` はこの manifest を使い、`??`/`!!` の完全一致または親 directory の entry だけを除外して残りの porcelain status を返す。manifest が空または不在なら通常の status を返す。
 
@@ -384,4 +386,4 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。同 workflow の `ci-gate` は、pull request で他の全ジョブの結果を1つの check にまとめる。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしなら、Docker が必要な `docker-integration` を除く全グループをローカルで検証する。
 
-根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-77`
+根拠: `site/package.json:1-15`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-77`
