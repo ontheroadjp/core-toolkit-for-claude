@@ -263,6 +263,7 @@ assert_contains "$WORK" '`worker_runtime: container` では G-2 の調査を行�
 assert_contains "$TASK_MANAGER" 'container-worker.sh resume <session_id> <prompt-file>' 'task-manager resumes the same container conversation'
 assert_contains "$TASK_MANAGER" '自動で再実行もホスト実行への切り替えもせず' 'task-manager stops and reports on container failure'
 assert_contains "$TASK_MANAGER" '`check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する' 'the host checks the delivery target before pushing container fixes'
+assert_contains "$TASK_MANAGER" '`OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する' 'the host releases the Phase 1 guard before the container worker resumes'
 assert_contains "$TASK" '### container worker mode' 'task defines container worker mode'
 assert_contains "$TASK" 'push・PR 作成・`gh` は実行しない' 'container workers never write to GitHub'
 assert_contains "$TASK_SKILL" 'In container worker mode' 'task skill covers container worker mode'

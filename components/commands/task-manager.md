@@ -48,7 +48,8 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 
 1. `${SESSION_TMP_DIR}/approved-scope.txt` に、承認された plan の承認範囲を `commands/task.md` Step 2 の形式で Write する。
 2. `verify-session-approved.sh` を実行し、配送先スナップショットを固定する。同じ session に以前の issue の `session-approved` が既にある場合は、この issue の plan 承認に基づき `verify-session-approved.sh amend` を実行する。`OK` 以外なら worker を再開せず停止して報告する。
-3. 承認結果を `resume` で worker へ渡す。
+3. `OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する。親は実装ファイルを編集しないため Phase 1 のガードは不要で、残すと自動承認が続く。配送先スナップショットは残る。失敗した場合は停止して報告する。
+4. 承認結果を `resume` で worker へ渡す。
 
 **container handoff 後（親が行う）**
 
@@ -61,7 +62,7 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 
 - `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。ユーザーが続行を指示した場合は、同じ `session_id` で `resume` する。
 - イメージがない場合は `container-worker.sh build`、未ログインの場合は別の端末での `container-worker.sh login` をユーザーへ案内する。
-- `container: LEFT BEHIND` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。
+- `container: LEFT BEHIND`・`UNKNOWN` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。`UNKNOWN` は Docker に確認できなかったことを示すため、`stop` が成功するまで削除済みとして扱わない。
 
 ## Phase 1: serial worker lifecycle
 

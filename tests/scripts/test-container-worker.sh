@@ -28,9 +28,12 @@ mkdir -p "$TMP_DIR/bin"
 cat >"$TMP_DIR/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 set -euo pipefail
+# After `down` the daemon no longer answers.
+if [ -e "$FAKE_STATE/down" ]; then echo 'cannot connect to the Docker daemon' >&2; exit 1; fi
 case "$1 ${2:-}" in
   'image inspect') [ "${FAKE_MODE:-ok}" != noimage ] ;;
   'container inspect') [ -e "$FAKE_STATE/container" ] ;;
+  'ps '*) [ ! -e "$FAKE_STATE/container" ] || echo cid ;;
   'rm -f') [ "${FAKE_MODE:-ok}" = stuck ] || rm -f "${FAKE_STATE:?}/container" ;;
   'run '*)
     printf '%s\n' "$@" >"$FAKE_STATE/args"
@@ -48,6 +51,8 @@ case "$1 ${2:-}" in
       is_error) printf '{"is_error":true,"subtype":"success","result":"Not logged in"}\n' ;;
       crash) echo 'boom' >&2; exit 1 ;;
       timeout) exit 124 ;;
+      killed) sleep 1.2; exit 137 ;;
+      down) touch "$FAKE_STATE/down"; printf '{"is_error":false,"result":"PLAN"}\n' ;;
       hang)
         trap 'exit 143' TERM
         touch "$FAKE_STATE/running"
@@ -95,11 +100,35 @@ check 'the container is removed after success' no_container
 session_id=$(sed -n 's/^session_id: //p' "$OUT")
 check 'the reported session id is the one passed to Claude Code' has "$session_id" "$FAKE_STATE/args"
 check 'the repository is writable' grep -qxF "type=bind,src=$TARGET,dst=$TARGET" "$FAKE_STATE/args"
-for path in "$TARGET/.git/config" "$TARGET/.git/hooks" "$TARGET/.claude" "$REPO_DIR" "$SHARED"; do
+for path in "$TARGET/.git/config" "$TARGET/.git/hooks" "$TARGET/.claude" "$TARGET/.codex" "$REPO_DIR" "$SHARED"; do
   check "read-only mount: ${path##*/}" grep -qxF "type=bind,src=$path,dst=$path,readonly" "$FAKE_STATE/args"
 done
-# Six bind mounts above plus the login volume.
-check 'nothing else is mounted' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 7 ]
+# Seven bind mounts above plus the login volume.
+check 'nothing else is mounted' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 8 ]
+check 'a protected directory that was absent is removed again' [ ! -e "$TARGET/.codex" ]
+check 'a protected directory that existed is kept' [ -d "$TARGET/.git/hooks" ]
+mv "$TARGET/.git/hooks" "$TMP_DIR/hooks-aside"
+run ok start "$TMP_DIR/prompt"
+check 'absent Git hooks are protected too' grep -qxF "type=bind,src=$TARGET/.git/hooks,dst=$TARGET/.git/hooks,readonly" "$FAKE_STATE/args"
+mv "$TMP_DIR/hooks-aside" "$TARGET/.git/hooks"
+
+# Shared hooks inside a home directory that is itself a Git repository.
+FAKE_HOME="$TMP_DIR/home"
+git init -q "$FAKE_HOME"
+mkdir -p "$FAKE_HOME/dotfiles/hooks"
+git config --global core.hooksPath "$FAKE_HOME/dotfiles/hooks"
+HOME="$FAKE_HOME" run ok start "$TMP_DIR/prompt"
+check 'a home directory repository is not mounted' lacks "src=$FAKE_HOME,dst" "$FAKE_STATE/args"
+check 'only its hooks directory is mounted' grep -qxF "type=bind,src=$FAKE_HOME/dotfiles/hooks,dst=$FAKE_HOME/dotfiles/hooks,readonly" "$FAKE_STATE/args"
+git config --global core.hooksPath "$FAKE_HOME"
+HOME="$FAKE_HOME" run ok start "$TMP_DIR/prompt"
+check 'the home directory as hooks directory is refused' [ "$code" -eq 2 ]
+git init -q "$TMP_DIR"
+mkdir -p "$TMP_DIR/parent-hooks"
+git config --global core.hooksPath "$TMP_DIR/parent-hooks"
+run ok start "$TMP_DIR/prompt"
+check 'a repository above the target is not mounted' lacks "src=$TMP_DIR,dst" "$FAKE_STATE/args"
+git config --global core.hooksPath "$SHARED/hooks"
 
 run ok resume "$session_id" "$TMP_DIR/prompt"
 check 'resume succeeds' [ "$code" -eq 0 ]
@@ -121,6 +150,16 @@ run timeout start "$TMP_DIR/prompt"
 check 'a timeout exits 1' [ "$code" -eq 1 ]
 check 'a timeout is reported' has 'worker_status: timeout' "$OUT"
 check 'a timeout leaves no container' no_container
+CLAUDE_CODE_KIT_WORKER_TIMEOUT=1 run killed start "$TMP_DIR/prompt"
+check 'a timeout that needed SIGKILL is a timeout' has 'worker_status: timeout' "$OUT"
+run killed start "$TMP_DIR/prompt"
+check 'a kill before the limit is a failure' has 'worker_status: failed' "$OUT"
+run down start "$TMP_DIR/prompt"
+check 'an unverified removal is reported as unknown' has 'container: UNKNOWN' "$OUT"
+check 'an unverified removal is never reported as removed' lacks 'container: removed' "$OUT"
+code=0
+bash "$SCRIPT" stop >"$OUT" 2>&1 || code=$?
+check 'stop fails when Docker cannot be queried' [ "$code" -eq 2 ]
 run stuck start "$TMP_DIR/prompt"
 check 'a container that cannot be removed is reported' has 'container: LEFT BEHIND' "$OUT"
 
