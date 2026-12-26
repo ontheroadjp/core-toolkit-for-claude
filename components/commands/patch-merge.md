@@ -10,11 +10,12 @@
 この command は次の2つの正本です。
 
 - merge 経路の判定（下記「main 版スクリプトの取り出し」と `select-patch-merge-path.sh`）
-- CI 待機・squash merge・ローカル `main` 同期（下記「共通の merge 手順」と `merge-pr.sh`）。`commands/review-merge.md` と `commands/concept-maker.md` も同じ手順を使う
+- CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチの削除（下記「共通の merge 手順」と `merge-pr.sh`）。`commands/review-merge.md` と `commands/concept-maker.md` も同じ手順を使う
 
 ## 禁止事項
 
-- ソースコードの編集・commit・push・PR の作り直し・force push・作業ブランチの削除・stash の操作をしない。
+- ソースコードの編集・commit・push・PR の作り直し・force push・stash の操作をしない。
+- 作業ブランチは「共通の merge 手順」のスクリプト以外で削除しない。強制削除はしない。
 - branch protection を回避しない。conflict を自動解決しない。
 - 判定が `patch-merge` でない PR を、この command で merge しない。
 
@@ -57,7 +58,7 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 
 | 出力 | 対応 |
 |---|---|
-| `status=merged` | 完了。`ci`・`merge_commit`・`local_main` を報告する |
+| `status=merged` | 完了。`ci`・`merge_commit`・`local_main`・`branch_cleanup` を報告する |
 | `status=ci_failed` | merge されていない。失敗した check 名を呼び出し元へ返す |
 | `status=pending` | CI が未完了。同じコマンドを再実行する。4回続けて `pending` なら `stopped` として扱う |
 | `status=unconfirmed` | merge 済みの可能性がある。同じコマンドを再実行する。4回続くか、再実行が PR を読めずに止まったら、`stopped`・`stop_reason: merge 結果未確認` として返す。「未 merge」と報告しない |
@@ -67,6 +68,8 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 - 失敗・キャンセル・未完了の check があれば merge しない。スキップされた check は失敗と扱わないが、成功した check が1件以上必要である。
 - ワークフローがあるのに check が0件のままなら merge しない。
 - `local_main=unsynced` は「merge 済み・ローカル main 未同期」と報告し、`git checkout main && git pull --ff-only origin main` を案内する。merge の結果は変えない。`fetched` は worktree のため fetch だけ行ったことを示す。
+- merge 後、その PR の作業ブランチだけをローカル（`git branch -d`）、リモートの順に削除する。ローカルとリモートの先端が merge した head と一致しない場合や、`-d` が拒否された場合（worktree で使用中、upstream なしなど）は削除しない。
+- `branch_cleanup=kept: <理由>` は merge の結果を変えない。理由と、残ったブランチの手動手順を報告する: 未 push のコミットや使用中の worktree がないことを確認し、`git branch -d <branch>`、`git push origin --delete <branch>` の順に実行する。`-d` が拒否される場合は、強制せずユーザーの判断に委ねる。
 
 ### CI がないリポジトリ
 
@@ -91,7 +94,7 @@ pr: <#N | N | 完全な PR URL>     # patch では完全な PR URL
 status: merged | review_required | ci_failed | stopped
 pr_url:
 head_sha:
-merge_result: <ci・merge commit SHA・ローカル main の状態 | none>
+merge_result: <ci・merge commit SHA・ローカル main の状態・branch_cleanup（kept なら理由と手動手順） | none>
 stop_reason: <未 merge の理由 | none>
 log_events: <ミス・想定外の停止 | none>
 ```
