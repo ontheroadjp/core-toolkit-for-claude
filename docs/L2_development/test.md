@@ -8,11 +8,11 @@ Shell 検証スクリプトは `tests/{hooks,commands,install,scripts}/`、Pytho
 bash tests/run-ci.sh
 ```
 
-引数なしで実行すると `approval-hooks`・`installer-tests`・`workflow-tests`・`shellcheck`・`site-build` の全グループを実行する。グループ単体での実行は `bash tests/run-ci.sh <group>` を用いる。
+引数なしで実行すると `approval-hooks`・`installer-tests`・`workflow-tests`・`shellcheck`・`site-build` を実行する。`docker-integration` は起動中の Docker が必要なため含まれず、個別に指定する。グループ単体での実行は `bash tests/run-ci.sh <group>` を用いる。
 
 `/task` と `/patch` では、変更に関連するテストだけをローカルで実行し、全検証は CI に任せる。CI の成功は merge の条件である。CI がないリポジトリでは、merge 時に全検証をローカルで実行する（根拠: `components/commands/task.md:72-78`, `components/commands/patch-merge.md`）。
 
-根拠: `tests/run-ci.sh:1-70`, `.github/workflows/test.yml`, `.github/workflows/deploy.yml`
+根拠: `tests/run-ci.sh:1-77`, `.github/workflows/test.yml`, `.github/workflows/deploy.yml`
 
 ## Hook safety / status / session-path tests（CI `approval-hooks` グループ）
 
@@ -81,13 +81,18 @@ bash tests/scripts/test-select-patch-merge-path.sh
 bash tests/scripts/test-merge-pr.sh
 bash tests/scripts/test-require-pr-for-main.sh
 
+# CI 登録済み（docker-integration グループ。Linux・非 root・起動中の Docker が必要）
+bash tests/scripts/test-container-worker-docker.sh
+
 # ローカル検証
 bash tests/scripts/test-link-worktree-untracked.sh
 bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-rename-thread.sh
 ```
 
-根拠: `tests/scripts/`, `tests/run-ci.sh`
+`test-container-worker-docker.sh` は、Claude Code の代わりに `tests/fixtures/container-worker/fake-claude.sh` を使うため、ログインも有料 API も不要である。toolkit のコピーに実行ごとの volume 名とイメージ tag を設定して動かすので、本番のログイン用 volume とイメージには触れない。終了時に自分のコンテナ・volume・イメージを削除する（build cache とベースイメージは残る）。Docker を使えない場合はスキップせず失敗する。
+
+根拠: `tests/scripts/`, `tests/fixtures/container-worker/fake-claude.sh`, `tests/run-ci.sh`
 
 ## Python script tests（ローカル検証）
 
@@ -110,4 +115,4 @@ bash tests/run-ci.sh site-build
 
 CI は全 `*.sh` に対する `shellcheck -x` と、Node.js 24 + `site/package-lock.json` での `npm run docs:build` を検証する。カバレッジ計測・閾値は定義されていない。
 
-根拠: `tests/run-ci.sh:43-51`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
+根拠: `tests/run-ci.sh:48-56`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`

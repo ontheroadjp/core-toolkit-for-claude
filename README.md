@@ -148,11 +148,11 @@ cd site && npm run docs:preview
 The deployment workflow installs dependencies in `site/` and calls `bash tests/run-ci.sh site-build` on push to `main` and on manual workflow dispatch.
 The CI workflow runs ShellCheck against every `*.sh` file, `tests/hooks/test-approval-hooks.sh`, the notification and status hook tests (`test-notify-slack.sh`, `test-tmux-agent-status.sh`, `test-workflow-status.sh`), and the session-state and workflow-contract suites (`test-session-paths.sh`, `test-verify-session-approved.sh`, `test-check-delivery-snapshot.sh`, `test-workflow-contracts.sh`) on push and pull request.
 
-The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, container worker, patch merge path, PR merge, and PR-only ruleset tests. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
+The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, container worker, patch merge path, PR merge, and PR-only ruleset tests. A separate job tests the container worker's isolation with real Docker and a fake Claude CLI. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
 
 `components/scripts/require-pr-for-main.sh` creates a GitHub ruleset that accepts changes to the default branch only through PRs and requires `ci-gate` where PRs report it. See the [project-local scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
 
-Run the same CI verification groups from an already prepared local environment with `bash tests/run-ci.sh`. GitHub Actions prepares its runner and calls the same script by group.
+Run the same CI verification groups from an already prepared local environment with `bash tests/run-ci.sh`. The Docker test is separate because it needs a running Docker: `bash tests/run-ci.sh docker-integration`. GitHub Actions prepares its runner and calls the same script by group.
 
 Individual local verification commands:
 
@@ -172,6 +172,7 @@ bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-verify-session-approved.sh
 bash tests/scripts/test-check-delivery-snapshot.sh
 bash tests/scripts/test-container-worker.sh
+bash tests/scripts/test-container-worker-docker.sh
 bash tests/scripts/test-select-patch-merge-path.sh
 bash tests/scripts/test-merge-pr.sh
 bash tests/scripts/test-require-pr-for-main.sh

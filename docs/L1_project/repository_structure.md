@@ -108,7 +108,7 @@ VitePress の公開ドキュメントサイト（en / ja / zh）を置く。`sit
 
 Shell 検証スクリプト群と Python pytest suite、および CI・ローカル共有の検証入口 `tests/run-ci.sh` を置く（詳細: `docs/L2_development/test.md`）。
 
-根拠: `tests/run-ci.sh:1-70`, `docs/L2_development/test.md`
+根拠: `tests/run-ci.sh:1-77`, `docs/L2_development/test.md`
 
 ## デプロイ構成
 

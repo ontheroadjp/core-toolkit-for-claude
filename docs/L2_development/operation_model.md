@@ -57,7 +57,7 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 - テスト・CI 検証: `bash tests/run-ci.sh`（詳細: `docs/L2_development/test.md`、`docs/L2_development/cicd.md`）
 - Python ログ集計: `python3 scripts/aggregate_native_logs.py`（詳細: `docs/L2_development/scripts/guides/python_scripts.md`）
 
-根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-70`
+根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-77`
 
 ## Slack 通知・tmux ステータス表示の運用設定
 
