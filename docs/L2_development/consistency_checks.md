@@ -20,7 +20,8 @@
 
 ## 3. CI 定義との整合性
 
-- `.github/workflows/{deploy,shellcheck,test}.yml` が呼び出す `tests/run-ci.sh` の各グループと、`docs/L2_development/cicd.md`・`docs/L2_development/test.md`・`docs/.ai/repo.profile.json:ci` の記述が一致すること。
+- `.github/workflows/{deploy,test}.yml` が呼び出す `tests/run-ci.sh` の各グループと、`docs/L2_development/cicd.md`・`docs/L2_development/test.md`・`docs/.ai/repo.profile.json:ci` の記述が一致すること。
+- `test.yml` の `ci-gate` 以外の全ジョブが `ci-gate` の `needs` に含まれ、PR で起動する workflow が `test.yml` だけであること（`tests/commands/test-workflow-contracts.sh` でも静的検査する）。
 - CI 定義を最優先の事実として扱い、ズレがあれば docs 側を修正する。
 
 根拠: `.github/workflows/`, `tests/run-ci.sh`, `docs/L2_development/cicd.md`, `docs/L2_development/test.md`

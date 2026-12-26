@@ -18,7 +18,7 @@ core-toolkit-for-claude/
 │   ├── skills/                      # Claude Code / Codex skills（wrapper + skill-improvement）
 │   └── templates/                   # issue / PR / README / AI ログ templates
 ├── components_global/               # ユーザー環境全体へ導入する status line 資産
-├── .github/workflows/               # CI/CD 定義（deploy.yml, shellcheck.yml, test.yml）
+├── .github/workflows/               # CI/CD 定義（deploy.yml, test.yml）
 ├── docs/                            # /init-docs・/docs-sync が管理する L0-L3 設計 docs と .ai/ メタデータ
 ├── logs/                            # AI 運用ログ（log_ai_mistakes.md, log_workflow_stops.md）と gitignore 済み machine-local ログ
 ├── scripts/                         # このリポジトリで使用する Python scripts
@@ -108,7 +108,7 @@ VitePress の公開ドキュメントサイト（en / ja / zh）を置く。`sit
 
 Shell 検証スクリプト群と Python pytest suite、および CI・ローカル共有の検証入口 `tests/run-ci.sh` を置く（詳細: `docs/L2_development/test.md`）。
 
-根拠: `tests/run-ci.sh:1-69`, `docs/L2_development/test.md`
+根拠: `tests/run-ci.sh:1-70`, `docs/L2_development/test.md`
 
 ## デプロイ構成
 

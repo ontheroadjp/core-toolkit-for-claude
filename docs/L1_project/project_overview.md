@@ -29,7 +29,7 @@
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layer を合成する汎用実装規約 | `components/commands/coding-general.md:1-59`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
 | skills | `components/skills/*/SKILL.md` | コマンド仕様を Source of Truth として実行する wrapper skills と直接呼び出し型スキル（`skill-improvement`）。全量一覧は `docs/.ai/repo.profile.json` を正本とする | `docs/.ai/repo.profile.json:skills` |
 | hooks | `components/hooks/*.sh` | 自動承認、破壊的操作 guard、Slack 通知、tmux ステータス表示、セッション cleanup | `docs/.ai/repo.profile.json:hooks` |
-| tests | `tests/` | hook safety・workflow contracts・installer・project scripts の Shell テストと、Python ログ集計の pytest suite。CI 共有入口は `tests/run-ci.sh` | `tests/run-ci.sh:1-69`, `docs/L2_development/test.md` |
+| tests | `tests/` | hook safety・workflow contracts・installer・project scripts の Shell テストと、Python ログ集計の pytest suite。CI 共有入口は `tests/run-ci.sh` | `tests/run-ci.sh:1-70`, `docs/L2_development/test.md` |
 | site | `site/` | VitePress による公開ドキュメントサイト（en / ja / zh） | `site/package.json:1-14`, `site/.vitepress/config.mts:1-183` |
 
 ## 技術スタック
@@ -37,7 +37,7 @@
 - コマンド仕様: Markdown。根拠: `components/commands/*.md`
 - hooks / 補助スクリプト / インストーラー: Bash（`components/hooks/*.sh`, `components/scripts/*.sh`, `components_global/scripts/*.sh`, `install.sh`, `install_global.sh`）と Python（`scripts/aggregate_native_logs.py`, `scripts/lib/analyze_common.py`）。根拠: `install.sh:1-3`, `pyproject.toml:1-11`
 - 公開サイト: VitePress + npm。根拠: `site/package.json:1-14`, `site/package-lock.json`
-- CI: GitHub Actions + Node.js 24 + npm + ShellCheck。根拠: `.github/workflows/deploy.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/test.yml`
+- CI: GitHub Actions + Node.js 24 + npm + ShellCheck。根拠: `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
 - 外部 CLI / runtime: `docs/.ai/repo.profile.json:external_cli_deps` を正本とする。
 
 ## エントリポイント
@@ -45,7 +45,7 @@
 - AI 実装の唯一の入口は `/work #x [#y] [#z]`（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-186`, `components/commands/work-multi.md:1-76`
 - Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:228-320`, `components/commands/review-merge.md:1-195`
 - 任意スタンドアロン入口: `/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/review-merge`（既存 PR 単発レビュー・merge）、`/patch-merge`（小さく保護対象外の既存 PR の merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
-- 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-69`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
+- 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-70`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
 
 ## Workflow authority と責務分担
 

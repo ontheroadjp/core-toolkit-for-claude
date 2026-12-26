@@ -2,13 +2,12 @@
 
 ## 対象 workflow
 
-このリポジトリには `.github/workflows/` 配下に 3 件の CI/CD 定義がある。
+このリポジトリには `.github/workflows/` 配下に 2 件の CI/CD 定義がある。
 
 - `.github/workflows/deploy.yml`（`Deploy VitePress site to GitHub Pages`）: `main` への push と手動実行（`workflow_dispatch`）で起動し、VitePress site を GitHub Pages へ deploy する。
-- `.github/workflows/shellcheck.yml`（`ShellCheck`）: `main` への push と `pull_request` で起動し、`node_modules`・`site/node_modules`・`.git` を除く全 `*.sh` に `shellcheck -x` を実行する。
-- `.github/workflows/test.yml`（`Approval Hooks Test`）: `main` への push と `pull_request` で起動し、`tests/run-ci.sh` の各グループ（`approval-hooks`、`installer-tests`、`workflow-tests`、`site-build`）を実行する。
+- `.github/workflows/test.yml`（`Approval Hooks Test`）: `main` への push と `pull_request` で起動し、`tests/run-ci.sh` の各グループ（`approval-hooks`、`installer-tests`、`workflow-tests`、`site-build`、`shellcheck`）を実行する。PR では、全ジョブの結果を `ci-gate` が判定する。
 
-根拠: `.github/workflows/deploy.yml:1-52`, `.github/workflows/shellcheck.yml:1-16`, `.github/workflows/test.yml`
+根拠: `.github/workflows/deploy.yml:1-52`, `.github/workflows/test.yml`
 
 ## 権限と同時実行制御
 
@@ -19,13 +18,22 @@
 ## 各ジョブの構成
 
 - **build / deploy (`deploy.yml`)**: `ubuntu-latest` で Node.js 24 と `site/` の `npm ci` を準備し、`bash tests/run-ci.sh site-build` で生成した `site/.vitepress/dist` を `actions/deploy-pages@v5` で GitHub Pages へ deploy する。
-- **shellcheck (`shellcheck.yml`)**: `ubuntu-latest` で `bash tests/run-ci.sh shellcheck` を実行する。
 - **approval-hooks (`test.yml`)**: `ubuntu-latest`（`timeout-minutes: 10`）で `bash tests/run-ci.sh approval-hooks` を実行する（hook safety・notify-slack・tmux-agent-status・workflow-status・session-paths・verify-session-approved・check-delivery-snapshot・workflow-contracts）。
 - **installer-tests (`test.yml`)**: `bash tests/run-ci.sh installer-tests` でローカル・グローバルインストーラーおよび Codex statusline 設定を検証する。
-- **workflow-tests (`test.yml`)**: `ripgrep` を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` の契約、`container-worker.sh`（偽の `docker` を使用）、`select-patch-merge-path.sh`、`merge-pr.sh`（偽の `gh` を使用）を検証する。
+- **workflow-tests (`test.yml`)**: `ripgrep` を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` の契約、`container-worker.sh`（偽の `docker` を使用）、`select-patch-merge-path.sh`、`merge-pr.sh`・`require-pr-for-main.sh`（偽の `gh` を使用）を検証する。
 - **site-build (`test.yml`)**: Node.js 24 と `site/` の `npm ci` を準備し、PR 上で `bash tests/run-ci.sh site-build` を検証する。
+- **shellcheck (`test.yml`)**: `bash tests/run-ci.sh shellcheck` で、`node_modules`・`site/node_modules`・`.git` を除く全 `*.sh` に `shellcheck -x` を実行する。
+- **ci-gate (`test.yml`)**: PR だけで起動し、`needs` に挙げた他の全ジョブの結果を判定する。失敗・キャンセルが1件でもあれば失敗する。スキップは許容するが、成功が1件以上必要である。
 
-根拠: `.github/workflows/deploy.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/test.yml`, `tests/run-ci.sh:1-69`
+根拠: `.github/workflows/deploy.yml`, `.github/workflows/test.yml`, `tests/run-ci.sh:1-70`
+
+## 必須 check `ci-gate`
+
+`components/scripts/require-pr-for-main.sh` が作る ruleset は、CI の check として `ci-gate` だけを必須にする。ジョブの追加・削除・改名では ruleset の変更は不要だが、`test.yml` にジョブを追加・改名したら `ci-gate` の `needs` も更新する。漏れは `tests/commands/test-workflow-contracts.sh` が検出する。
+
+`ci-gate` 自体を改名・削除すると、ruleset が有効なリポジトリでは PR を merge できなくなる。変更する場合は先に ruleset を解除する（手順: [Project-local スクリプトの利用ガイド](scripts/guides/project_scripts.md)）。
+
+根拠: `.github/workflows/test.yml`, `components/scripts/require-pr-for-main.sh`, `tests/commands/test-workflow-contracts.sh`
 
 ## ローカルでの同等確認
 
@@ -37,4 +45,4 @@ bash tests/run-ci.sh
 
 `tests/commands/test-mtg.sh`・`tests/commands/test-coding-guidelines.sh`・`tests/commands/test-close-issue.sh`・`tests/commands/test-new-issue.sh`・`tests/install/test-install.sh`・`tests/scripts/test-link-worktree-untracked.sh`・`tests/scripts/test-rename-thread.sh`・`tests/scripts/test-worktree-status.sh` および pytest（`uv run --locked pytest tests/scripts/`）は CI には未登録であり、ローカル検証で実行する（詳細: `docs/L2_development/test.md`）。
 
-根拠: `tests/run-ci.sh:1-69`, `.github/workflows/test.yml`, `docs/L2_development/test.md`
+根拠: `tests/run-ci.sh:1-70`, `.github/workflows/test.yml`, `docs/L2_development/test.md`
