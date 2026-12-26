@@ -5,13 +5,13 @@
 このリポジトリには `.github/workflows/` 配下に 2 件の CI/CD 定義がある。
 
 - `.github/workflows/deploy.yml`（`Deploy VitePress site to GitHub Pages`）: `main` への push と手動実行（`workflow_dispatch`）で起動し、VitePress site を GitHub Pages へ deploy する。
-- `.github/workflows/test.yml`（`Approval Hooks Test`）: `main` への push と `pull_request` で起動し、`tests/run-ci.sh` の各グループ（`approval-hooks`、`installer-tests`、`workflow-tests`、`site-build`、`shellcheck`）を実行する。PR では、全ジョブの結果を `ci-gate` が判定する。
+- `.github/workflows/test.yml`（`Approval Hooks Test`）: `main` への push と `pull_request` で起動し、`tests/run-ci.sh` の各グループ（`approval-hooks`、`installer-tests`、`workflow-tests`、`site-build`、`shellcheck`、`docker-integration`）を実行する。PR では、全ジョブの結果を `ci-gate` が判定する。
 
 根拠: `.github/workflows/deploy.yml:1-52`, `.github/workflows/test.yml`
 
 ## 権限と同時実行制御
 
-`deploy.yml` は GitHub Pages 公開のため `contents: read`・`pages: write`・`id-token: write` を要求し、concurrency group `pages` で進行中の deploy を中断しない設定である。`test.yml` の `installer-tests`・`workflow-tests`・`site-build` は `contents: read` を指定する。
+`deploy.yml` は GitHub Pages 公開のため `contents: read`・`pages: write`・`id-token: write` を要求し、concurrency group `pages` で進行中の deploy を中断しない設定である。`test.yml` の `installer-tests`・`workflow-tests`・`site-build`・`docker-integration` は `contents: read` を指定する。
 
 根拠: `.github/workflows/deploy.yml:8-15`, `.github/workflows/test.yml`
 
@@ -23,9 +23,10 @@
 - **workflow-tests (`test.yml`)**: `ripgrep` を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` の契約、`container-worker.sh`（偽の `docker` を使用）、`select-patch-merge-path.sh`、`merge-pr.sh`・`require-pr-for-main.sh`（偽の `gh` を使用）を検証する。
 - **site-build (`test.yml`)**: Node.js 24 と `site/` の `npm ci` を準備し、PR 上で `bash tests/run-ci.sh site-build` を検証する。
 - **shellcheck (`test.yml`)**: `bash tests/run-ci.sh shellcheck` で、`node_modules`・`site/node_modules`・`.git` を除く全 `*.sh` に `shellcheck -x` を実行する。
+- **docker-integration (`test.yml`)**: `timeout-minutes: 15` で `bash tests/run-ci.sh docker-integration` を実行し、worker イメージを build して、実際の Docker で `container-worker.sh` のマウント権限とコンテナの除去を検証する。Claude の認証情報と secrets は使わない。
 - **ci-gate (`test.yml`)**: PR だけで起動し、`needs` に挙げた他の全ジョブの結果を判定する。失敗・キャンセルが1件でもあれば失敗する。スキップは許容するが、成功が1件以上必要である。
 
-根拠: `.github/workflows/deploy.yml`, `.github/workflows/test.yml`, `tests/run-ci.sh:1-70`
+根拠: `.github/workflows/deploy.yml`, `.github/workflows/test.yml`, `tests/run-ci.sh:1-77`
 
 ## 必須 check `ci-gate`
 
@@ -37,7 +38,7 @@
 
 ## ローカルでの同等確認
 
-準備済みの環境でリポジトリルートから次を実行すると、CI の全検証グループ（Bash テスト・ShellCheck・VitePress ビルド）を一括検証できる。
+準備済みの環境でリポジトリルートから次を実行すると、`docker-integration` を除く CI の検証グループ（Bash テスト・ShellCheck・VitePress ビルド）を一括検証できる。`docker-integration` は起動中の Docker が必要なため、`bash tests/run-ci.sh docker-integration` で個別に実行する。
 
 ```bash
 bash tests/run-ci.sh
@@ -45,4 +46,4 @@ bash tests/run-ci.sh
 
 `tests/commands/test-mtg.sh`・`tests/commands/test-coding-guidelines.sh`・`tests/commands/test-close-issue.sh`・`tests/commands/test-new-issue.sh`・`tests/install/test-install.sh`・`tests/scripts/test-link-worktree-untracked.sh`・`tests/scripts/test-rename-thread.sh`・`tests/scripts/test-worktree-status.sh` および pytest（`uv run --locked pytest tests/scripts/`）は CI には未登録であり、ローカル検証で実行する（詳細: `docs/L2_development/test.md`）。
 
-根拠: `tests/run-ci.sh:1-70`, `.github/workflows/test.yml`, `docs/L2_development/test.md`
+根拠: `tests/run-ci.sh:1-77`, `.github/workflows/test.yml`, `docs/L2_development/test.md`

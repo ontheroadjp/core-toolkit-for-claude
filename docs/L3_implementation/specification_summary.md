@@ -336,6 +336,10 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/scripts/test-container-worker.sh`
 
+`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。イメージの build と Claude Code の起動、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。worker の応答は偽の Claude CLI が返す。
+
+根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/fake-claude.sh`, issue #621
+
 `tests/scripts/test-select-patch-merge-path.sh` は、行数・ファイル数の上限、各保護対象、リネーム、バイナリ・symlink・mode の変更、`docs/`、判定エラーに加え、書き換えた判定スクリプトが自分の経路を選べないことを検証する。`tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、CI がない場合の代替、head のずれなどの停止条件、merge の SHA 固定、merge 後の確認失敗、同期失敗と worktree の扱い、merge 済みブランチの削除と、未 push・リモート不一致・upstream なし・worktree 使用中・リモート削除の拒否・fork での保持を検証する。
 
 `tests/scripts/test-require-pr-for-main.sh` は偽の `gh` を使い、ruleset の作成と読み戻し、`ci-gate` を必須にする条件、CI がない場合や check を取得できない場合、`--gate-pr`、既存の ruleset を変更しないこと、未対応リポジトリの後も処理を続けることを検証する。`tests/commands/test-workflow-contracts.sh` は、`ci-gate` の名前がスクリプトの定義と一致すること、`needs` の漏れがないこと、判定行が失敗・キャンセル・全件スキップで失敗することを検証する（issue #604）。
@@ -378,6 +382,6 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 3言語のトップページは Skill・Hook・Scripts・Template の4区分からガイドに案内し、Claude Code と Codex CLI への対応および `/work` の流れを紹介する。
 
-`.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。同 workflow の `ci-gate` は、pull request で他の全ジョブの結果を1つの check にまとめる。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしならローカルで全グループを検証する。
+`.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。同 workflow の `ci-gate` は、pull request で他の全ジョブの結果を1つの check にまとめる。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしなら、Docker が必要な `docker-integration` を除く全グループをローカルで検証する。
 
-根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-70`
+根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-77`

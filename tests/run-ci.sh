@@ -40,6 +40,11 @@ workflow_tests() {
     tests/scripts/test-require-pr-for-main.sh
 }
 
+# Not part of `all`: it needs a running Docker and builds the worker image.
+docker_integration() {
+  run_tests tests/scripts/test-container-worker-docker.sh
+}
+
 run_shellcheck() {
   find . -not -path "./node_modules/*" -not -path "./site/node_modules/*" -not -path "./.git/*" -iname "*.sh" -print0 \
     | xargs -0 shellcheck -x
@@ -54,6 +59,7 @@ case "${1-all}" in
   approval-hooks) approval_hooks ;;
   installer-tests) installer_tests ;;
   workflow-tests) workflow_tests ;;
+  docker-integration) docker_integration ;;
   shellcheck) run_shellcheck ;;
   site-build) site_build ;;
   all)
@@ -64,7 +70,8 @@ case "${1-all}" in
     site_build
     ;;
   *)
-    printf 'Usage: bash tests/run-ci.sh [all|approval-hooks|installer-tests|workflow-tests|shellcheck|site-build]\n' >&2
+    printf 'Usage: bash tests/run-ci.sh [all|approval-hooks|installer-tests|workflow-tests|shellcheck|site-build|docker-integration]\n' >&2
+    printf 'docker-integration needs a running Docker and is not part of all.\n' >&2
     exit 2
     ;;
 esac
