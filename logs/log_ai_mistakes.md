@@ -10,7 +10,7 @@ AI エージェント（親・サブエージェント・レビュアー）が�
 - ファイルを増やさない。このファイル 1 つに追記し続ける。
 - 観測した事実だけを書く。憶測は書かない。原因が分からない場合は `root_cause: 不明` とする。
 - 個人情報、秘密情報、ユーザー固有の絶対パス・ホームディレクトリ名は書かない。
-- 書き込むのは AI だけで、人間は読むだけにする。AI は `/work` の実行中に、承認済みプランの最終項目に従って自動で追記する。追記の契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」。
+- 書き込むのは AI だけで、人間は読むだけにする。AI は `/work` の実行中に、常設規則に従って自動で追記する。追記の契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」。
 - 雛形の「（まだありません…）」行は、最初の追記時に限り削除してよい。
 
 ## 記録対象
@@ -262,4 +262,19 @@ root_cause: 仕様に従わなかった
 impact: ファイルは作成されず、強制切替を使わない形に直して同じ内容を作り直した。作業リポジトリへの影響はない。
 preventable_by: none
 improvement: テストの初期化は、各ケースで変更をコミットするか専用ディレクトリを使い、破壊的な git 操作なしで行う。
+status: open
+
+### 2026-12-26-04 一時スクリプトを /tmp 直下に作成した
+date: 2026-12-26
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3.1
+issue_pr: #610
+category: tool_misuse
+detected_by: self
+what_happened: 編集用の一時スクリプトを、禁止されている `/tmp` 直下に作成して実行した。
+root_cause: 仕様に従わなかった
+impact: 実行後にセッション用の一時ディレクトリへ移動した。リポジトリの内容への影響はない。
+preventable_by: hook
+improvement: 一時ファイルを作る前に `session-paths.sh session-tmp-dir` で保存先を解決する。
 status: open
