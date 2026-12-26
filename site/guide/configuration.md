@@ -10,52 +10,69 @@ The approval hook uses `PreToolUse` in Claude Code and `PermissionRequest` in Co
 
 ### auto-approve-readonly.sh
 
-Eliminates permission prompts for safe, read-only tool calls.
+Skips the permission prompt for tool calls that are read-only or easy to undo.
 
 - Auto-approves the `Read` tool (all inputs)
-- Auto-approves read-only `Bash` commands: `git status/log/diff`, `ls`, `cat`, `grep`, `fd`, `curl` (no file download), `npm` (no install), `pytest`, and more
-- Auto-approves session-scoped writes listed in the current `session-approved` file
+- Auto-approves read-only `Bash` commands: `git status/log/diff`, `ls`, `cat`, `grep`, `fd`, `curl` (no file download), and more
+- Auto-approves `npm` only for commands that show information, such as `npm view` and `npm ls`
+- Auto-approves file edits inside the working repository, except for protected paths: `.git`, `.claude/settings.json`, `.claude/settings.local.json`, `.codex/hooks.json`, `.codex/config.toml`, and `.mcp.json`. On a branch other than `main`, uncommitted changes are saved in a `wip:` commit first
+- Auto-approves operations listed in the current `session-approved` file, but only after the workflow has verified that file and while it stays unchanged
 - Compound commands (`&&`, `||`, `;`, `|`) are split — approved only if every segment is safe
-- Write redirections (`>`) pass through to normal permission flow
+- Commands it does not recognize as safe, including `pytest`, `npm install`, and write redirections (`>`), go through the normal permission flow
 
 ### guard-destructive-cmd.sh
 
-Blocks or delegates dangerous commands before Claude executes them.
+Blocks destructive commands before the agent runs them. Every command it detects is blocked. If you really need one, run it yourself in a terminal.
 
-- **Level 0 (immediate block):** `rm -rf` on system dirs, `dd`/`mkfs`, fork bombs, `git filter-branch`
-- **Level 1 (hand off to user):** `git push --force`, `git reset --hard`, `git clean -fd`, `git branch -D`
-
-### Token usage (retired `log-token-usage.sh`)
-
-The per-session token-usage log hook and `/analyze-token-usage` were removed. Review token trends with weekly aggregation instead: `python3 scripts/aggregate_native_logs.py` appends per-ISO-week tokens, cache ratio, sessions, and turns to `logs/native-weekly/summary.jsonl`. If an earlier install registered `log-token-usage.sh` in `.claude/settings.local.json` (or `.codex/hooks.json`), remove that Stop entry manually; re-running `install.sh` does not delete it.
-
-### Access log (retired `log-access-*.sh`)
-
-The access-logging hooks (`log-access-prompt.sh`, `log-access-tool.sh`, `log-access-stop.sh`) and `/analyze-access` were removed. If an earlier install registered them in `.claude/settings.local.json` (or `.codex/hooks.json`), remove those UserPromptSubmit, PostToolUse, and Stop entries manually; re-running `install.sh` does not delete them.
-
-### Existing files under `logs/`
-
-`logs/` is gitignored and machine-local. After the log system retirement, existing files are kept as-is: `logs/access/`, `logs/token-usage/`, `logs/work-runs/`, and `logs/reports/` are historical data that nothing writes to anymore, and past `logs/auto-approve/` months may contain the old format. No tool deletes or moves them; remove them manually if you no longer need them. Current outputs are `logs/auto-approve/YYYY-MM.log` (blocked decisions only) and `logs/native-weekly/summary.jsonl`.
+- **System:** `rm -rf` on system directories, `dd` to a device, `mkfs`, `wipefs`, fork bombs
+- **Git history and branches:** `git push --force`, `git filter-branch`, `git filter-repo`, `git branch -D`
+- **Uncommitted work:** `git reset --hard`, `git clean -fd`, `git checkout .`, `git restore .`, `git stash drop`, `git stash clear`
 
 ### cleanup-session.sh
 
-Deletes the current session's approval state (all repositories) under `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/<repo-key>/session-approved` so approvals do not carry over or mix across concurrent sessions.
+Deletes the approval state of the current session for all repositories, including `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/sessions/<session-id>/<repo-key>/session-approved`. It does this only when a turn ends with `[workflow-status:complete]` and no sub-agent is still running. At any other stop, the state is kept so that the workflow can continue.
 
-### notify-slack.sh
+### notify-slack.sh {#notify-slack}
 
-Sends workflow status updates to Slack when configured.
+Sends the agent's status to Slack through a notification relay (notify-server) running on the same machine. The relay is not part of this toolkit. Without the token file, the hook does nothing.
+
+| Setting | Required | Description |
+|---|---|---|
+| `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` | Yes | File with the token shared with the relay (64 lowercase hexadecimal characters) |
+| `NOTIFY_PORT` | No | Port of the relay. The default is `8787` |
+| `TMUX_DASHBOARD_BASE_URL` | No | Base URL of a tmux dashboard. Inside tmux, a link to the current pane is added to the message |
+
+It reports these states:
+
+- Approval needed, or an answer needed
+- Waiting for sub-agents
+- Work complete, or response ended
+
+Each message includes a short summary, the project name, the branch, and a shortened session ID. Lines that appear to contain credentials, URLs, email addresses, or home directory paths are left out of the summary.
 
 ### tmux-agent-status.sh
 
 Displays real-time AI agent status as an emoji prefix on the current tmux window title. Silently exits when not running inside tmux.
 
-| Event | Emoji | Meaning |
+| Event | Claude Code | Codex CLI | Meaning |
+|---|---|---|---|
+| `UserPromptSubmit` | 🔵 | 🔵 | New prompt executing |
+| `PreToolUse` | 🔵 | 🔵 | Tool execution starting or resuming |
+| `PostToolUse` | 🔵 | 🔵 | Agent still executing after a tool |
+| `Notification` | 🔔 / 💬 | 🔴 | Claude Code: 💬 when input is requested, 🔔 for permission and other notifications. Codex CLI: permission or input needed |
+| `Stop` | 🔔 / 💬 / ⏳ / ✅ | ✅ | Claude Code: 🔔 waiting for approval, 💬 waiting for an answer, ⏳ waiting for sub-agents, ✅ complete or idle. Codex CLI: idle |
+
+## Logs {#logs}
+
+| File | Content | Tracked in Git |
 |---|---|---|
-| `UserPromptSubmit` | 🔵 | New prompt executing |
-| `PreToolUse` | 🔵 | Tool execution resuming or starting |
-| `PostToolUse` | 🔵 | Agent still executing after a tool |
-| `Notification` | 🔴 | Permission / input needed |
-| `Stop` | ✅ | Idle |
+| `logs/log_ai_mistakes.md` | Mistakes made by the agent during `/work` | Yes |
+| `logs/log_workflow_stops.md` | Unexpected workflow stops and their reasons | Yes |
+| `logs/auto-approve/YYYY-MM.log` | Operations blocked by `auto-approve-readonly.sh` | No |
+| `logs/native-weekly/summary.jsonl` | Weekly token and session totals, added by `python3 scripts/aggregate_native_logs.py` | No |
+| `logs/skill-improvement/records.jsonl` | Records of approved `skill-improvement` proposals | No |
+
+The agent writes the two Markdown files in the repository it is working on. The other files are in the toolkit checkout, where they are gitignored.
 
 ## Status Line
 

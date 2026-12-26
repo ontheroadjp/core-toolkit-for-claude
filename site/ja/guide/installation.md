@@ -8,9 +8,13 @@
 /path/to/core-toolkit-for-claude/install.sh
 ```
 
-`components/` の資産を対象リポジトリの `.claude/` と `.codex/` に symlink し、`AGENTS.md` の管理ブロックを直接更新します（Claude Code v2.1.277 以降のデフォルト設定 `claude-md-or-agents-md`、Codex CLI、Antigravity で共通利用されます）。旧構成（`CLAUDE.md` と `AGENTS.md -> CLAUDE.md` symlink、または管理ブロック付き `CLAUDE.md`）は自動的に `AGENTS.md` へ移行されます。独立した `CLAUDE.md` が残っている場合、Claude Code はデフォルトで `CLAUDE.md` を優先して `AGENTS.md` を無視するため、既存の `CLAUDE.md` は保持しつつ `ACTION REQUIRED` 警告を出力します（`AGENTS.md` への統合・削除、または `@AGENTS.md` のインポートを行ってください）。更新後は対象リポジトリごとに再実行して、エージェントを再起動してください。
+インストーラーは `components/` の資産を `.claude/` と `.codex/` に symlink します。また、`AGENTS.md` に管理ブロックを追加または更新します。`AGENTS.md` は Claude Code（v2.1.277 以降のデフォルト設定 `claude-md-or-agents-md`）、Codex CLI、Antigravity が共通で読み込みます。ブロックの外側の内容は保持されます。
 
-## 任意のグローバル components
+Claude Code はデフォルトで、両方のファイルがあると `AGENTS.md` ではなく `CLAUDE.md` を読みます。リポジトリに独自の `CLAUDE.md` がある場合、インストーラーはそのファイルを変更せず、`ACTION REQUIRED` 警告を表示します。内容を `AGENTS.md` に統合して `CLAUDE.md` を削除するか、`CLAUDE.md` から `@AGENTS.md` をインポートしてください。`CLAUDE.md` がすでに `@AGENTS.md` をインポートしている場合や、`AGENTS.md` への symlink である場合、警告は表示されません。
+
+ツールキットの更新後は、対象リポジトリごとにインストーラーを再実行し、エージェントを再起動してください。Codex CLI では、登録された hook を `/hooks` で確認して信頼します。
+
+## 任意のグローバル components {#optional-global-components}
 
 任意のディレクトリから別のインストーラーを実行します。
 
@@ -18,10 +22,30 @@
 /path/to/core-toolkit-for-claude/install_global.sh
 ```
 
-Claude Code または Codex CLI から選択します。現在の `components_global/` の対象は status line です。旧 status line のリンク更新にも再実行します。リポジトリ用インストーラーはホーム設定を変更せず、グローバル用インストーラーはリポジトリを変更しません。
+Claude Code または Codex CLI を選択します。`components_global/` の資産でステータスラインを設定します。リポジトリ用インストーラーはグローバル設定を変更せず、グローバル用インストーラーはリポジトリを変更しません。
 
-旧版のグローバル hook やリンクは自動削除しません。不要な設定を削除する前に内容を確認してください。Codex の hook は `/hooks` で確認・信頼します。
+## Antigravity {#antigravity}
+
+Antigravity（`agy`）でツールキットを使う場合は、先に対象リポジトリで `install.sh` を実行します。その後、自分の端末から Antigravity 用インストーラーを実行します。`--dry-run` は、何も書き込まずに変更予定を表示します。
+
+```bash
+/path/to/core-toolkit-for-claude/agy/install_for_agy.sh --dry-run
+/path/to/core-toolkit-for-claude/agy/install_for_agy.sh
+```
+
+インストーラーはツールキットの skill と hook を `~/.gemini/config/` に登録します。Antigravity CLI のステータスラインが未設定なら、あわせて設定します。他の設定は保持されます。
+
+`agy` で `/skills reload` を実行し、`/skills` と `/hooks` にツールキットの項目が表示されることを確認します。
+
+ツールキットの項目を削除する場合:
+
+```bash
+/path/to/core-toolkit-for-claude/agy/install_for_agy.sh --uninstall
+```
 
 ## 必要なもの
 
-Git、選択するエージェント、hook の自動設定に必要な `jq`。GitHub workflow には `gh` の認証が必要です。
+- Git と、使用するエージェント
+- `jq`: hook の自動設定、Antigravity 用インストーラー、`/work --container` で使用
+- `gh` の認証: GitHub workflow で使用
+- Docker: [`/work --container`](./#container) で使用

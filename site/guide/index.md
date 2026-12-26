@@ -7,22 +7,56 @@
 | Command | Purpose |
 |---|---|
 | `/work` | **Main entry point** for all development tasks. Gates → investigates → routes to patch flow or task flow automatically. |
+| `/work-multi` | Runs the same workflow as `/work` in its own Git worktree, so that several sessions can work on one repository at the same time. |
+| `/mtg` | Human-led discussion of an issue labeled `agenda`. Posts the minutes to the issue when you end the meeting. Does not implement. |
 | `/triage-issues` | Standalone workflow for reviewing open issues, classifying stale or unclear work, and preparing issues for `/work #N`. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more well-formed GitHub issues, optionally with native `blocked_by` dependencies between them. Does not implement. |
-| `/review-merge` | Single source of truth for single-shot, read-only PR review, CI/merge verification, squash merge, local `main` sync, and `/close-issue`. Used standalone (exits unmerged on `changes_requested` without editing/pushing) and by `/task` and `/task-manager` Phase 3. Not routed by `/work`. |
-| `/close-issue` | Closes an issue and walks up its native parent chain when all sub-issues at each level are closed. |
+| `/review-merge` | Reviews a PR once without editing it, then checks CI, squash merges it, syncs local `main`, and calls `/close-issue`. Antigravity CLI (`agy`) is the primary reviewer. A fresh sub-agent takes over when `agy` is unavailable. If changes are requested, a standalone run ends without merging. `/task`, `/task-manager`, and `/patch` also use it, but `/work` does not route to it. |
+| `/close-issue` | Closes an issue. When all sub-issues of its parent are closed, it checks the parent's Done Criteria and closes the parent only if every item is met. It then repeats the check for the next parent up. |
 | `/patch` | *(delegated by /work)* Lightweight fixes without documentation changes. Plan approval → PR → CI → squash merge, with an AI review only for larger or protected changes. |
 | `/patch-merge` | Merges a small, unprotected patch PR after CI without an AI review. Also defines the CI, merge, and sync procedure shared with `/review-merge` and `/concept-maker`. |
 | `/task` | Runs implementation after plan approval, syncs docs, and opens a Ready PR. |
 | `/docs-sync` | Updates docs from the implementation diff before `/git-pr` opens a Ready PR. |
 | `/init-docs` | Full re-observation and reconstruction of project design docs. Run when `/docs-sync` hits a HARD STOP. |
+| `/rebuild-docs` | Diagnoses bloated or outdated `docs/`, cleans them up after your approval, and rebuilds them with `/init-docs`. Never changes `docs/L0_concept/`. |
+| `/concept-maker` | Adds candidates that you approve to the concept and policy documents in `docs/L0_concept/`, then delivers the change through a PR. |
+| `skill-improvement` | Analyzes local Claude Code or Codex logs for one skill (for example, `skill-improvement work`), proposes improvements, and implements the ones you approve through `/work`. |
+| `/coding-general`, `/coding-py`, `/coding-js`, `/coding-ts`, `/coding-sh`, `/coding-react`, `/coding-nextjs` | Coding conventions for each language or framework. `/task` applies the matching ones before it changes source code. |
 
 ## The /work workflow {#work}
 
 1. Validate all requested issues before making changes. A single eligible issue labeled `agenda` goes to `/mtg` for discussion.
 2. Load project context once. An explicit implementation issue or a change that requires `docs/` updates goes to `/task`. A small request without an issue or docs changes goes to `/patch`.
-3. Approve the plan before implementation. `/patch` opens a PR and squash merges it after CI, adding an AI review when the change is larger or touches protected files. `/task` syncs docs before opening a Ready PR, then the parent agent reviews it with a fresh sub-agent (up to three rounds), squash merges on approval, and updates local `main`.
+3. Approve the plan before implementation. `/patch` opens a PR and squash merges it after CI, adding an AI review when the change is larger or touches protected files. `/task` syncs docs before opening a Ready PR, then the parent agent runs `/review-merge` (up to three rounds), squash merges on approval, and updates local `main`.
 4. For two or three issues, `/task-manager` handles each issue in input order and starts the next one after the previous merge. `/work` owns final workspace cleanup.
+
+## Run the worker in a container {#container}
+
+`/work --container` runs the implementation worker as Claude Code inside a Docker container. The worker can change the target repository but cannot see the rest of your home directory, and it has no GitHub credentials. Pushing, opening the PR, review, and merge stay on the host. Outbound network access is not restricted.
+
+```text
+/work --container #123
+```
+
+- One to three issue numbers are required.
+- Docker and `jq` are required, and [the project installer](./installation) must have been run in the repository.
+- Git worktrees, including `/work-multi` sessions, are not supported.
+- If the container cannot be used, `/work` stops and reports the reason. It does not switch to the host.
+
+Set it up once from the target repository. `login` needs an interactive terminal.
+
+```bash
+bash .claude/scripts/container-worker.sh build
+bash .claude/scripts/container-worker.sh login
+```
+
+The login is stored in a Docker volume, separately from the login on the host. Run `build` again to update Claude Code in the image, or when a toolkit update changes the Dockerfile.
+
+If a run reports that its container was left behind, remove it:
+
+```bash
+bash .claude/scripts/container-worker.sh stop
+```
 
 ## Next Steps
 
