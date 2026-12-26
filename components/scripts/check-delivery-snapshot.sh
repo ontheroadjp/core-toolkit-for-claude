@@ -14,7 +14,9 @@
 #   exit 2                              usage / environment error (message on stderr)
 #
 # The snapshot is stored beside the verification marker by verify-session-approved.sh.
-# Redacting URL credentials, tag names (count + sorted sha256 only), and config source paths
+# Tags are not captured: fetching main can add one, and every push names its ref with
+# --no-follow-tags, so tags are never sent (issue #609).
+# Redacting URL credentials and config source paths
 # enforces work.md G-2's non-transcription rule; sharing --emit between capture and check
 # prevents key drift (issue #517).
 set -euo pipefail
@@ -84,8 +86,6 @@ emit_snapshot() {
     printf 'push_followtags=%s\n' "$(config_value push.followTags)"
     printf 'push_recursesubmodules=%s\n' "$(config_value push.recurseSubmodules)"
     printf 'url_rewrite_count=%s\n' "$(git config --get-regexp '^url\..*\.(insteadof|pushinsteadof)$' 2>/dev/null | wc -l | tr -d ' ')"
-    printf 'tags_count=%s\n' "$(git tag -l | wc -l | tr -d ' ')"
-    printf 'tags_sha256=%s\n' "$(git tag -l | LC_ALL=C sort | sha256_of)"
     printf 'submodules=%s\n' "$([ -f "$(git rev-parse --show-toplevel)/.gitmodules" ] && echo yes || echo no)"
 }
 
@@ -134,7 +134,8 @@ current="$(emit_snapshot)"
 changed=""
 while IFS= read -r line; do
     key="${line%%=*}"
-    [ "$key" = "scope_sha256" ] && continue
+    # Snapshots taken before issue #609 still carry the tag keys.
+    case "$key" in scope_sha256|tags_count|tags_sha256) continue ;; esac
     if ! printf '%s\n' "$current" | grep -qxF -- "$line"; then
         changed="${changed}${changed:+,}${key}"
     fi

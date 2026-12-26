@@ -71,6 +71,44 @@ src/a.test.ts|tests
 src/test_a.py|tests
 Tests/a.txt|tests
 docs/L0_concept/concept.md|L0
+.mcp.json|workflow definitions
+GEMINI.md|workflow definitions
+CLAUDE.local.md|workflow definitions
+.gemini/settings.json|workflow definitions
+.cursor/rules/a.mdc|workflow definitions
+sub/.claude/settings.json|workflow definitions
+package.json|dependencies and build
+site/package-lock.json|dependencies and build
+pnpm-lock.yaml|dependencies and build
+uv.lock|dependencies and build
+pyproject.toml|dependencies and build
+requirements-dev.txt|dependencies and build
+go.mod|dependencies and build
+Makefile|dependencies and build
+Dockerfile|dependencies and build
+docker/Dockerfile.dev|dependencies and build
+docker-compose.yml|dependencies and build
+tsconfig.json|dependencies and build
+vite.config.ts|dependencies and build
+.npmrc|dependencies and build
+e2e/login.ts|tests
+app/cypress/support.ts|tests
+src/__snapshots__/a.snap|tests
+jest.config.js|tests
+playwright.config.ts|tests
+pytest.ini|tests
+components_global/scripts/statusline.sh|global assets
+PATHS
+
+while IFS= read -r path; do
+    start; add_file "$path"; commit
+    expect patch-merge "unprotected: $path"
+done <<'PATHS'
+src/config.ts
+src/composer.ts
+src/makefile_parser.py
+src/packages.json
+README.md
 PATHS
 
 start; mkdir -p src/hooks; printf 'x\n' > src/hooks/useThing.ts; commit

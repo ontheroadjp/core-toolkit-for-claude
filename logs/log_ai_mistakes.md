@@ -278,3 +278,33 @@ impact: 実行後にセッション用の一時ディレクトリへ移動した
 preventable_by: hook
 improvement: 一時ファイルを作る前に `session-paths.sh session-tmp-dir` で保存先を解決する。
 status: open
+
+### 2026-12-26-05 環境変数を伏せずに表示し、秘密の URL を会話記録に残した
+date: 2026-12-26
+agent: 親
+workflow: work
+step: 実行の初期段階での session ID の確認
+issue_pr: #599 / PR #608
+category: tool_misuse
+detected_by: self
+what_happened: session ID を調べるために環境変数を値を伏せずに表示し、CLAUDE_CODE_KIT_WAIT_NOTIFY_SLACK_WEBHOOK_URL の値（Slack の webhook URL）がローカルの会話記録に残った。作業ブランチの完了後に気付いたため、当時は記録していなかった。
+root_cause: 不明
+impact: worker への指示・commit・GitHub には含まれていない。ユーザーへ報告し、会話記録を共有する可能性がある場合は webhook を再発行するよう勧めた。再発行の有無は不明である。
+preventable_by: hook
+improvement: 環境変数を調べるときは、必要な変数名だけを指定するか、値を伏せて変数名だけを表示する。
+status: open
+
+### 2026-12-26-06 テスト出力の一時ディレクトリを /tmp 直下に作成した
+date: 2026-12-26
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3.1
+issue_pr: #609
+category: tool_misuse
+detected_by: self
+what_happened: 関連テストの出力先を、保存先を指定しない `mktemp -d` で禁止されている `/tmp` 直下に2回作成した。
+root_cause: 仕様に従わなかった
+impact: セッション用の一時ディレクトリへ移動した。リポジトリの内容への影響はない。同日の 04 と同じ種類のミスである。
+preventable_by: hook
+improvement: 一時ディレクトリは `session-paths.sh session-tmp-dir` の出力の下に作る。
+status: open

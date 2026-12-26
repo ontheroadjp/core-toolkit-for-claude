@@ -102,7 +102,9 @@ git -C "$WORK" config remote.origin.mirror true
 expect_stop 'mirror' 'remote_mirror'
 git -C "$WORK" config --unset remote.origin.mirror
 git -C "$WORK" tag v9.9.9
-expect_stop 'new tag' 'tags_count'
+check; assert_eq "$RC" "0" 'a new tag does not stop delivery (issue #609)'
+printf 'tags_count=0\ntags_sha256=old\n' >> "$SNAPSHOT"
+check; assert_eq "$RC" "0" 'tag keys in an older snapshot are ignored'
 git -C "$WORK" tag -d v9.9.9 >/dev/null
 printf '[submodule "x"]\n' > "$WORK/.gitmodules"
 expect_stop 'submodules appear' 'submodules'

@@ -183,6 +183,19 @@ assert_eq "$(wc -l < "${APPROVED}.amend-log")" "1" 'amend: exactly one audit lin
 assert_present "${MARKER}.delivery-snapshot" 'amend: delivery snapshot recaptured'
 assert_eq "$(sed -n 's/^scope_sha256=//p' "${MARKER}.delivery-snapshot")" "$(sha "$SCOPE")" 'amend: snapshot binds the new scope hash'
 
+# /patch -> /task escalation (issue #609): the patch guard is still active, and only amend
+# accepts the scope of the newly approved task plan.
+new_session
+write_files "$PHASE1" "$PHASE1"
+verify
+printf '%s\ntool:gh_label_write\n' "$WIDER" > "$SCOPE"
+verify
+assert_eq "$RC" "1" 'escalation: a plain verify does not accept the task scope'
+verify amend
+assert_eq "$RC" "0" 'escalation: amend accepts the re-approved task scope'
+assert_contains "$(cat "$APPROVED")" 'tool:gh_label_write' 'escalation: session-approved holds the task scope'
+assert_present "${MARKER}.delivery-snapshot" 'escalation: delivery snapshot recaptured'
+
 # amend after release restores a guard for the re-approved scope
 new_session
 write_files "$PHASE1" "$PHASE1"

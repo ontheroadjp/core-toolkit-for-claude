@@ -1,6 +1,6 @@
 # /review-merge
 
-PR に対する単発（single-shot）の read-only レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの**唯一の正本（single source of truth）**です。standalone 入口としても、`commands/task.md` Phase 3 `commands/task-manager.md` Phase 3 および `commands/patch.md` Phase 3 から呼ばれる共通のレビュー・merge 手順としても機能します。CI 待機・squash merge・ローカル `main` 同期の実行手順は `commands/patch-merge.md` の「共通の merge 手順」を使います。`/work` のルーティングには組み込まない。
+PR に対する単発（single-shot）の read-only レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの**唯一の正本（single source of truth）**です。standalone 入口としても、`commands/task.md` Phase 3、`commands/task-manager.md` Phase 3 および `commands/patch.md` Phase 3 から呼ばれる共通のレビュー・merge 手順としても機能します。CI 待機・squash merge・ローカル `main` 同期の実行手順は `commands/patch-merge.md` の「共通の merge 手順」を使います。`/work` のルーティングには組み込まない。
 
 ```text
 /review-merge #123
@@ -27,7 +27,6 @@ caller_mode: standalone | task | task-manager | patch
 pr: <#N | N | full PR URL>          # task / task-manager / patch では承認済み repository と base・head を照合した完全な PR URL
 issue: <#N | none>                  # patch では none。standalone で未指定時は PR 本文の Closes / Fixes / Resolves から取得
 approved_plan: <完了条件・方法・ユーザー決定事項 | none>   # standalone 時は none
-full_validation_evidence: <SHA 束縛の full-suite evidence | none>   # 任意。呼び出し元が現在の head の全検証結果から作成
 rebuttals: <blocking 指摘への一次証拠つき反証一覧 | none>   # 任意。初回レビューと standalone では none。1つの blocking 指摘につき最大1回
 session_tmp_dir: <解決済み SESSION_TMP_DIR | none>   # 任意。caller から引き継ぐ場合のみ
 parent_issue: <#P | none | unknown>   # 任意。/work Phase 0 で取得済みの親 issue（none なら /parent 走査を省略）
@@ -96,9 +95,13 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
   - レビュープロンプト（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、上記一時ファイルのパス。誘導注記や個人情報・秘密情報は含めない）
 - 起動コマンドはモデルを `--model gemini-4-neon-medium` に固定し、`--effort` は指定しない（モデル ID に思考レベルが含まれるため）。`-p` は直後のトークンをプロンプト文字列として解釈するため他フラグの後に配置する:
   ```bash
-  agy --model gemini-4-neon-medium --mode plan --sandbox --disable-slash-commands --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p "<プロンプト>"
+  agy --model gemini-4-neon-medium --sandbox --disable-slash-commands \
+    --settings '{"agentMode":"","permissions":{"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]}}' \
+    --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p "<プロンプト>"
   ```
   （`<limit>` はタイムアウト上限、例: `10m`）
+- read-only は `--settings` の deny 規則で保つ（`--sandbox` だけではプロジェクトへ書き込め、モード未指定では編集が自動承認され得るため）。プロンプトには「ファイル読み取りツールだけを使い、コマンドを実行しない。読めないものがあっても、最後に必ず判定フォーマットを出力する」と明記する。
+- 起動の前後で `git status --porcelain` と `git rev-parse HEAD` を比較し、変化していれば結果を使わず `status: stopped` で報告する。
 - `agy` によるレビューが完了した場合、`review_result.reviewer_backend` に `AGY` を記録する。
 
 #### フォールバック条件（サブエージェントへの切替）
@@ -106,7 +109,7 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 - 次のいずれかに該当する場合に限り、新規コンテキストの read-only サブエージェントへフォールバックし、`review_result.reviewer_backend` に `sub-agent (fallback: <理由>)` を記録する:
   1. 親エージェント（呼び出し元）自身がすでに AGY（Antigravity CLI / App）である場合
   2. `agy` コマンドが存在しない（未導入）場合
-  3. `agy` が起動・実行に失敗した場合（認証エラー、モデル利用不可、sandbox 制約によるブロック、非ゼロ終了、タイムアウト、空出力）
+  3. `agy` が起動・実行に失敗した場合（認証エラー、モデル利用不可、sandbox 制約によるブロック、非ゼロ終了、タイムアウト、空出力、`verdict:` 行のない出力）
 - **フォールバック対象外**: `agy` が正常終了し、有効なレビュー出力として `verdict: changes_requested` を返した場合や、判定フォーマット不正（`criteria` 欠落等）を返した場合は**通常のレビュー結果**として扱い、サブエージェントへフォールバックしない。
 
 #### サブエージェントフォールバックおよび共通の独立性・read-only 契約
@@ -166,9 +169,7 @@ findings:   # changes_requested の場合のみ
 CI の判定・待機・squash merge・ローカル `main` 同期は、`commands/patch-merge.md` の「main 版スクリプトの取り出し」と「共通の merge 手順」に従って `merge-pr.sh` で行う。`gh pr merge` を直接実行しない。
 
 1. 判定が `approve` で、blocking 指摘が残っていないことを確認する。満たさなければ `merge-pr.sh` を実行しない。
-2. CI がないリポジトリに限り、「CI がないリポジトリ」に従って検証方法を決める。
-   - `full_validation_evidence` が渡されており、current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` が完全一致し、`validation_scope: full` かつ `validation_outcome: success` であれば、再実行せずローカル検証の成功として使う。
-   - 条件を満たさない場合は repo の test コマンド（呼び出し元で読み込み済みの `docs/.ai/repo.profile.json` があれば再利用し、未読込時のみ Read する）を実行する。失敗したら `status: ci_failed` を返す。
+2. CI がないリポジトリに限り、「CI がないリポジトリ」に従ってローカルで検証する。失敗したら `status: ci_failed` を返す。
    - テストコマンドもない場合は `--validation-unavailable` を付け、`merge_result` に「検証手段なし」と記録する。
    - CI が失敗した PR をローカルテスト成功で merge してはならない。
 3. `--head <reviewed_head_sha>` を指定して共通手順を実行する。結果の `merged` / `ci_failed` / `stopped` をそのまま `status` に、`reason` を `stop_reason` に対応させる。`local_main=unsynced` の場合も停止せず `status: merged` のまま、`merge_result` に「merge 済み・ローカル main 未同期」と実行すべきコマンドを記録する。

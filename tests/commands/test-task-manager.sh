@@ -58,17 +58,11 @@ assert_contains "$TASK" '### delegated worker mode' 'task defines delegated work
 assert_contains "$TASK" 'shortest-path supplemental investigation' 'delegated task limits supplemental investigation'
 assert_contains "$TASK" '同じ worker' 'delegated task preserves worker continuity'
 assert_contains "$TASK" 'Ready PR handoff' 'delegated task returns a Ready PR handoff'
-assert_contains "$TASK" 'full_validation_evidence:' 'delegated task returns SHA-bound full validation evidence'
-assert_contains "$TASK" '全 delegated worker は' 'every delegated worker runs the up-front full suite'
-assert_contains "$TASK" 'issue につき1回だけ' 'the full suite runs once per issue implementation'
-assert_contains "$TASK" 'Ready PR 作成後に再実行しない' 'the delegated worker does not repeat the full suite after the PR'
-assert_contains "$TASK" 'remote head が最終検証した head と一致し' 'evidence requires the validated head to be the remote head'
 assert_absent "$TASK" '通常モードは evidence 生成の対象外' 'ordinary mode reuses its full run as evidence'
 assert_contains "$TASK_MANAGER" 'Return the full internal plan and its user-facing summary before editing' 'the worker returns both the plan and its summary'
 assert_contains "$TASK_MANAGER" 'ユーザーが求めたら全文を表示する' 'task-manager shows the full plan on request'
 assert_contains "$TASK_MANAGER" '承認後は merge まで続けて進めます' 'the approval question covers the merge'
-assert_contains "$TASK_MANAGER" 'Run the full suite once after the last commit, then return the container handoff' 'the container worker runs the full suite once after its last commit'
-assert_contains "$TASK" 'base は payload の `Base SHA`（latest `origin/main`' 'delegated worker validation evidence is bound to latest origin/main'
+assert_contains "$TASK_MANAGER" 'Run related tests only, then return the container handoff' 'the container worker runs related tests only'
 assert_absent "$TASK" 'Predecessor approved head' 'no predecessor-head merge remains in task delegated mode'
 assert_absent "$TASK" 'merge position k≥2' 'the merge-position special-casing is gone from task'
 assert_absent "$TASK" '後続 worker は PR preparation では targeted validation に留める' 'the merge-position-1-only full-suite restriction is gone'
@@ -115,7 +109,6 @@ assert_contains "$TASK_SKILL" 'Ready PR creation' 'task skill preserves Ready PR
 assert_contains "$TASK_MANAGER_SKILL" 'only when commands/work.md routes' 'task-manager skill is internal'
 assert_contains "$TASK_MANAGER_SKILL" 'Without a valid `/work` handoff' 'direct task-manager invocation stops'
 assert_contains "$TASK_MANAGER_SKILL" 'never own parent workspace cleanup or stash restoration' 'task-manager skill returns cleanup to work'
-assert_contains "$TASK_MANAGER" 'full_validation_evidence' 'task-manager keeps the per-issue full validation evidence'
 
 # Serial model (issue #414): fully-serial, worktree-free implementation from post-squash latest main.
 assert_contains "$TASK_MANAGER" '完全直列' 'task-manager processes issues fully serially'
@@ -128,7 +121,6 @@ assert_contains "$TASK_MANAGER" 'Base SHA: <full latest origin/main SHA at this 
 assert_absent "$TASK_MANAGER" 'Predecessor approved head' 'no predecessor-approved-head payload field remains'
 assert_absent "$TASK_MANAGER" 'chain' 'no approved-head chain framing remains'
 assert_contains "$TASK_MANAGER" 'creating a separate worktree' 'the worker is forbidden from creating a separate worktree'
-assert_contains "$REVIEW_MERGE" 'current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` が完全一致' 'evidence reuse requires strict SHA equality'
 
 # Single-shot review and merge source of truth (review-merge.md, issue #573) and caller retry loops (task.md / task-manager.md Phase 3).
 assert_contains "$TASK" '### Phase 3: 親エージェントによる Ready PR レビュー・merge' 'task defines the parent review/merge retry loop phase'
@@ -180,7 +172,6 @@ assert_absent "$REVIEW_MERGE" 'task.md を優先' 'review-merge does not defer t
 assert_absent "$REVIEW_MERGE" 'gh pr checkout' 'review-merge does not checkout PR branches for editing'
 assert_contains "$REVIEW_MERGE" '全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・`/git-commit`・commit・`git push`' 'review-merge explicitly prohibits edits, commits, and pushes in all modes'
 assert_contains "$REVIEW_MERGE" 'caller_mode: standalone | task | task-manager' 'review-merge defines caller_mode input contract'
-assert_contains "$REVIEW_MERGE" 'full_validation_evidence:' 'review-merge defines full_validation_evidence input contract'
 assert_contains "$REVIEW_MERGE" 'status: merged | changes_requested | ci_failed | stopped' 'review-merge defines status output contract'
 assert_contains "$REVIEW_MERGE" 'pr_url:' 'review-merge defines pr_url output field'
 assert_contains "$REVIEW_MERGE" 'reviewed_head_sha:' 'review-merge defines reviewed_head_sha output field'
@@ -278,7 +269,10 @@ assert_contains "$TASK_SKILL" 'In container worker mode' 'task skill covers cont
 assert_contains "$TASK_MANAGER_SKILL" 'worker_runtime: container' 'task-manager skill covers the container runtime'
 
 # AGY primary reviewer with sub-agent fallback (issue #575).
-assert_contains "$REVIEW_MERGE" 'agy --model gemini-4-neon-medium --mode plan --sandbox --disable-slash-commands --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p' 'review-merge invokes agy with pinned gemini-4-neon-medium model and sandboxed plan print flags'
+assert_contains "$REVIEW_MERGE" 'agy --model gemini-4-neon-medium --sandbox --disable-slash-commands' 'review-merge invokes agy with the pinned model in a sandbox'
+assert_contains "$REVIEW_MERGE" '"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]' 'review-merge denies writes and commands to agy'
+assert_absent "$REVIEW_MERGE" '--mode plan' 'review-merge does not rely on plan mode'
+assert_contains "$REVIEW_MERGE" '`verdict:` 行のない出力' 'review-merge falls back when agy returns no verdict'
 assert_contains "$REVIEW_MERGE" '`--effort` は指定しない' 'review-merge does not override --effort'
 assert_contains "$REVIEW_MERGE" '/tmp/claude-code-kit/$SESSION_ID/' 'review-merge passes PR data via session temp directory'
 assert_contains "$REVIEW_MERGE" '親エージェント（呼び出し元）自身がすでに AGY' 'review-merge falls back when parent is already AGY'

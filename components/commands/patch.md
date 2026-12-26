@@ -24,10 +24,10 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 #### Step 2: プラン確認（必須・スキップ不可）
 
-次の内部プランを作り、実装・範囲確認・レビューに使う。計画中は全検証を実行しない:
+次の内部プランを作り、実装・範囲確認・レビューに使う:
 
 - 変更内容サマリと完了条件
-- 検証方法: 実装中に実行する関連テストと、最後の commit の後に1回実行する全検証（選び方は `commands/task.md` Step 2 の「検証方法」と同じ）
+- 検証方法: 実行する関連テスト（`commands/task.md` の「テスト実行の規則」に従う）
 - 利用ツール: `tool:git_write`（git add / commit / stash / checkout 等）
 - 新規作成ファイル（絶対パス）
 - 編集ファイル（絶対パス）
@@ -70,7 +70,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
     - Next.js（`next` dependencyまたはNext.js configで判定）: 上記に加えて `commands/coding-nextjs.md`
     - Shell script (.sh): `commands/coding-sh.md`
     - その他の言語: `commands/coding-general.md`
-- 変更を実施し、関連テストだけを実行する（ユーザー確認不要）。全検証は Phase 2 で1回だけ行う
+- 変更を実施し、関連テストを実行する（ユーザー確認不要）
 - 実行中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、`patch/<slug>` 上で該当ログへ追記し、通常の commit に含める
 - コミットは複数回でも可。各コミットで `/git-commit` を実行する
     - パラメータ: `issue_number=none`, `allowed_types=[fix, refactor, chore, style, test, docs]`
@@ -82,35 +82,30 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 ユーザー確認を挟まずに進む。
 
-1. 最後のコミットの後、`bash .claude/scripts/verify-session-approved.sh release`（Codex CLI は `.codex/scripts/...`）で Phase 1 のガードを終了する。失敗した場合は停止して報告する。
-2. main 以外のブランチにいること、`git log origin/main..HEAD --oneline` が今回の commit だけであること、`worktree-status.sh` の出力が空であることを確認する。満たさなければ停止して報告する。
-3. merge 経路を判定する。toolkit 自身を変更した場合に作業ブランチの規則を使わないよう、手順も `origin/main` 版を読む。
+1. 最後のコミットの後、main 以外のブランチにいること、`git log origin/main..HEAD --oneline` が今回の commit だけであること、`worktree-status.sh` の出力が空であることを確認する。満たさなければ停止して報告する。
+2. merge 経路を判定する。toolkit 自身を変更した場合に作業ブランチの規則を使わないよう、手順も `origin/main` 版を読む。
     - `git fetch origin main` を実行する。`readlink -f .claude/scripts/check-delivery-snapshot.sh`（Codex CLI は `.codex/scripts/...`）の出力から末尾の `/components/scripts/check-delivery-snapshot.sh` を除き、`<toolkit_root>` とする
     - `git -C "<toolkit_root>" show origin/main:components/commands/patch-merge.md` を読み、「main 版スクリプトの取り出し」と「経路の判定」を `HEAD` に実行する。取得できなければ結果を `review-merge` とみなす
     - 結果が `patch-merge` / `review-merge`: 理由とともに記録して次へ進む
-    - 結果が `task`: push せず、下記「エスカレーション（patch → task）」へ進む
-4. 全検証を、最後の commit の head で1回実行し、full head SHA と結果を記録する。
-    - 失敗したら push しない。承認済みプランの範囲内で直せる場合だけ、修正・関連テスト・`/git-commit` を行い、2 からやり直す。範囲外の修正や実行できないコマンドがある場合は停止して報告する
-    - 検証コマンドが repository に存在しない場合は「検証手段なし」と記録して進む
-5. `SESSION_TMP_DIR` に次を書き出す（英語）。
+    - 結果が `task`: ガードを終了せず、push もせず、下記「エスカレーション（patch → task）」へ進む
+3. `bash .claude/scripts/verify-session-approved.sh release`（Codex CLI は `.codex/scripts/...`）で Phase 1 のガードを終了する。失敗した場合は停止して報告する。
+4. `SESSION_TMP_DIR` に次を書き出す（英語）。
     - `pr-title.txt`: `<type>: <description>`（主な commit と同じ type）
     - `pr-body.md`: `${TEMPLATES_DIR}/pr.md` をもとにした本文。`Closes` 行は削除する。判定結果（`path`・`reason`）を `Notes for Reviewers` に書く
-6. `/git-pr` を `caller: patch` で実行する。push 直前の `check-delivery-snapshot.sh` が `OK` 以外なら、push せず停止して報告する。
+5. `/git-pr` を `caller: patch` で実行する。push 直前の `check-delivery-snapshot.sh` が `OK` 以外なら、push せず停止して報告する。
 
 ### Phase 3: merge
 
-PR の URL と push した full SHA を使い、判定された経路で merge する。CI 失敗の修正とレビュー指摘の修正は、合わせて最大3回とする。コードを変更する修正では、commit 後・push 前に全検証を1回再実行し、失敗したら push しない。
-
-全検証が成功し、remote head が検証した head と一致する場合は、`commands/task.md` Phase 2 Step 3 の形式で `full_validation_evidence` を作り、merge 経路へ渡す（それ以外は `none`）。`validated_base_sha` は latest `origin/main` とする。
+PR の URL と push した full SHA を使い、判定された経路で merge する。CI 失敗の修正とレビュー指摘の修正は、合わせて最大3回とする。修正を push する前の検証も「テスト実行の規則」に従う。
 
 #### `patch-merge` の場合
 
-Phase 2 で読んだ `origin/main` 版の `commands/patch-merge.md` を `caller_mode: patch` と `full_validation_evidence` で実行する。
+Phase 2 で読んだ `origin/main` 版の `commands/patch-merge.md` を `caller_mode: patch` で実行する。
 
 - `merged`: Phase 4 へ進む。
 - `review_required`: ユーザーに確認せず、下記「`review-merge` の場合」へ進む。
-- `ci_failed`: 承認済みプランの範囲で直せる失敗なら、修正・`/git-commit`・`check-delivery-snapshot.sh` の `OK` 確認・同じ PR ブランチへの push を行い、新しい SHA で再実行する。範囲外の修正や外部障害なら、merge せず停止して報告する。
-- `stopped`: merge せず停止して報告する。
+- `ci_failed`: 承認済みプランの範囲で直せる失敗なら、修正・関連テスト・`/git-commit`・`check-delivery-snapshot.sh` の `OK` 確認・同じ PR ブランチへの push を行い、新しい SHA で再実行する。範囲外の修正や外部障害なら、merge せず停止して報告する。
+- `stopped`: 停止し、`stop_reason` を報告する。
 
 #### `review-merge` の場合
 
@@ -131,7 +126,7 @@ merge せずに終了する場合も、repository root が `.claude/worktrees/` 
 `/patch` が終了したら、ユーザー向けの最終応答に以下を必ず含める。`/work` から呼ばれた場合も、cleanup 後にユーザーへ返す最終応答に掲載する。
 
 - 変更内容サマリ
-- 全検証の結果
+- 関連テストの結果
 - PR URL
 - merge 経路（`patch-merge` / `review-merge`）と選ばれた理由。レビューした場合は回数・判定・non-blocking 指摘
 - CI の結果、merge commit SHA、ローカル `main` の状態。検証手段がなかった場合は「検証手段なし」と書く
@@ -164,3 +159,4 @@ Phase 1 の実行中、または Phase 2 の判定で **この前提が崩れた
     - ブランチは再利用する（`patch/<slug>` のまま進む）
     - ゲートは通過済みとして扱う
     - Step 1（現状調査）は完了済みとして扱う
+    - ユーザーの承認後、新しい承認範囲は `verify-session-approved.sh amend` で検証する（`/patch` の承認範囲が残っているため、通常の検証は通らない）

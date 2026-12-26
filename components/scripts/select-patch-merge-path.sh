@@ -42,8 +42,16 @@ protected_area() {
         /.github/*|/.gitlab-ci.yml|/.gitlab/*|/.circleci/*|/.buildkite/*|/.travis.yml|*/jenkinsfile|/azure-pipelines*|/bitbucket-pipelines.yml) echo 'CI' ;;
         /hooks/*|/components/hooks/*|/agy/*|/.husky/*|/.githooks/*|/lefthook.y*ml|/.pre-commit-config.yaml) echo 'hooks' ;;
         /components/scripts/*|/components/container/*|/install.sh|/install_global.sh) echo 'guard scripts' ;;
-        /.claude/*|/.codex/*|/.agents/*|/components/commands/*|/components/skills/*|/components/templates/*|/commands/*|/skills/*|*/agents.md|*/claude.md) echo 'workflow definitions' ;;
+        */.claude/*|*/.codex/*|*/.agents/*|*/.gemini/*|*/.cursor/*|*/.cursorrules|*/.mcp.json|*/gemini.md|*/claude.local.md|*/agents.override.md) echo 'workflow definitions' ;;
+        /components/commands/*|/components/skills/*|/components/templates/*|/commands/*|/skills/*|*/agents.md|*/claude.md) echo 'workflow definitions' ;;
+        /components_global/*) echo 'global assets' ;;
+        */e2e/*|*/cypress/*|*/playwright/*|*/__snapshots__/*|*/testdata/*) echo 'tests' ;;
+        */jest.config.*|*/vitest.config.*|*/vitest.workspace.*|*/playwright.config.*|*/cypress.config.*|*/karma.conf.*|*/.mocharc.*|*/pytest.ini|*/tox.ini) echo 'tests' ;;
         */tests/*|*/test/*|*/__tests__/*|*/spec/*|*/specs/*|*.test.*|*.spec.*|*_test.*|*_spec.*|*/test_*|*/test-*|*/conftest.py) echo 'tests' ;;
+        *.lock|*/package.json|*/package-lock.json|*/npm-shrinkwrap.json|*/pnpm-lock.yaml|*/pnpm-workspace.yaml|*/bun.lockb|*/.npmrc|*/.yarnrc*) echo 'dependencies and build' ;;
+        */pyproject.toml|*/setup.py|*/setup.cfg|*/requirements*.txt|*/requirements/*|*/pipfile|*/cargo.toml|*/go.mod|*/go.sum|*/gemfile|*/composer.json|*/pom.xml|*.gradle|*.gradle.kts) echo 'dependencies and build' ;;
+        */makefile|*/gnumakefile|*.mk|*/cmakelists.txt|*/dockerfile|*/dockerfile.*|*.dockerfile|*/containerfile|*/docker-compose*.y*ml|*/compose.y*ml|*/compose.*.y*ml) echo 'dependencies and build' ;;
+        */tsconfig*.json|*/vite.config.*|*/webpack.config.*|*/rollup.config.*|*/next.config.*|*/babel.config.*|*/mise.toml|*/.tool-versions) echo 'dependencies and build' ;;
         *) return 1 ;;
     esac
 }

@@ -16,7 +16,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 ```
 Phase 1: 実装（コード変更を完結させる）
-Phase 2: PR 本文・タイトルの準備（Step 1）→ ドキュメントの更新 = /docs-sync 自動実行（Step 2）→ 最終検証（Step 2.5）→ PR の作成 = /git-pr 自動実行（Step 3）
+Phase 2: PR 本文・タイトルの準備（Step 1）→ ドキュメントの更新 = /docs-sync 自動実行（Step 2）→ PR の作成 = /git-pr 自動実行（Step 3）
 Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終報告
 ```
 
@@ -40,7 +40,6 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 - approval 後は同じ worker が Step 3（実装・テスト・コード内 Why コメント）、Phase 2、`/docs-sync`、`/git-pr` まで継続する。
 - `/git-pr` には Ready PR を作成させる。Draft PR で停止しない。
 - Ready PR handoff を `/task-manager` へ返して `awaiting_pr_approval` で待ち、自分ではレビュー起動・merge・ローカル main 取り込み・parent cleanup・stash restoration を行わない。Phase 3 のレビュー・merge ループは親エージェント（`/task-manager`）が実行し、修正が必要な場合は同じ worker が指摘つきで再開される。
-- 全 delegated worker は、Phase 2 の「最終検証」で承認済みプランの全検証を **issue につき1回だけ** 実行し、Ready PR 作成後に再実行しない。base は payload の `Base SHA`（latest `origin/main`。handoff 直前に依然として latest であることを確認する）。検証した head が remote head と一致する場合だけ、head/base SHA に束縛した validation evidence を handoff に含める。
 - replacement worker は approved plan、既存 evidence/state、作業ブランチの有無を引き継ぐ。
 
 ### container worker mode
@@ -51,16 +50,16 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 - 各回答は1回の実行の最終出力として返す。質問や承認待ちでは、推測で進めずその時点で回答を終える。同じ会話が再開される。
 - plan には Step 2 の内部プランの全項目と提示用の要約を含め、`state: awaiting_plan_approval` を付ける。Step 3.0 の停止は `state: needs_decision` とし、理由と選択肢を返す。
 - `approved-scope.txt`・`verify-session-approved.sh`・配送先スナップショット・会話名の更新は行わない（承認範囲の固定は親が行う）。承認後は作業ブランチの作成から始める。編集は承認された plan のファイルに限り、Step 3.0 と `/docs-sync` の範囲規則は同じく適用する。
-- Phase 2 は Step 1〜2（PR 文面の準備と `/docs-sync`）まで実行する。続けて「最終検証」（Step 2.5）を1回実行する。push・PR 作成・`gh` は実行しない。
+- Phase 2 は Step 1〜2（PR 文面の準備と `/docs-sync`）まで実行する。push・PR 作成・`gh` は実行しない。
 - 次の形式の短い handoff を返して終了する。ソース・差分・テスト出力の全文は含めず、失敗した検証だけ要点を書く。`pr_body` には `pr-docs-sync-result.md` の内容も含める。
 
 ```text
 state: completed | failed
 branch:
 base_sha:
-head_sha: <最後の commit。検証はこの SHA で実行する>
+head_sha: <最後の commit>
 changed_files:
-validation: <実行したコマンドごとの結果>
+validation: <実行した関連テストごとの結果>
 deviations: <逸脱・未達 | none>
 stash: <task-phase2: auto stash の名前と復元方法 | none>
 log_entries: <ログ追記の見出し | none>
@@ -68,7 +67,15 @@ pr_title:
 pr_body:
 ```
 
-- レビュー指摘や CI 失敗を渡されて再開した場合は、修正・commit を行い、コードを変更したときだけ全検証を1回再実行して、更新した handoff（PR 文面は変更がある場合だけ）を返す。
+- レビュー指摘や CI 失敗を渡されて再開した場合は、修正・関連テスト・commit を行い、更新した handoff（PR 文面は変更がある場合だけ）を返す。
+
+## テスト実行の規則（`/task`・`/patch` 共通の正本）
+
+ホスト・コンテナのどちらでも、修正時も含めて同じ規則に従う。
+
+- ローカルでは、変更に関連するテスト・lint だけを実行する。失敗したまま push しない。環境構築・依存導入・公開のコマンドは含めない。
+- 全検証は CI に任せ、計画中も push 前もローカルで実行しない。CI の成功は merge の条件である。
+- CI がないリポジトリの全検証は、merge 時に `commands/patch-merge.md` の「CI がないリポジトリ」に従って行う。
 
 ## ソースコード修正時の注意点
 ソースコードを修正する場合は、修正前に対象ファイルの言語に応じたコマンドを Read し、記載された原則を適用すること:
@@ -124,7 +131,7 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
 
 ##### 内部プラン
 
-以下をすべて含めて作成する。ユーザーへの表示を短くすることを理由に、項目や深さを減らさない。計画中は全検証を実行しない:
+以下をすべて含めて作成する。ユーザーへの表示を短くすることを理由に、項目や深さを減らさない:
 
 
 - 完了条件
@@ -132,7 +139,7 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
 - 変更前 / 変更後の状態（Before / After）
 - 変更対象（最小単位。Phase 1 で更新する実装・テストのみ。README.md・docs/* は一切含めない）
 - 想定される影響とリスク
-- 検証方法（成功条件。実装中に実行する関連テストと、最後の commit の後に1回実行する全検証を分けて書く。全検証は CI と共有する検証の入口を使う。repo profile の `commands["test:ci"]` があれば、テスト・lint・ビルド確認の全グループを実行するコマンドとして採用する。未定義なら CI の検証コマンドを全件含め、ワークフローがなければ repo profile の test コマンドを使う。環境構築・依存導入・公開のコマンドはローカル検証に含めない）
+- 検証方法（成功条件と、実装中に実行する関連テスト。「テスト実行の規則」に従って選ぶ）
 - ロールバック方針
 - 利用ツール（Phase 1 の承認範囲）:
     - `tool:git_write`（git add / commit / switch / branch 等） — 必須
@@ -145,7 +152,7 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
         - /patch からのエスカレーションの場合はブランチ再利用（新規作成しない）
     - 実行手順（順序付き）
     - テストケースの作成/更新
-    - 関連テストの実行（実装中）と全検証の実行（最後の commit の後に1回）
+    - 関連テストの実行
 
 Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、`/docs-sync`、PR 作成、ログ追記）は plan の承認対象ではなく、各 Phase の定義に従う。
 
@@ -180,7 +187,8 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
       出力された 1 行の絶対パスを以降 `SESSION_TMP_DIR` として保持し、Phase 2・`/docs-sync`・`/git-pr`・`/review-merge` で再利用する（解決に失敗した場合は session-approved / session tmp を使う処理をスキップしてブランチ作成へ進む）。resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する。
     - 承認範囲ブロックを書く: Write ツールで `${SESSION_TMP_DIR}/approved-scope.txt` に、plan でユーザーが承認した Phase 1 の entry だけを 1 行 1 エントリで書く。許可される entry は `file:<絶対パス>`（Phase 1 で新規作成・編集する実装・テストファイル）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない。**`session-approved` への手動二重書き込みは行わない**（検証スクリプトが未作成の `session-approved` を検証済み `approved-scope.txt` から原子的に生成する）。
     - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。結果は 1 行で返る:
-        - `OK`（exit 0）: 検証済み `approved-scope.txt` から `session-approved` を生成・検証し（`tool:git_write` がなければ追記）、検証マーカー（`session-approved.verified`）と配送先スナップショット（`session-paths.sh delivery-snapshot`、read-only・キー名要約を stderr 出力）を固定する。ユーザーへは Step 3 の開始前に、この要約（キー名と有無のみ。URL・タグ名・設定元パスは含めない）をチャットで報告する
+        - `OK`（exit 0）: 検証済み `approved-scope.txt` から `session-approved` を生成・検証し（`tool:git_write` がなければ追記）、検証マーカー（`session-approved.verified`）と配送先スナップショット（`session-paths.sh delivery-snapshot`、read-only・キー名要約を stderr 出力）を固定する。ユーザーへは Step 3 の開始前に、この要約（キー名と有無のみ。URL・設定元パスは含めない）をチャットで報告する
+        - 同じ session に検証済みの `session-approved` が既にある場合（`/patch` からのエスカレーションなど）は、このプラン承認に基づき、代わりに `verify-session-approved.sh amend` を実行する
         - `NG: ...`（exit 1）: 理由に従って修正し再実行する（最大 3 回、各回の結果を短く報告）
         - `STOP: ...`（exit 3）: 3 回連続 NG、承認範囲ブロック自体が不正、またはリポジトリ外のパスが必要な場合。作業を止めて報告し、plan の変更は Step 2 から再承認を得る
         - exit 2（環境・入力不備）: スキップせず報告する
@@ -209,7 +217,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 3.1 作業プランに従って実装を行う。非自明な設計判断・不変条件（invariant）・制約および関連 issue 参照は、ファイル単位の L3 doc を作成せず、`commands/coding-general.md` の原則に従って該当コードの近傍に簡潔な Why コメントとして残す
 
 3.2 実装完了後:
-    - 承認済みプランの関連テストだけを実行する。全検証はここでは実行せず、Phase 2 の「最終検証」で1回だけ行う。完了条件を1項目ずつ「達成 / 未達 / 代替」に分類し、各項目の根拠（実行したコマンドと結果、対応する diff 箇所など）を記録する。全検証の結果を根拠とする項目は、最終検証の後に確定する。未達・代替があれば Step 3.0 に従い停止して再承認を得る。生成物を出力するスクリプトを変更した場合は、生成物が最新かも確認する。実行できないことが分かっている検証コマンドは、理由を記録して「未達」または「代替」として扱う。
+    - 承認済みプランの関連テストを実行する。完了条件を1項目ずつ「達成 / 未達 / 代替」に分類し、各項目の根拠（実行したコマンドと結果、対応する diff 箇所など）を記録する。CI の結果を根拠とする項目は、CI の成功後に確定する。未達・代替があれば Step 3.0 に従い停止して再承認を得る。生成物を出力するスクリプトを変更した場合は、生成物が最新かも確認する。実行できないことが分かっている検証コマンドは、理由を記録して「未達」または「代替」として扱う。
     - 実装レビューの確認を待たずに以下を実行する（`docs/*` および `README.md` は一切更新しない）。追加修正が必要になった場合は同じ PR にコミットを追加する。
         - `/git-commit` を実行する
             - パラメータ: `issue_number=<Step 0 で確定した issue 番号>`, `allowed_types=[feat, fix, refactor, chore, style, test, docs]`
@@ -257,35 +265,12 @@ Step 1 の完了後、追加変更の有無などをユーザーに確認せず�
 
 `/docs-sync` が停止または失敗として返った場合は処理を止め、ユーザーへ報告する（`/git-pr` は実行しない）。HARD STOP 時の `/init-docs` documentation-only mode によるドキュメント同期は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される（plan の承認対象ではなく固定動作）。部分完了・失敗時は「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
 
-#### Step 2.5. 最終検証（全検証を1回）
-
-`/docs-sync` の commit を含む最後の commit の後、作業ツリーが clean な状態で、承認済みプランの検証コマンドを全件、準備済みの環境で PR 作成前にローカルで実行する。通常・delegated・container のどのモードでも、後から修正がなければこの1回だけとし、検証した full head SHA とコマンドごとの結果を記録する。
-
-- 成功: 完了条件の判定を確定する。PR 本文に影響があれば `pr-body.md` を更新し、Step 3 へ進む。
-- 失敗: push しない。承認済みプランの範囲内で直せる場合だけ、修正・関連テスト・`/git-commit` を行い（docs に影響する修正なら `/docs-sync` も再実行し）、新しい head で全検証を再実行する。
-- 承認範囲外の修正が必要、または実行できないコマンドがある場合は、push せず「Phase 2 以降・リポジトリ外操作の異常時」節に従い停止して報告する。
-
-検証コマンドが repository に存在しない場合は「検証手段なし」と記録して進む。
-
 #### Step 3. PR の作成（`/git-pr` の実行）
 
-承認の範囲内なら、Step 2.5 の成功後、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。`/git-pr` は Step 5 の push 直前に `check-delivery-snapshot.sh` を実行して連続する push・PR 作成を検証し、`OK` 以外なら書き込み前に停止して報告する（再承認は求めない）。スナップショットは session dir の非公開ファイルで、issue・PR・コミット・ログには転記しない。
+承認の範囲内なら、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。`/git-pr` は Step 5 の push 直前に `check-delivery-snapshot.sh` を実行して連続する push・PR 作成を検証し、`OK` 以外なら書き込み前に停止して報告する（再承認は求めない）。スナップショットは session dir の非公開ファイルで、issue・PR・コミット・ログには転記しない。
 Phase 3 へ進む。
 
 delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups（Phase 2 で `task-phase2: auto stash` を作成した場合は stash 名と復元方法 `git stash pop` も含む）を implementation handoff として `/task-manager` へ返し、merge せず待機する。
-
-通常モードと全 delegated worker は、Ready PR 作成後に remote head と latest `origin/main` を再取得する。全検証は再実行しない。remote head が最終検証した head と一致し、その head が latest `origin/main` を含み、delegated worker ではさらに latest `origin/main` が payload の `Base SHA` と一致する場合に限り、次の evidence を作る。delegated worker は handoff に追加し、通常モードは Phase 3 で使う。head/base がずれた場合や全検証が成功していない場合は evidence を作らず、理由を通常の validation result として返す。
-
-```text
-full_validation_evidence:
-  validated_head_sha: <full Ready PR remote head SHA>
-  validated_base_sha: <full latest origin/main SHA>
-  validation_scope: full
-  validation_plan: <exact approved commands/plan>
-  validation_outcome: success
-```
-
-親エージェント（`/task-manager`）は `commands/review-merge.md` へこの evidence を渡し、`commands/review-merge.md` は merge 前の検証として head/base/plan SHA の厳密一致（current head と `validated_head_sha`、current latest `origin/main` と `validated_base_sha` の完全一致）を満たす場合にだけ再利用する。一致しない場合は evidence を使わず `commands/review-merge.md` の merge 前検証に従う。通常モードも同じ条件で evidence を渡す。
 
 ---
 
@@ -298,7 +283,7 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
 - 通常モード: `/task` を実行しているトップレベル agent
   - サブエージェントを起動できない場合、またはそれ自身がサブエージェントとして起動された場合は、Phase 3 を実行せず Ready PR の handoff（PR URL、head SHA、issue、検証結果）を返して終了する。レビューと merge は、サブエージェントを起動できる親が `/review-merge` で行う。
 - delegated worker mode: `/task-manager`（worker は Ready PR handoff を返して待機するだけで、この Phase を実行しない）
-- コードを変更する修正では、commit 後・push 前に全検証を1回再実行し、失敗したら push しない。成功したら evidence を新しい head で作り直す。コードを変更しない修正では再実行せず、古い head の evidence は使わない。
+- 修正を push する前の検証は「テスト実行の規則」に従う。
 - 修正は既存 PR ブランチへの commit/push のみで行い、push の直前に `check-delivery-snapshot.sh` を実行して `OK` 以外なら push せず停止して報告する。PR の作り直しや `/git-pr` の再実行はしない（PR 番号・レビュー履歴・issue リンクを保つため）。通常モードでは親自身が修正する。delegated mode では `/task-manager` が同じ worker を指摘つきで再開して修正させる。
 
 #### ループ（最大3回）
@@ -310,7 +295,6 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
    - `pr`: 承認済み repository と base・head を照合した完全な PR URL
    - `issue`: `#<Step 0 で確定した issue 番号>`
    - `approved_plan`: 承認済みプラン（完了条件・方法・ユーザー決定事項）
-   - `full_validation_evidence`: Phase 2 Step 3 または修正後に作った現在の head の evidence（なければ `none`）
    - `rebuttals`: 初回は `none`。再評価時のみ前回の `rebut` 対象と一次証拠の一覧
    - 任意（取得済みなら渡す）: `session_tmp_dir`（解決済み `SESSION_TMP_DIR`）、`parent_issue`（`/work` Phase 0 で取得済みの親 issue 番号または `none`）
 2. `status: merged` → 最終報告へ進む。`review_result`・`merge_result`・`close_issue_result`・`log_events` を最終報告（F・G・I）に転記する。

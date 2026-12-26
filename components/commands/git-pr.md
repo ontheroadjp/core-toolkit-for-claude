@@ -2,7 +2,7 @@
 
 PR 作成を担うスラッシュコマンド。`commands/*.md` から `/git-pr` として呼び出されます。
 
-セッション temp ディレクトリに `/task` と `/docs-sync` が書き出したファイルを参照し、`git push` → `gh pr create` を実行します。
+セッション temp ディレクトリに呼び出し元（`/task`・`/patch`・`/concept-maker`）と `/docs-sync` が書き出したファイルを参照し、`git push` → `gh pr create` を実行します。
 
 template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 - Claude Code: `.claude/templates`
@@ -43,7 +43,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 ### Step 5: git push
 
-`/task`・`/patch`・`/concept-maker` から呼ばれた場合は、承認済みの remote、作業ブランチの完全な送信先 ref、および承認されたタグ・サブモジュールの扱いを明示する。通常は `git push --no-follow-tags --recurse-submodules=no -u <remote> HEAD:refs/heads/<作業ブランチ>` を用いる。この形で承認済みの範囲を守れない設定（例: mirror）がある場合はその設定下で実行せず、呼び出し元に返す。現ブランチが承認済みのブランチと一致することを確認してから push する。単独で呼び出された場合は以下を使う。
+`/task`・`/patch`・`/concept-maker` から呼ばれた場合は、承認済みの remote、作業ブランチの完全な送信先 ref、およびタグ・サブモジュールを送らない指定を明示する。通常は `git push --no-follow-tags --recurse-submodules=no -u <remote> HEAD:refs/heads/<作業ブランチ>` を用いる。この形で承認済みの範囲を守れない設定（例: mirror）がある場合はその設定下で実行せず、呼び出し元に返す。現ブランチが承認済みのブランチと一致することを確認してから push する。単独で呼び出された場合は以下を使う。
 
 ```bash
 git push -u origin HEAD

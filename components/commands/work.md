@@ -116,7 +116,7 @@ stash の有無と識別情報は `/work` が completion まで保持し、委�
 
 #### GitHub・push の確認結果（リモート書き込みの実行直前確認の契約）
 
-- **`/task`（および `/task-manager`）・`/patch`**: Step 2 のプラン項目にせず、また G-2 で `git remote` / `git config` / `git ls-remote` / `gh repo view` の手動シェル確認を二重実行しない。plan 承認後に `verify-session-approved.sh` が `check-delivery-snapshot.sh --emit` で対象 repository・base branch・解決後 fetch/push URL・push 関連設定・タグ/サブモジュール有無を配送先スナップショット（`session-paths.sh delivery-snapshot`、承認範囲ブロックの sha256 に束縛）として機械的に read-only 固定する。以降の各リモート書き込み直前に `check-delivery-snapshot.sh` が現在値と比較し、不一致・スナップショットなし・scope 不一致なら再承認を求めずキー名だけを示して停止・報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。スナップショットには URL 資格情報・タグ名・設定元パスを保存しない。
+- **`/task`（および `/task-manager`）・`/patch`**: Step 2 のプラン項目にせず、また G-2 で `git remote` / `git config` / `git ls-remote` / `gh repo view` の手動シェル確認を二重実行しない。plan 承認後に `verify-session-approved.sh` が `check-delivery-snapshot.sh --emit` で対象 repository・base branch・解決後 fetch/push URL・push 関連設定・サブモジュール有無を配送先スナップショット（`session-paths.sh delivery-snapshot`、承認範囲ブロックの sha256 に束縛）として機械的に read-only 固定する。以降の各リモート書き込み直前に `check-delivery-snapshot.sh` が現在値と比較し、不一致・スナップショットなし・scope 不一致なら再承認を求めずキー名だけを示して停止・報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。スナップショットには URL 資格情報・設定元パスを保存しない。
 - **`/patch` から `/task` へのエスカレーション**: `gh issue create` を行う前に、対象 repository（`gh repo view --json url,nameWithOwner,defaultBranchRef`）を確認し、issue のドラフトと一緒に承認を得る。
 
 確認結果とその根拠はユーザーへのプラン提示と実行担当間の非公開引き継ぎのみに使い、issue 本文・コメント、PR 本文・コメント、コミット、永続ログには転記しない（ユーザー提示時も URL 資格情報・秘密情報・設定元のユーザー固有パスは伏せる）。GitHub 書き込み先は `--repo` または完全な PR URL で固定し、範囲逸脱や対象未確認時は操作前に停止する。
