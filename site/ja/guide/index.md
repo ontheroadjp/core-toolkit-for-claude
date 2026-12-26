@@ -36,9 +36,10 @@
 
 ```text
 /work --container #123
+/work --container
 ```
 
-- issue 番号が1〜3件必要です。
+- issue 番号を1〜3件指定します。番号なしで1件の作業を依頼することもできます。その場合は worker が調査して `/patch` か `/task` を選び、`/task` ならプランの承認後に issue を作成します。
 - Docker と `jq` が必要です。対象リポジトリで[プロジェクト用インストーラー](./installation)を実行しておきます。
 - `/work-multi` のセッションを含む Git worktree には対応していません。
 - コンテナを使えない場合、`/work` は理由を報告して停止します。ホストでの実行には切り替わりません。

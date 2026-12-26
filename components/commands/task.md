@@ -47,11 +47,16 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 `/task-manager` が `worker_runtime: container` で、コンテナ内に起動した worker として実行する（payload の `Role: container task-worker`）。delegated worker mode と同じ契約に従い、次の点だけが異なる。GitHub の認証情報はなく、`.git/config`・`.git/hooks`・`.claude/`・`.codex/` は読み取り専用である。plan が承認されるまで（Step 3.0 の再承認待ちを含む）は、リポジトリ全体が読み取り専用である。承認後の再開でも書き込めない場合は、回避せず `state: needs_decision` で報告する。
 
 - project-wide context は渡されない。`commands/work.md` G-2 の調査（`docs/.ai/repo.profile.json` と `primary_docs.investigation` の絞り込み読みなど）を自分で行う。`/work` の preflight と workspace/stash gate は行わない。
+- payload が `Issue: none` の場合は、`Work request` を作業の起点とし、調査後に `commands/work.md` R-1 の条件（docs 変更の要否）で `/patch` か `/task` を選ぶ。この節の規則はどちらにも適用する。
+    - plan に `workflow: patch | task` と選んだ理由を付ける。
+    - `task`: issue は親が plan 承認後に作成し、番号を渡す。提示用の要約に、承認後に issue を作成することを書く。渡された番号をブランチ名・commit・PR 文面に使う。番号がないまま承認が届いた場合は、実装せず `state: needs_decision` で返す。
+    - `patch`: `commands/patch.md` を Read し、Phase 1 を実行する。plan の項目・ブランチ名・commit の規則は同ファイルに従う。最後の commit の後、Phase 2 手順4 の PR タイトル・本文を用意して handoff を返す。経路の判定・ガードの終了・`/docs-sync`・`/git-pr` は行わない。
+    - `patch` の承認後に前提が崩れた場合は、`commands/patch.md` のエスカレーション手順1の commit だけを行い、`workflow: task` に改めた plan・要約・理由を `state: needs_decision` で返す。親が経路の判定結果を渡して再開した場合も同じ plan を返す（この再開は読み取り専用で、変更は commit 済み）。再承認後は同じブランチで Step 3 から続ける。
 - 各回答は1回の実行の最終出力として返す。質問や承認待ちでは、推測で進めずその時点で回答を終える。同じ会話が再開される。
 - plan には Step 2 の内部プランの全項目と提示用の要約を含め、`state: awaiting_plan_approval` を付ける。Step 3.0 の停止は `state: needs_decision` とし、理由と選択肢を返す。
 - `approved-scope.txt`・`verify-session-approved.sh`・配送先スナップショット・会話名の更新は行わない（承認範囲の固定は親が行う）。承認後は作業ブランチの作成から始める。編集は承認された plan のファイルに限り、Step 3.0 と `/docs-sync` の範囲規則は同じく適用する。
-- Phase 2 は Step 1〜2（PR 文面の準備と `/docs-sync`）まで実行する。push・PR 作成・`gh` は実行しない。
-- 次の形式の短い handoff を返して終了する。ソース・差分・テスト出力の全文は含めず、失敗した検証だけ要点を書く。`pr_body` には `pr-docs-sync-result.md` の内容も含める。
+- `/task` の Phase 2 は Step 1〜2（PR 文面の準備と `/docs-sync`）まで実行する。push・PR 作成・`gh` は実行しない。
+- 次の形式の短い handoff を返して終了する。ソース・差分・テスト出力の全文は含めず、失敗した検証だけ要点を書く。`/task` の `pr_body` には `pr-docs-sync-result.md` の内容も含める。
 
 ```text
 state: completed | failed

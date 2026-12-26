@@ -6,6 +6,8 @@
 - branch + commit → PR → CI → squash merge → ローカル `main` 同期。プラン承認後にユーザー確認は挟まない
 - ドキュメント変更が必要になった場合は task フローへエスカレーションする
 
+コンテナ worker（`/work --container`）で実行する場合、worker は Phase 1 と PR タイトル・本文の準備までを行い、commit 後に停止する。`/task-manager` が親として Phase 2 の経路の判定以降を続け、修正は同じ worker を再開して行わせる。手順の正本は `commands/task-manager.md` の「コンテナ worker」節と `commands/task.md` の「container worker mode」であり、ここには複製しない。
+
 template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 - Claude Code: `.claude/templates`
 - Codex CLI: `.codex/templates`

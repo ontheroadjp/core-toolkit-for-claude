@@ -7,6 +7,7 @@ WORK="$REPO_DIR/components/commands/work.md"
 TASK="$REPO_DIR/components/commands/task.md"
 TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
 WORK_SKILL="$REPO_DIR/components/skills/work/SKILL.md"
+PATCH="$REPO_DIR/components/commands/patch.md"
 TASK_SKILL="$REPO_DIR/components/skills/task/SKILL.md"
 TASK_MANAGER_SKILL="$REPO_DIR/components/skills/task-manager/SKILL.md"
 GIT_PR="$REPO_DIR/components/commands/git-pr.md"
@@ -272,6 +273,22 @@ assert_contains "$TASK" '### container worker mode' 'task defines container work
 assert_contains "$TASK" 'push・PR 作成・`gh` は実行しない' 'container workers never write to GitHub'
 assert_contains "$TASK_SKILL" 'In container worker mode' 'task skill covers container worker mode'
 assert_contains "$TASK_MANAGER_SKILL" 'worker_runtime: container' 'task-manager skill covers the container runtime'
+
+# Container work without an issue number, including /patch (issue #624).
+assert_contains "$WORK" 'issue token の有無や件数の規則は `host` と同じである' 'work accepts --container without an issue number'
+assert_absent "$WORK" '`container` は issue token を必須とし' 'work no longer requires an issue number for containers'
+assert_absent "$WORK" '`/patch` は対象外である' 'work no longer excludes patch from containers'
+assert_contains "$WORK" 'issue が明示されている場合は R-1 と同じく常に `/task` とする' 'an explicit issue still goes to task in a container'
+assert_contains "$TASK_MANAGER" 'work_request: <issue 番号のない1件の作業内容>' 'task-manager accepts one job without an issue number'
+assert_contains "$TASK_MANAGER" '`/patch` 用の別手順は持たない' 'patch shares the container procedure'
+assert_contains "$TASK_MANAGER" 'プランの承認が作成の承認を兼ねる' 'one plan approval covers the issue creation'
+assert_contains "$TASK_MANAGER" '作成できなければ worker を再開せず停止して報告する' 'a failed issue creation never resumes the worker'
+assert_contains "$TASK_MANAGER" 'このファイルの Phase 3 の代わりに `commands/patch.md` Phase 3〜4 を親として実行する' 'the host delivers a container patch through the patch workflow'
+assert_contains "$TASK_MANAGER" '親が理由を渡して `--approved` なしで再開し' 'a patch that becomes a task is replanned read-only'
+assert_contains "$TASK" '`commands/work.md` R-1 の条件（docs 変更の要否）で `/patch` か `/task` を選ぶ' 'the container worker uses the existing routing condition'
+assert_contains "$TASK" '経路の判定・ガードの終了・`/docs-sync`・`/git-pr` は行わない' 'the container patch worker stops before the merge path decision'
+assert_contains "$PATCH" '`/task-manager` が親として Phase 2 の経路の判定以降を続け' 'patch defines the container boundary'
+assert_absent "$PATCH" 'container-worker.sh' 'patch does not duplicate the container procedure'
 
 # AGY primary reviewer with sub-agent fallback (issue #575).
 assert_contains "$REVIEW_MERGE" 'agy --model gemini-4-neon-medium --sandbox --disable-slash-commands' 'review-merge invokes agy with the pinned model in a sandbox'

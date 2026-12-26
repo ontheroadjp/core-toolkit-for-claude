@@ -21,7 +21,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 5. Preserve the same worker across plan approval, implementation, documentation, validation, and Ready PR creation when possible.
 6. Keep plan approval independent per issue, and run the Ready PR review-and-merge loop (max 3 rounds, delegating single-shot review and squash merge to `commands/review-merge.md`) as the parent in fixed input order, following `commands/task-manager.md` Phase 3.
 7. Return completion, failure, and remaining-worktree state to `/work`; never own parent workspace cleanup or stash restoration.
-8. With `worker_runtime: container`, accept one to three issues and follow the container worker section of `commands/task-manager.md` instead of launching a sub-agent: the worker stops after its commits, and the task-manager pushes and creates the PR. Resume with `--approved` (writable repository) only after that issue's plan is approved and verified; every other run is read-only.
+8. With `worker_runtime: container`, accept one to three issues, or one job without an issue number, and follow the container worker section of `commands/task-manager.md` instead of launching a sub-agent: the worker stops after its commits, and the task-manager pushes and creates the PR. The same section covers `/task` and `/patch`; for a job without an issue number, create the issue after plan approval when the worker chose `/task`, and continue from Phase 2 of `commands/patch.md` when it chose `/patch`. Resume with `--approved` (writable repository) only after that job's plan is approved and verified; every other run is read-only.
 9. Do not reinterpret or duplicate the workflow.
 
 ## Scope Guard
