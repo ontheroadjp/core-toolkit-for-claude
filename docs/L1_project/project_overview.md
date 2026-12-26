@@ -23,7 +23,7 @@
 | batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した 2〜3 issue（`--container` では 1〜3 issue）を入力順に完全直列で実装する delegated task workers と per-issue plan 承認を管理し、親として Phase 3 のレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-189` |
 | コンテナ worker | `components/scripts/container-worker.sh`, `components/container/` | `/work --container` のときだけ、対象リポジトリに範囲を限定したコンテナ内で delegated worker を動かす | `components/scripts/container-worker.sh`, `components/container/Dockerfile` |
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後にアクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
-| issue 作成 | `components/commands/new-issue.md` | アイデアから整形済み issue を作成する任意 pre-`/work` 入口 | `components/commands/new-issue.md:1-187` |
+| issue 作成 | `components/commands/new-issue.md` | アイデアから整形済み issue を作成する任意 pre-`/work` 入口 | `components/commands/new-issue.md:1-184` |
 | 既存 PR レビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）・CI/merge 前検証・squash merge・ローカル `main` 同期・`/close-issue` 呼び出しの唯一の正本 | `components/commands/review-merge.md:1-195` |
 | issue close | `components/commands/close-issue.md` | issue および全 sub-issue が closed で親の Done Criteria を満たす親 chain を close するスタンドアロン入口 | `components/commands/close-issue.md:1-120` |
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layer を合成する汎用実装規約 | `components/commands/coding-general.md:1-59`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |

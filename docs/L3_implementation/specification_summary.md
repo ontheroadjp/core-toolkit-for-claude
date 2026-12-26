@@ -173,15 +173,15 @@ issue を close し、native sub-issue の親の sub-issue が全て closed な�
 
 ### `/new-issue` (`components/commands/new-issue.md`)
 
-実装を伴わず、rough idea から issue draft を作成して `gh issue create` する任意 pre-`/work` flow。scope 分割方針（分割しない／Phase分割／親子issue分割／単体分割）はユーザー選択必須で、親子issue分割を選んだ場合は親issueを先に作成してから子issueを作成し、各子issueを GitHub の native sub-issue として紐付ける。親子関係は native sub-issue を唯一の source of truth とし、親本文の Markdown task list や子issueへの親参照コメントは使用しない。issue 本文は実行 agent に応じて `.claude/templates/issue.md` または `.codex/templates/issue.md` を使う。
+実装を伴わず、rough idea から issue draft を作成して `gh issue create` する任意 pre-`/work` flow。issue の形態（分割しない／Phase分割／親子issue分割／単体分割）は Step 1/2 で得た事実だけを根拠に AI が決定し、ユーザーには選択させない。複数当てはまる場合はより単純な形態を選び、事実が不足する場合はその事実だけを確認する。ユーザーが形態を明示的に指定した場合はそれに従う。親子issue分割の場合は親issueを先に作成してから子issueを作成し、各子issueを GitHub の native sub-issue として紐付ける。親子関係は native sub-issue を唯一の source of truth とし、親本文の Markdown task list や子issueへの親参照コメントは使用しない。issue 本文は実行 agent に応じて `.claude/templates/issue.md` または `.codex/templates/issue.md` を使う。
 
-Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル（既存採用 or 新規提案）をまとめて一度に提示し、単一承認で「ドラフト内容」「ラベル（採用/新規作成）」「`gh issue create` の実行」を一括認可する（issue #301）。承認後の `gh issue create` / `gh label create` は通常の権限判定に従い、session-approved は書き込まない・参照しない（standalone でも使えるため。#550）。`components/commands/task.md` が Step 4〜5 のみを呼び出す issue 自動生成経路では、task.md 自身のプラン承認と二重にならないよう、この単一承認をスキップする。
+Step 2 は個別の内容確認を求めず、Step 4 で決定した形態とその理由、ドラフト、ラベル（既存採用 or 新規提案）をまとめて一度に提示し、単一承認で「issue の形態」「ドラフト内容」「ラベル（採用/新規作成）」「`gh issue create` の実行」を一括認可する（issue #301）。承認後の `gh issue create` / `gh label create` は通常の権限判定に従い、session-approved は書き込まない・参照しない（standalone でも使えるため。#550）。`components/commands/task.md` が Step 4〜5 のみを呼び出す issue 自動生成経路では、task.md 自身のプラン承認と二重にならないよう、この単一承認をスキップする。
 
 複数 issue のバッチでは、各ドラフトが技術的依存のみを `blocked by` として宣言でき、単一承認で認可される。全 issue と sub-issue 紐付けの作成後に `gh issue edit <blocked> --add-blocked-by <blocker>` で native `blocked_by` を設定し、失敗しても rollback せず失敗した関係を最終報告する（新しい承認は追加しない。issue #492）。
 
 委譲時の issue・label 操作は承認済みの repository に限定する。新規ラベルはプランで承認された場合に作成する。
 
-根拠: `components/commands/new-issue.md:1-187`, issue #301
+根拠: `components/commands/new-issue.md:1-184`, issue #301, issue #625
 
 ### `/coding-*` (`components/commands/coding-*.md`)
 
