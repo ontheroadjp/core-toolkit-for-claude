@@ -19,7 +19,7 @@ ${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/<repo-ke
 ```
 
 **作成:** `/task` Phase 1 Step 2 または `/patch` Step 2（ユーザーがプランを承認し、`verify-session-approved.sh` が `${SESSION_TMP_DIR}/approved-scope.txt` を検証・生成したタイミング）。
-**ガード解除:** `/task` Phase 2 Step 0 の `verify-session-approved.sh release` が `session-approved.verified` のみを削除し、`.released` を残す（`delivery-snapshot` は Phase 2〜3 のリモート書き込み直前検証のため保持）。
+**ガード解除:** `/task` Phase 2 Step 0 と `/patch` Phase 2 の `verify-session-approved.sh release` が `session-approved.verified` のみを削除し、`.released` を残す（`delivery-snapshot` は Phase 2〜3 のリモート書き込み直前検証のため保持）。
 **削除:**
 - `components/hooks/cleanup-session.sh`（Stop hook）— 応答が `[workflow-status:complete]` で終わり実行中の subagent がいないターンの終了時だけ `sessions/<session-id>/` 配下を再帰削除する（issue #539。それ以外の Stop では残す）。
 
@@ -46,10 +46,11 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 | ファイル | 作成 | 参照 |
 |---|---|---|
 | `approved-scope.txt` | `/task` Phase 1 Step 2 / `/patch` Step 2 | `verify-session-approved.sh`、`check-delivery-snapshot.sh` |
-| `pr-title.txt` | `/task` Phase 2 Step 1 | `/git-pr` |
-| `pr-body.md` | `/task` Phase 2 Step 1 | `/git-pr` |
+| `pr-title.txt` | `/task` Phase 2 Step 1 / `/patch` Phase 2 / `/concept-maker` Step 4 | `/git-pr` |
+| `pr-body.md` | 同上 | `/git-pr` |
 | `docs-sync-handoff.md` | `/task` Phase 2 Step 1 | `/docs-sync` |
-| `pr-docs-sync-result.md` | `/docs-sync` Phase 3 | `/git-pr` |
+| `pr-docs-sync-result.md` | `/docs-sync` Phase 3 | `/git-pr`（`/patch`・`/concept-maker` からの呼び出しでは参照しない） |
+| `select-patch-merge-path.sh`・`merge-pr.sh` | `/patch-merge` の「main 版スクリプトの取り出し」 | `/patch`・`/patch-merge`・`/review-merge`・`/concept-maker` |
 | `worktree-untracked-symlinks.txt` | `link-worktree-untracked.sh` | `worktree-status.sh` |
 
 ### 削除

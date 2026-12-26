@@ -61,13 +61,14 @@ workflow や skill 内の `commands/<name>.md` および `templates/<name>.md` �
 | `/triage-issues` (`triage-issues.md`) | open issue を現状 docs と照合・分類するスタンドアロン入口（操作は承認後のみ） |
 | `/task-manager` (`task-manager.md`) | `/work` から2〜3件（`--container` では1〜3件）の accepted issue を受ける internal orchestrator（直接起動しない） |
 | `/task` (`task.md`) | docs 変更ありの実装フロー（ordinary / delegated 共通）。Ready PR 後に親が Phase 3 を実行 |
-| `/review-merge` (`review-merge.md`) | 単発 read-only PR レビュー・CI/merge 検証・squash merge・`main` 同期・`close-issue` の正本（`/work` 非経由） |
+| `/review-merge` (`review-merge.md`) | 単発 read-only PR レビューと approve 後の squash merge・`close-issue` の正本（`/work` 非経由） |
 | `/close-issue` (`close-issue.md`) | issue および全 sub-issue が closed な親 chain を close するスタンドアロン入口（`/work` 非経由） |
-| `/patch` (`patch.md`) | docs 変更不要の軽微修正（issue/PR なし、branch + commit）。拡大時は `/task` へ昇格 |
+| `/patch` (`patch.md`) | docs 変更不要の軽微修正（issue なし）。プラン承認後に PR・CI・squash merge まで進む。拡大時は `/task` へ昇格 |
+| `/patch-merge` (`patch-merge.md`) | 小さく保護対象外の patch PR を AI レビューなしで merge。merge 経路の判定と、CI・merge・`main` 同期の共通手順の正本 |
 | `/docs-sync` (`docs-sync.md`) | git diff を事実として docs を最小更新（HARD STOP 時は `/init-docs` doc-only を自動実行） |
 | `/init-docs` (`init-docs.md`) | repo の実態把握と設計 docs 再構築。既存 L0 は一切変更しない |
 | `/rebuild-docs` (`rebuild-docs.md`) | 肥大化・陳腐化した `docs/` を L0 保護・承認付きで整理し `/init-docs`（doc-only）で再正規化するスタンドアロン入口 |
-| `/concept-maker` (`concept-maker.md`) | `docs/.ai/l0_candidates.md` からユーザー承認付きで L0 へ追記する唯一の経路 |
+| `/concept-maker` (`concept-maker.md`) | `docs/.ai/l0_candidates.md` からユーザー承認付きで L0 へ追記し、PR 経由で merge する唯一の経路 |
 
 ## 重要な設計原則
 

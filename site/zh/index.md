@@ -44,5 +44,5 @@ features:
 
 1. 在修改前验证输入的全部 issue。满足条件的单个 `agenda` issue 会交给 `/mtg` 进行讨论。
 2. 加载一次项目上下文。明确指定实现 issue 或需要修改 `docs/` 时使用 `/task`。未指定 issue 且无需修改文档的小改动使用 `/patch`。
-3. 方案获批后开始实现。`/patch` 生成供用户合并的提交。`/task` 先同步文档再创建 Ready PR，父代理请新子代理审查，最多三轮。通过后执行 squash merge 并更新本地 `main`。
+3. 方案获批后开始实现。`/patch` 创建 PR，CI 通过后执行 squash merge。改动较大或涉及受保护文件时会先经过 AI 审查。`/task` 先同步文档再创建 Ready PR，父代理请新子代理审查，最多三轮。通过后执行 squash merge 并更新本地 `main`。
 4. 输入两到三个 issue 时，`/task-manager` 按输入顺序处理，每次合并后才开始下一项。`/work` 负责最终工作区清理。

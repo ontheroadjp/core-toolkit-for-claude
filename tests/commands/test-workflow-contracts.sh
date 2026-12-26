@@ -249,7 +249,7 @@ assert_not_contains "$DOCS_SYNC" '「/docs-sync への引き継ぎ事項」' 'do
 assert_contains "$DOCS_SYNC" '呼び出し元（`/task`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'docs-sync reuses caller SESSION_TMP_DIR'
 assert_contains "$DOCS_SYNC" '既に読み込み済みの `docs/.ai/repo.profile.json`' 'docs-sync reuses already-loaded repo.profile.json'
 assert_contains "$GIT_PR" 'Step 5（`git push`）の直前に `bash .claude/scripts/check-delivery-snapshot.sh`' 'git-pr runs delivery snapshot check once before contiguous push and PR create'
-assert_contains "$GIT_PR" '呼び出し元（`/task`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'git-pr reuses caller SESSION_TMP_DIR'
+assert_contains "$GIT_PR" '呼び出し元（`/task`・`/patch`・`/concept-maker`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'git-pr reuses caller SESSION_TMP_DIR'
 assert_contains "$GIT_PR" '内部引き継ぎファイルは公開 PR 本文に含めない' 'git-pr keeps internal handoff notes out of public PR bodies'
 assert_contains "$REVIEW_MERGE" 'Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`' 'review-merge reuses Step 1.2 gh pr view output for AGY'
 assert_contains "$REVIEW_MERGE" '親 chain の解決は重複走査しない' 'review-merge avoids triple-walking parent chain'
@@ -276,6 +276,36 @@ assert_contains "$SHARED_AGENTS" '| `/rebuild-docs` (`rebuild-docs.md`) |' 'shar
 assert_contains "$REBUILD_DOCS" 'docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>' 'rebuild-docs includes HHMMSS in work branch name'
 assert_contains "$INIT_DOCS" 'docs/init-docs-<YYYYMMDD>-<HHMMSS>' 'init-docs includes HHMMSS in work branch name'
 assert_contains "$CONCEPT_MAKER" 'concept/<YYYYMMDD>-<HHMMSS>' 'concept-maker includes HHMMSS in work branch name'
+
+# Issue #599: /patch and /concept-maker deliver through a PR; plan or wording approval is the only user approval.
+PATCH_MERGE="$REPO_DIR/components/commands/patch-merge.md"
+PATCH_MERGE_SKILL="$REPO_DIR/components/skills/patch-merge/SKILL.md"
+MERGE_SCRIPT="$REPO_DIR/components/scripts/merge-pr.sh"
+for command_file in "$REPO_DIR"/components/commands/*.md; do
+  command_name=$(basename "$command_file")
+  assert_not_contains "$command_file" 'git push origin main' "$command_name does not push to main"
+  assert_not_contains "$command_file" 'git merge --ff' "$command_name does not merge into main locally"
+done
+assert_contains "$PATCH" 'プラン承認後にユーザー確認は挟まない' 'patch asks for no confirmation after plan approval'
+assert_contains "$PATCH" '追加の確認なしで進めます' 'patch plan tells the user that approval covers delivery'
+assert_contains "$PATCH" 'show origin/main:components/commands/patch-merge.md' 'patch reads the merge path rules from origin/main'
+assert_contains "$PATCH" 'show origin/main:components/commands/review-merge.md' 'patch reads the review rules from origin/main'
+assert_contains "$PATCH" 'ユーザーに確認せず、下記「`review-merge` の場合」へ進む' 'patch moves to the AI review without asking'
+assert_contains "$PATCH" '一度この経路に入ったら `patch-merge` へは戻らない' 'patch never leaves the review path'
+assert_contains "$PATCH" 'push せず、下記「エスカレーション（patch → task）」へ進む' 'patch escalates docs changes before a PR exists'
+assert_contains "$TASK" 'ユーザー確認なしに即座に Phase 2 へ進む' 'task continues to Phase 2 without confirmation'
+assert_contains "$PATCH_MERGE" '作業ツリー版で代用もしない' 'patch-merge never falls back to working tree scripts'
+assert_contains "$PATCH_MERGE" '終了コードが0以外、出力なし、上記以外の値は `review-merge` とみなす' 'an undecided path means an AI review'
+assert_contains "$PATCH_MERGE" 'merge せず `status: review_required` を返す' 'patch-merge refuses PRs that nothing can validate'
+assert_contains "$PATCH_MERGE_SKILL" 'Never merge a PR whose selected path is not `patch-merge`' 'patch-merge skill guards the selected path'
+assert_contains "$REVIEW_MERGE" '「共通の merge 手順」' 'review-merge uses the shared merge procedure'
+assert_contains "$REVIEW_MERGE" '判定が `approve` で、blocking 指摘が残っていないことを確認する。満たさなければ `merge-pr.sh` を実行しない' 'review-merge still requires an approved review'
+assert_contains "$MERGE_SCRIPT" '--squash --match-head-commit "$head"' 'the shared merge is pinned to the approved head'
+assert_contains "$CONCEPT_MAKER" '「共通の merge 手順」' 'concept-maker uses the shared merge procedure'
+assert_contains "$CONCEPT_MAKER" 'Step 2 で承認された文言と `根拠:` 行だけであること' 'concept-maker merges only the approved wording'
+assert_contains "$GIT_PR" '`/patch`・`/concept-maker` から呼ばれた場合: 常にスキップする' 'git-pr ignores stale docs-sync results for callers without docs-sync'
+assert_contains "$WORK" '**`/task`（および `/task-manager`）・`/patch`**' 'work applies the delivery snapshot to patch'
+assert_contains "$SHARED_AGENTS" '| `/patch-merge` (`patch-merge.md`) |' 'shared AGENTS.md lists /patch-merge'
 
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")

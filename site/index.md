@@ -44,5 +44,5 @@ features:
 
 1. Validate all requested issues before making changes. A single eligible issue labeled `agenda` goes to `/mtg` for discussion.
 2. Load project context once. An explicit implementation issue or a change that requires `docs/` updates goes to `/task`. A small request without an issue or docs changes goes to `/patch`.
-3. Approve the plan before implementation. `/patch` hands off a commit for manual merge. `/task` syncs docs before opening a Ready PR, then the parent agent reviews it with a fresh sub-agent (up to three rounds), squash merges on approval, and updates local `main`.
+3. Approve the plan before implementation. `/patch` opens a PR and squash merges it after CI, adding an AI review when the change is larger or touches protected files. `/task` syncs docs before opening a Ready PR, then the parent agent reviews it with a fresh sub-agent (up to three rounds), squash merges on approval, and updates local `main`.
 4. For two or three issues, `/task-manager` handles each issue in input order and starts the next one after the previous merge. `/work` owns final workspace cleanup.

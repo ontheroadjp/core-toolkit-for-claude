@@ -22,7 +22,7 @@
 
 preflight 通過後だけ main/worktree branch と dirty workspace を扱い、profile と primary investigation doc から project-wide context を一度だけ取得する（`README.md` は人間向け入口として両者で足りる場合は必須としない、issue #581）。単一 work は ordinary `/task` または `/patch`、2〜3 issue は complete context と workspace/stash ownership を internal `/task-manager` へ渡す。委譲後の owned worktree cleanup と、自ら作成した stash の復元は `/work` が行う。multi-issue `/patch`、queue、自動 issue 選定は扱わない。
 
-G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.sh --emit`）が配送先スナップショットを機械的に固定するため手動シェル確認を二重実行せず、Phase 0 で取得した issue メタデータ（`title,body,parent` 等）を委譲先へ引き継いで `gh issue view` の再実行を省く（issue #583）。`/patch` はリモート書き込み予定なしとプランに記載し、リモート書き込みや `/task` 移行時の `gh issue create` 時のみ対象確認を行う。リモート書き込み前の再確認で範囲に変更があれば該当操作の前に停止し、`/patch` は再承認、`/task` はキー名のみ報告して停止する。
+G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.sh --emit`）が配送先スナップショットを機械的に固定するため手動シェル確認を二重実行せず、Phase 0 で取得した issue メタデータ（`title,body,parent` 等）を委譲先へ引き継いで `gh issue view` の再実行を省く（issue #583）。`/patch` も同じスナップショットを使う（issue #599）。リモート書き込み前の照合で配送先に変更があれば、再承認を求めずキー名だけを報告して停止する。`/patch` から `/task` へ移行して `gh issue create` を行う場合は、対象 repository を確認し、ドラフトと一緒に承認を得る。
 
 根拠: `components/commands/work.md:1-186`, issue #400, issue #583
 
@@ -84,11 +84,26 @@ Step 2 は「プラン案策定」で、AI が提示するのは案であり、�
 
 ### `/patch` (`components/commands/patch.md`)
 
-`/work` から呼ばれる docs 変更不要の軽微修正 flow。プラン確認（運用ログ配置先は `logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md`）後に `patch/<slug>` branch で変更・commit し、ブランチ切替直後に Claude Code でのみ Git が返すブランチ名を `.claude/scripts/rename-thread.sh` に渡して会話スレッドを更新する。Codex CLI はこの操作をスキップし、更新失敗は実装を中断させない。ユーザーへ fast-forward merge 手順を報告する。前提が崩れた場合は issue draft を作り task flow へ移行する。
+`/work` から呼ばれる docs 変更不要の軽微修正 flow。issue は作らず、プラン承認を唯一のユーザー承認として、`patch/<slug>` branch での変更・commit、merge 経路の判定、PR 作成、CI 成功後の squash merge、ローカル `main` 同期まで進む（issue #599）。ブランチ切替直後に Claude Code でのみ Git が返すブランチ名を `.claude/scripts/rename-thread.sh` に渡して会話スレッドを更新する。Codex CLI はこの操作をスキップし、更新失敗は実装を中断させない。
 
-プランにリモート書き込み予定なしと記載し、承認後は `approved-scope.txt` のみを書いて `verify-session-approved.sh` に `session-approved` を生成させる（手動二重書き込みなし、issue #583）。task への移行で issue を起票する場合はドラフトと GitHub の作成先を一緒に承認してもらう。
+承認後は `approved-scope.txt` のみを書いて `verify-session-approved.sh` に `session-approved` と配送先スナップショットを生成させる（手動二重書き込みなし、issue #583）。最後の commit 後に `release` でガードを外し、push の直前に `check-delivery-snapshot.sh` で配送先を照合する。
 
-根拠: `components/commands/patch.md:1-120`, issue #582, issue #583
+merge 経路は push 前に `select-patch-merge-path.sh` が決める。`patch-merge` は `/patch-merge`、`review-merge` は `/review-merge`（`caller_mode: patch`、`task.md` Phase 3 と同じ最大3回のループ）へ、ユーザーに確認せず進む。一度 `review-merge` に入ったら `patch-merge` へは戻らない。`task`（L0 以外の `docs/` を変更）の場合は PR を作らず、issue のドラフトと作成先の承認を得て task flow へ移行する。toolkit 自身を変更する場合に作業ブランチの規則を使わないよう、`/patch` は `patch-merge.md`・`review-merge.md` とスクリプトを toolkit の `origin/main` から読む。
+
+根拠: `components/commands/patch.md:1-157`, issue #582, issue #583, issue #599
+
+### `/patch-merge` (`components/commands/patch-merge.md`)
+
+小さく保護対象に触れない PR を、AI レビューなしで CI 成功後に squash merge する command。merge 経路の判定と、`/review-merge`・`/concept-maker` も使う「共通の merge 手順」の正本を兼ねる（issue #599）。push 済みの head SHA に対して必ず判定し直し、`patch-merge` 以外なら merge せず `review_required` を返す。
+
+判定と merge のスクリプトは、作業ツリーではなく `git show origin/main:` で取り出したものを実行する。toolkit 自身を変更する場合、インストール済み symlink は作業ブランチの内容を指し、変更自身が判定規則や merge 条件を書き換えられるためである。取り出せない場合、判定は `review-merge`、merge は `stopped` として扱い、作業ツリー版では代用しない。
+
+- `components/scripts/select-patch-merge-path.sh`: `origin/main` との merge base からの差分で経路を決める。`patch-merge` は3ファイル以内かつ追加・削除の合計が30行以内で、hooks・guard scripts・CI・テスト・workflow 定義・L0 に触れない場合だけである。リネームは新旧両方のパスを見る。バイナリ、symlink、submodule、mode の変更と、判定エラーは `review-merge` とする。
+- `components/scripts/merge-pr.sh`: PR の状態と head SHA を確認し、CI を上限付きで待つ。同じ check の一覧が2回続けて完了している場合だけ成功とし、失敗・キャンセルは `ci_failed`、未完了は `pending`、head のずれ・conflict などは `stopped` を返す。スキップされた check は失敗と扱わないが、成功した check が1件以上必要である。merge は `--squash --match-head-commit` で行い、ローカル `main` の同期失敗は merge の結果を変えない。
+
+ワークフローも check もないリポジトリに限り、同じ SHA でのローカル検証で代替する。テストコマンドもない場合、`/patch-merge` は `/review-merge` へ回し、approve 後に「検証手段なし」と記録して merge する。
+
+根拠: `components/commands/patch-merge.md`, `components/scripts/select-patch-merge-path.sh`, `components/scripts/merge-pr.sh`
 
 ### `/docs-sync` (`components/commands/docs-sync.md`)
 
@@ -120,9 +135,9 @@ Phase 2 では生成先を根拠から確認できる場合、repo profile の�
 
 ### `/concept-maker` (`components/commands/concept-maker.md`)
 
-`/docs-sync` が `docs/.ai/l0_candidates.md` に積んだ L0 昇格候補を処理するスタンドアロン入口。候補ごとにソース文脈を確認し、`concept.md`/`policy.md` のどちらに追記すべきかを提示した上で、ドラフト提示 → ユーザー修正 → 再提示を繰り返し、明示的な承認を得てから追記する（機械的な一括生成はしない）。承認された候補は `concept/<YYYYMMDD>-<HHMMSS>` branch 上で commit され、issue・PR は作らずユーザーが ff-merge する（`/patch` と同じ完結パターン）。承認候補が 0 件でもユーザーが削除を選んだ見送り候補があれば Step 3 を実行して `docs/.ai/l0_candidates.md` からの削除を永続化する（issue #582）。`docs/L0_concept/` への AI 書き込みは `/init-docs` の初回新規作成とこの経路のみに限定される。
+`/docs-sync` が `docs/.ai/l0_candidates.md` に積んだ L0 昇格候補を処理するスタンドアロン入口。候補ごとにソース文脈を確認し、`concept.md`/`policy.md` のどちらに追記すべきかを提示した上で、ドラフト提示 → ユーザー修正 → 再提示を繰り返し、明示的な承認を得てから追記する（機械的な一括生成はしない）。承認された候補は `concept/<YYYYMMDD>-<HHMMSS>` branch 上で commit され、issue は作らず、追加の確認なしで PR 作成と共通の merge 手順（`patch-merge.md`）による merge まで進む。AI レビューは挟まない。文言のユーザー承認がレビューに当たるためで、merge 前に、差分が承認済みの追記とキュー整理だけであることを機械的に確認する（issue #599）。承認候補が 0 件でもユーザーが削除を選んだ見送り候補があれば Step 3 を実行して `docs/.ai/l0_candidates.md` からの削除を永続化する（issue #582）。`docs/L0_concept/` への AI 書き込みは `/init-docs` の初回新規作成とこの経路のみに限定される。
 
-根拠: `components/commands/concept-maker.md:1-92`, issue #582
+根拠: `components/commands/concept-maker.md:1-98`, issue #582, issue #599
 
 ### `/triage-issues` (`components/commands/triage-issues.md`)
 
@@ -132,9 +147,9 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 ### `/review-merge` (`components/commands/review-merge.md`)
 
-単発（single-shot）の read-only PR レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの唯一の正本（issue #573）。standalone 入口（明示呼び出し自体が merge 承認）と、`task.md` / `task-manager.md` Phase 3 からの呼び出し（`caller_mode`: `standalone | task | task-manager`, `pr`, `issue`, `approved_plan`, `full_validation_evidence`, `rebuttals`, 任意の `session_tmp_dir`・`parent_issue` -> `status`: `merged | changes_requested | ci_failed | stopped`, `pr_url`, `reviewed_head_sha`, `review_result`（`reviewer_backend` を含む）, `merge_result`, `close_issue_result`, `stop_reason`, `log_events`）の両方を担う。プライマリレビュアーとして Antigravity CLI（`agy --model gemini-4-neon-medium --mode plan --sandbox --disable-slash-commands --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p "<プロンプト>"`、`--effort` 指定なし）を起動し、Step 1.2 で取得済みの `gh pr view` JSON を再利用して `pr-view.json`・`gh pr diff`・`gh pr checks` とレビュープロンプトを `/tmp/claude-code-kit/$SESSION_ID/` 配下（caller の `session_tmp_dir` 再利用可）経由で渡す（issue #575, #583）。親自身が AGY である場合、`agy` 未導入、または認証エラー・モデル利用不可・sandbox 制約・非ゼロ終了・タイムアウト・空出力等の起動/実行失敗時は新規コンテキストの read-only サブエージェントへフォールバックする（正常な `changes_requested` や判定フォーマット不正ではフォールバックしない）。使用したバックエンドは `review_result.reviewer_backend`（`AGY` または `sub-agent (fallback: <理由>)`）と最終報告に記録する。初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠を一切渡さず独立レビューさせ、再評価時に `rebuttals` が渡された場合は一次証拠（承認済み仕様・呼び出し元・テスト・実コード/diff）を直接 Read して各 blocking 指摘につき最大1回まで検証する（issue #574）。6観点（観点 6 のセキュリティ/個人情報・秘密情報は常に blocking かつ反証不可）と必須6行 `criteria` の判定フォーマット、無効判定再試行上限（連続2回）、全 CI check success 必須（CI 不在時のみローカルテスト/`full_validation_evidence` 厳密 SHA 一致再利用）、`--match-head-commit` squash merge（exit 0 で成功とみなし `origin/main` 同期で SHA 取得、曖昧時のみ `gh pr view` 確認）、ローカル `main` 取り込み（stash なし、失敗時は報告のみ）、解決済み親 chain を渡した `commands/close-issue.md` 呼び出し（`/parent` の重複走査を防止）を定義する。全モード（standalone を含む）でソースコード編集・commit・push・リトライループを明示的に禁止し、`changes_requested` や `ci_failed` 時は報告・構造化出力を返して未 merge で終了する。`/work` のルーティングには組み込まない。
+単発（single-shot）の read-only PR レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの唯一の正本（issue #573）。standalone 入口（明示呼び出し自体が merge 承認）と、`task.md` / `task-manager.md` / `patch.md` Phase 3 からの呼び出し（`caller_mode`: `standalone | task | task-manager | patch`, `pr`, `issue`, `approved_plan`, `full_validation_evidence`, `rebuttals`, 任意の `session_tmp_dir`・`parent_issue` -> `status`: `merged | changes_requested | ci_failed | stopped`, `pr_url`, `reviewed_head_sha`, `review_result`（`reviewer_backend` を含む）, `merge_result`, `close_issue_result`, `stop_reason`, `log_events`）の両方を担う。プライマリレビュアーとして Antigravity CLI（`agy --model gemini-4-neon-medium --mode plan --sandbox --disable-slash-commands --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p "<プロンプト>"`、`--effort` 指定なし）を起動し、Step 1.2 で取得済みの `gh pr view` JSON を再利用して `pr-view.json`・`gh pr diff`・`gh pr checks` とレビュープロンプトを `/tmp/claude-code-kit/$SESSION_ID/` 配下（caller の `session_tmp_dir` 再利用可）経由で渡す（issue #575, #583）。親自身が AGY である場合、`agy` 未導入、または認証エラー・モデル利用不可・sandbox 制約・非ゼロ終了・タイムアウト・空出力等の起動/実行失敗時は新規コンテキストの read-only サブエージェントへフォールバックする（正常な `changes_requested` や判定フォーマット不正ではフォールバックしない）。使用したバックエンドは `review_result.reviewer_backend`（`AGY` または `sub-agent (fallback: <理由>)`）と最終報告に記録する。初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠を一切渡さず独立レビューさせ、再評価時に `rebuttals` が渡された場合は一次証拠（承認済み仕様・呼び出し元・テスト・実コード/diff）を直接 Read して各 blocking 指摘につき最大1回まで検証する（issue #574）。6観点（観点 6 のセキュリティ/個人情報・秘密情報は常に blocking かつ反証不可）と必須6行 `criteria` の判定フォーマット、無効判定再試行上限（連続2回）、approve 後だけ実行する共通の merge 手順（`patch-merge.md` の `merge-pr.sh`。CI 判定・`--match-head-commit` squash merge・ローカル `main` 取り込みを担い、CI 不在時のみローカルテストまたは厳密 SHA 一致の `full_validation_evidence` で代替する、issue #599）、解決済み親 chain を渡した `commands/close-issue.md` 呼び出し（`/parent` の重複走査を防止）を定義する。全モード（standalone を含む）でソースコード編集・commit・push・リトライループを明示的に禁止し、`changes_requested` や `ci_failed` 時は報告・構造化出力を返して未 merge で終了する。`/work` のルーティングには組み込まない。
 
-根拠: `components/commands/review-merge.md:1-194`, issue #449, issue #573, issue #574, issue #575, issue #583
+根拠: `components/commands/review-merge.md:1-194`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599
 
 ### `/close-issue` (`components/commands/close-issue.md`)
 
@@ -172,7 +187,7 @@ Step 2 は個別の内容確認を求めず、Step 4 でドラフトとラベル
 
 `/task` が呼び出した場合は、プランで承認された push 先・ref と GitHub repository・PR base/head を指定する。
 
-根拠: `components/commands/git-pr.md:1-66`, issue #583
+根拠: `components/commands/git-pr.md:1-67`, issue #583
 
 ## Skills
 
@@ -283,7 +298,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-coding-guidelines.sh:1-53`
 
-`tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/patch`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。
+`tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/patch`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/patch`・`/concept-maker` が承認後に PR 経由で merge まで進むこと、判定規則を `origin/main` から読むこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。
 
 根拠: `tests/commands/test-workflow-contracts.sh:26-31`
 
@@ -299,13 +314,17 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-work-multi.sh:1-83`
 
-`tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・全 CI check success 必須・`--match-head-commit`・ローカル main 取り込み・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse、削除済みコマンド参照の不在）を検証する。
+`tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、#404 厳密 evidence reuse、削除済みコマンド参照の不在）を検証する。
 
 根拠: `tests/commands/test-task-manager.sh:1-289`
 
 `tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。
 
 根拠: `tests/scripts/test-container-worker.sh`
+
+`tests/scripts/test-select-patch-merge-path.sh` は、行数・ファイル数の上限、各保護対象、リネーム、バイナリ・symlink・mode の変更、`docs/`、判定エラーに加え、書き換えた判定スクリプトが自分の経路を選べないことを検証する。`tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、CI がない場合の代替、head のずれなどの停止条件、merge の SHA 固定、同期失敗と worktree の扱いを検証する。
+
+根拠: `tests/scripts/test-select-patch-merge-path.sh`, `tests/scripts/test-merge-pr.sh`
 
 `tests/scripts/test-link-worktree-untracked.sh` は lazy linker の functional test である。`prepare` が source と空 manifest だけを記録し、`link` が指定された untracked/ignored path だけを作成・manifest へ一度だけ記録することを確認する。tracked path、unsafe path、unavailable path は拒否する。
 
@@ -345,4 +364,4 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしならローカルで全グループを検証する。
 
-根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-67`
+根拠: `site/package.json:1-14`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-69`

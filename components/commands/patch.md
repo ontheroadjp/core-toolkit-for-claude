@@ -2,8 +2,8 @@
 
 このファイルは `commands/work.md` から Read されることを前提とした、docs 変更を伴わない軽微な修正専用のワークフローです。ゲート確認・ルーティング判定・stash 管理は work.md が担います。
 
-- issue 不要 / PR 不要 / docs-sync 不要
-- branch + commit → ユーザーが main へマージ
+- issue 不要 / docs-sync 不要
+- branch + commit → PR → CI → squash merge → ローカル `main` 同期。プラン承認後にユーザー確認は挟まない
 - ドキュメント変更が必要になった場合は task フローへエスカレーションする
 
 template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
@@ -27,7 +27,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 以下を提示してユーザーの明確な許可を得る:
 
 - 変更内容サマリ
-- GitHub・push の確認結果: `/work` G-2 の共有契約に従う。通常の patch はリモート書き込み予定なしと明記し、task へ移行した場合は task の実行直前確認（`/work` G-2）に従う。
+- 承認後の動作: 「承認後は commit・push・PR 作成・CI 成功後の squash merge・ローカル `main` 同期まで、追加の確認なしで進めます。制限を超える変更は AI レビューを通します」と明記する。配送先は承認後に固定したスナップショットと push 直前に照合する（`/work` G-2）
 - 利用ツール: `tool:git_write`（git add / commit / stash / checkout 等）
 - 新規作成ファイル（絶対パス）
 - 編集ファイル（絶対パス）
@@ -75,29 +75,66 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 ---
 
-### Phase 3: 報告
+### Phase 2: 経路の判定と PR 作成
 
-最後のコミットの後、`bash .claude/scripts/verify-session-approved.sh release`（Codex CLI は `.codex/scripts/...`）で Phase 1 のガードを終了する。失敗した場合は報告に含める。
+ユーザー確認を挟まずに進む。
 
-main に戻る前に `git branch --show-current` で実際の patch ブランチ名を取得し、`git checkout main` で main に戻る。
+1. 最後のコミットの後、`bash .claude/scripts/verify-session-approved.sh release`（Codex CLI は `.codex/scripts/...`）で Phase 1 のガードを終了する。失敗した場合は停止して報告する。
+2. main 以外のブランチにいること、`git log origin/main..HEAD --oneline` が今回の commit だけであること、`worktree-status.sh` の出力が空であることを確認する。満たさなければ停止して報告する。
+3. merge 経路を判定する。toolkit 自身を変更した場合に作業ブランチの規則を使わないよう、手順も `origin/main` 版を読む。
+    - `git fetch origin main` を実行する。`readlink -f .claude/scripts/check-delivery-snapshot.sh`（Codex CLI は `.codex/scripts/...`）の出力から末尾の `/components/scripts/check-delivery-snapshot.sh` を除き、`<toolkit_root>` とする
+    - `git -C "<toolkit_root>" show origin/main:components/commands/patch-merge.md` を読み、「main 版スクリプトの取り出し」と「経路の判定」を `HEAD` に実行する。取得できなければ結果を `review-merge` とみなす
+    - 結果が `patch-merge` / `review-merge`: 理由とともに記録して次へ進む
+    - 結果が `task`: push せず、下記「エスカレーション（patch → task）」へ進む
+4. `SESSION_TMP_DIR` に次を書き出す（英語）。
+    - `pr-title.txt`: `<type>: <description>`（主な commit と同じ type）
+    - `pr-body.md`: `${TEMPLATES_DIR}/pr.md` をもとにした本文。`Closes` 行は削除する。判定結果（`path`・`reason`）を `Notes for Reviewers` に書く
+5. `/git-pr` を `caller: patch` で実行する。push 直前の `check-delivery-snapshot.sh` が `OK` 以外なら、push せず停止して報告する。
 
-`/patch` が正常に完了したら、ユーザー向けの最終応答に以下を必ず含める。`/work` から呼ばれた場合も、cleanup 後にユーザーへ返す最終応答に掲載する。
+### Phase 3: merge
+
+PR の URL と push した full SHA を使い、判定された経路で merge する。CI 失敗の修正とレビュー指摘の修正は、合わせて最大3回とする。
+
+#### `patch-merge` の場合
+
+Phase 2 で読んだ `origin/main` 版の `commands/patch-merge.md` を `caller_mode: patch` で実行する。
+
+- `merged`: Phase 4 へ進む。
+- `review_required`: ユーザーに確認せず、下記「`review-merge` の場合」へ進む。
+- `ci_failed`: 承認済みプランの範囲で直せる失敗なら、修正・`/git-commit`・`check-delivery-snapshot.sh` の `OK` 確認・同じ PR ブランチへの push を行い、新しい SHA で再実行する。範囲外の修正や外部障害なら、merge せず停止して報告する。
+- `stopped`: merge せず停止して報告する。
+
+#### `review-merge` の場合
+
+`commands/review-merge.md` を `git -C "<toolkit_root>" show origin/main:components/commands/review-merge.md` で読み（取得できなければ停止して報告する）、`commands/task.md` Phase 3 の「ループ（最大3回）」と同じ規則で実行する。違いは次のとおり。
+
+- 入力は `caller_mode: patch`、`issue: none`、`parent_issue: none`、`approved_plan: <承認済みプラン>` とする。
+- 修正 commit は `/git-commit`（`issue_number=none`）で作る。
+- サブエージェントとして起動されたなどの理由でレビューを実行できない場合は、merge せず PR の URL を返す。
+
+一度この経路に入ったら `patch-merge` へは戻らない。PR 作成後に `docs/` の変更が必要と分かった場合は、merge せず停止し、`/task` での対応が必要だと報告する。
+
+---
+
+### Phase 4: 報告
+
+merge せずに終了する場合も、repository root が `.claude/worktrees/` を含まなければ `git checkout main` で main に戻る（`/work` が stash を作業ブランチ上へ復元しないため）。未 commit の変更があれば切り替えずに報告する。
+
+`/patch` が終了したら、ユーザー向けの最終応答に以下を必ず含める。`/work` から呼ばれた場合も、cleanup 後にユーザーへ返す最終応答に掲載する。
 
 - 変更内容サマリ
-- ユーザーが実行する取り込み手順。`patch/<slug>` は取得したブランチ名に置き換え、コピーして実行できるコードブロックで提示する。
-    ```bash
-    git checkout main
-    git merge --ff patch/<slug>
-    git push origin main
-    git branch -d patch/<slug>
-    ```
+- PR URL
+- merge 経路（`patch-merge` / `review-merge`）と選ばれた理由。レビューした場合は回数・判定・non-blocking 指摘
+- CI の結果、merge commit SHA、ローカル `main` の状態。検証手段がなかった場合は「検証手段なし」と書く
+- 未 merge の場合は、その理由と次に取れる手
+- ログ追記の件数と見出し（なければ `none`）
 
 ---
 
 ## エスカレーション（patch → task）
 
 patch フローの前提は「軽微・局所・追跡不要」である。
-Phase 2 の実行中に **この前提が崩れた** と判断した場合、task フローに引き継ぐ。
+Phase 1 の実行中、または Phase 2 の判定で **この前提が崩れた** と分かった場合、task フローに引き継ぐ。引き継ぎは PR を作成する前に限る。
 
 前提が崩れる典型例（これに限らず、判断の根拠として使うこと）:
 

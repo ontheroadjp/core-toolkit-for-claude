@@ -34,7 +34,9 @@ workflow_tests() {
   run_tests \
     tests/commands/test-work-multi.sh \
     tests/commands/test-task-manager.sh \
-    tests/scripts/test-container-worker.sh
+    tests/scripts/test-container-worker.sh \
+    tests/scripts/test-select-patch-merge-path.sh \
+    tests/scripts/test-merge-pr.sh
 }
 
 run_shellcheck() {

@@ -10,7 +10,7 @@ bash tests/run-ci.sh
 
 引数なしで実行すると `approval-hooks`・`installer-tests`・`workflow-tests`・`shellcheck`・`site-build` の全グループを実行する。グループ単体での実行は `bash tests/run-ci.sh <group>` を用いる。
 
-根拠: `tests/run-ci.sh:1-67`, `.github/workflows/test.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/deploy.yml`
+根拠: `tests/run-ci.sh:1-69`, `.github/workflows/test.yml`, `.github/workflows/shellcheck.yml`, `.github/workflows/deploy.yml`
 
 ## Hook safety / status / session-path tests（CI `approval-hooks` グループ）
 
@@ -47,7 +47,7 @@ bash tests/commands/test-close-issue.sh
 bash tests/commands/test-new-issue.sh
 ```
 
-根拠: `tests/commands/`, `tests/run-ci.sh:14-38`
+根拠: `tests/commands/`, `tests/run-ci.sh:14-40`
 
 ## Installer contract tests
 
@@ -74,6 +74,9 @@ bash tests/scripts/test-check-delivery-snapshot.sh
 
 # CI 登録済み（workflow-tests グループ。偽の docker を使うため Docker は不要）
 bash tests/scripts/test-container-worker.sh
+bash tests/scripts/test-select-patch-merge-path.sh
+# 偽の gh を使うため GitHub の認証は不要
+bash tests/scripts/test-merge-pr.sh
 
 # ローカル検証
 bash tests/scripts/test-link-worktree-untracked.sh
@@ -104,4 +107,4 @@ bash tests/run-ci.sh site-build
 
 CI は全 `*.sh` に対する `shellcheck -x` と、Node.js 24 + `site/package-lock.json` での `npm run docs:build` を検証する。カバレッジ計測・閾値は定義されていない。
 
-根拠: `tests/run-ci.sh:40-48`, `.github/workflows/shellcheck.yml`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
+根拠: `tests/run-ci.sh:42-50`, `.github/workflows/shellcheck.yml`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`

@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPT="${REPO_DIR}/components/scripts/merge-pr.sh"
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+failures=0
+pass() { printf 'PASS: %s\n' "$1"; }
+fail() { printf 'FAIL: %s\n' "$1"; failures=$((failures + 1)); }
+
+mkdir -p "${TMP_DIR}/bin"
+# Fake gh. checks.<n> is the n-th `pr checks` answer (the last one repeats); a file that
+# starts with "error:" is printed to stderr with exit 1.
+cat > "${TMP_DIR}/bin/gh" <<'GH'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >> "$FAKE/calls"
+case "$1 $2" in
+    'pr checks')
+        n=$(($(cat "$FAKE/polls") + 1)); echo "$n" > "$FAKE/polls"
+        while [ ! -f "$FAKE/checks.$n" ]; do n=$((n - 1)); done
+        if grep -q '^error:' "$FAKE/checks.$n"; then cat "$FAKE/checks.$n" >&2; exit 1; fi
+        cat "$FAKE/checks.$n" ;;
+    'pr view')
+        case "$*" in
+            *mergeCommit*) jq -r 'select(.state == "MERGED") | .mergeCommit.oid' "$FAKE/view" ;;
+            *) cat "$FAKE/view" ;;
+        esac ;;
+    'pr merge')
+        if [ -f "$FAKE/merge_error" ]; then cat "$FAKE/merge_error" >&2; exit 1; fi
+        git -C "$FAKE_WORK" push -q origin "$FAKE_HEAD:main"
+        jq --arg oid "$FAKE_HEAD" '.state = "MERGED" | .mergeCommit = {oid: $oid}' "$FAKE/view" > "$FAKE/view.new"
+        mv "$FAKE/view.new" "$FAKE/view" ;;
+    *) exit 1 ;;
+esac
+GH
+chmod +x "${TMP_DIR}/bin/gh"
+export PATH="${TMP_DIR}/bin:${PATH}"
+
+PR=https://github.com/acme/widgets/pull/7
+PASSED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"pass"}]'
+RUNNING='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"pending"}]'
+FAILED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"pass"},{"name":"lint","workflow":"t","event":"pull_request","bucket":"fail"}]'
+CANCELLED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"cancel"}]'
+SKIPPED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"skipping"}]'
+MIXED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"pass"},{"name":"opt","workflow":"t","event":"pull_request","bucket":"skipping"}]'
+NONE="error: no checks reported on the 'patch/x' branch"
+
+case_number=0
+# setup <with|without workflows> [work dir name]: each case gets its own directories.
+setup() {
+    case_number=$((case_number + 1))
+    local root="${TMP_DIR}/case-${case_number}"
+    export FAKE="${root}/fake" FAKE_WORK="${root}/${2:-repo}"
+    mkdir -p "$FAKE" "$FAKE_WORK"
+    git init -q --bare -b main "${root}/origin"
+    git init -q -b main "$FAKE_WORK"
+    cd "$FAKE_WORK"
+    git config user.email test-fixture.invalid
+    git config user.name t
+    git remote add origin "${root}/origin"
+    printf 'a\n' > a.txt
+    if [ "$1" = with ]; then mkdir -p .github/workflows; printf 'on: pull_request\n' > .github/workflows/t.yml; fi
+    git add -A; git commit -q -m init; git push -q origin main
+    git checkout -q -b patch/x
+    printf 'b\n' > a.txt; git commit -q -am change
+    FAKE_HEAD="$(git rev-parse HEAD)"; export FAKE_HEAD
+    echo 0 > "$FAKE/polls"
+    view '.'
+    : > "$FAKE/calls"
+}
+view() {
+    jq -n --arg head "$FAKE_HEAD" '{state:"OPEN",isDraft:false,isCrossRepository:false,baseRefName:"main",headRefOid:$head,mergeable:"MERGEABLE"}' | jq "$1" > "$FAKE/view"
+}
+checks() { local n=1 c; for c in "$@"; do printf '%s\n' "$c" > "$FAKE/checks.$n"; n=$((n + 1)); done; }
+run() { RC=0; OUT="$(bash "$SCRIPT" --pr "$PR" --head "$FAKE_HEAD" --poll-seconds 0 --register-seconds 0 --wait-seconds 5 "$@" 2>&1)" || RC=$?; }
+expect() { # <rc> <output line prefix> <merge called: yes|no> <description>
+    local merged=no
+    if grep -q '^pr merge' "$FAKE/calls"; then merged=yes; fi
+    if [ "$RC" -eq "$1" ] && grep -q "^$2" <<<"$OUT" && [ "$merged" = "$3" ]; then pass "$4"; else fail "$4 (rc=$RC merge=$merged: ${OUT//$'\n'/ })"; fi
+}
+
+setup with; checks "$PASSED"; run
+expect 0 'local_main=synced' yes 'passing CI merges and syncs main'
+if [ "$(git rev-parse main)" = "$FAKE_HEAD" ] && [ "$(git branch --show-current)" = main ]; then pass 'local main holds the merge'; else fail 'local main holds the merge'; fi
+if grep -qx "pr merge $PR --squash --match-head-commit $FAKE_HEAD" "$FAKE/calls"; then pass 'squash merge is pinned to the head SHA'; else fail 'squash merge is pinned to the head SHA'; fi
+run; expect 0 'status=merged' yes 'a rerun after the merge reports merged'
+if [ "$(grep -c '^pr merge' "$FAKE/calls")" -eq 1 ]; then pass 'a rerun does not merge twice'; else fail 'a rerun does not merge twice'; fi
+
+setup with; checks "$RUNNING" "$RUNNING" "$PASSED"; run
+expect 0 'status=merged' yes 'pending CI is awaited'
+setup with; checks "$PASSED" "$FAILED"; run
+expect 3 'reason=failed checks: lint' no 'a check registered late is not missed'
+setup with; checks "$FAILED"; run
+expect 3 'status=ci_failed' no 'failed CI blocks the merge'
+setup with; checks "$FAILED"; run --local-validation "$FAKE_HEAD"
+expect 3 'status=ci_failed' no 'local validation cannot override failed CI'
+setup with; checks "$CANCELLED"; run
+expect 3 'status=ci_failed' no 'cancelled CI blocks the merge'
+setup with; checks "$RUNNING"; run --wait-seconds 0
+expect 5 'status=pending' no 'unfinished CI blocks the merge'
+setup with; checks "$MIXED"; run
+expect 0 'ci=passed (1 of 2' yes 'skipped checks are accepted next to a passing one'
+setup with; checks "$SKIPPED"; run
+expect 4 'reason=every check was skipped' no 'only skipped checks block the merge'
+setup with; checks "$NONE"; run --local-validation "$FAKE_HEAD"
+expect 4 'reason=workflows exist' no 'zero checks with workflows block the merge'
+setup with; checks 'error: HTTP 401'; run --validation-unavailable
+expect 4 'reason=cannot read CI checks' no 'an unreadable CI state is not "no CI"'
+
+setup without; checks "$NONE"; run
+expect 4 'reason=no CI and no local' no 'no CI needs local validation'
+setup without; checks "$NONE"; run --local-validation "$(git rev-parse main)"
+expect 4 'reason=no CI and no local' no 'local validation of another commit is refused'
+setup without; checks "$NONE"; run --local-validation "$FAKE_HEAD"
+expect 0 'ci=none (local validation passed)' yes 'no CI merges with local validation'
+setup without; checks "$NONE"; run --validation-unavailable
+expect 0 'ci=none (no validation available)' yes 'an approved PR merges when nothing can validate it'
+setup without; checks "$FAILED"; run --validation-unavailable
+expect 3 'status=ci_failed' no 'external CI counts even without workflows'
+
+while IFS='|' read -r filter reason; do
+    setup with; checks "$PASSED"; view "$filter"; run
+    expect 4 "reason=$reason" no "not merged: $reason"
+done <<'CASES'
+.headRefOid = "0"|PR head moved
+.isDraft = true|PR is a draft
+.isCrossRepository = true|PR comes from a fork
+.baseRefName = "dev"|PR base is not main
+.state = "CLOSED"|PR is CLOSED
+.mergeable = "CONFLICTING"|PR conflicts with main
+CASES
+setup with; checks "$PASSED"; view '.mergeable = "UNKNOWN"'; run --wait-seconds 0
+expect 5 'status=pending' no 'unknown mergeability is not mergeable'
+setup with; checks "$PASSED"; printf 'blocked by rules\n' > "$FAKE/merge_error"; run
+expect 4 'reason=merge not confirmed: blocked by rules' yes 'a refused merge is reported as stopped'
+
+setup with; checks "$PASSED"
+git checkout -q main; printf 'local\n' > local.txt; git add -A; git commit -q -m diverged; git checkout -q patch/x
+run; expect 0 'local_main=unsynced' yes 'a failed sync keeps the merged status'
+setup with .claude/worktrees/wt; checks "$PASSED"; run
+expect 0 'local_main=fetched' yes 'a worktree only fetches'
+if [ "$(git branch --show-current)" = patch/x ]; then pass 'a worktree keeps its branch'; else fail 'a worktree keeps its branch'; fi
+
+for args in "--pr 7 --head $FAKE_HEAD" "--pr $PR --head abc" "--pr $PR --head $FAKE_HEAD --admin"; do
+    RC=0
+    # shellcheck disable=SC2086  # each case is a word list
+    bash "$SCRIPT" $args >/dev/null 2>&1 || RC=$?
+    if [ "$RC" -eq 2 ]; then pass "usage error: ${args##* }"; else fail "usage error: ${args##* }"; fi
+done
+
+if ((failures > 0)); then printf '\n%d test(s) failed.\n' "$failures"; exit 1; fi
+printf '\nAll merge-pr tests passed.\n'

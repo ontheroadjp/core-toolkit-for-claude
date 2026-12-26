@@ -62,16 +62,17 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue; implementation issues are created only when the user explicitly runs `/new-issue`. |
 | `/triage-issues` | Standalone entry point for reviewing and cleaning up open issues so they are ready for `/work #N`. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more GitHub issues; for multi-issue batches it can also set native `blocked_by` dependencies for technical ordering. |
-| `/review-merge` | Single source of truth for single-shot, read-only PR review, verdict validation, CI/merge verification, squash merge, local `main` sync, and `/close-issue` invocation. Uses Antigravity CLI (`agy` with `--model gemini-4-neon-medium` in sandboxed plan mode via session temp files) as the primary reviewer and falls back to a fresh-context sub-agent when `agy` is unavailable/fails or the caller is already AGY, recording `reviewer_backend` in `review_result` and final reports. Initial reviews omit implementer rationale; optional `rebuttals` allows at most one primary-evidence-backed re-evaluation per blocking finding while keeping security/privacy unconditionally blocking and non-rebuttable. Works standalone (invoking it is the merge approval; reports blocking findings and exits unmerged on `changes_requested` without editing/committing/pushing) and as the review/merge engine called by `/task` Phase 3 and `/task-manager` Phase 3. Not routed by `/work`. |
+| `/review-merge` | Single source of truth for single-shot, read-only PR review, verdict validation, and `/close-issue` invocation; merges only approved PRs, through the procedure shared with `/patch-merge`. Uses Antigravity CLI (`agy` with `--model gemini-4-neon-medium` in sandboxed plan mode via session temp files) as the primary reviewer and falls back to a fresh-context sub-agent when `agy` is unavailable/fails or the caller is already AGY, recording `reviewer_backend` in `review_result` and final reports. Initial reviews omit implementer rationale; optional `rebuttals` allows at most one primary-evidence-backed re-evaluation per blocking finding while keeping security/privacy unconditionally blocking and non-rebuttable. Works standalone (invoking it is the merge approval; reports blocking findings and exits unmerged on `changes_requested` without editing/committing/pushing) and as the review/merge engine called by Phase 3 of `/task`, `/task-manager`, and `/patch`. Not routed by `/work`. |
 | `/close-issue` | Closes an issue and, when every sub-issue of its parent is closed, the parent chain, decided only by GitHub sub-issue state. Called after the squash merge by `/review-merge` (in both standalone and `/task` / `/task-manager` caller modes; not routed by `/work`). Parent issue numbers are resolved by `review-merge.md` (read-only) and passed in; session-approved does not carry them and the hook is unchanged. |
-| `/patch` | Delegated by `/work` for lightweight fixes without docs changes. |
+| `/patch` | Delegated by `/work` for lightweight fixes without docs changes. Plan approval is the only user approval: it commits, opens a PR, waits for CI, squash-merges, and syncs local main. |
+| `/patch-merge` | Merges a patch PR after CI without an AI review when it changes at most 3 files and 30 lines and touches no hooks, guard scripts, CI, tests, workflow definitions, or L0; anything else goes to `/review-merge`. Also defines the CI, squash merge, and local `main` sync procedure shared with `/review-merge` and `/concept-maker`. The selection and merge scripts run from the toolkit's `origin/main`, so a change cannot rewrite the rules that judge it. |
 | `/task` | Delegated by `/work` for implementation that requires docs changes. After the Ready PR, the parent agent runs a fresh sub-agent review (max 3 rounds including evidence-backed re-evaluations, with a non-rebuttable security/privacy check), classifies blocking findings (`fix`/`rebut`/`hold`), logs one-line dispositions to the PR, pushes fixes to the same PR, then squash-merges and pulls local main; delegated workers stop at the Ready PR handoff. |
 | `/docs-sync` | Syncs `docs/*` and README from `git diff`; on HARD STOP, automatically delegates comprehensive regeneration to `/init-docs` in documentation-only mode, then resumes and writes Docs Sync Result for `/git-pr`. |
 | `/git-commit` | Normalizes WIP commits when needed, checks staged changes, and creates a Conventional Commit. |
 | `/git-pr` | Reads PR title/body/docs-sync-result from session temp and creates a ready PR. This is the end of the `/work`/`/task` flow — the parent agent then reviews (fresh sub-agent, max 3 rounds), squash-merges, and refreshes local main. |
 | `/init-docs` | Re-observes the repository and reconstructs project design docs. In standalone mode, user approval covers Ready PR creation, squash merge, and fast-forwarding local main; explicit documentation-only mode preserves the current branch and skips commit, push, and PR creation. Creates L0 only when absent. |
 | `/rebuild-docs` | Standalone entry point that diagnoses bloated or stale `docs/`, cleans up legacy per-file L3 docs, redundant guides, operational logs under `docs/`, and `AGENTS.md` duplicates with explicit user approval while keeping `docs/L0_concept/` untouched, then delegates re-normalization to `/init-docs` (documentation-only mode). |
-| `/concept-maker` | Standalone entry point that processes L0 promotion candidates queued in `docs/.ai/l0_candidates.md` by `/docs-sync`, iterating on wording with the user until explicit approval, then appends to `docs/L0_concept/`. The only AI-facing write path to L0 besides `/init-docs`'s first-time creation. |
+| `/concept-maker` | Standalone entry point that processes L0 promotion candidates queued in `docs/.ai/l0_candidates.md` by `/docs-sync`, iterating on wording with the user until explicit approval, then appends to `docs/L0_concept/` and merges through a PR without another confirmation. The only AI-facing write path to L0 besides `/init-docs`'s first-time creation. |
 | `skill-improvement <skill-name>` | Reviews native agent logs, records approved improvements, starts `work`, and measures effects after implementation. |
 | `/coding-general` | Language-independent coding principles. |
 | `/coding-py` | Python-specific coding conventions. |
@@ -109,7 +110,8 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
 /work #x [#y] [#z] (only implementation entry)
   all issues -> atomic read-only preflight -> project context loaded once
   agenda-labeled issue -> /mtg -> human-led discussion and decision making
-  one issue, docs not required -> patch flow: branch -> commit -> user ff-merges
+  one issue, docs not required -> patch flow: branch -> commit -> PR -> CI -> squash merge + local main pull
+                       (larger or protected changes get an AI review first)
   one issue, docs required     -> task flow: issue -> implement -> /docs-sync -> ready PR
                        HARD STOP -> /docs-sync runs /init-docs documentation-only -> resumes -> ready PR
                        -> parent agent: fresh sub-agent review (max 3 rounds; fixes pushed to same PR)
@@ -147,7 +149,7 @@ The deployment workflow installs dependencies in `site/` and calls `bash tests/r
 A separate CI workflow runs ShellCheck against every `*.sh` file on push and pull request.
 Another CI workflow runs `tests/hooks/test-approval-hooks.sh`, the notification and status hook tests (`test-notify-slack.sh`, `test-tmux-agent-status.sh`, `test-workflow-status.sh`), and the session-state and workflow-contract suites (`test-session-paths.sh`, `test-verify-session-approved.sh`, `test-check-delivery-snapshot.sh`, `test-workflow-contracts.sh`) on push and pull request.
 
-The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, and container worker tests. Pull requests also build the VitePress site without deploying it.
+The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, container worker, patch merge path, and PR merge tests. Pull requests also build the VitePress site without deploying it.
 
 Run the same CI verification groups from an already prepared local environment with `bash tests/run-ci.sh`. GitHub Actions prepares its runner and calls the same script by group.
 
@@ -169,6 +171,8 @@ bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-verify-session-approved.sh
 bash tests/scripts/test-check-delivery-snapshot.sh
 bash tests/scripts/test-container-worker.sh
+bash tests/scripts/test-select-patch-merge-path.sh
+bash tests/scripts/test-merge-pr.sh
 uv run --locked pytest tests/scripts/
 shellcheck -x $(find . -not -path "./node_modules/*" -not -path "./site/node_modules/*" -not -path "./.git/*" -iname "*.sh")
 ```
@@ -191,7 +195,7 @@ For Python tests, install `uv` and run `uv sync --locked` once to create the ign
 - `/docs-sync` makes minimal updates and, when the structure can no longer be explained locally, runs `/init-docs` in documentation-only mode before resuming its normal commit/result flow.
 - `/work` owns atomic issue preflight, one-time project context, routing, and final workspace/stash cleanup for both single and multiple issue work.
 - `/task-manager` runs delegated `/task` workers strictly one at a time in user-provided order — each `#k` branches from the post-squash `origin/main` that already contains `#(k-1)`, in the shared working tree with no per-issue worktree — so divergence conflicts cannot arise and delivery stays sequential. It is not a speed optimization (a batch costs no more than the same issues run as sequential `/work`) and does not duplicate `/work` investigation or `/task` implementation contracts.
-- `/task` parent agents (the top-level agent for a single issue, `/task-manager` for batches) review each Ready PR with a fresh sub-agent (max 3 rounds, security/privacy included), then squash-merge with `--match-head-commit` and fast-forward local main; fixes are pushed to the same PR. Delegated workers only return the Ready PR handoff.
+- `/task` parent agents (the top-level agent for a single issue, `/task-manager` for batches) review each Ready PR with a fresh sub-agent (max 3 rounds, security/privacy included), then squash-merge with the head SHA pinned and fast-forward local main; fixes are pushed to the same PR. Delegated workers only return the Ready PR handoff.
 - `/init-docs` defaults to standalone mode; documentation-only mode is used only when explicitly instructed and never creates a branch, commit, push, or PR.
 - Project-local toolkit assets are symlinks to this repository; global components are installed separately.
 - Workspace cleanup uses stash; destructive git operations require explicit human control.
