@@ -27,7 +27,7 @@ caller_mode: standalone | task | task-manager | patch
 pr: <#N | N | full PR URL>          # task / task-manager / patch では承認済み repository と base・head を照合した完全な PR URL
 issue: <#N | none>                  # patch では none。standalone で未指定時は PR 本文の Closes / Fixes / Resolves から取得
 approved_plan: <完了条件・方法・ユーザー決定事項 | none>   # standalone 時は none
-full_validation_evidence: <SHA 束縛の full-suite evidence | none>   # 任意。delegated worker 生成物のみ
+full_validation_evidence: <SHA 束縛の full-suite evidence | none>   # 任意。呼び出し元が現在の head の全検証結果から作成
 rebuttals: <blocking 指摘への一次証拠つき反証一覧 | none>   # 任意。初回レビューと standalone では none。1つの blocking 指摘につき最大1回
 session_tmp_dir: <解決済み SESSION_TMP_DIR | none>   # 任意。caller から引き継ぐ場合のみ
 parent_issue: <#P | none | unknown>   # 任意。/work Phase 0 で取得済みの親 issue（none なら /parent 走査を省略）
