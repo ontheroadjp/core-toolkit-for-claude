@@ -20,10 +20,11 @@ printf '%s\n' "$*" >> "$FAKE/calls"
 case "$1 $2" in
     'api --hostname')
         case "$4" in
-            repos/acme/widgets/actions/runs/12)
-                jq -n --arg head "$FAKE_HEAD" '{event:"pull_request",path:".github/workflows/t.yml",head_sha:$head,pull_requests:[{number:7}],run_attempt:1}' | jq "$(cat "$FAKE/run" 2>/dev/null || echo .)" ;;
-            repos/acme/widgets/actions/runs/12/jobs*)
-                jq -n --arg head "$FAKE_HEAD" '[{jobs:[{name:"ci-gate",id:34,status:"completed",conclusion:"success",head_sha:$head}]}]' ;;
+            repos/acme/widgets/actions/runs\?event=pull_request*)
+                jq -n --arg head "$FAKE_HEAD" '{id:12,created_at:"2026-01-01T01:00:00Z",event:"pull_request",path:".github/workflows/t.yml",head_sha:$head,pull_requests:[{number:7}],run_attempt:1}' | jq "$(cat "$FAKE/run" 2>/dev/null || echo .)" |
+                    jq '[{workflow_runs: (if type=="array" then . else [.] end)}]' ;;
+            repos/acme/widgets/actions/runs/12/attempts/*/jobs*)
+                jq -n --arg head "$FAKE_HEAD" '[{jobs:[{run_attempt:1,name:"ci-gate",id:34,status:"completed",conclusion:"success",head_sha:$head}]}]' ;;
             *) exit 1 ;;
         esac ;;
     'pr checks')
@@ -141,6 +142,13 @@ for filter in '.head_sha="other"' '.path="other"' '.pull_requests=[]' '.event="p
     setup with; echo "$filter" > "$FAKE/run"; checks "$PASSED"; run
     expect 4 'status=stopped' no "reject wrong run: $filter"
 done
+
+setup with; checks "$PASSED"
+echo '[., (.id=13 | .created_at="2026-01-02T01:00:00Z")]' > "$FAKE/run"
+run
+expect 4 'reason=cannot verify latest ci-gate run' no 'reopened PR rejects old success while new run has no gate'
+setup with; checks "$PASSED"; echo '.run_attempt=2' > "$FAKE/run"; run
+expect 4 'reason=cannot verify current ci-gate job' no 'previous attempt cannot satisfy the rerun'
 
 while IFS='|' read -r filter reason; do
     setup with; checks "$PASSED"; view "$filter"; run

@@ -128,7 +128,7 @@ gate_path=''
 # The PR check supplies the current job link. Verify its origin and attempt
 # against Actions, including when the workflow is new in this PR.
 read_gate() {
-    local checks code=0 link prefix ids run job
+    local checks code=0 link prefix ids run job attempt
     checks="$(gh pr checks "$pr" --json name,event,link,state 2>"$err_file")" || code=$?
     if grep -q 'no checks reported' "$err_file" && [ -z "$checks" ]; then checks='[]'; fi
     case "$code" in 0|1|8) ;; *) stopped 'cannot read CI checks' ;; esac
@@ -148,15 +148,18 @@ read_gate() {
     [[ "$link" == "$prefix"* && "$ids" =~ ^([0-9]+)/job/([0-9]+)$ ]] || stopped 'unexpected ci-gate link'
     run=${BASH_REMATCH[1]}
     job=${BASH_REMATCH[2]}
-    gh api --hostname "$host" "repos/$repo/actions/runs/$run" |
-        jq -e --arg head "$head" --arg path "$gate_path" --argjson pr "${pr##*/}" '
-            .head_sha == $head and .event == "pull_request" and .path == $path and
-            any(.pull_requests[]; .number == $pr) and (.run_attempt | type == "number")
-            | select(.)' >/dev/null || stopped 'cannot verify ci-gate run'
-    gh api --hostname "$host" "repos/$repo/actions/runs/$run/jobs?filter=latest&per_page=100" --paginate --slurp |
-        jq -e --argjson id "$job" --arg head "$head" '
+    # A reopened PR can still expose its prior successful check while the
+    # new run waits for dependencies. Resolve the latest run independently.
+    attempt="$(gh api --hostname "$host" "repos/$repo/actions/runs?event=pull_request&head_sha=$head&per_page=100" --paginate --slurp |
+        jq -er --arg head "$head" --arg path "$gate_path" --argjson pr "${pr##*/}" --argjson run "$run" '
+            [.[].workflow_runs[] | select(.head_sha == $head and .event == "pull_request" and
+                .path == $path and any(.pull_requests[]; .number == $pr))] |
+            max_by([.created_at, .id]) | select(.id == $run) |
+            .run_attempt | select(type == "number" and . > 0)')" || stopped 'cannot verify latest ci-gate run'
+    gh api --hostname "$host" "repos/$repo/actions/runs/$run/attempts/$attempt/jobs?per_page=100" --paginate --slurp |
+        jq -e --argjson id "$job" --arg head "$head" --argjson attempt "$attempt" '
             [.[].jobs[] | select(.name == "ci-gate")] |
-            length == 1 and .[0].id == $id and .[0].head_sha == $head and
+            length == 1 and .[0].id == $id and .[0].head_sha == $head and .[0].run_attempt == $attempt and
             .[0].status == "completed" and .[0].conclusion == "success"' >/dev/null \
         || stopped 'cannot verify current ci-gate job'
 }
