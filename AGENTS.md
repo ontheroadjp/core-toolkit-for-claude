@@ -61,6 +61,8 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 | `/mtg` (`mtg.md`) | `agenda` issue の人間主導の対話・議事録。`/new-issue` や close は人間の明示指示のみ |
 | `/new-issue` (`new-issue.md`) | 任意の pre-`/work` 入口。アイデアから整形済み issue を作成（実装は行わない） |
 | `/triage-issues` (`triage-issues.md`) | open issue を現状 docs と照合・分類するスタンドアロン入口（操作は承認後のみ） |
+| `/how` (`how.md`) | 仕組み・実行フロー・置き場所を実コードから解説する read-only 調査（`/work` 非経由） |
+| `/why` (`why.md`) | 設計理由・経緯を commit・PR などの記録から答える read-only 調査（`/work` 非経由） |
 | `/task-manager` (`task-manager.md`) | `/work` から2〜3件（`--container` では1〜3件、または issue 番号のない1件の作業）の accepted issue を受ける internal orchestrator（直接起動しない） |
 | `/task` (`task.md`) | すべての実装に使う唯一の実装フロー（ordinary / delegated 共通）。issue がなければ plan 承認後に作成。Ready PR 後に親が Phase 3 を実行 |
 | `/review-merge` (`review-merge.md`) | 単発 read-only PR レビューと approve 後の squash merge・`close-issue` の正本。CI・merge・`main` 同期の共通手順も所有（`/work` 非経由） |

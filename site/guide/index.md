@@ -10,6 +10,8 @@
 | `/work-multi` | Runs the same workflow as `/work` in its own Git worktree, so that several sessions can work on one repository at the same time. |
 | `/mtg` | Human-led discussion of an issue labeled `agenda`. Posts the minutes to the issue when you end the meeting. Does not implement. |
 | `/triage-issues` | Standalone workflow for reviewing open issues, classifying stale or unclear work, and preparing issues for `/work #N`. |
+| `/how` | Explains how something works, or where new code should live, by reading the current code. Changes nothing. |
+| `/why` | Explains why something is the way it is, citing commits, PRs, and other records. Marks inferences and says when the record has no answer. Changes nothing. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more well-formed GitHub issues, optionally with native `blocked_by` dependencies between them. Does not implement. |
 | `/review-merge` | Reviews a PR once without editing it, then checks CI, squash merges it, syncs local `main`, and calls `/close-issue`. Antigravity CLI (`agy`) is the primary reviewer. A fresh sub-agent takes over when `agy` is unavailable. If changes are requested, a standalone run ends without merging. `/task` and `/task-manager` also use it, but `/work` does not route to it. |
 | `/close-issue` | Closes an issue. When all sub-issues of its parent are closed, it checks the parent's Done Criteria and closes the parent only if every item is met. It then repeats the check for the next parent up. |
