@@ -260,6 +260,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 Phase 1 Step 2 で解決済みの `SESSION_TMP_DIR` をそのまま再利用する（非 main ブランチ再開などで未解決の場合のみ、`bash .claude/hooks/lib/session-paths.sh session-tmp-dir` / Codex: `.codex/...` で解決し、resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する）。
 
 - `${TEMPLATES_DIR}/pr.md` をもとに公開用 PR 本文を作成する（内部用 `/docs-sync` 引き継ぎセクションは含めない）。冒頭の `Deviations from the approved plan` には、承認済みプランからの逸脱・未達・代替を事実のみで書く（再承認を得たものも、その旨とともに記載する）。なければ `none`
+- `Playbook and principles` には、使った Playbook と、判断を変えた原則だけを、テンプレートの固定形式のまま書く（`principles/INDEX.md` のルール4）。内部プランから写し、実装中に加えた原則も含める。集計スクリプトが読むため、見出しや行の形を変えない
 - **PR のタイトル・本文は英語で記述する**
 - PR タイトルの Conventional Commit type は PR 全体の主目的に基づき `feat` / `fix` / `refactor` / `chore` / `style` / `test` / `docs` から選び、primary implementation commit と同じ type にする
 - PR タイトルの description は PR 全体の目的を英語で簡潔に表し、primary implementation commit の目的と整合させる

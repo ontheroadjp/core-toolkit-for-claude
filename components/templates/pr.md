@@ -9,6 +9,12 @@ Closes #[issue number]
 <!-- Facts only. List any method/scope/Done Criteria item that was changed, substituted or left unmet, and whether re-approval was obtained. "none" if N/A -->
 - [deviation / unmet item: what was approved, what was done instead, re-approval status; "none" if N/A]
 
+## Playbook and principles
+<!-- Fixed format, aggregated by script. Names are file names without ".md". One line per principle that changed a decision; leave out principles that were only read or changed nothing. Write "- none" if no principle changed a decision, and Playbook: `none` if no playbook was used -->
+Playbook: `[playbook name]`
+Principles that changed a decision:
+- `[principle name]`: [the decision it changed, in one line]
+
 ## Summary
 
 ### Changed Files
