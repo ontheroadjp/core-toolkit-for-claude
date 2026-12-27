@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test of container-worker.sh with real Docker and fake agent CLIs (issues #621, #657, #659).
+# Integration test of container-worker.sh with real Docker and fake agent CLIs (issues #621, #657, #659, #671).
 # It checks what the mock test cannot: actual mount permissions and actual container removal.
 # Needs Linux, a non-root user and a running Docker; no login or paid API call.
 set -euo pipefail
@@ -291,6 +291,132 @@ DOCKERFILE
   check 'stop removes the leftover container' no_container
 }
 
+# Prints the mounts below TMP_DIR as the kernel sees them; a duplicate mount would be an extra line.
+mounts_probe() {
+  # shellcheck disable=SC2016 # awk program for the shell inside the container
+  printf 'awk -v root=%q '\''index($5, root "/") == 1 { print "mount " $5 " " substr($6, 1, 2) }'\'' /proc/self/mountinfo\n' "$TMP_DIR"
+}
+# check_mounts <description> <"path ro|rw">...
+check_mounts() {
+  local description=$1
+  shift
+  printf 'mount %s\n' "$@" | LC_ALL=C sort >"$TMP_DIR/expected-mounts"
+  grep '^mount ' "$OUT" | LC_ALL=C sort >"$TMP_DIR/mounts" || true
+  check "$description: only the expected paths are mounted, each once" diff "$TMP_DIR/expected-mounts" "$TMP_DIR/mounts"
+}
+
+# The toolkit is changed by its own worker only through a linked worktree (issue #667). The caller stays
+# in the main checkout, as /work-multi does, so the main repository and the toolkit are the same path.
+# One agent is enough: the mounts do not depend on the CLI.
+test_selfhost_worktree() {
+  local worktree="$TMP_DIR/toolkit-worktree-1" session_id label
+  local link_script="$TOOLKIT/components/scripts/link-worktree-untracked.sh"
+  local status_script="$TOOLKIT/components/scripts/worktree-status.sh"
+  AGENT=claude
+  printf '\n==> self-hosting in a linked worktree\n'
+  git init -q -b main "$TOOLKIT"
+  mkdir -p "$TOOLKIT/.git/hooks" "$TOOLKIT/.claude/commands" "$TOOLKIT/.codex"
+  printf 'hook\n' >"$TOOLKIT/.git/hooks/existing"
+  printf 'task\n' >"$TOOLKIT/.claude/commands/task.md"
+  printf '.claude/\n.codex/\n' >"$TOOLKIT/.gitignore"
+  printf 'original\n' >"$TOOLKIT/file"
+  cd "$TOOLKIT"
+  git add .
+  git commit -q -m init
+  SCOPE_FILE=$(bash components/hooks/lib/session-paths.sh approved-scope)
+  SNAPSHOT_FILE=$(bash components/hooks/lib/session-paths.sh delivery-snapshot)
+  mkdir -p "$(dirname "$SCOPE_FILE")" "$(dirname "$SNAPSHOT_FILE")"
+  printf 'tool:git_write\n' >"$SCOPE_FILE"
+  approve
+
+  # Everything but the target is valid here, so only the guard can refuse these runs.
+  CONTAINER="claude-code-kit-worker-$(repo_key_resolve "$TOOLKIT")"
+  session_id=$(cat /proc/sys/kernel/random/uuid)
+  for label in start "resume $session_id" "resume --approved $session_id"; do
+    # shellcheck disable=SC2086 # split into arguments on purpose
+    run $label <<<'echo changed >file'
+    check "the toolkit checkout itself is refused: ${label% "$session_id"}" [ "$code" -eq 2 ]
+    check 'the refusal names the toolkit repository' has 'toolkit repository itself'
+    check 'the refused run leaves no container' no_container
+  done
+
+  git worktree add -q -b worktree-1 "$worktree"
+  CONTAINER="claude-code-kit-worker-$(repo_key_resolve "$worktree")"
+  printf '%s\n' "$worktree" >"$(dirname "$SCOPE_FILE")/work-dir.txt"
+  bash "$link_script" prepare "$TOOLKIT"
+  bash "$link_script" link-toolkit
+  for label in .claude .codex; do
+    check "link-toolkit links $label" [ "$(readlink "$worktree/$label")" = "$TOOLKIT/$label" ]
+  done
+
+  run start < <(
+    printf '%s\n' "$PROBE"
+    printf 'probe %q %q\n' file file new-file new common-git-dir "$TOOLKIT/.git/new" main-file "$TOOLKIT/file"
+    mounts_probe
+    # shellcheck disable=SC2016 # expanded inside the container
+    printf 'echo "workdir: $PWD"\n'
+  )
+  check 'start through work-dir.txt succeeds' [ "$code" -eq 0 ]
+  check 'the worker runs in the worktree' line "workdir: $worktree"
+  for label in file new-file common-git-dir main-file; do
+    check "worktree before approval: $label is read-only" line "$label: read-only"
+  done
+  check_mounts 'worktree before approval' "$TOOLKIT ro" "$TOOLKIT/.git ro" "$worktree ro" "$SHARED ro"
+  check 'the worktree container is gone' no_container
+  session_id=$(sed -n 's/^session_id: //p' "$OUT")
+
+  run resume --approved "$session_id" < <(
+    printf '%s\n' "$PROBE"
+    printf 'probe %q %q\n' \
+      git-pointer .git \
+      common-git-config "$TOOLKIT/.git/config" \
+      common-git-hook "$TOOLKIT/.git/hooks/existing" \
+      new-common-git-hook "$TOOLKIT/.git/hooks/new" \
+      main-file "$TOOLKIT/file" \
+      new-main-file "$TOOLKIT/new" \
+      toolkit-file "$WORKER" \
+      agent-file .claude/commands/task.md \
+      shared-hook "$SHARED/hooks/existing"
+    for label in .claude .codex .agents .agent _agents _agent .gemini; do
+      printf 'probe %q %q\n' "new-file-in-$label" "$label/new"
+    done
+    mounts_probe
+    printf 'set -e\ngit switch -q -c work-selfhost\necho selfhost >file\ngit commit -q -am worker\necho committed\n'
+  )
+  check 'an approved resume through work-dir.txt succeeds' [ "$code" -eq 0 ]
+  check 'the worker can edit and commit in the worktree' line committed
+  check 'the worktree edit reaches the host' [ "$(cat "$worktree/file")" = selfhost ]
+  check 'the worktree commit reaches the host' [ "$(git log -1 --format=%s work-selfhost)" = worker ]
+  for label in git-pointer common-git-config common-git-hook new-common-git-hook main-file new-main-file \
+    toolkit-file agent-file shared-hook \
+    new-file-in-{.claude,.codex,.agents,.agent,_agents,_agent,.gemini}; do
+    check "worktree after approval: $label is read-only" line "$label: read-only"
+  done
+  # Docker follows the links in the worktree, so .claude and .codex are mounted at their targets.
+  check_mounts 'worktree after approval' "$worktree rw" "$TOOLKIT/.git rw" "$TOOLKIT ro" "$SHARED ro" \
+    "$TOOLKIT/.git/config ro" "$TOOLKIT/.git/hooks ro" "$worktree/.git ro" \
+    "$TOOLKIT/.claude ro" "$TOOLKIT/.codex ro" "$worktree"/{.agents,.agent,_agents,_agent,.gemini}' ro'
+  check 'the approved worktree container is gone' no_container
+  check 'the main checkout is unchanged' [ -z "$(git status --porcelain)" ]
+
+  # The cleanup of /work: status, unlink, then a removal without --force.
+  : >"$worktree/untracked"
+  check 'worktree-status.sh reports an untracked file' [ "$(bash "$status_script")" = '?? untracked' ]
+  rm -f "$worktree/untracked"
+  check 'worktree-status.sh is clean despite the toolkit links' [ -z "$(bash "$status_script")" ]
+  code=0
+  git worktree remove "$worktree" >"$OUT" 2>&1 || code=$?
+  check 'Git refuses to remove the worktree while it holds the links' [ "$code" -ne 0 ]
+  bash "$link_script" unlink
+  code=0
+  git worktree remove "$worktree" >"$OUT" 2>&1 || code=$?
+  cat "$OUT"
+  check 'the worktree is removed without --force after unlink' [ "$code" -eq 0 ]
+  check 'the worktree directory is gone' [ ! -e "$worktree" ]
+  check 'the linked .claude is kept' [ -f .claude/commands/task.md ]
+  check 'the linked .codex is kept' [ -d .codex ]
+}
+
 test_agent claude .claude .codex "$VOLUME" .claude
 test_agent codex .codex .claude "$VOLUME-codex" .codex
 test_agent agy .codex .claude "$VOLUME-agy" .gemini/antigravity-cli
@@ -301,6 +427,8 @@ for agent in codex agy; do
   check "the claude and $agent images share the layers of the base stage" \
     [ "$(jq -n --argjson a "$(base_layers claude)" --argjson b "$(base_layers "$agent")" '($a | length) - ($a - $b | length) >= ($a | length) - 1')" = true ]
 done
+
+test_selfhost_worktree
 
 if [ "$failures" -gt 0 ]; then
   printf '\n%s Docker integration test(s) failed.\n' "$failures"
