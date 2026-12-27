@@ -10,6 +10,7 @@
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
 | `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力、`--scope` で現在の承認範囲に対する記録の有無だけを確認） |
 | `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
+| `list-backlog.sh` | open issue を `runnable`・`waiting`・`held`・`excluded` に分類し、JSON で出力する（読み取り専用。`/work-backlog` が使う） |
 | `require-pr-for-main.sh` | 既定ブランチへの変更を PR だけに限定し、CI の `ci-gate` を必須にする GitHub の ruleset を作る（`install.sh` のリンク対象外） |
 | `verify-session-approved.sh` | 承認範囲ブロック（`approved-scope.txt`）を検証して `session-approved` を生成・照合し、検証マーカーと配送先スナップショットを固定する（`release` で Phase 1 ガード終了、`amend` で再承認後の再構築） |
 
@@ -24,6 +25,12 @@ bash .codex/scripts/worktree-status.sh
 ```
 
 worktree の準備・リンク操作は上記の `/work-multi` の仕様に従う。
+
+open issue の分類を確認する例（`--exclude <番号>` は対象外にする issue で、繰り返し指定できる。失敗時は終了コード 2）:
+
+```bash
+bash .claude/scripts/list-backlog.sh --exclude 12
+```
 
 `/task` Step 2 の承認後に承認範囲を検証する例（結果は `OK` / `NG: ...` / `STOP: ...` の 1 行。終了コード 0 / 1 / 3、環境不備は 2）:
 

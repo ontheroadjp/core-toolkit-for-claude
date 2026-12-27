@@ -12,6 +12,7 @@
 |---|---|---|---|
 | 実装入口 | `components/commands/work.md` | 1〜3 issue の atomic preflight、workspace/context ownership、単一作業の `/task` と複数 issue の `/task-manager` への routing、final cleanup | `components/commands/work.md:1-209` |
 | 隔離 worktree 入口 | `components/commands/work-multi.md` | 並行セッション向けに標準 `git worktree add` で隔離 worktree（`<parent>/<repo>-worktree-N`）を作成し、`${SESSION_TMP_DIR}/work-dir.txt` を通じてコンテナ worker 対応の `/work` を実行する親非依存の opt-in 入口 | `components/commands/work-multi.md:1-116` |
+| open issue の連続実行 | `components/commands/work-backlog.md`, `components/scripts/list-backlog.sh` | 着手できる open issue を選び、優先度と依存関係の順に最大3件ずつ `/work-multi` へ渡し続ける入口 | `components/commands/work-backlog.md:1-133` |
 | agenda 対話 | `components/commands/mtg.md` | `agenda` label の issue を、L0 と該当する原則を踏まえて人間主導で検討し、明示指示時のみ `/new-issue` へ進む | `components/commands/mtg.md:1-112` |
 | 実装 | `components/commands/task.md` | 規模や docs 変更の要否にかかわらず、すべての実装に使う唯一のフロー。ordinary/delegated 共通（Phase 1 は実装・テスト・コード内 Why コメントのみ、Phase 2 で `/docs-sync`・`/git-pr`、Phase 3 で親によるレビュー・merge） | `components/commands/task.md:1-393` |
 | docs 同期 | `components/commands/docs-sync.md` | 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` を最小更新・commit（更新不要なら変更も commit もせず終了、HARD STOP 時は `/init-docs` documentation-only mode を自動実行） | `components/commands/docs-sync.md:1-285` |
@@ -22,7 +23,7 @@
 | コンテナ worker | `components/scripts/container-worker.sh`, `components/container/` | `/work` の既定実行（`--no-container` でホスト実行へ切替）で、対象リポジトリに範囲を限定したコンテナ内で `/task` の worker を動かす | `components/scripts/container-worker.sh`, `components/container/Dockerfile` |
 | プランの比較 | `components/skills/second-opinion/SKILL.md` | コンテナ実行の自明でない作業で、親以外の2つの agent が独立に作ったプランを、親が比べて1つにまとめる | `components/skills/second-opinion/SKILL.md` |
 | コード調査 | `components/commands/how.md`, `components/commands/why.md` | 仕組みを実コードから解説する `/how` と、設計の理由を記録から答える `/why`。どちらも read-only のスタンドアロン入口 | `components/commands/how.md`, `components/commands/why.md` |
-| issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後にアクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
+| issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後にアクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-179` |
 | issue 作成 | `components/commands/new-issue.md` | アイデアから整形済み issue を作成する任意 pre-`/work` 入口 | `components/commands/new-issue.md:1-183` |
 | 既存 PR レビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）・CI/merge 前検証・squash merge・ローカル `main` 同期・merge 済みブランチの削除・`/close-issue` 呼び出しの唯一の正本。merge の手順は `/concept-maker` も使う | `components/commands/review-merge.md:1-253` |
 | issue close | `components/commands/close-issue.md` | issue および全 sub-issue が closed で親の Done Criteria を満たす親 chain を close するスタンドアロン入口 | `components/commands/close-issue.md:1-136` |
@@ -30,7 +31,7 @@
 | Playbook と原則 | `components/playbooks/`, `components/principles/` | 作業の種類ごとの進め方（`/task` の Phase 1 が使う）と、設計判断の基準（Phase 1、Phase 3 の修正、`/review-merge` のレビュー、`/mtg` の提案、`/task-manager` のプランの比較が使う）。選び方の正本は `INDEX.md` | `components/principles/INDEX.md` |
 | skills | `components/skills/*/SKILL.md` | コマンド仕様を Source of Truth として実行する wrapper skills、直接呼び出し型スキル（`skill-improvement`, `principle-improvement`）、`/task-manager` が使う `second-opinion`。全量一覧は `docs/.ai/repo.profile.json` を正本とする | `docs/.ai/repo.profile.json:skills` |
 | hooks | `components/hooks/*.sh` | 自動承認、破壊的操作 guard、Slack 通知、tmux ステータス表示、セッション cleanup | `docs/.ai/repo.profile.json:hooks` |
-| tests | `tests/` | hook safety・workflow contracts・installer・project scripts の Shell テストと、Python ログ集計の pytest suite。CI 共有入口は `tests/run-ci.sh` | `tests/run-ci.sh:1-77`, `docs/L2_development/test.md` |
+| tests | `tests/` | hook safety・workflow contracts・installer・project scripts の Shell テストと、Python ログ集計の pytest suite。CI 共有入口は `tests/run-ci.sh` | `tests/run-ci.sh:1-78`, `docs/L2_development/test.md` |
 | site | `site/` | VitePress による公開ドキュメントサイト（en / ja / zh） | `site/package.json:1-15`, `site/.vitepress/config.mts:1-183` |
 
 ## 技術スタック
@@ -45,8 +46,8 @@
 
 - AI 実装の唯一の入口は `/work #x [#y] [#z]`（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-209`, `components/commands/work-multi.md:1-116`
 - Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:262-363`, `components/commands/review-merge.md:1-253`
-- 任意スタンドアロン入口: `/how`・`/why`（read-only のコード調査）、`/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
-- 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-77`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
+- 任意スタンドアロン入口: `/how`・`/why`（read-only のコード調査）、`/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/work-backlog`（open issue の選定と連続実行。実装は `/work-multi` に委譲）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
+- 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-78`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
 
 ## Workflow authority と責務分担
 
@@ -54,7 +55,7 @@
 
 | 分類 | 役割 | 現行の例 |
 |---|---|---|
-| user-controlled workflow | ユーザーの明示意図で開始し、方向性・承認を伴う入口 | `/work`, `/work-multi`, `/mtg`, `/new-issue`, `/triage-issues`, `/review-merge`, `/close-issue`, `/concept-maker`, `/init-docs`, `skill-improvement`, `principle-improvement` |
+| user-controlled workflow | ユーザーの明示意図で開始し、方向性・承認を伴う入口 | `/work`, `/work-multi`, `/work-backlog`, `/mtg`, `/new-issue`, `/triage-issues`, `/review-merge`, `/close-issue`, `/concept-maker`, `/init-docs`, `skill-improvement`, `principle-improvement` |
 | internal workflow / stage | 上位 workflow が定めた順序で委譲する処理 | `/task-manager`, `/task`, `second-opinion`, `/docs-sync`, `/git-commit`, `/git-pr` |
 | standalone read-only investigation | ユーザーの質問に答えるだけで状態を変えず、承認を伴わない調査 | `/how`, `/why` |
 | supporting capability / policy | active workflow が対象技術や状況に応じて適用する知識・規約 | `coding-*` commands と skills、playbooks、principles、hooks、templates |

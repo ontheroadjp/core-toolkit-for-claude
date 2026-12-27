@@ -43,6 +43,7 @@
     "test:container-worker": "bash tests/scripts/test-container-worker.sh",
     "test:container-worker-docker": "bash tests/run-ci.sh docker-integration",
     "test:merge-pr": "bash tests/scripts/test-merge-pr.sh",
+    "test:list-backlog": "bash tests/scripts/test-list-backlog.sh",
     "test:require-pr-for-main": "bash tests/scripts/test-require-pr-for-main.sh",
     "container-worker:build": "bash components/scripts/container-worker.sh build",
     "container-worker:login": "bash components/scripts/container-worker.sh login",
@@ -58,6 +59,7 @@
   "active_commands": [
     "components/commands/work.md",
     "components/commands/work-multi.md",
+    "components/commands/work-backlog.md",
     "components/commands/task-manager.md",
     "components/commands/mtg.md",
     "components/commands/how.md",
@@ -185,6 +187,7 @@
   "skills": [
     "components/skills/work/SKILL.md",
     "components/skills/work-multi/SKILL.md",
+    "components/skills/work-backlog/SKILL.md",
     "components/skills/task-manager/SKILL.md",
     "components/skills/mtg/SKILL.md",
     "components/skills/how/SKILL.md",

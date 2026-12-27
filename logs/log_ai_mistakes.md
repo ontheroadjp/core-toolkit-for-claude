@@ -503,3 +503,33 @@ impact: コマンドは実行されていない。テストの準備処理を1�
 preventable_by: none
 improvement: テストの準備処理でも、強制削除が要らない構成を先に選ぶ。
 status: open
+
+### 2026-12-27-10 ガードが止める文字列を含むコマンドを Bash で実行しようとした
+date: 2026-12-27
+agent: container worker
+workflow: task
+step: task Phase 1 Step 2, Step 3
+issue_pr: #693
+category: tool_misuse
+detected_by: hook
+what_happened: ブランチの強制削除を表す文字列を、計画中にガードの確認用コマンドへ、実装中にコマンド仕様を書く heredoc へ含めた。`guard-destructive-cmd.sh` が2回とも実行前に止めた。その後は専用の読み取りツールと書き込みツールを使った。
+root_cause: 仕様に従わなかった
+impact: コマンドは実行されていない。ファイル作成の手順を1回やり直した。
+preventable_by: none
+improvement: コマンド例を含む本文は、一時ファイルに限らず、最初から専用の書き込みツールで書く。
+status: open
+
+### 2026-12-27-11 確認用のリポジトリを `/tmp` 直下に作成した
+date: 2026-12-27
+agent: container worker
+workflow: task
+step: task Phase 1 Step 2
+issue_pr: #693
+category: tool_misuse
+detected_by: self
+what_happened: Git の挙動を確かめるとき、`mktemp -d` で `/tmp` 直下に使い捨てのリポジトリを作った。`AGENTS.md` は `/tmp` 直下への作成を禁止している。実装中の確認では、セッションの一時ディレクトリを使った。
+root_cause: 仕様に従わなかった
+impact: リポジトリの内容への影響はない。2026-12-27-08 と同じ種類のミスである。
+preventable_by: hook
+improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
+status: open
