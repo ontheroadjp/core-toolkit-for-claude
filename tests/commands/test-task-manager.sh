@@ -253,9 +253,13 @@ assert_contains "$TASK_MANAGER" '後続 issue を起動せず batch を停止し
 assert_contains "$TASK_MANAGER" 'PR コメントへの1行 disposition ログ記録' 'task-manager logs one-line dispositions as a PR comment'
 assert_contains "$TASK_MANAGER" 'gh pr comment <PR>' 'task-manager posts disposition logs via gh pr comment'
 
-# Opt-in container workers (issue #601).
-assert_contains "$WORK" '指定時は `worker_runtime: container`、それ以外は `worker_runtime: host`' 'work decides the worker runtime in one place and defaults to the host'
+# Default container workers with --no-container opt-out (issues #601, #647).
+assert_contains "$WORK" '`--no-container` は issue token の検証前に取り除く唯一の option である。指定時は `worker_runtime: host`、それ以外は `worker_runtime: container`' 'work decides the worker runtime in one place and defaults to the container'
+assert_absent "$WORK" '--container' 'work removes the legacy --container option'
 assert_contains "$WORK" '`host` へ自動で切り替えず' 'work never falls back from container to host silently'
+assert_contains "$WORK" '「`--no-container` を指定して実行してください」と案内して停止する' 'work directs the user to re-run with --no-container when container execution is unavailable'
+assert_contains "$TASK_MANAGER" 'worker_runtime: container | host   # 省略時は container' 'task-manager defaults worker_runtime to container'
+assert_contains "$TASK_MANAGER" '「`--no-container` を指定して実行してください」と案内する' 'task-manager directs the user to re-run with --no-container when container prerequisites are missing'
 assert_contains "$WORK" '`worker_runtime: container` では G-2 の調査を行わない' 'work does not read the project context twice for container workers'
 assert_contains "$TASK_MANAGER" 'container-worker.sh resume <session_id> <prompt-file>' 'task-manager resumes the same container conversation'
 assert_contains "$TASK_MANAGER" '自動で再実行もホスト実行への切り替えもせず' 'task-manager stops and reports on container failure'
@@ -272,7 +276,7 @@ assert_contains "$TASK_SKILL" 'In container worker mode' 'task skill covers cont
 assert_contains "$TASK_MANAGER_SKILL" 'worker_runtime: container' 'task-manager skill covers the container runtime'
 
 # Container work without an issue number (issues #624, #628).
-assert_contains "$WORK" 'issue token の有無や件数の規則は `host` と同じである' 'work accepts --container without an issue number'
+assert_contains "$WORK" 'issue token の有無や件数の規則は `host`・`container` とも同じである' 'work accepts container runs without an issue number'
 assert_absent "$WORK" '`container` は issue token を必須とし' 'work no longer requires an issue number for containers'
 assert_contains "$TASK_MANAGER" 'work_request: <issue 番号のない1件の作業内容>' 'task-manager accepts one job without an issue number'
 assert_contains "$TASK_MANAGER" 'プランの承認が作成の承認を兼ねる' 'one plan approval covers the issue creation'

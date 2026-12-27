@@ -1,6 +1,6 @@
 # /task-manager
 
-`/work` から2〜3件の accepted implementation issue を受け取り、delegated `/task` worker を入力順に**完全直列で1件ずつ**実装し、親としてレビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。`worker_runtime: container` の場合だけは、1件の issue と、issue 番号のない1件の作業（`work_request`）も受け取り、「コンテナ worker」節の差分を適用します。
+`/work` から accepted implementation issue を受け取り、delegated `/task` worker を入力順に**完全直列で1件ずつ**実装し、親としてレビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。既定の `worker_runtime: container` では1〜3件の issue と issue 番号のない1件の作業（`work_request`）を受け取り、「コンテナ worker」節の差分を適用します。`worker_runtime: host`（`--no-container`）では2〜3件の accepted implementation issue を受け取ります。
 
 ユーザーへのプラン提示や委譲結果の待機で応答を終える場合は、`commands/work.md` の「Slack 通知に渡す状態」に従う。batch の完了通知は最終 cleanup を担う `/work` の親が記載する。
 
@@ -14,7 +14,7 @@ project_context: <complete Phase 1 structured project-wide evidence>
 base_sha: <validated base — 各 worker は起動時点の latest origin/main から branch を作る>
 workspace_owner: /work
 stash_state: <owned by /work>
-worker_runtime: host | container   # 省略時は host
+worker_runtime: container | host   # 省略時は container
 work_request: <issue 番号のない1件の作業内容>   # container のときだけ。accepted_issues の代わりに渡す
 ```
 
@@ -66,7 +66,7 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 
 **失敗と中断**
 
-- `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。ユーザーが続行を指示した場合は、同じ `session_id` で `resume` する。`--approved` は、失敗した実行に付けていた場合だけ付ける。
+- `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。Docker が使えないなどコンテナ実行の前提を満たせない場合は、理由とともに「`--no-container` を指定して実行してください」と案内する。ユーザーが続行を指示した場合は、同じ `session_id` で `resume` する。`--approved` は、失敗した実行に付けていた場合だけ付ける。
 - イメージがない場合は `container-worker.sh build`、未ログインの場合は別の端末での `container-worker.sh login` をユーザーへ案内する。
 - `container: LEFT BEHIND`・`UNKNOWN` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。`UNKNOWN` は Docker に確認できなかったことを示すため、`stop` が成功するまで削除済みとして扱わない。
 
@@ -192,5 +192,5 @@ parent workspace、stash、force cleanup を操作しない（Phase 3 は作業�
 ## 運用制約
 
 - user は通常 `/work #x #y` を使う。`/task-manager` の直接起動時は `/work` からの required handoff がないため、`/work` の利用を案内して終了する。
-- 1 batch は2〜3 issue（コンテナ worker では1〜3 issue、または `work_request` 1件）。同時に active な worker は1つ。queue、自動 issue 選定、cross-session resume、distributed lock、batch state 永続化を持たない。
+- 1 batch は、既定のコンテナ worker では1〜3 issue（または `work_request` 1件）、`worker_runtime: host`（`--no-container`）では2〜3 issue。同時に active な worker は1つ。queue、自動 issue 選定、cross-session resume、distributed lock、batch state 永続化を持たない。
 - final batch documentation PR を作らない。各 delegated `/task` の Ready PR が required docs を含む。

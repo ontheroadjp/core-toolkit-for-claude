@@ -62,6 +62,8 @@ Codex CLI では `.codex/scripts/` を使う。`venv` サブコマンドは、�
 
 ## Step 1: /work への委譲
 
+`/work` は既定でコンテナ worker を使うが、`.claude/worktrees/` 配下の worktree はコンテナ非対応である。`/work-multi` でホスト実行する場合は `--no-container` を付けて起動する（未指定の場合は `commands/work.md` P-0 が「`--no-container` を指定して実行してください」と案内して停止する）。
+
 1. `commands/work.md` を Read する。
 2. その内容を一字一句そのまま実行する。再解釈・簡略化・他ワークフローとの統合はしない。
 3. 指示が自分の想定と矛盾する場合は `commands/work.md` に従う。

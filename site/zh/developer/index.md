@@ -15,7 +15,7 @@
 - `worktree-status.sh` / `link-worktree-untracked.sh`：检查工作区状态，并为 `/work-multi` 管理 untracked / ignored 路径的延迟符号链接和独立虚拟环境
 - `verify-session-approved.sh` / `check-delivery-snapshot.sh`：验证 Phase 1 审批范围、生成 `session-approved`，并在 push 或创建 PR 前核对交付目标快照
 - `merge-pr.sh`：从 `origin/main` 取出并执行共享合并流程（确认 `ci-gate` 通过、`--match-head-commit` squash merge、同步本地 `main`、删除已合并分支）
-- `container-worker.sh`：为 `/work --container` 在一次性 Docker 容器中启动、恢复和停止 Claude Code worker
+- `container-worker.sh`：为 `/work`（默认使用容器，指定 `--no-container` 在宿主机运行）在一次性 Docker 容器中启动、恢复和停止 Claude Code worker
 - `rename-thread.sh`：切换工作分支后更新 Claude Code 对话标题
 - `require-pr-for-main.sh`：为目标仓库的默认分支配置要求 PR 和 `ci-gate` 的 ruleset（不由 `install.sh` 链接，直接从工具包运行）
 
