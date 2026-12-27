@@ -10,13 +10,16 @@
 #                                                          start a new worker conversation
 #   container-worker.sh resume [--agent <agent>] [--approved] <session-id> <prompt-file>
 #                                                          continue the same conversation
-#   container-worker.sh stop                               remove a leftover worker container
+#   container-worker.sh stop                               remove all worker containers of the repository
 #
 # <agent> is claude (default), codex or agy. A conversation can only be resumed with its own agent.
 # Logins use a subscription; API keys from the host environment are never passed on.
 #
 # The repository is read-only unless --approved is given. --approved is refused (exit 2) when this
 # session has no verified approval for the current scope (issue #619).
+#
+# One repository has either one writable run or read-only runs of different agents, never both, so
+# that plans can be made in parallel while nothing changes the tree (issue #684).
 #
 # start / resume print a fixed header, a `---` line and the worker's answer (or the error):
 #   worker_status: ok | failed | timeout | interrupted
@@ -250,6 +253,8 @@ resolve_target_dir() {
 }
 
 REPO_ROOT=""
+WRITER_NAME=""
+CONTAINER_NAME=""
 GIT_DIR=""
 COMMON_GIT_DIR=""
 IS_LINKED_WORKTREE=no
@@ -273,8 +278,13 @@ resolve_repository() {
             MAIN_REPO_ROOT="$(cd "$COMMON_GIT_DIR/.." && pwd -P)"
         fi
     fi
-    CONTAINER_NAME="claude-code-kit-worker-$(repo_key_resolve "$REPO_ROOT")"
+    WRITER_NAME="claude-code-kit-worker-$(repo_key_resolve "$REPO_ROOT")"
 }
+
+# The names carry the rule "one writer or several readers": Docker itself refuses a second writer and
+# a second reader of the same agent, whose runs would share one login volume.
+readonly READER_SUFFIX_PATTERN='-(claude|codex|agy)'
+all_workers_filter() { printf 'name=^/%s(%s)?$' "$WRITER_NAME" "$READER_SUFFIX_PATTERN"; }
 
 # Prints absent, present or unknown. A failed query is not proof that the container is gone.
 container_state() {
@@ -288,14 +298,36 @@ container_state() {
     fi
 }
 
-stop_worker() {
+stop_workers() {
+    local names name
     resolve_repository
-    case "$(container_state "name=^/${CONTAINER_NAME}\$")" in
-        absent) printf 'no worker container for this repository\n'; return ;;
-        unknown) die 'cannot query Docker; the worker container may still exist' ;;
+    names="$(docker ps -a --filter "$(all_workers_filter)" --format '{{.Names}}' 2>/dev/null)" \
+        || die 'cannot query Docker; a worker container may still exist'
+    if [ -z "$names" ]; then
+        printf 'no worker container for this repository\n'
+        return
+    fi
+    while IFS= read -r name; do
+        docker rm -f "$name" >/dev/null
+        printf 'removed %s\n' "$name"
+    done <<<"$names"
+}
+
+# Refuses a run that would break the rule above. A reader and a writer that start at the same moment
+# can both pass; the reader then sees a tree in progress, but the tree itself has one writer.
+require_free_slot() {
+    local access=$1 filter
+    if [ "$access" = writable ]; then
+        CONTAINER_NAME=$WRITER_NAME
+        filter="$(all_workers_filter)"
+    else
+        CONTAINER_NAME="$WRITER_NAME-$AGENT"
+        filter="name=^/$WRITER_NAME(-$AGENT)?\$"
+    fi
+    case "$(container_state "$filter")" in
+        present) die "a conflicting worker container already exists for this repository ($WRITER_NAME or $WRITER_NAME-<agent>); if it is a leftover, run: container-worker.sh stop" ;;
+        unknown) die 'cannot query Docker' ;;
     esac
-    docker rm -f "$CONTAINER_NAME" >/dev/null
-    printf 'removed %s\n' "$CONTAINER_NAME"
 }
 
 MOUNTS=()
@@ -453,10 +485,7 @@ run_worker() {
     [ -e "$REPO_ROOT/$AGENT_TOOLKIT_DIR/commands/task.md" ] || die "the toolkit is not installed in this repository ($AGENT_TOOLKIT_DIR); run install.sh"
     [ "$access" != writable ] || require_approval
     require_image
-    case "$(container_state "name=^/${CONTAINER_NAME}\$")" in
-        present) die "a worker container already exists for this repository ($CONTAINER_NAME); if it is a leftover, run: container-worker.sh stop" ;;
-        unknown) die 'cannot query Docker' ;;
-    esac
+    require_free_slot "$access"
 
     WORK_DIR="$(mktemp -d)"
     trap cleanup EXIT
@@ -554,7 +583,7 @@ select_agent "$agent"
 case "$subcommand:$#" in
     build:0) build_image ;;
     login:0) login ;;
-    stop:0) stop_worker ;;
+    stop:0) stop_workers ;;
     start:1)
         "${AGENT}_start"
         run_worker readonly "$1"

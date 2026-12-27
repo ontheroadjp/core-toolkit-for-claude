@@ -66,7 +66,7 @@
 - 4件以上、不正形式、重複は理由を報告して batch 全体を終了する。queue や issue の自動選定は行わない。
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
 - option は `--no-container` と `--agent <claude|codex|agy>` だけであり、issue token の検証前に取り除く。
-- `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。親がどの agent かでは変えない。値がない、`claude`・`codex`・`agy` 以外、重複、`--no-container` との同時指定（ホスト実行では効かないため）は、理由を報告して invocation 全体を終了する。
+- `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。指定の有無は `worker_agent_explicit: true | false` とする（`/task-manager` が、実装する agent を選んでよいかの判断に使う）。親がどの agent かでは変えない。値がない、`claude`・`codex`・`agy` 以外、重複、`--no-container` との同時指定（ホスト実行では効かないため）は、理由を報告して invocation 全体を終了する。
 - `--no-container` の指定時は `worker_runtime: host`、それ以外は `worker_runtime: container` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host`・`container` とも同じである。Docker などコンテナ実行の前提を満たせない場合は、`host` へ自動で切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。
 
 ### P-1: repository と workspace の確認
@@ -169,7 +169,7 @@ stash_state:
 
 ### コンテナ実行
 
-`worker_runtime: container` の場合は、件数にかかわらず R-1 ではなく R-2 に従い、1〜3件の accepted issue を `worker_runtime: container`・`worker_agent` とともに `commands/task-manager.md` へ委譲する。
+`worker_runtime: container` の場合は、件数にかかわらず R-1 ではなく R-2 に従い、1〜3件の accepted issue を `worker_runtime: container`・`worker_agent`・`worker_agent_explicit` とともに `commands/task-manager.md` へ委譲する。
 
 issue token がない場合は、P-0 で確認した作業内容を `work_request` として1件だけ委譲する。issue は R-1 と同じく plan 承認後に作成する。
 

@@ -23,7 +23,7 @@
 - **workflow-tests (`test.yml`)**: `ripgrep` と、仮想環境の PyYAML を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` の契約、Playbook と原則の整合、`container-worker.sh`（偽の `docker` を使用）、`merge-pr.sh`・`require-pr-for-main.sh`（偽の `gh` を使用）を検証する。
 - **site-build (`test.yml`)**: Node.js 24 と `site/` の `npm ci` を準備し、PR 上で `bash tests/run-ci.sh site-build` を検証する。
 - **shellcheck (`test.yml`)**: `bash tests/run-ci.sh shellcheck` で、`node_modules`・`site/node_modules`・`.git` を除く全 `*.sh` に `shellcheck -x` を実行する。
-- **docker-integration (`test.yml`)**: `timeout-minutes: 15` で `bash tests/run-ci.sh docker-integration` を実行し、Claude Code・Codex CLI・Antigravity CLI の worker イメージを build して、実際の Docker で `container-worker.sh` のマウント権限とコンテナの除去を検証する。各 CLI の認証情報と secrets は使わない。
+- **docker-integration (`test.yml`)**: `timeout-minutes: 15` で `bash tests/run-ci.sh docker-integration` を実行し、Claude Code・Codex CLI・Antigravity CLI の worker イメージを build して、実際の Docker で `container-worker.sh` のマウント権限、並行実行の可否、コンテナの除去を検証する。各 CLI の認証情報と secrets は使わない。
 - **ci-gate (`test.yml`)**: PR だけで起動し、`needs` に挙げた他の全ジョブの結果を判定する。失敗・キャンセルが1件でもあれば失敗する。スキップは許容するが、成功が1件以上必要である。
 
 根拠: `.github/workflows/deploy.yml`, `.github/workflows/test.yml`, `tests/run-ci.sh:1-77`

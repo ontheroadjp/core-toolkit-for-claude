@@ -25,9 +25,10 @@ mounts() { grep -qxF "type=bind,src=$1,dst=$1${2:+,$2}" "$FAKE_STATE/args"; }
 # Every bind mount must be read-only; only the login volume may be writable.
 only_readonly_binds() { ! grep '^type=bind' "$FAKE_STATE/args" | grep -qv ',readonly$'; }
 never_ran() { [ ! -e "$FAKE_STATE/args" ]; }
-no_container() { [ ! -e "$FAKE_STATE/container" ]; }
+no_container() { [ -z "$(ls -A "$FAKE_STATE/containers")" ]; }
 
-# The fake keeps the container after `run`, so the tests prove that the script removes it.
+# The fake keeps the container after `run`, so the tests prove that the script removes it. Each file in
+# containers/ is one container; its name is also its ID.
 mkdir -p "$TMP_DIR/bin"
 cat >"$TMP_DIR/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
@@ -36,22 +37,27 @@ set -euo pipefail
 if [ -e "$FAKE_STATE/down" ]; then echo 'cannot connect to the Docker daemon' >&2; exit 1; fi
 case "$1 ${2:-}" in
   'image inspect') [ "${FAKE_MODE:-ok}" != noimage ] ;;
-  'container inspect') [ -e "$FAKE_STATE/container" ] ;;
-  'ps '*) [ ! -e "$FAKE_STATE/container" ] || echo cid ;;
-  'rm -f') [ "${FAKE_MODE:-ok}" = stuck ] || rm -f "${FAKE_STATE:?}/container" ;;
+  'ps '*)
+    while [ "$1" != --filter ]; do shift; done
+    pattern=${2#*=}
+    ls "$FAKE_STATE/containers" | grep -E "${pattern/#^\//^}" || true
+    ;;
+  'rm -f') [ "${FAKE_MODE:-ok}" = stuck ] || rm -f "${FAKE_STATE:?}/containers/$3" ;;
   'build '*) printf '%s\n' "$@" >"$FAKE_STATE/args" ;;
   'run '*)
     printf '%s\n' "$@" >"$FAKE_STATE/args"
     # Only login runs without a cidfile.
     [[ " $* " == *' --cidfile '* ]] || exit 0
     while [ "$1" != --cidfile ]; do shift; done
+    cidfile=$2
+    while [ "$1" != --name ]; do shift; done
     if [ "${FAKE_MODE:-ok}" = conflict ]; then
-      touch "$FAKE_STATE/container"
+      touch "$FAKE_STATE/containers/$2"
       echo 'name is already in use' >&2
       exit 125
     fi
-    printf 'cid' >"$2"
-    touch "$FAKE_STATE/container"
+    printf '%s' "$2" >"$cidfile"
+    touch "$FAKE_STATE/containers/$2"
     cat >"$FAKE_STATE/prompt"
     case "${FAKE_MODE:-ok}" in
       ok|stuck) printf '{"is_error":false,"result":"PLAN"}\n' ;;
@@ -114,7 +120,7 @@ approve() {
 
 OUT="$TMP_DIR/out"
 # Each run gets its own empty state directory.
-new_state() { FAKE_STATE=$(mktemp -d "$TMP_DIR/state.XXXXXX"); export FAKE_STATE; }
+new_state() { FAKE_STATE=$(mktemp -d "$TMP_DIR/state.XXXXXX"); export FAKE_STATE; mkdir "$FAKE_STATE/containers"; }
 run() {
   local mode=$1
   shift
@@ -254,13 +260,52 @@ done
 
 run conflict start "$TMP_DIR/prompt"
 check 'a name conflict fails' [ "$code" -eq 1 ]
-check 'a name conflict never removes the other container' [ -e "$FAKE_STATE/container" ]
+check 'a name conflict never removes the other container' [ -n "$(ls "$FAKE_STATE/containers")" ]
 # The conflicting container is still there, so keep the same state for the leftover cases.
 code=0
 bash "$SCRIPT" start "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
 check 'start refuses while a container exists' [ "$code" -eq 2 ]
 bash "$SCRIPT" stop >"$OUT" 2>&1
 check 'stop removes the leftover container' no_container
+
+# One writer or several readers of different agents (issue #684).
+# shellcheck disable=SC2016 # expanded by the inner shell
+WRITER="claude-code-kit-worker-$(bash -c '. "$1"; repo_key_resolve "$2"' _ "$REPO_DIR/components/hooks/lib/session-id.sh" "$TARGET")"
+mkdir -p "$TARGET/.codex/commands"
+touch "$TARGET/.codex/commands/task.md"
+# beside <running container> <arguments>: runs the script while another container exists.
+beside() {
+  local other=$1
+  shift
+  new_state
+  touch "$FAKE_STATE/containers/$other"
+  code=0
+  FAKE_MODE=ok bash "$SCRIPT" "$@" >"$OUT" 2>&1 || code=$?
+}
+beside "$WRITER-codex" start "$TMP_DIR/prompt"
+check 'a reader starts beside a reader of another agent' [ "$code" -eq 0 ]
+check 'a reader is named after its agent' grep -qxF -- "$WRITER-claude" "$FAKE_STATE/args"
+check 'a finished reader leaves the other reader running' [ "$(ls "$FAKE_STATE/containers")" = "$WRITER-codex" ]
+beside "$WRITER-codex" resume "$session_id" "$TMP_DIR/prompt"
+check 'a read-only resume starts beside a reader of another agent' [ "$code" -eq 0 ]
+beside "$WRITER-claude" start "$TMP_DIR/prompt"
+check 'a second reader of the same agent is refused' [ "$code" -eq 2 ]
+check 'a second reader of the same agent starts no container' never_ran
+beside "$WRITER" start "$TMP_DIR/prompt"
+check 'a reader is refused beside a writer' [ "$code" -eq 2 ]
+for other in "$WRITER" "$WRITER-claude" "$WRITER-codex" "$WRITER-agy"; do
+  beside "$other" resume --approved "$session_id" "$TMP_DIR/prompt"
+  check "a writer is refused beside ${other#claude-code-kit-worker-}" [ "$code" -eq 2 ]
+  check "the refused writer starts no container beside ${other#claude-code-kit-worker-}" never_ran
+done
+beside unrelated-worker resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'a writer starts when no worker runs' [ "$code" -eq 0 ]
+check 'a writer has the name without an agent' grep -qxF -- "$WRITER" "$FAKE_STATE/args"
+new_state
+touch "$FAKE_STATE/containers"/{"$WRITER","$WRITER-codex","$WRITER-agy",unrelated-worker}
+bash "$SCRIPT" stop >"$OUT" 2>&1
+check 'stop removes every worker of the repository and nothing else' [ "$(ls "$FAKE_STATE/containers")" = unrelated-worker ]
+rm -r "${TARGET:?}/.codex"
 
 run noimage start "$TMP_DIR/prompt"
 check 'a missing image is an environment error' [ "$code" -eq 2 ]
@@ -558,7 +603,7 @@ check 'work-dir.txt approved resume uses caller approval record' [ "$code" -eq 0
 check 'work-dir.txt approved resume mounts worktree writable' mounts "$LINKED"
 
 run conflict start "$TMP_DIR/prompt"
-check 'work-dir.txt conflict leaves container' [ -e "$FAKE_STATE/container" ]
+check 'work-dir.txt conflict leaves container' [ -n "$(ls "$FAKE_STATE/containers")" ]
 bash "$SCRIPT" stop >"$OUT" 2>&1
 check 'work-dir.txt stop removes the worktree container' no_container
 

@@ -118,6 +118,7 @@ has "$INDEX" '承認ゲート、L0 の直接編集禁止、セキュリティ・
 has "$INDEX" '黙って従わず' 'the index surfaces a conflict before following the instruction'
 has "$INDEX" '明示的に確認した場合だけ' 'the index accepts an override only after explicit confirmation'
 has "$INDEX" '| `/task` Phase 3 の修正 |' 'the index covers Phase 3 fixes'
+has "$INDEX" '| `/task-manager` の委譲・プランの比較と統合 |' 'the index covers plan comparison by the parent'
 has "$INDEX" '| `/review-merge` のレビュー |' 'the index covers independent review'
 has "$INDEX" '| `/mtg` の提案・見解 |' 'the index covers mtg proposals'
 has "$INDEX" '全文 Read' 'the index requires reading an applied principle in full'

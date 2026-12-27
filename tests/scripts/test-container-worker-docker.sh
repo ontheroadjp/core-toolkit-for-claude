@@ -29,7 +29,7 @@ CONTAINER=""
 
 # Only resources named by this run are removed.
 cleanup() {
-  [ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  [ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" "$CONTAINER"-{claude,codex,agy} >/dev/null 2>&1 || true
   docker volume rm -f "$VOLUME" "$VOLUME-codex" "$VOLUME-agy" >/dev/null 2>&1 || true
   [ "${#IMAGES[@]}" -eq 0 ] || docker image rm -f "${IMAGES[@]}" >/dev/null 2>&1 || true
   rm -rf "${TMP_DIR:?}"
@@ -50,10 +50,11 @@ check() {
 OUT="$TMP_DIR/out"
 has() { grep -qF -- "$1" "$OUT"; }
 line() { grep -qxF -- "$1" "$OUT"; }
+# CONTAINER is the name of a writable run; read-only runs add the agent (issue #684).
 # A failed query is not proof that the container is gone.
 no_container() {
   local ids
-  ids=$(docker ps -aq --filter "name=^/${CONTAINER}\$") && [ -z "$ids" ]
+  ids=$(docker ps -aq --filter "name=^/${CONTAINER}(-(claude|codex|agy))?\$") && [ -z "$ids" ]
 }
 
 # The test runs a copy of the toolkit with its own login volumes and image tags, so a local run never
@@ -109,7 +110,7 @@ start_blocked() {
   bash "$WORKER" start --agent "$AGENT" "$TMP_DIR/prompt" >"$OUT" 2>&1 &
   worker_pid=$!
   for _ in $(seq 150); do
-    processes=$(docker top "$CONTAINER" 2>/dev/null || true)
+    processes=$(docker top "$CONTAINER-$AGENT" 2>/dev/null || true)
     [[ "$processes" != *'sleep 300'* ]] || return 0
     sleep 0.2
   done
@@ -263,7 +264,7 @@ DOCKERFILE
   start_blocked
   docker inspect --format \
     '{{range .Mounts}}{{if eq .Type "volume"}}volume {{.Name}}{{else}}{{.Type}} {{.Source}}{{end}} {{.RW}}{{"\n"}}{{end}}' \
-    "$CONTAINER" | sed '/^$/d' | sort >"$TMP_DIR/mounts"
+    "$CONTAINER-$AGENT" | sed '/^$/d' | sort >"$TMP_DIR/mounts"
   # The exact list also rules out the Docker socket, the login volume of another agent and host credentials.
   printf '%s\n' "bind $SHARED false" "bind $TARGET false" "bind $TOOLKIT false" "volume $volume true" \
     | sort >"$TMP_DIR/expected-mounts"
@@ -289,6 +290,38 @@ DOCKERFILE
   cat "$OUT"
   check 'stop succeeds' [ "$code" -eq 0 ]
   check 'stop removes the leftover container' no_container
+}
+
+# Plans are made in parallel by read-only runs of different agents; a writable run excludes them
+# (issue #684). Uses the images and the approval record that test_agent left.
+test_parallel_readers() {
+  local session_id blocked_out="$TMP_DIR/blocked-out"
+  printf '\n==> parallel read-only runs\n'
+  mkdir -p "$TARGET/.claude/commands" "$TARGET/.codex/commands"
+  printf 'task\n' | tee "$TARGET/.claude/commands/task.md" >"$TARGET/.codex/commands/task.md"
+  session_id=$(cat /proc/sys/kernel/random/uuid)
+  AGENT=claude
+  start_blocked
+  # The blocked run keeps writing to the old file; later runs get a new one.
+  mv "$OUT" "$blocked_out"
+
+  AGENT=codex
+  run start < <(readonly_repository_probes)
+  check 'a second agent runs beside the first' [ "$code" -eq 0 ]
+  check_readonly_repository 'parallel run'
+  check 'the first agent is still running' [ -n "$(docker ps -q --filter "name=^/${CONTAINER}-claude\$")" ]
+  AGENT=claude
+  run start <<<'true'
+  check 'a second run of the same agent is refused' [ "$code" -eq 2 ]
+  for AGENT in claude codex; do
+    run resume --approved "$session_id" <<<'echo changed >file'
+    check "a writable $AGENT run is refused beside a read-only run" [ "$code" -eq 2 ]
+    check 'the refusal names the conflict' has 'conflicting worker container'
+  done
+
+  kill -TERM "$worker_pid"
+  wait "$worker_pid" || true
+  check 'no container is left after the parallel runs' no_container
 }
 
 # Prints the mounts below TMP_DIR as the kernel sees them; a duplicate mount would be an extra line.
@@ -420,6 +453,7 @@ test_selfhost_worktree() {
 test_agent claude .claude .codex "$VOLUME" .claude
 test_agent codex .codex .claude "$VOLUME-codex" .codex
 test_agent agy .codex .claude "$VOLUME-agy" .gemini/antigravity-cli
+test_parallel_readers
 base_layers() {
   docker image inspect --format '{{json .RootFS.Layers}}' "claude-code-kit-worker-$1:$IMAGE_TAG-base"
 }

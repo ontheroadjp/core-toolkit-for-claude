@@ -55,6 +55,7 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 - payload が `Issue: none` の場合は、`Work request` を作業の起点とする。issue は親が plan 承認後に作成し、番号を渡す。提示用の要約に、承認後に issue を作成することを書く。渡された番号をブランチ名・commit・PR 文面に使う。番号がないまま承認が届いた場合は、実装せず `state: needs_decision` で返す。
 - 各回答は1回の実行の最終出力として返す。質問や承認待ちでは、推測で進めずその時点で回答を終える。同じ会話が再開される。
 - plan には Step 2 の内部プランの全項目と提示用の要約を含め、`state: awaiting_plan_approval` を付ける。Step 3.0 の停止は `state: needs_decision` とし、理由と選択肢を返す。
+- 承認の通知に最終プランが付いている場合は、それを承認済みプランとする。親が他の案の良い点を取り込んでいることや、土台が他の agent の案であることがある。自分が返した案との違いは逸脱ではない。最終プランどおりに実装できない場合だけ、Step 3.0 に従う。
 - `approved-scope.txt`・`verify-session-approved.sh`・配送先スナップショット・会話名の更新は行わない（承認範囲の固定は親が行う）。承認後は作業ブランチの作成から始める。編集は承認された plan のファイルに限り、Step 3.0 と `/docs-sync` の範囲規則は同じく適用する。
 - Phase 2 は Step 1〜2（PR 文面の準備と `/docs-sync`）まで実行する。push・PR 作成・`gh` は実行しない。
 - 次の形式の短い handoff を返して終了する。ソース・差分・テスト出力の全文は含めず、失敗した検証だけ要点を書く。`pr_body` には `pr-docs-sync-result.md` の内容も含める。
@@ -277,6 +278,7 @@ Phase 1 Step 2 で解決済みの `SESSION_TMP_DIR` をそのまま再利用す�
 
 - `${TEMPLATES_DIR}/pr.md` をもとに公開用 PR 本文を作成する（内部用 `/docs-sync` 引き継ぎセクションは含めない）。冒頭の `Deviations from the approved plan` には、承認済みプランからの逸脱・未達・代替を事実のみで書く（再承認を得たものも、その旨とともに記載する）。なければ `none`
 - `Playbook and principles` には、使った Playbook と、判断を変えた原則だけを、テンプレートの固定形式のまま書く（`principles/INDEX.md` のルール4）。内部プランから写し、実装中に加えた原則も含める。集計スクリプトが読むため、見出しや行の形を変えない
+- `Plan Second Opinion` には、親から渡された記録をそのまま写す。自分で補ったり、評価を書き換えたりしない。渡されていない場合は `Not run: <理由>` の1行だけにする（通常モードと delegated worker mode では `Not run: host runtime`）
 - **PR のタイトル・本文は英語で記述する**
 - PR タイトルの Conventional Commit type は PR 全体の主目的に基づき `feat` / `fix` / `refactor` / `chore` / `style` / `test` / `docs` から選び、primary implementation commit と同じ type にする
 - PR タイトルの description は PR 全体の目的を英語で簡潔に表し、primary implementation commit の目的と整合させる

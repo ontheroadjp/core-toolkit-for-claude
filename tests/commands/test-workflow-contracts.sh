@@ -429,6 +429,7 @@ record_filter=$(sed -n "/^    jq '/,/' \"<SESSION_TMP_DIR>/p" "$REVIEW_MERGE" | 
 filtered() { jq -n --arg body "$1" '{number: 1, body: $body}' | jq -c "$record_filter"; }
 check 'the filter removes only the record section' [ "$(filtered $'Closes #1\n\n## Playbook and principles\r\nPlaybook: `feature`\n- `x`: y\n\n## Summary\nkept')" = '{"number":1,"body":"Closes #1\n\n## Summary\nkept"}' ]
 check 'the filter removes a record at the end' [ "$(filtered $'## Summary\nkept\n## Playbook and principles\nsecret')" = '{"number":1,"body":"## Summary\nkept"}' ]
+check 'the filter removes the plan comparison too' [ "$(filtered $'## Playbook and principles\nx\n\n## Plan Second Opinion\nAdopted base: `codex` - y\n\n## Summary\nkept')" = '{"number":1,"body":"## Summary\nkept"}' ]
 check 'the filter keeps a body without a record' [ "$(filtered $'## Summary\nkept\n')" = '{"number":1,"body":"## Summary\nkept\n"}' ]
 
 PRINCIPLE_SKILL="$REPO_DIR/components/skills/principle-improvement/SKILL.md"

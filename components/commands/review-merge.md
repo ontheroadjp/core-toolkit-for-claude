@@ -86,16 +86,16 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 
 ### レビュアーに渡す PR 本文（共通）
 
-PR 本文の `Playbook and principles` には実装者が選んだ原則が書かれている。レビュアーが原則を独立に選べるよう、AGY・サブエージェントのどちらにも、この節を除いた本文だけを渡す。
+PR 本文の `Playbook and principles` には実装者が選んだ原則が、`Plan Second Opinion` には案を採用した理由が書かれている。レビュアーが独立に判断できるよう、AGY・サブエージェントのどちらにも、この2つの節を除いた本文だけを渡す。
 
 1. `<REVIEW_DIR>` を `<SESSION_TMP_DIR>/review`（`SESSION_TMP_DIR` の解決は次節と同じ）とし、`mkdir -p` する。`SESSION_TMP_DIR` 直下には `pr-body.md` など節を含むファイルがあるため、レビュアーにはこのディレクトリだけを渡す。
 2. Step 1.2 の出力を `<SESSION_TMP_DIR>/pr-view.full.json` に書き、節を除いて `<REVIEW_DIR>/pr-view.json` を作る。失敗した場合は、除く前の本文で代用せず `status: stopped` とする。
     ```bash
     jq '.body |= ([foreach split("\n")[] as $line (false;
-      if $line | startswith("## ") then $line | test("^## Playbook and principles\\s*$") else . end;
+      if $line | startswith("## ") then $line | test("^## (Playbook and principles|Plan Second Opinion)\\s*$") else . end;
       if . then empty else $line end)] | join("\n"))' "<SESSION_TMP_DIR>/pr-view.full.json" > "<REVIEW_DIR>/pr-view.json"
     ```
-3. 節があった場合、レビュアーには「集計用の節を1つ除いた」とだけ伝える。
+3. 節があった場合、レビュアーには「集計用の節を除いた」とだけ伝える。
 4. 除いた節に個人情報・秘密情報がないことは、レビュアーが見られないため親が確認する。見つかった場合は、レビュアーの判定にかかわらず観点 6 の blocking 指摘として `status: changes_requested` を返す。
 
 ### レビュアーの選定と起動（AGY プライマリ + サブエージェントフォールバック）

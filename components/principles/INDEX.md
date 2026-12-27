@@ -8,6 +8,7 @@
 |---|---|---|
 | `/task` Phase 1（Step 1〜3） | Playbook 1つと、該当する原則 | 内部プランと PR 本文に書く（ルール4） |
 | `/task` Phase 3 の修正 | 指摘や CI 失敗の修正に該当する原則 | `task.md` の Phase 3 に従う |
+| `/task-manager` の委譲・プランの比較と統合 | 作業に該当する原則 | `second-opinion` スキルに従い、最終プランに反映する |
 | `/review-merge` のレビュー | PR の差分に該当する原則 | `review-merge.md` の判定フォーマットに従う |
 | `/mtg` の提案・見解 | 論点に該当する原則 | `mtg.md` の Step 2 に従う |
 
