@@ -15,6 +15,15 @@ Playbook: `[playbook name]`
 Principles that changed a decision:
 - `[principle name]`: [the decision it changed, in one line]
 
+## Plan Second Opinion
+<!-- Fixed format for later analysis. Copy the record received from the parent as is. If no two plans were compared, replace all lines with one line: Not run: [reason] -->
+Parent: `[agent]`
+Candidates: `[agent]`, `[agent]`
+Adopted base: `[agent]` - [reason in one line]
+Implemented by: `[agent]`
+Grafted points:
+- from `[agent]`: [the point taken over, in one line; write "- none" if nothing was grafted]
+
 ## Summary
 
 ### Changed Files

@@ -306,7 +306,7 @@ assert_contains "$TASK_MANAGER_SKILL" 'worker_runtime: container' 'task-manager 
 assert_contains "$WORK" 'option は `--no-container` と `--agent <claude|codex|agy>` だけ' 'work accepts exactly two options'
 assert_contains "$WORK" '省略時は `worker_agent: claude`' 'work defaults the worker to Claude Code'
 assert_contains "$WORK" '値がない、`claude`・`codex`・`agy` 以外、重複、`--no-container` との同時指定' 'work rejects invalid --agent input'
-assert_contains "$WORK" '`worker_runtime: container`・`worker_agent` とともに' 'work hands worker_agent to task-manager'
+assert_contains "$WORK" '`worker_runtime: container`・`worker_agent`・' 'work hands worker_agent to task-manager'
 assert_contains "$TASK_MANAGER" 'worker_agent: claude | codex | agy' 'task-manager receives worker_agent'
 assert_contains "$TASK_MANAGER" '`codex` と `agy` は `.codex/commands`' 'task-manager gives agy an installed command root'
 assert_contains "$TASK" 'Codex CLI と同じ `.codex/` のパスを使う' 'the agy worker uses the installed toolkit paths'
@@ -329,6 +329,34 @@ assert_contains "$TASK_MANAGER" '作成できなければ worker を再開せず
 assert_contains "$TASK" '`Work request` を作業の起点とする。issue は親が plan 承認後に作成し' 'the container worker waits for the issue created after approval'
 assert_absent "$TASK" 'workflow: patch' 'the container worker has no route to choose'
 assert_absent "$TASK_MANAGER" 'workflow: patch' 'task-manager has no second workflow'
+
+# Two independent plans, one implementer (issue #684).
+SECOND_OPINION="$REPO_DIR/components/skills/second-opinion/SKILL.md"
+PR_TEMPLATE="$REPO_DIR/components/templates/pr.md"
+assert_contains "$SECOND_OPINION" 'name: second-opinion' 'the second-opinion skill exists'
+assert_contains "$SECOND_OPINION" 'The two of `claude`, `codex`, `agy` that are not the parent' 'the default candidates exclude the parent'
+assert_contains "$SECOND_OPINION" 'That agent, whichever plan is the base' 'an explicit --agent keeps the implementation'
+assert_contains "$SECOND_OPINION" 'Do not mention the other candidate, the comparison, or your own view' 'the candidates stay independent'
+assert_contains "$SECOND_OPINION" 'Never pass `--approved` before the user approves' 'the candidates stay read-only'
+assert_contains "$SECOND_OPINION" 'do not stop the task. Replace it in this order' 'an unavailable candidate is replaced'
+assert_contains "$SECOND_OPINION" 'playbooks/trivial.md' 'trivial tasks skip the comparison'
+assert_contains "$SECOND_OPINION" 'Also skip with `worker_runtime: host`' 'host runs skip the comparison'
+for criterion in 'Goal fit and factual grounding' 'Simplicity and maintainability' 'Risks, boundaries, and edge cases' 'Concrete verifiability'; do
+  assert_contains "$SECOND_OPINION" "**$criterion**" "the comparison uses the criterion: $criterion"
+done
+assert_contains "$SECOND_OPINION" 'Do not average the two' 'one coherent plan is the base'
+assert_contains "$SECOND_OPINION" 'Ask the user only about a policy or product tradeoff' 'only real tradeoffs reach the user'
+assert_contains "$TASK_MANAGER" '`skills/second-opinion/SKILL.md`' 'task-manager uses the second-opinion skill'
+assert_contains "$TASK_MANAGER" '親も `principles/INDEX.md`' 'the parent reads the principles index'
+assert_contains "$TASK_MANAGER" '実装する worker は常に1つである' 'only planning runs in parallel'
+assert_contains "$TASK_MANAGER" '最終プランの全文と `Plan Second Opinion` の記録を必ず含める' 'the implementer receives the final plan and the record'
+assert_contains "$TASK_MANAGER" 'worker_agent_explicit: true | false' 'task-manager knows whether the user chose the agent'
+assert_contains "$WORK" '`worker_agent`・`worker_agent_explicit` とともに' 'work hands over whether the user chose the agent'
+assert_contains "$TASK" '自分が返した案との違いは逸脱ではない' 'the worker accepts the synthesized plan as approved'
+assert_contains "$TASK" '親から渡された記録をそのまま写す' 'the worker copies the record into the PR body'
+for line in '## Plan Second Opinion' 'Parent: `[agent]`' 'Candidates: `[agent]`, `[agent]`' 'Adopted base: `[agent]` - [reason in one line]' 'Implemented by: `[agent]`' 'Grafted points:'; do
+  assert_contains "$PR_TEMPLATE" "$line" "the PR template has the record line: $line"
+done
 
 # AGY primary reviewer with sub-agent fallback (issue #575).
 assert_contains "$REVIEW_MERGE" 'agy --model gemini-4-neon-medium --sandbox --disable-slash-commands' 'review-merge invokes agy with the pinned model in a sandbox'

@@ -16,6 +16,7 @@ workspace_owner: /work
 stash_state: <owned by /work>
 worker_runtime: container | host   # 省略時は container
 worker_agent: claude | codex | agy # container のときだけ。省略時は claude
+worker_agent_explicit: true | false # ユーザーが --agent を指定したか。省略時は false
 work_request: <issue 番号のない1件の作業内容>   # container のときだけ。accepted_issues の代わりに渡す
 ```
 
@@ -28,11 +29,12 @@ work_request: <issue 番号のない1件の作業内容>   # container のとき
 
 - membership、実装順、delivery order は `/work` が渡した入力順で固定する。
 - issue ごとに `investigating`、`awaiting_plan_approval`、`implementing`、`awaiting_pr_approval`（Ready PR のレビュー・merge 待ち）、`completed`、`failed` を管理するが、**同時に active な worker は常に1つ**であり、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。
-- accepted issue ごとに real `task-worker` sub-agent を1つ、入力順に起動する。model override を指定しない。`MAX_TASK_WORKERS = 1`（同時実行数。1 batch の issue 数は2〜3）。
+- accepted issue ごとに real `task-worker` sub-agent を1つ、入力順に起動する。model override を指定しない。`MAX_TASK_WORKERS = 1`（同時実行数。1 batch の issue 数は2〜3）。例外は、同じ issue のプランを作る読み取り専用のコンテナ worker だけで、2つまで並行してよい（「プランの比較」）。実装する worker は常に1つである。
 - worker は共有 working tree 上で delegated `commands/task.md` を完全に Read し、同 workflow の delegated worker mode を実行する。
 - **per-issue worktree を作らない。** 同時に実装する issue が1件だけなので、delegated worker は ordinary `/task` と同じく共有 working tree 上で作業ブランチを切り替えて実装する。branch の付け替え（`reset` 等の rewriting 操作）はしない。
 - source/test/docs の調査・plan・実装・validation・PR 作成契約を親で複製しない。
 - delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。単発のレビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり、ここでは複製しない。`/task-manager` は最大3回のリトライループと修正時の worker 再開を所有する。worker は Ready PR handoff を返すだけで、レビュー・merge は行わない。
+- 親も `principles/INDEX.md`（`commands/` と同じ階層）を Read し、作業に該当する原則だけを選んで全文 Read し、委譲とプランの比較・統合の判断に使う。選び方と読み方は `INDEX.md` に従う。
 - parent workspace と stash の cleanup owner は常に `/work`。
 - 親としてのファイルの読み書きは `commands/work.md` の「親のファイルの読み書き（共有契約）」に従う。仕様は `commands/task.md` の「ファイルの読み方（正本）」に従って読む。一時ファイルは専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'EOF'`）を使わない（本文中のコマンド例を、破壊的コマンドのガードが誤検知するため）。
 - ミス・想定外の停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従う。各 worker は共有契約の常設規則に従い、追記を自分の作業ブランチ上で行い、`/task-manager` は自分が `main` 上で検知した事象を、ファイルに追記せず `/work` への最終報告に事実のまま含める（作業ブランチが無い場面の扱い。共有契約 7）。Phase 3 でレビューが通らず停止した issue は、PR ブランチへの追記・commit・push を共有契約 7 に従って同じ worker に行わせてよい。
@@ -55,6 +57,17 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、`Command root` を worker の CLI に合わせた絶対パス（`claude` は `.claude/commands`、`codex` と `agy` は `.codex/commands`）、Required 6 を `Run related tests only, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
 3. 出力は `worker_status`・`worker_agent`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。`start` のヘッダーの `worker_agent` と `session_id` を組で記録し、その `worker_agent` を以降の `resume` に渡す。指定した値と違う、または欠けている場合は、再開せず停止して報告する。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
 
+**プランの比較（second-opinion）**
+
+plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同じ階層の `skills/`）を完全に Read し、実行するかを判断する。省略の条件、候補の選び方、代替、比較、統合、記録の正本は同スキルであり、ここでは複製しない。
+
+- 省略する場合は、`worker_agent` だけを `start` し、理由を記録する。
+- 実行する場合は、候補ごとに指示ファイルを分け（`${SESSION_TMP_DIR}/worker-prompt-<agent>.md`）、2つの `start` を並行して実行する。候補には読み取り専用でしか触れさせない。`container-worker.sh` は、書き込みできる実行を他のどの実行とも同時に起動せず、同じ agent の読み取り専用の実行も重ねない。
+- 候補の起動失敗や `worker_status: failed` は、同スキルの代替に従う。「失敗と中断」を適用するのは、使えるプランが1つも得られない場合と、`--agent` で指定された agent が使えない場合だけである。`stop` はこのリポジトリの worker をすべて消すため、両方の実行が終わってから使う。
+- 統合した最終プランを、plan gate の内部プランとして扱う。承認範囲も最終プランから作る。
+- 以降の「同じ worker」は、同スキルが定める実装担当の `worker_agent` と `session_id` を指す。もう一方の会話は再開しない。
+- 承認後の指示には、最終プランの全文と `Plan Second Opinion` の記録を必ず含める。省略した場合も記録（`Not run: <理由>`）は渡す。
+
 **plan 承認後（親が行う）**
 
 `work_request` の場合は、1 の前に次を行う。
@@ -64,13 +77,13 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 1. `${SESSION_TMP_DIR}/approved-scope.txt` に、承認された plan の承認範囲を `commands/task.md` Step 2 の形式で Write する。
 2. `verify-session-approved.sh` を実行し、配送先スナップショットを固定する。同じ session に以前の作業の `session-approved` が既にある場合は、この作業の plan 承認に基づき `verify-session-approved.sh amend` を実行する。`OK` 以外なら worker を再開せず停止して報告する。
 3. `OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する。親は実装ファイルを編集しないため Phase 1 のガードは不要で、残すと自動承認が続く。配送先スナップショットは残る。失敗した場合は停止して報告する。
-4. 承認結果を `resume --approved` で worker へ渡す。スクリプトは、現在の承認範囲に対する承認記録を確認できなければ、コンテナを起動せず終了コード 2 で拒否する。
+4. もう一方の候補の実行が残っていないことを確かめ、承認結果を `resume --approved` で worker へ渡す。スクリプトは、現在の承認範囲に対する承認記録を確認できなければ、コンテナを起動せず終了コード 2 で拒否する。
 5. worker が `state: needs_decision` で停止した場合、再承認までの再開には `--approved` を付けない。再承認後に 1〜3（2 は `amend`）を行い、`--approved` を付けて再開する。
 
 **container handoff 後（親が行う）**
 
 1. 現在の branch・HEAD が handoff と一致し、`Base SHA` を祖先に含み、ローカル `main` が動いておらず、作業ツリーが clean であることを確認する。一致しなければ push せず停止する。
-2. handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
+2. 本文の `Plan Second Opinion` が渡した記録と同じことを確認し、違えば渡した記録に直す。handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
 3. push 後の remote head が handoff の `head_sha` と一致することを確認し、Phase 3 へ進む。
 4. Phase 3 の修正は worker に `resume --approved` で行わせる。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
 
