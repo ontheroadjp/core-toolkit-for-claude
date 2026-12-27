@@ -420,9 +420,9 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/scripts/test-container-worker.sh`
 
-`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。3つのイメージが `base` を共有することも確認する。worker の応答は偽の CLI が返す。
+`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。3つのイメージが `base` を共有することも確認する。さらに Claude Code のイメージで、toolkit 自身を linked worktree で変更する構成（メインリポジトリと `$TOOLKIT_ROOT` が同じ）を検証する。対象は、`$TOOLKIT_ROOT` での実行拒否、`work-dir.txt` を使う `start` と `resume --approved`、承認前後の読み取り専用、コンテナ内の実マウント一覧の完全一致（重複なし）、`link-toolkit` から `worktree-status.sh`・`unlink`・`--force` なしの `git worktree remove` までの流れである。worker の応答は偽の CLI が返す。
 
-根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/`, issue #621, issue #657, issue #659
+根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/`, issue #621, issue #657, issue #659, issue #671
 
 `tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、ゲート初回導入と不正な成功の拒否、head のずれなどの停止条件、merge の SHA 固定、merge 後の確認失敗、同期失敗と linked worktree のメインリポジトリ自動 `main` 同期（clean/dirty/非 main/diverged）および `work-dir.txt` 解決・不正値拒否、merge 済みブランチの削除と、未 push・リモート不一致・upstream なし・worktree 使用中・リモート削除の拒否・fork での保持を検証する。
 
