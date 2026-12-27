@@ -419,27 +419,39 @@ for name in how why; do
   done
 done
 
-# Issue #693: /work-backlog selects and orders issues, and leaves every implementation rule to /work.
-WORK_BACKLOG="$REPO_DIR/components/commands/work-backlog.md"
-assert_contains "$WORK_BACKLOG" '最大3件ずつ `/work-multi` へ渡し' 'work-backlog hands over up to three issues to /work-multi'
-assert_contains "$WORK_BACKLOG" '返答を待たずに Step 4 へ進む' 'work-backlog starts without a separate confirmation'
-assert_contains "$WORK_BACKLOG" 'issue ごとのプラン確認は `/work` の契約どおり必ず行う' 'work-backlog keeps the plan approval'
-assert_contains "$WORK_BACKLOG" '`blockers` がすべてこのバッチの前の位置に入った `waiting` の issue' 'work-backlog places blockers first in a batch'
-assert_contains "$WORK_BACKLOG" '完了も除外も1件もなければ止める' 'work-backlog cannot repeat the same batch forever'
-assert_contains "$WORK_BACKLOG" 'worktree もブランチも、clean かどうかにかかわらず何も削除しない' 'work-backlog deletes nothing after an error'
-assert_contains "$WORK_BACKLOG" '次のどちらかで merge 済みと確認できた場合だけ、`git branch -d' 'work-backlog proves the merge before deleting a branch'
-assert_contains "$WORK_BACKLOG" '`git worktree remove --force`、`git branch -D`、リモートブランチの削除、PR の close、stash の操作は行わない' 'work-backlog forbids forced cleanup'
-unlink_line=$(grep -nF '1. `link-worktree-untracked.sh unlink`' "$WORK_BACKLOG" | cut -d: -f1)
-remove_line=$(grep -nF '2. `git worktree remove "' "$WORK_BACKLOG" | cut -d: -f1)
-check 'work-backlog unlinks before it removes the worktree' [ "${unlink_line:-0}" -lt "${remove_line:-0}" ]
-assert_contains "$WORK" '`/work-backlog` が担う' 'work points to work-backlog for issue selection'
-assert_contains "$TRIAGE" '`/work-backlog` が担う' 'triage-issues points to work-backlog for the ordered run'
-check '/work-backlog has a skill' [ -f "$REPO_DIR/components/skills/work-backlog/SKILL.md" ]
+# Issues #693 and #695: /work-multi-auto selects and orders issues, and leaves every implementation rule to /work.
+WORK_MULTI_AUTO="$REPO_DIR/components/commands/work-multi-auto.md"
+assert_contains "$WORK_MULTI_AUTO" '最大3件ずつ `/work-multi` へ渡し' 'work-multi-auto hands over up to three issues to /work-multi'
+assert_contains "$WORK_MULTI_AUTO" '確認は、実行を始める前の1回だけとする' 'work-multi-auto confirms once before it starts'
+assert_contains "$WORK_MULTI_AUTO" '「この順序・内容で実行してよいか」を1つの質問で確認する' 'work-multi-auto asks about the order and the contents'
+assert_contains "$WORK_MULTI_AUTO" '明示的に承認されるまで、委譲先を呼ばず、worktree もブランチも作らない' 'work-multi-auto starts nothing before the approval'
+assert_contains "$WORK_MULTI_AUTO" '| 拒否 | 何も変更せずに終了し' 'work-multi-auto changes nothing after a refusal'
+assert_contains "$WORK_MULTI_AUTO" '再提示した一覧にも承認を得る' 'work-multi-auto needs approval of a revised list'
+assert_contains "$WORK_MULTI_AUTO" '承認された issue だけを実行する' 'work-multi-auto runs approved issues only'
+assert_contains "$WORK_MULTI_AUTO" '大きく異なる状態へ変わった issue は、無断で実行しない' 'work-multi-auto holds an issue that changed after the approval'
+assert_not_contains "$WORK_MULTI_AUTO" '返答を待たずに' 'work-multi-auto never starts without an answer'
+assert_contains "$WORK_MULTI_AUTO" 'issue ごとのプラン確認は `/work` の契約どおり必ず行う' 'work-multi-auto keeps the plan approval'
+assert_contains "$WORK_MULTI_AUTO" '`blockers` がすべてこのバッチの前の位置に入った `waiting` の issue' 'work-multi-auto places blockers first in a batch'
+assert_contains "$WORK_MULTI_AUTO" '完了も除外も1件もなければ止める' 'work-multi-auto cannot repeat the same batch forever'
+assert_contains "$WORK_MULTI_AUTO" 'worktree もブランチも、clean かどうかにかかわらず何も削除しない' 'work-multi-auto deletes nothing after an error'
+assert_contains "$WORK_MULTI_AUTO" '次のどちらかで merge 済みと確認できた場合だけ、`git branch -d' 'work-multi-auto proves the merge before deleting a branch'
+assert_contains "$WORK_MULTI_AUTO" '`git worktree remove --force`、`git branch -D`、リモートブランチの削除、PR の close、stash の操作は行わない' 'work-multi-auto forbids forced cleanup'
+unlink_line=$(grep -nF '1. `link-worktree-untracked.sh unlink`' "$WORK_MULTI_AUTO" | cut -d: -f1)
+remove_line=$(grep -nF '2. `git worktree remove "' "$WORK_MULTI_AUTO" | cut -d: -f1)
+check 'work-multi-auto unlinks before it removes the worktree' [ "${unlink_line:-0}" -lt "${remove_line:-0}" ]
+assert_contains "$WORK" '`/work-multi-auto` が担う' 'work points to work-multi-auto for issue selection'
+assert_contains "$TRIAGE" '`/work-multi-auto` が担う' 'triage-issues points to work-multi-auto for the ordered run'
+check '/work-multi-auto has a skill' [ -f "$REPO_DIR/components/skills/work-multi-auto/SKILL.md" ]
+for retired in commands/work-backlog.md skills/work-backlog; do
+  check "retired asset is gone: $retired" [ ! -e "$REPO_DIR/components/$retired" ]
+done
+old_name_references=$(git -C "$REPO_DIR" grep -n 'work-backlog' -- components install.sh AGENTS.md site || true)
+check "no active reference to the old name${old_name_references:+: $old_name_references}" [ -z "$old_name_references" ]
 for list in AGENTS.md components/AGENTS.md; do
-  assert_contains "$REPO_DIR/$list" '| `/work-backlog` (`work-backlog.md`) |' "$list lists /work-backlog"
+  assert_contains "$REPO_DIR/$list" '| `/work-multi-auto` (`work-multi-auto.md`) |' "$list lists /work-multi-auto"
 done
 for page in site/guide/index.md site/ja/guide/index.md site/zh/guide/index.md; do
-  assert_contains "$REPO_DIR/$page" '| `/work-backlog` |' "$page lists /work-backlog"
+  assert_contains "$REPO_DIR/$page" '| `/work-multi-auto` |' "$page lists /work-multi-auto"
 done
 
 # Issue #651: the PR records the playbook and principles, but the reviewer must not see the implementer's choice.

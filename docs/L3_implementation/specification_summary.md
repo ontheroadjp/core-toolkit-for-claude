@@ -20,7 +20,7 @@
 
 単一 issue と2〜3 issue の唯一の implementation entry。Phase 0 は token、repository/auth/profile、全 issue の state・exact label・native dependency（入力順で先行する issue が blocker の場合は解決済みとみなし、集合外の open・順序矛盾・循環のみ停止）・management child・conflicting work を read-only で検証し、1件でも invalid なら project-wide investigation や mutation より前に invocation 全体を停止する。親 issue の扱いを判定した後、適格な単一 issue に完全一致の `agenda` label があれば Phase 0 で `/mtg` へ委譲する。複数入力で1件でも該当すれば、該当 issue を報告し、調査や変更操作の前にバッチ全体を停止する。
 
-preflight 通過後だけ main/worktree branch（`${SESSION_TMP_DIR}/work-dir.txt` がある場合はその対象ディレクトリを linked worktree として扱い、`main` を checkout せず現在の HEAD を維持する）と dirty workspace を扱い、profile と primary investigation doc から project-wide context を一度だけ取得する（`README.md` は人間向け入口として両者で足りる場合は必須としない、issue #581）。単一 work は、規模や docs 変更の要否にかかわらず ordinary `/task`、2〜3 issue は complete context と workspace/stash ownership を internal `/task-manager` へ渡す。委譲後の Phase 3 cleanup では、全作業が merge 済みかつ `worktree-status.sh` で clean な owned worktree について、先に `link-worktree-untracked.sh unlink` で manifest 記録済みの自己作成シンボリックリンクを外してから、`--force` なしの `git worktree remove` で自動削除し（未完了・dirty な worktree は残してパスを報告）、自ら作成した stash の復元も `/work` が行う（issue #668）。新規作業とみなすのは、`main`、`worktree-` で始まるブランチ、`origin/main` にないコミットを持たない linked worktree の detached HEAD である。`branch_cleanup=kept` で残ったブランチは、理由と手動手順を最終報告に含める（issue #688）。queue、自動 issue 選定は扱わず、`/work-backlog` が担う（issue #693）。
+preflight 通過後だけ main/worktree branch（`${SESSION_TMP_DIR}/work-dir.txt` がある場合はその対象ディレクトリを linked worktree として扱い、`main` を checkout せず現在の HEAD を維持する）と dirty workspace を扱い、profile と primary investigation doc から project-wide context を一度だけ取得する（`README.md` は人間向け入口として両者で足りる場合は必須としない、issue #581）。単一 work は、規模や docs 変更の要否にかかわらず ordinary `/task`、2〜3 issue は complete context と workspace/stash ownership を internal `/task-manager` へ渡す。委譲後の Phase 3 cleanup では、全作業が merge 済みかつ `worktree-status.sh` で clean な owned worktree について、先に `link-worktree-untracked.sh unlink` で manifest 記録済みの自己作成シンボリックリンクを外してから、`--force` なしの `git worktree remove` で自動削除し（未完了・dirty な worktree は残してパスを報告）、自ら作成した stash の復元も `/work` が行う（issue #668）。新規作業とみなすのは、`main`、`worktree-` で始まるブランチ、`origin/main` にないコミットを持たない linked worktree の detached HEAD である。`branch_cleanup=kept` で残ったブランチは、理由と手動手順を最終報告に含める（issue #688）。queue、自動 issue 選定は扱わず、`/work-multi-auto` が担う（issue #693）。
 
 G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.sh --emit`）が配送先スナップショットを機械的に固定するため手動シェル確認を二重実行せず、Phase 0 で取得した issue メタデータ（`title,body,parent` 等）を委譲先へ引き継いで `gh issue view` の再実行を省く（issue #583）。リモート書き込み前の照合で配送先に変更があれば、再承認を求めずキー名だけを報告して停止する。実装経路を1つにしたのは、規模による分岐と、途中で経路を移る手順をなくすためである（issue #628）。issue のない作業では、`/task` がプラン承認後に issue を作成する。
 
@@ -213,17 +213,19 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 根拠: `components/commands/triage-issues.md:1-179`, issue #583
 
-### `/work-backlog` (`components/commands/work-backlog.md`)
+### `/work-multi-auto` (`components/commands/work-multi-auto.md`)
 
-open issue から着手できるものを選び、おすすめ順に最大3件ずつ `/work-multi`（`--no-worktree` では `/work`）へ渡し続ける入口。選定、順序、バッチの組み立て、着手前に止まったバッチの片付けだけを持ち、検証・プラン承認・実装・merge は委譲先の契約をそのまま使う。ready の判定基準は `triage-issues.md` を参照し、issue は操作しない。開始前の確認はない。
+open issue から着手できるものを選び、実行前に1回だけ確認を得て、おすすめ順に最大3件ずつ `/work-multi`（`--no-worktree` では `/work`）へ渡し続ける入口。選定、順序、実行前の確認、バッチの組み立て、着手前に止まったバッチの片付けだけを持ち、検証・プラン承認・実装・merge は委譲先の契約をそのまま使う。ready の判定基準は `triage-issues.md` を参照し、issue は操作しない。
 
 - **分類**: 読み取り専用の `components/scripts/list-backlog.sh` が、GitHub の `blockedBy` と `subIssues` から `runnable`・`waiting`・`held`・`excluded` に分ける。`pending`・`agenda` ラベル、sub-issue を持つ issue、本文に未完了の子 issue の task list を持つ issue は除外する。循環と、対象外・別リポジトリの blocker は `held` とし、理由を区別する。blocker は、別リポジトリの同じ番号と取り違えないよう URL で照合する。取得の失敗や件数上限では、推測せず終了コード 2 で止まる。
-- **順序**: セキュリティ、バグ、摩擦・再発ミスの除去、既存トラックの完了、計測基盤、その他の順とする。blocker は、それを待つ `waiting` の issue の優先度まで引き上げる。`held` の issue は実装できないため、引き上げに使わない。バッチ内では blocker を先に置き、`/work` の `blockedBy` の判定を満たす。
-- **再開**: 進み具合を保存しない。バッチごとに GitHub の状態を読み直すため、中断後も再実行すれば残りから進む。1つのバッチで完了も除外もなければ止め、無限に繰り返さない。
+- **順序**: セキュリティ、バグ、摩擦・再発ミスの除去、既存トラックの完了、計測基盤、その他の順とする。blocker は、それを待つ `waiting` の issue の優先度まで引き上げる。`held` の issue は実装できないため、引き上げに使わない。blocker を先に置いた全体の順序を実行前に確定し、各バッチはその先頭から取るため、承認された順序と実際の順序が一致し、`/work` の `blockedBy` の判定も満たす。
+- **実行前の確認**: 全体の順序と issue ごとの実装概要を示し、1回だけ承認を得る。承認までは委譲先を呼ばず、worktree もブランチも作らない。拒否では何も変えずに終了し、除外・順序変更・追加の依頼では一覧を作り直して承認を得る。issue ごとの実装可否は聞かないが、`/work` のプラン承認は省かない。
+- **承認の範囲**: 承認された issue だけを実行する。後から増えた issue、着手できるようになった `held` の issue、内容が提示した概要と大きく変わった issue は、実行せずに報告する。
+- **再開**: 進み具合を保存しない。バッチごとに GitHub の状態を読み直すため、中断後も再実行すれば、改めて確認したうえで残りから進む。1つのバッチで完了も除外もなければ止め、無限に繰り返さない。
 - **着手前の停止**（見送り、上流の見直し、Phase 0 の検証）: clean な worktree を、リンクを外してから通常の `git worktree remove` で削除する。原因が特定の issue なら、それを除外して続ける。`git branch -d` は push 済みで未 merge のブランチも削除するため、merge 済みと確かめたブランチだけに使う。
 - **エラーでの停止**: 調査と再開のため、clean でも worktree とブランチを削除せず、全体を止めて報告する。強制削除はどの場合も行わない。
 
-根拠: `components/commands/work-backlog.md:1-133`, `components/scripts/list-backlog.sh:1-119`, `components/skills/work-backlog/SKILL.md`, issue #693
+根拠: `components/commands/work-multi-auto.md:1-158`, `components/scripts/list-backlog.sh:1-119`, `components/skills/work-multi-auto/SKILL.md`, issue #693, issue #695
 
 ### `/review-merge` (`components/commands/review-merge.md`)
 
@@ -428,7 +430,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。
 
-根拠: `tests/commands/test-workflow-contracts.sh:1-480`
+根拠: `tests/commands/test-workflow-contracts.sh:1-492`
 
 `tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
 
@@ -436,7 +438,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` 直接管理・旧 `CLAUDE.md` 構成からの自動移行・shadowing 警告・冪等性に加え、Playbook と原則の両 agent への導入、廃止した資産の symlink の除去、ユーザー所有ファイルの保持を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 
-根拠: `tests/install/test-local-install.sh:1-530`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
+根拠: `tests/install/test-local-install.sh:1-548`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
 
 `tests/hooks/test-session-paths.sh` は `components/hooks/lib/session-paths.sh`（issue #316）の functional test である。`session-approved`/`session-tmp-dir` 両モードの既定 formula、`CLAUDE_CODE_KIT_STATE_HOME`/`CLAUDE_CODE_KIT_SESSION_DIR`/`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE`/`CLAUDE_CODE_KIT_TMP_ROOT` オーバーライドの優先順位、symlink 経由実行時の自己位置解決、不正引数時の異常終了、repository 別パス（repo ごとに別パス・同一 repo は同一パス・repository 外は exit 1）、安定したセッション ID がない場合の失敗と対処の表示を検証する。
 

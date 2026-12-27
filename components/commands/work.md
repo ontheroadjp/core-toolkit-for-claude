@@ -63,7 +63,7 @@
 ### P-0: input gate
 
 - issue token がある場合、各 token は `^#[1-9][0-9]*$` に一致し、重複がなく、1〜3件でなければならない。
-- 4件以上、不正形式、重複は理由を報告して batch 全体を終了する。queue や issue の自動選定は行わない（open issue の選定と連続実行は `/work-backlog` が担う）。
+- 4件以上、不正形式、重複は理由を報告して batch 全体を終了する。queue や issue の自動選定は行わない（open issue の選定と連続実行は `/work-multi-auto` が担う）。
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
 - option は `--no-container` と `--agent <claude|codex|agy>` だけであり、issue token の検証前に取り除く。
 - `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。指定の有無は `worker_agent_explicit: true | false` とする（`/task-manager` が、実装する agent を選んでよいかの判断に使う）。親がどの agent かでは変えない。値がない、`claude`・`codex`・`agy` 以外、重複、`--no-container` との同時指定（ホスト実行では効かないため）は、理由を報告して invocation 全体を終了する。
