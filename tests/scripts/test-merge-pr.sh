@@ -18,6 +18,14 @@ cat > "${TMP_DIR}/bin/gh" <<'GH'
 set -euo pipefail
 printf '%s\n' "$*" >> "$FAKE/calls"
 case "$1 $2" in
+    'api --hostname')
+        case "$4" in
+            repos/acme/widgets/actions/runs/12)
+                jq -n --arg head "$FAKE_HEAD" '{event:"pull_request",path:".github/workflows/t.yml",head_sha:$head,pull_requests:[{number:7}],run_attempt:1}' | jq "$(cat "$FAKE/run" 2>/dev/null || echo .)" ;;
+            repos/acme/widgets/actions/runs/12/jobs*)
+                jq -n --arg head "$FAKE_HEAD" '[{jobs:[{name:"ci-gate",id:34,status:"completed",conclusion:"success",head_sha:$head}]}]' ;;
+            *) exit 1 ;;
+        esac ;;
     'pr checks')
         n=$(($(cat "$FAKE/polls") + 1)); echo "$n" > "$FAKE/polls"
         while [ ! -f "$FAKE/checks.$n" ]; do n=$((n - 1)); done
@@ -48,12 +56,12 @@ chmod +x "${TMP_DIR}/bin/gh"
 export PATH="${TMP_DIR}/bin:${PATH}"
 
 PR=https://github.com/acme/widgets/pull/7
-PASSED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"pass"}]'
-RUNNING='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"pending"}]'
-FAILED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"pass"},{"name":"lint","workflow":"t","event":"pull_request","bucket":"fail"}]'
-CANCELLED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"cancel"}]'
-SKIPPED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"skipping"}]'
-MIXED='[{"name":"unit","workflow":"t","event":"pull_request","bucket":"pass"},{"name":"opt","workflow":"t","event":"pull_request","bucket":"skipping"}]'
+PASSED='[{"name":"ci-gate","link":"https://github.com/acme/widgets/actions/runs/12/job/34","event":"pull_request","state":"SUCCESS"}]'
+RUNNING=${PASSED/SUCCESS/IN_PROGRESS}
+FAILED=${PASSED/SUCCESS/FAILURE}
+CANCELLED=${PASSED/SUCCESS/CANCELLED}
+SKIPPED=${PASSED/SUCCESS/SKIPPED}
+MIXED=$(jq -c '. + [{name:"other",state:"FAILURE"}]' <<<"$PASSED")
 NONE="error: no checks reported on the 'patch/x' branch"
 
 case_number=0
@@ -70,7 +78,7 @@ setup() {
     git config user.name t
     git remote add origin "${root}/origin"
     printf 'a\n' > a.txt
-    if [ "$1" = with ]; then mkdir -p .github/workflows; printf 'on: pull_request\n' > .github/workflows/t.yml; fi
+    if [ "$1" = with ]; then mkdir -p .github/workflows; cp "$REPO_DIR/components/templates/ci-gate.yml" .github/workflows/t.yml; fi
     git add -A; git commit -q -m init; git push -q origin main
     git checkout -q -b patch/x
     printf 'b\n' > a.txt; git commit -q -am change
@@ -103,34 +111,36 @@ if [ "$(grep -c '^pr merge' "$FAKE/calls")" -eq 1 ]; then pass 'a rerun does not
 setup with; checks "$RUNNING" "$RUNNING" "$PASSED"; run
 expect 0 'status=merged' yes 'pending CI is awaited'
 setup with; checks "$PASSED" "$FAILED"; run
-expect 3 'reason=failed checks: lint' no 'a check registered late is not missed'
+expect 3 'reason=failed checks: ci-gate' no 'a changed gate is not missed'
 setup with; checks "$FAILED"; run
 expect 3 'status=ci_failed' no 'failed CI blocks the merge'
-setup with; checks "$FAILED"; run --local-validation "$FAKE_HEAD"
-expect 3 'status=ci_failed' no 'local validation cannot override failed CI'
 setup with; checks "$CANCELLED"; run
 expect 3 'status=ci_failed' no 'cancelled CI blocks the merge'
 setup with; checks "$RUNNING"; run --wait-seconds 0
 expect 5 'status=pending' no 'unfinished CI blocks the merge'
 setup with; checks "$MIXED"; run
-expect 0 'ci=passed (1 of 2' yes 'skipped checks are accepted next to a passing one'
+expect 0 'ci=passed (ci-gate)' yes 'only the gate determines the CI verdict'
 setup with; checks "$SKIPPED"; run
-expect 4 'reason=every check was skipped' no 'only skipped checks block the merge'
-setup with; checks "$NONE"; run --local-validation "$FAKE_HEAD"
-expect 4 'reason=workflows exist' no 'zero checks with workflows block the merge'
-setup with; checks 'error: HTTP 401'; run --validation-unavailable
-expect 4 'reason=cannot read CI checks' no 'an unreadable CI state is not "no CI"'
-
-setup without; checks "$NONE"; run
-expect 4 'reason=no CI and no local' no 'no CI needs local validation'
-setup without; checks "$NONE"; run --local-validation "$(git rev-parse main)"
-expect 4 'reason=no CI and no local' no 'local validation of another commit is refused'
-setup without; checks "$NONE"; run --local-validation "$FAKE_HEAD"
-expect 0 'ci=none (local validation passed)' yes 'no CI merges with local validation'
-setup without; checks "$NONE"; run --validation-unavailable
-expect 0 'ci=none (no validation available)' yes 'an approved PR merges when nothing can validate it'
-setup without; checks "$FAILED"; run --validation-unavailable
-expect 3 'status=ci_failed' no 'external CI counts even without workflows'
+expect 3 'status=ci_failed' no 'skipped gate blocks merge'
+setup with; checks "$NONE"; run
+expect 4 'reason=ci-gate was not reported' no 'missing gate blocks merge'
+setup with; checks 'error: HTTP 401'; run
+expect 4 'status=stopped' no 'unreadable checks block merge'
+setup without; checks "$PASSED"; run
+expect 4 'reason=missing ci-gate workflow' no 'no workflow blocks even a successful check'
+setup without; mkdir -p .github/workflows
+cp "$REPO_DIR/components/templates/ci-gate.yml" .github/workflows/t.yml
+git add .github; git commit -qm gate; git push -q origin patch/x
+FAKE_HEAD=$(git rev-parse HEAD); view '.'; checks "$PASSED"; run
+expect 0 'status=merged' yes 'the PR introducing the workflow can merge'
+for invalid in "${PASSED/pull_request/push}" "${PASSED/github.com/other.com}" "${PASSED/34/35}" "$(jq '. + .' <<<"$PASSED")" "${PASSED/ci-gate/unit}"; do
+    setup with; checks "$invalid"; run
+    expect 4 'status=stopped' no 'reject ambiguous, unrelated or stale check'
+done
+for filter in '.head_sha="other"' '.path="other"' '.pull_requests=[]' '.event="push"'; do
+    setup with; echo "$filter" > "$FAKE/run"; checks "$PASSED"; run
+    expect 4 'status=stopped' no "reject wrong run: $filter"
+done
 
 while IFS='|' read -r filter reason; do
     setup with; checks "$PASSED"; view "$filter"; run
@@ -211,7 +221,7 @@ setup with; checks "$PASSED"; view '.state = "MERGED" | .isCrossRepository = tru
 expect 0 'branch_cleanup=kept: not a work branch' no 'a merged fork PR deletes nothing'
 refs "$ALL" 'a merged fork PR keeps same-named branches'
 
-for args in "--pr 7 --head $FAKE_HEAD" "--pr $PR --head abc" "--pr $PR --head $FAKE_HEAD --admin"; do
+for args in "--validation-unavailable" "--local-validation $FAKE_HEAD" "--pr 7 --head $FAKE_HEAD" "--pr $PR --head abc" "--pr $PR --head $FAKE_HEAD --admin"; do
     RC=0
     # shellcheck disable=SC2086  # each case is a word list
     bash "$SCRIPT" $args >/dev/null 2>&1 || RC=$?

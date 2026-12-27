@@ -84,7 +84,7 @@ Step 2 は「プラン案策定」で、AI が提示するのは案であり、�
 
 承認時にユーザーへ見せるのは、変更前後の要約、merge まで続けて進める旨の質問1つ、該当する場合だけの追加行（ユーザーの判断、ユーザーの作業、取り消せない影響や副作用）である。内部プランの項目と深さは減らさず、求められたら全文を表示する。要約への承認は内部プラン全体に及び、方法・範囲・完了条件の変更には再承認が必要である。この提示規則は `task.md` Step 2 が正本で、`/task-manager` が参照する。承認画面を短く保ちつつ、範囲確認とレビューの基準を弱めないためである（issue #610）。ログ追記は `work.md` の常設規則で、プラン項目として提示しない。
 
-テスト実行の規則は `task.md` の1か所にあり、ホストとコンテナで共通である。ローカルでは変更に関連するテストと lint だけを実行し、失敗したまま push しない。全検証は CI に任せる。同じ検証を手元と CI で重ねないためで、CI の成功は merge の条件のままである。CI がないリポジトリでは、merge 時に対象の head で全検証をローカル実行する（issue #609）。根拠: `components/commands/task.md:78-84`。
+ローカルでは関連テストと lint を実行する。全検証は CI に任せ、対象 head の `ci-gate` 成功を merge の条件とする。
 
 Phase 1 は `principles/INDEX.md` を読み、Playbook を1つと該当する原則だけを選んで進める。内容は「Playbooks と Principles」節を参照する。承認ゲート、承認範囲、ブランチ作成、Step 3.0、commit、Phase 2 以降は `/task` が所有する。`INDEX.md` が未導入の対象リポジトリでは、`install.sh` の再実行が必要なことを報告し、Playbook と原則なしで続ける（issue #628）。
 
@@ -168,11 +168,11 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 `components/scripts/merge-pr.sh` は PR の状態と head SHA を確認し、CI を上限付きで待つ。
 
-- **CI 判定**: 同じ check の一覧が2回続けて完了している場合だけ成功とし、失敗・キャンセルは `ci_failed`、未完了は `pending`、head のずれ・conflict などは `stopped` を返す。スキップされた check は失敗と扱わないが、成功した check が1件以上必要である。
+- **CI 判定**: 対象 PR の GitHub Actions で同一の `ci-gate` 成功を2回確認する。失敗・スキップ・キャンセルは `ci_failed`、未完了は `pending`、欠落・重複・head のずれは `stopped`。
 - **merge**: `--squash --match-head-commit` で行い、merge 後の確認は最大4回読み直す。merge が拒否され、PR が未 merge と読めた場合だけ `stopped` とし、それ以外で確認できなければ `unconfirmed` を返す。呼び出し元は同じコマンドを再実行し、未 merge とは報告しない（issue #609）。ローカル `main` の同期失敗は merge の結果を変えない。
 - **ブランチ削除**: merge した PR の作業ブランチだけを削除する（issue #600）。`git fetch -p origin` の後、存在するローカルと remote-tracking の先端がすべて merge した head と一致する場合に限り、`git branch -d`、`git push origin --delete` の順に実行する。squash merge 後の `-d` は upstream の `origin/<branch>` を根拠に成功するため、ローカルを先に消す。強制削除はせず、不一致や `-d` の拒否（worktree で使用中、upstream なしなど）ではどちらも残す。結果は `branch_cleanup=deleted|kept: <理由>` で返し、`status=merged` と終了コードは変えない。
 
-ワークフローも check もないリポジトリに限り、対象の head で全検証をローカル実行し、成功すれば代替できる。テストコマンドもない場合は、approve（`/concept-maker` では文言の承認）後に「検証手段なし」と記録して merge する。
+`install.sh` は PR ワークフローがない場合に登録0件のゲートを作る。既存の PR ワークフローがある場合はゲートと全ジョブの登録を検証する。ローカル検証による代替はできない。
 
 根拠: `components/commands/review-merge.md:1-244`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599
 
@@ -367,7 +367,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/fake-claude.sh`, issue #621
 
-`tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、CI がない場合の代替、head のずれなどの停止条件、merge の SHA 固定、merge 後の確認失敗、同期失敗と worktree の扱い、merge 済みブランチの削除と、未 push・リモート不一致・upstream なし・worktree 使用中・リモート削除の拒否・fork での保持を検証する。
+`tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、ゲート初回導入と不正な成功の拒否、head のずれなどの停止条件、merge の SHA 固定、merge 後の確認失敗、同期失敗と worktree の扱い、merge 済みブランチの削除と、未 push・リモート不一致・upstream なし・worktree 使用中・リモート削除の拒否・fork での保持を検証する。
 
 `tests/scripts/test-require-pr-for-main.sh` は偽の `gh` を使い、ruleset の作成と読み戻し、`ci-gate` を必須にする条件、CI がない場合や check を取得できない場合、`--gate-pr`、既存の ruleset を変更しないこと、未対応リポジトリの後も処理を続けることを検証する。`tests/commands/test-workflow-contracts.sh` は、`ci-gate` の名前がスクリプトの定義と一致すること、`needs` の漏れがないこと、判定行が失敗・キャンセル・全件スキップで失敗することを検証する（issue #604）。
 

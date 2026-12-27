@@ -27,6 +27,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install workflow parser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/gate-env"
+          "$RUNNER_TEMP/gate-env/bin/python3" -m pip install PyYAML==6.0.3
+          echo "$RUNNER_TEMP/gate-env/bin" >> "$GITHUB_PATH"
+
       - name: Run installer-tests verification
         run: bash tests/run-ci.sh installer-tests
 
@@ -45,6 +51,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ripgrep
+
+      - name: Install workflow parser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/gate-env"
+          "$RUNNER_TEMP/gate-env/bin/python3" -m pip install PyYAML==6.0.3
+          echo "$RUNNER_TEMP/gate-env/bin" >> "$GITHUB_PATH"
 
       - name: Run workflow-tests verification
         run: bash tests/run-ci.sh workflow-tests

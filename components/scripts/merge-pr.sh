@@ -3,11 +3,7 @@
 # /concept-maker (issue #599). Approval is the caller's job: this script never judges it.
 #
 # Usage: merge-pr.sh --pr <PR URL> --head <full SHA>
-#                    [--local-validation <full SHA> | --validation-unavailable]
 #                    [--wait-seconds N] [--register-seconds N] [--poll-seconds N]
-#   --local-validation        the repository's test command passed at this SHA. Used only
-#                             when the repository has neither workflows nor checks.
-#   --validation-unavailable  no CI and no test command exist; the caller holds an approval.
 #
 # Output (key=value lines on stdout) and exit code:
 #   status=merged     0   ci=, merge_commit=, local_main=synced|fetched|unsynced,
@@ -39,18 +35,68 @@ finish() { # <exit code> <status> [key=value...]
 }
 stopped() { finish 4 stopped "reason=$1"; }
 
-pr='' head='' local_validation='' validation_unavailable=no
+# Also used by install.sh. Read only workflow data, never code from the PR.
+# BaseLoader preserves "on" as a string, including in unquoted GitHub YAML.
+inspect_workflows() {
+    python3 -I - "$1" <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+import yaml
+
+ref = sys.argv[1]
+directory = Path(".github/workflows")
+if ref:
+    paths = subprocess.check_output(
+        ["git", "ls-tree", "-z", "--name-only", ref, "--", str(directory) + "/"]
+    ).decode().strip("\0").split("\0")
+    files = [Path(path) for path in paths]
+else:
+    files = list(directory.iterdir()) if directory.exists() else []
+
+gate = None
+for path in files:
+    if path.suffix.lower() not in (".yml", ".yaml"):
+        continue
+    data = subprocess.check_output(["git", "show", f"{ref}:{path}"]) if ref else path.read_bytes()
+    workflow = yaml.load(data, Loader=yaml.BaseLoader)
+    events = workflow["on"]
+    if isinstance(events, str):
+        events = [events]
+    jobs = workflow["jobs"]
+    if "pull_request_target" in events:
+        sys.exit(f"{path}: review pull_request_target separately before installing ci-gate")
+    if "pull_request" not in events:
+        if "ci-gate" in jobs:
+            sys.exit(f"{path}: ci-gate must run on pull_request")
+        continue
+    if gate or "ci-gate" not in jobs:
+        sys.exit(f"{path}: consolidate PR jobs in one workflow and register all jobs in ci-gate.needs")
+    job = jobs["ci-gate"]
+    needs = job.get("needs", [])
+    if isinstance(needs, str):
+        needs = [needs]
+    if job.get("name", "ci-gate") != "ci-gate" or set(needs) != set(jobs) - {"ci-gate"}:
+        sys.exit(f"{path}: name the gate ci-gate and register all other jobs in ci-gate.needs")
+    gate = path
+if gate:
+    print(gate)
+PY
+}
+
+if [ "$#" -eq 1 ] && [ "$1" = --inspect-workflows ]; then
+    inspect_workflows ''
+    exit
+fi
+
+pr='' head=''
 # The default wait stays under the 10-minute limit agents have on one foreground command.
 wait_seconds=540 register_seconds=180 poll_seconds=15
 while [ $# -gt 0 ]; do
-    case "$1" in
-        --validation-unavailable) validation_unavailable=yes; shift; continue ;;
-    esac
     [ $# -ge 2 ] || usage "missing value or unknown option: $1"
     case "$1" in
         --pr) pr=$2 ;;
         --head) head=$2 ;;
-        --local-validation) local_validation=$2 ;;
         --wait-seconds) wait_seconds=$2 ;;
         --register-seconds) register_seconds=$2 ;;
         --poll-seconds) poll_seconds=$2 ;;
@@ -71,27 +117,48 @@ git cat-file -e "${head}^{commit}" 2>/dev/null \
     || git fetch --quiet origin "$head" 2>/dev/null \
     || stopped 'PR head commit is not available locally'
 
-has_workflows() {
-    local ref files
-    for ref in origin/main "$head"; do
-        files="$(git ls-tree -r --name-only "$ref" -- .github/workflows)" || stopped "cannot read workflows at ${ref}"
-        if grep -qE '\.ya?ml$' <<<"$files"; then return 0; fi
-    done
-    return 1
-}
-workflows=no
-if has_workflows; then workflows=yes; fi
-
 err_file="$(mktemp)"
 trap 'rm -f "$err_file"' EXIT
+repo=${pr#https://}
+host=${repo%%/*}
+repo=${repo#*/}
+repo=${repo%/pull/*}
+gate_path=''
 
-# `gh pr checks` reports "no checks" as an error, unlike authentication or network failures,
-# which must never be read as "this PR has no CI".
-read_checks() {
-    checks="$(gh pr checks "$pr" --json name,workflow,event,bucket 2>"$err_file")" || true
-    if jq -e 'type == "array"' >/dev/null 2>&1 <<<"$checks"; then return 0; fi
-    if grep -q 'no checks reported' "$err_file"; then checks='[]'; return 0; fi
-    stopped 'cannot read CI checks'
+# The PR check supplies the current job link. Verify its origin and attempt
+# against Actions, including when the workflow is new in this PR.
+read_gate() {
+    local checks code=0 link prefix ids run job
+    checks="$(gh pr checks "$pr" --json name,event,link,state 2>"$err_file")" || code=$?
+    if grep -q 'no checks reported' "$err_file" && [ -z "$checks" ]; then checks='[]'; fi
+    case "$code" in 0|1|8) ;; *) stopped 'cannot read CI checks' ;; esac
+    gate="$(jq -ce 'select(type == "array") | map(select(.name == "ci-gate")) |
+        if length == 0 then {} elif length == 1 then .[0] else error("duplicate gate") end' <<<"$checks")" \
+        || stopped 'cannot identify a unique ci-gate'
+    [ "$gate" != '{}' ] || return 0
+    jq -e '.event == "pull_request"' <<<"$gate" >/dev/null || stopped 'unexpected ci-gate source'
+    case "$(jq -r '.state' <<<"$gate")" in
+        SUCCESS) ;;
+        PENDING|QUEUED|WAITING|REQUESTED|IN_PROGRESS) gate=pending; return ;;
+        *) finish 3 ci_failed 'reason=failed checks: ci-gate' ;;
+    esac
+    link="$(jq -r '.link' <<<"$gate")"
+    prefix="https://$host/$repo/actions/runs/"
+    ids=${link#"$prefix"}
+    [[ "$link" == "$prefix"* && "$ids" =~ ^([0-9]+)/job/([0-9]+)$ ]] || stopped 'unexpected ci-gate link'
+    run=${BASH_REMATCH[1]}
+    job=${BASH_REMATCH[2]}
+    gh api --hostname "$host" "repos/$repo/actions/runs/$run" |
+        jq -e --arg head "$head" --arg path "$gate_path" --argjson pr "${pr##*/}" '
+            .head_sha == $head and .event == "pull_request" and .path == $path and
+            any(.pull_requests[]; .number == $pr) and (.run_attempt | type == "number")
+            | select(.)' >/dev/null || stopped 'cannot verify ci-gate run'
+    gh api --hostname "$host" "repos/$repo/actions/runs/$run/jobs?filter=latest&per_page=100" --paginate --slurp |
+        jq -e --argjson id "$job" --arg head "$head" '
+            [.[].jobs[] | select(.name == "ci-gate")] |
+            length == 1 and .[0].id == $id and .[0].head_sha == $head and
+            .[0].status == "completed" and .[0].conclusion == "success"' >/dev/null \
+        || stopped 'cannot verify current ci-gate job'
 }
 
 ci=''
@@ -112,36 +179,18 @@ while :; do
     [ "$base_name" = main ] || stopped 'PR base is not main'
     [ "$mergeable" != CONFLICTING ] || stopped 'PR conflicts with main'
 
-    read_checks
-    failed="$(jq -r '[.[] | select(.bucket == "fail" or .bucket == "cancel") | .name] | join(", ")' <<<"$checks")"
-    [ -z "$failed" ] || finish 3 ci_failed "reason=failed checks: ${failed}"
-    total="$(jq 'length' <<<"$checks")"
-    passed="$(jq '[.[] | select(.bucket == "pass")] | length' <<<"$checks")"
-    unfinished="$(jq '[.[] | select(.bucket != "pass" and .bucket != "skipping")] | length' <<<"$checks")"
-    signature="$(jq -c '[.[] | [.workflow, .name, .event, .bucket]] | sort' <<<"$checks")"
-
-    # Workflows register at different times, so one finished check does not mean CI is
-    # finished: accept a result only when two polls in a row see the same set.
-    if [ "$mergeable" = MERGEABLE ] && [ "$unfinished" -eq 0 ] && [ "$signature" = "$previous" ]; then
-        if [ "$passed" -gt 0 ]; then
-            ci="passed (${passed} of ${total}, rest skipped)"
-            break
-        elif [ "$total" -gt 0 ]; then
-            stopped 'every check was skipped; at least one must pass'
-        elif [ "$workflows" = no ]; then
-            if [ "$local_validation" = "$head" ]; then
-                ci='none (local validation passed)'
-            elif [ "$validation_unavailable" = yes ]; then
-                ci='none (no validation available)'
-            else
-                stopped 'no CI and no local validation for this head'
-            fi
-            break
-        elif [ "$SECONDS" -ge "$register_seconds" ]; then
-            stopped 'workflows exist but no check was reported'
-        fi
+    if [ -z "$gate_path" ]; then
+        gate_path="$(inspect_workflows "$head")" || stopped 'invalid PR workflow registration'
+        [ -n "$gate_path" ] || stopped 'missing ci-gate workflow'
     fi
-    previous=$signature
+    read_gate
+    if [ "$gate" = '{}' ]; then
+        [ "$SECONDS" -lt "$register_seconds" ] || stopped 'ci-gate was not reported'
+    elif [ "$gate" != pending ] && [ "$mergeable" = MERGEABLE ] && [ "$gate" = "$previous" ]; then
+        ci='passed (ci-gate)'
+        break
+    fi
+    previous=$gate
     [ "$SECONDS" -lt "$wait_seconds" ] || finish 5 pending 'reason=CI or mergeability is not settled yet'
     sleep "$poll_seconds"
 done

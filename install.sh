@@ -291,6 +291,14 @@ install_codex() {
   configure_codex_hooks
 }
 
+gate_path="$(bash "$TOOLKIT_ROOT/components/scripts/merge-pr.sh" --inspect-workflows)"
+if [ -z "$gate_path" ]; then
+  mkdir -p .github/workflows
+  # Never replace an existing file, even a workflow with another trigger.
+  (set -C; cat "$TOOLKIT_ROOT/components/templates/ci-gate.yml" > .github/workflows/ci-gate.yml)
+  printf 'Created .github/workflows/ci-gate.yml\n'
+fi
+
 install_claude
 install_codex
 # Run last so the instruction report is the final output before the completion line.
