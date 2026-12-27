@@ -153,9 +153,10 @@ worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復�
 
 `commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する（最大3回の上限には `rebuttals` による再評価ラウンドも含む）。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
 
-- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・方法・ユーザー決定事項>`、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`（取得済みなら `session_tmp_dir`・`parent_issue` も渡す）。
+- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・範囲・承認済みの方法・ユーザー決定事項>`（worker が選んだ Playbook・原則とその理由は渡さない）、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`（取得済みなら `session_tmp_dir`・`parent_issue` も渡す）。
 - worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は Phase 1 の実装中に逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
 - `status: merged`: `completed` へ遷移させ、`review_result`・`merge_result`・`close_issue_result`・`log_events` を `/work` への報告に保持する。
+- worker に修正させる場合（`fix`・`ci_failed` とも）は、`commands/task.md` Phase 3 の「修正時の原則」に従うよう再開時に伝える。worker が `hold` を返したら、下記の `hold` と同じく停止する。
 - `status: changes_requested`（1〜2回目）:
   - 形式不正による `changes_requested` は worker を再開せず1回消費して次回呼び出しへ進む。
   - それ以外の blocking 指摘は、1件ごとに一次証拠に基づいて `fix` / `rebut` / `hold` に分類する:

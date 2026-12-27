@@ -16,7 +16,9 @@ The `components/templates/` directory contains `issue.md`, `pr.md`, `readme.md`,
 
 ## Playbooks and principles {#playbooks-and-principles}
 
-`components/playbooks/` describes how to work on a feature, a bug fix, a refactoring, or any other change. `components/principles/` holds criteria for design decisions, one per file. In Phase 1, `/task` reads `principles/INDEX.md`, picks one playbook and the principles that apply, and records the decisions they changed in its plan. Your instructions, the issue, and the rules of your repository take priority over the principles.
+`components/playbooks/` describes how to work on a feature, a bug fix, a refactoring, or any other change. `components/principles/` holds criteria for design decisions, one per file. In Phase 1, `/task` reads `principles/INDEX.md`, picks one playbook and the principles that apply, and records the decisions they changed in its plan. The `/review-merge` reviewer picks principles from the PR diff on its own, and `/task` applies them again when it fixes review findings or CI failures.
+
+Instructions you have confirmed come first, then hard constraints (L0, security, and the `coding-*` rules), then the principles. Vague implementation notes and unwritten habits come last. If an instruction conflicts with a principle, the agent raises the concern and suggests an alternative, and follows the instruction only after you confirm it. This order never waives approval gates, the ban on direct L0 edits, or security and privacy findings.
 
 The installer links both directories for Claude Code and Codex CLI. The content is adapted from [pstack](https://github.com/backnotprop/pstack) (MIT License), except `curate-principles` and `least-privilege-and-separation`, which are original to this toolkit.
 

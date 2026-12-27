@@ -129,6 +129,13 @@ assert_contains "$TASK" 'ユーザー決定事項' 'task records interactive use
 assert_contains "$TASK" '「達成 / 未達 / 代替」に分類' 'task checks each Done Criteria item with evidence before PR creation'
 assert_contains "$REVIEW_MERGE" '評価を誘導し得る情報' 'review-merge forbids steering notes in the reviewer input'
 assert_contains "$REVIEW_MERGE" '未達や代替がないこと' 'review criterion 2 detects unmet or substituted plan items'
+# Independent principle review and fixes (issue #640).
+assert_contains "$REVIEW_MERGE" 'PR の差分と変更対象が発動条件に当てはまる原則だけを自分で選び' 'the reviewer selects principles from the diff'
+assert_contains "$REVIEW_MERGE" '`<SESSION_TMP_DIR>/principles/INDEX.md`' 'the AGY prompt receives a readable principles index path'
+assert_contains "$REVIEW_MERGE" '実装者が選んだ Playbook・原則とその理由は含めない' 'approved_plan excludes the implementer principle rationale'
+assert_contains "$REVIEW_MERGE" '承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking' 'clear in-scope principle violations are blocking'
+assert_contains "$REVIEW_MERGE" '承認範囲を超える再設計の提案は non-blocking' 'out-of-scope redesign suggestions are non-blocking'
+assert_contains "$TASK_MANAGER" '`commands/task.md` Phase 3 の「修正時の原則」' 'task-manager fixes follow the shared principle rule'
 assert_contains "$TASK" '承認済みプランからの逸脱・未達項目' 'final report lists deviations first'
 assert_not_contains "$TASK" 'docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）' 'task plan no longer carries Phase 2 recovery notes'
 assert_contains "$TASK" '3.0 逸脱時の停止規則（Phase 1 の実装中のみ有効。Phase 2 以降には適用しない）' 'Step 3.0 deviation rule is scoped to Phase 1'
