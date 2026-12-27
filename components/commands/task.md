@@ -49,7 +49,7 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 
 ### container worker mode
 
-`/task-manager` が `worker_runtime: container` で、コンテナ内に起動した worker として実行する（payload の `Role: container task-worker`）。delegated worker mode と同じ契約に従い、次の点だけが異なる。GitHub の認証情報はなく、`.git/config`・`.git/hooks`・`.claude/`・`.codex/` は読み取り専用である。plan が承認されるまで（Step 3.0 の再承認待ちを含む）は、リポジトリ全体が読み取り専用である。承認後の再開でも書き込めない場合は、回避せず `state: needs_decision` で報告する。
+`/task-manager` が `worker_runtime: container` で、コンテナ内に起動した worker として実行する（payload の `Role: container task-worker`）。delegated worker mode と同じ契約に従い、次の点だけが異なる。GitHub の認証情報はなく、`.git/config`・`.git/hooks`・`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/` は読み取り専用である。Antigravity CLI（`agy`）の worker は、toolkit 資産とスクリプトに Codex CLI と同じ `.codex/` のパスを使う。plan が承認されるまで（Step 3.0 の再承認待ちを含む）は、リポジトリ全体が読み取り専用である。承認後の再開でも書き込めない場合は、回避せず `state: needs_decision` で報告する。
 
 - project-wide context は渡されない。`commands/work.md` G-2 の調査（`docs/.ai/repo.profile.json` と `primary_docs.investigation` の絞り込み読みなど）を自分で行う。`/work` の preflight と workspace/stash gate は行わない。
 - payload が `Issue: none` の場合は、`Work request` を作業の起点とする。issue は親が plan 承認後に作成し、番号を渡す。提示用の要約に、承認後に issue を作成することを書く。渡された番号をブランチ名・commit・PR 文面に使う。番号がないまま承認が届いた場合は、実装せず `state: needs_decision` で返す。

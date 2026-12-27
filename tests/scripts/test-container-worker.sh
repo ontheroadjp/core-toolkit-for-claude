@@ -80,7 +80,8 @@ FAKE
 # The installed CLIs, which decide the version that `build` puts into the image.
 printf '#!/bin/sh\necho "2.3.4 (Claude Code)"\n' >"$TMP_DIR/bin/claude"
 printf '#!/bin/sh\necho "codex-cli 5.6.7"\n' >"$TMP_DIR/bin/codex"
-chmod +x "$TMP_DIR/bin/docker" "$TMP_DIR/bin/claude" "$TMP_DIR/bin/codex"
+printf '#!/bin/sh\necho "8.9.10"\n' >"$TMP_DIR/bin/agy"
+chmod +x "$TMP_DIR/bin/docker" "$TMP_DIR/bin/claude" "$TMP_DIR/bin/codex" "$TMP_DIR/bin/agy"
 export PATH="$TMP_DIR/bin:$PATH"
 
 SHARED="$TMP_DIR/shared"
@@ -150,17 +151,25 @@ run ok resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'an approved resume succeeds' [ "$code" -eq 0 ]
 check 'an approved resume continues the same session' grep -qxF -- "$session_id" "$FAKE_STATE/args"
 check 'an approved resume makes the repository writable' mounts "$TARGET"
-for path in "$TARGET/.git/config" "$TARGET/.git/hooks" "$TARGET/.claude" "$TARGET/.codex" "$REPO_DIR" "$SHARED"; do
+for path in "$TARGET"/{.git/config,.git/hooks,.claude,.codex,.agents,.agent,_agents,_agent,.gemini} "$REPO_DIR" "$SHARED"; do
   check "read-only mount: ${path##*/}" grep -qxF "type=bind,src=$path,dst=$path,readonly" "$FAKE_STATE/args"
 done
-# Seven bind mounts above plus the login volume.
-check 'nothing else is mounted' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 8 ]
-check 'a protected directory that was absent is removed again' [ ! -e "$TARGET/.codex" ]
+# The writable repository, the eleven read-only mounts above and the login volume.
+check 'nothing else is mounted' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 13 ]
+for path in .codex .agents .agent _agents _agent .gemini; do
+  check "a protected directory that was absent is removed again: $path" [ ! -e "$TARGET/$path" ]
+done
 check 'a protected directory that existed is kept' [ -d "$TARGET/.git/hooks" ]
 mv "$TARGET/.git/hooks" "$TMP_DIR/hooks-aside"
 run ok resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'absent Git hooks are protected too' grep -qxF "type=bind,src=$TARGET/.git/hooks,dst=$TARGET/.git/hooks,readonly" "$FAKE_STATE/args"
 mv "$TMP_DIR/hooks-aside" "$TARGET/.git/hooks"
+mkdir "$TARGET/.agents"
+printf 'rule\n' >"$TARGET/.agents/rule.md"
+run ok resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'an existing agy directory is protected' mounts "$TARGET/.agents" readonly
+check 'an existing agy directory is kept' [ "$(cat "$TARGET/.agents/rule.md")" = rule ]
+rm -r "${TARGET:?}/.agents"
 
 printf 'tool:gh_label_write\n' >>"$SCOPE_FILE"
 run ok resume --approved "$session_id" "$TMP_DIR/prompt"
@@ -368,6 +377,93 @@ check 'codex: an interruption is reported' has 'worker_status: interrupted' "$OU
 check 'codex: an interruption keeps the thread id' has "session_id: $thread" "$OUT"
 check 'codex: an interruption leaves no container' no_container
 
+# --- Antigravity CLI (issue #659) ---
+agy_init="{\"event\":\"init\",\"conversation_id\":\"$thread\",\"init\":{}}"
+agy_step="{\"event\":\"step_update\",\"step_update\":{\"conversation_id\":\"$thread\",\"state\":\"DONE\",\"text_delta\":\"PROGRESS\"}}"
+agy_result="{\"event\":\"result\",\"result\":{\"conversation_id\":\"$thread\",\"status\":\"SUCCESS\",\"response\":\"AGY PLAN\"}}"
+agy_error='{"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"authentication failed or timed out"}}'
+agy_command='agy --no-server --input-format stream-json --output-format stream-json --dangerously-skip-permissions'
+
+mv "$TARGET/.codex" "$TMP_DIR/codex-aside"
+run events start --agent agy "$TMP_DIR/prompt"
+check 'agy needs the toolkit in .codex' [ "$code" -eq 2 ]
+check 'agy: nothing runs without the toolkit' never_ran
+mv "$TMP_DIR/codex-aside" "$TARGET/.codex"
+
+events "$agy_init" "$agy_step" "$agy_result"
+printf 'say "hi"\n\\n and\n/quit\n' >"$TMP_DIR/agy-prompt"
+GEMINI_API_KEY=host-secret run events start --agent agy "$TMP_DIR/agy-prompt"
+check 'agy start succeeds' [ "$code" -eq 0 ]
+check 'agy start reports ok' has 'worker_status: ok' "$OUT"
+check 'agy start reports the agent' has 'worker_agent: agy' "$OUT"
+check 'agy start reports the conversation id' has "session_id: $thread" "$OUT"
+check 'agy start prints only the final response' [ "$(sed '1,/^---$/d' "$OUT")" = 'AGY PLAN' ]
+check 'agy start runs without a shared server' [ "$(tail -n 7 "$FAKE_STATE/args" | xargs)" = "$agy_command" ]
+check 'the prompt reaches agy as one line' [ "$(wc -l <"$FAKE_STATE/prompt")" -eq 1 ]
+check 'the prompt reaches agy as a user event' [ "$(jq -r .event "$FAKE_STATE/prompt")" = user ]
+check 'the prompt reaches agy unchanged' cmp -s "$TMP_DIR/agy-prompt" <(jq -j .message.content "$FAKE_STATE/prompt")
+check 'agy start has no writable bind mount' only_readonly_binds
+check 'agy mounts only its own login volume' [ "$(grep '^type=volume' "$FAKE_STATE/args")" = 'type=volume,src=claude-code-kit-worker-config-agy,dst=/opt/worker/.gemini/antigravity-cli' ]
+check 'agy: host API keys are not passed on' lacks 'API_KEY' "$FAKE_STATE/args"
+check 'agy: host API key values are not passed on' lacks 'host-secret' "$FAKE_STATE/args"
+
+run events resume --agent agy "$thread" "$TMP_DIR/prompt"
+check 'agy resume succeeds' [ "$code" -eq 0 ]
+check 'agy resume continues the conversation' [ "$(tail -n 9 "$FAKE_STATE/args" | xargs)" = "$agy_command --resume $thread" ]
+check 'agy resume without --approved has no writable bind mount' only_readonly_binds
+run events resume --agent agy "$other" "$TMP_DIR/prompt"
+check 'agy: an answer from another conversation is a failure' has 'worker_status: failed' "$OUT"
+check 'agy: a failed resume keeps the requested id' has "session_id: $other" "$OUT"
+approve
+run events resume --approved --agent agy "$thread" "$TMP_DIR/prompt"
+check 'an approved agy resume succeeds' [ "$code" -eq 0 ]
+check 'an approved agy resume makes the repository writable' mounts "$TARGET"
+check 'agy: its directory is read-only' mounts "$TARGET/.agents" readonly
+
+# agy_case <description> <expected status> <exit code of agy> <event>...
+agy_case() {
+  local description=$1 expected=$2 exit_code=$3
+  shift 3
+  events "$@"
+  FAKE_EXIT=$exit_code run events start --agent agy "$TMP_DIR/prompt"
+  check "agy: $description" has "worker_status: $expected" "$OUT"
+}
+agy_case 'a success with a non-zero exit is a failure' failed 1 "$agy_init" "$agy_result"
+agy_case 'a missing login is a failure' failed 1 "$agy_error"
+check 'agy: a failure shows its error' has 'authentication failed' "$OUT"
+check 'agy: a missing login has no conversation id' has 'session_id: unknown' "$OUT"
+agy_case 'an error status with exit 0 is a failure' failed 0 "$agy_init" "${agy_result/SUCCESS/ERROR}"
+agy_case 'a run that waits for input is a failure' failed 0 "$agy_init" "${agy_result/SUCCESS/WAITING}"
+check 'agy: a status without an error is shown' has 'status WAITING' "$OUT"
+agy_case 'a missing result is a failure' failed 0 "$agy_init" "$agy_step"
+agy_case 'a second result is a failure' failed 0 "$agy_init" "$agy_result" "$agy_result"
+agy_case 'an event after the result is a failure' failed 0 "$agy_init" "$agy_result" "$agy_step"
+agy_case 'an empty response is a failure' failed 0 "$agy_init" "${agy_result/AGY PLAN/}"
+agy_case 'a line that is not JSON is a failure' failed 0 "$agy_init" 'warning: text' "$agy_result"
+agy_case 'a line that is not an object is a failure' failed 0 "$agy_init" '1' "$agy_result"
+agy_case 'a second conversation is a failure' failed 0 "$agy_init" "${agy_init/$thread/$other}" "$agy_result"
+agy_case 'a result of another conversation is a failure' failed 0 "$agy_init" "${agy_result/$thread/$other}"
+agy_case 'a missing init event is a failure' failed 0 "$agy_result"
+agy_case 'an invalid conversation id is a failure' failed 0 "${agy_init/$thread/--last}" "${agy_result/$thread/--last}"
+check 'agy: an invalid conversation id is not reported' has 'session_id: unknown' "$OUT"
+
+agy_case 'a timeout is reported' timeout 124 "$agy_init"
+check 'agy: a timeout keeps the conversation id' has "session_id: $thread" "$OUT"
+printf '%s\n{"event":"step_up' "$agy_init" >"$FAKE_EVENTS"
+new_state
+FAKE_MODE=events_hang bash "$SCRIPT" start --agent agy "$TMP_DIR/prompt" >"$OUT" 2>&1 &
+pid=$!
+for _ in $(seq 100); do [ ! -e "$FAKE_STATE/running" ] || break; sleep 0.1; done
+kill -TERM "$pid"
+code=0
+wait "$pid" || code=$?
+check 'agy: an interruption exits 130' [ "$code" -eq 130 ]
+check 'agy: an interruption keeps the conversation id' has "session_id: $thread" "$OUT"
+check 'agy: an interruption leaves no container' no_container
+
+run ok build --agent agy
+check 'agy: build uses its target' [ "$(grep -xA1 -- --target "$FAKE_STATE/args" | tail -n 1)" = agy ]
+check 'agy: build passes the version of the host CLI' has 'AGENT_VERSION=8.9.10' "$FAKE_STATE/args"
 run ok build --agent codex
 check 'build uses the target of the agent' [ "$(grep -xA1 -- --target "$FAKE_STATE/args" | tail -n 1)" = codex ]
 check 'build installs the version of the host CLI' has 'AGENT_VERSION=5.6.7' "$FAKE_STATE/args"
@@ -384,6 +480,9 @@ login_with() {
 login_with --agent codex
 check 'codex login uses the device flow' [ "$(tail -n 3 "$FAKE_STATE/args" | xargs)" = 'codex login --device-auth' ]
 check 'codex login writes to its own volume' [ "$(grep '^type=' "$FAKE_STATE/args")" = 'type=volume,src=claude-code-kit-worker-config-codex,dst=/opt/worker/.codex' ]
+login_with --agent agy
+check 'agy login works without a browser' [ "$(tail -n 3 "$FAKE_STATE/args" | xargs)" = 'agy login --no-browser' ]
+check 'agy login writes to its own volume' [ "$(grep '^type=' "$FAKE_STATE/args")" = 'type=volume,src=claude-code-kit-worker-config-agy,dst=/opt/worker/.gemini/antigravity-cli' ]
 login_with
 check 'login defaults to Claude Code' [ "$(tail -n 3 "$FAKE_STATE/args" | xargs)" = 'claude auth login' ]
 

@@ -7,6 +7,7 @@
 /work #123 #456
 /work #123 #456 #789
 /work --agent codex #123
+/work --agent agy #123
 /work --no-container #123
 /work --no-container
 ```
@@ -64,8 +65,8 @@
 - issue token がある場合、各 token は `^#[1-9][0-9]*$` に一致し、重複がなく、1〜3件でなければならない。
 - 4件以上、不正形式、重複は理由を報告して batch 全体を終了する。queue や issue の自動選定は行わない。
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
-- option は `--no-container` と `--agent <claude|codex>` だけであり、issue token の検証前に取り除く。
-- `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。親がどの agent かでは変えない。値がない、`claude`・`codex` 以外、重複、`--no-container` との同時指定（ホスト実行では効かないため）は、理由を報告して invocation 全体を終了する。
+- option は `--no-container` と `--agent <claude|codex|agy>` だけであり、issue token の検証前に取り除く。
+- `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。親がどの agent かでは変えない。値がない、`claude`・`codex`・`agy` 以外、重複、`--no-container` との同時指定（ホスト実行では効かないため）は、理由を報告して invocation 全体を終了する。
 - `--no-container` の指定時は `worker_runtime: host`、それ以外は `worker_runtime: container` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host`・`container` とも同じである。`container` で repository root が `.claude/worktrees/` を含む場合（`/work-multi` を含む）や、Docker などコンテナ実行の前提を満たせない場合は、`host` へ自動で切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。
 
 ### P-1: repository と workspace の確認

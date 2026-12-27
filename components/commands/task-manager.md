@@ -15,7 +15,7 @@ base_sha: <validated base — 各 worker は起動時点の latest origin/main �
 workspace_owner: /work
 stash_state: <owned by /work>
 worker_runtime: container | host   # 省略時は container
-worker_agent: claude | codex       # container のときだけ。省略時は claude
+worker_agent: claude | codex | agy # container のときだけ。省略時は claude
 work_request: <issue 番号のない1件の作業内容>   # container のときだけ。accepted_issues の代わりに渡す
 ```
 
@@ -39,7 +39,7 @@ work_request: <issue 番号のない1件の作業内容>   # container のとき
 
 ## コンテナ worker（`worker_runtime: container` のときだけ）
 
-worker をサブエージェントではなく、対象リポジトリだけが見えるコンテナ内の `worker_agent`（Claude Code または Codex CLI）として動かす。直列実行、plan gate、レビュー・merge は以降の Phase と同じで、次の点だけが異なる。起動スクリプトは、親自身の `.claude/scripts/container-worker.sh`（Claude Code）または `.codex/scripts/container-worker.sh`（それ以外）である。親がどの agent でも手順は変わらない。セッション ID は `commands/work.md` の「親のセッション ID（共有契約）」に従う。
+worker をサブエージェントではなく、対象リポジトリだけが見えるコンテナ内の `worker_agent`（Claude Code、Codex CLI、Antigravity CLI `agy` のいずれか）として動かす。直列実行、plan gate、レビュー・merge は以降の Phase と同じで、次の点だけが異なる。起動スクリプトは、親自身の `.claude/scripts/container-worker.sh`（Claude Code）または `.codex/scripts/container-worker.sh`（それ以外）である。親がどの agent でも手順は変わらない。セッション ID は `commands/work.md` の「親のセッション ID（共有契約）」に従う。
 
 **親が読む `task.md` の範囲**
 
@@ -52,7 +52,7 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 **起動と再開**
 
 1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、対象リポジトリで `container-worker.sh start --agent <worker_agent> <prompt-file>` を実行する。以降の質問への回答・修正指示・承認・レビュー指摘は、必ず `container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>` で同じ会話へ渡す。リポジトリは `start` と `resume` の既定で読み取り専用であり、書き込めるのは「plan 承認後」の手順を終えた `resume --agent <worker_agent> --approved <session_id> <prompt-file>` だけである。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。会話は開始した agent でだけ再開できるため、`--agent` は質問・承認・修正・失敗後の再開を含むすべての `resume` に付ける。以降の記述で省略していても同じである。
-2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、`Command root` を worker の CLI に合わせた絶対パス（`claude` は `.claude/commands`、`codex` は `.codex/commands`）、Required 6 を `Run related tests only, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
+2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、`Command root` を worker の CLI に合わせた絶対パス（`claude` は `.claude/commands`、`codex` と `agy` は `.codex/commands`）、Required 6 を `Run related tests only, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
 3. 出力は `worker_status`・`worker_agent`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。`start` のヘッダーの `worker_agent` と `session_id` を組で記録し、その `worker_agent` を以降の `resume` に渡す。指定した値と違う、または欠けている場合は、再開せず停止して報告する。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
 
 **plan 承認後（親が行う）**
