@@ -28,6 +28,7 @@
     "test:workflow-contracts": "bash tests/commands/test-workflow-contracts.sh",
     "test:work-multi": "bash tests/commands/test-work-multi.sh",
     "test:task-manager": "bash tests/commands/test-task-manager.sh",
+    "test:playbooks-principles": "bash tests/commands/test-playbooks-principles.sh",
     "test:close-issue": "bash tests/commands/test-close-issue.sh",
     "test:new-issue": "bash tests/commands/test-new-issue.sh",
     "test:install": "bash tests/install/test-install.sh",
@@ -40,7 +41,6 @@
     "test:check-delivery-snapshot": "bash tests/scripts/test-check-delivery-snapshot.sh",
     "test:container-worker": "bash tests/scripts/test-container-worker.sh",
     "test:container-worker-docker": "bash tests/run-ci.sh docker-integration",
-    "test:select-patch-merge-path": "bash tests/scripts/test-select-patch-merge-path.sh",
     "test:merge-pr": "bash tests/scripts/test-merge-pr.sh",
     "test:require-pr-for-main": "bash tests/scripts/test-require-pr-for-main.sh",
     "container-worker:build": "bash components/scripts/container-worker.sh build",
@@ -58,8 +58,6 @@
     "components/commands/triage-issues.md",
     "components/commands/new-issue.md",
     "components/commands/task.md",
-    "components/commands/patch.md",
-    "components/commands/patch-merge.md",
     "components/commands/review-merge.md",
     "components/commands/close-issue.md",
     "components/commands/docs-sync.md",
@@ -82,6 +80,30 @@
     "components/templates/log_workflow_stops.md",
     "components/templates/pr.md",
     "components/templates/readme.md"
+  ],
+  "playbooks": [
+    "components/playbooks/bugfix.md",
+    "components/playbooks/feature.md",
+    "components/playbooks/general.md",
+    "components/playbooks/refactoring.md"
+  ],
+  "principles": [
+    "components/principles/INDEX.md",
+    "components/principles/attack-the-premise.md",
+    "components/principles/boundary-discipline.md",
+    "components/principles/build-the-lever.md",
+    "components/principles/encode-lessons-in-structure.md",
+    "components/principles/fix-root-causes.md",
+    "components/principles/laziness-protocol.md",
+    "components/principles/make-operations-idempotent.md",
+    "components/principles/migrate-callers-then-delete-legacy-apis.md",
+    "components/principles/minimize-reader-load.md",
+    "components/principles/model-the-domain.md",
+    "components/principles/prove-it-works.md",
+    "components/principles/redesign-from-first-principles.md",
+    "components/principles/subtract-before-you-add.md",
+    "components/principles/test-behavior-not-implementation.md",
+    "components/principles/type-system-discipline.md"
   ],
   "hooks": [
     "components/hooks/auto-approve-readonly.sh",
@@ -152,8 +174,6 @@
     "components/skills/mtg/SKILL.md",
     "components/skills/triage-issues/SKILL.md",
     "components/skills/task/SKILL.md",
-    "components/skills/patch/SKILL.md",
-    "components/skills/patch-merge/SKILL.md",
     "components/skills/review-merge/SKILL.md",
     "components/skills/skill-improvement/SKILL.md",
     "components/skills/close-issue/SKILL.md",
@@ -209,6 +229,24 @@
       "targets": [
         "<project>/.claude/templates/",
         "<project>/.codex/templates/"
+      ],
+      "installer": "./install.sh"
+    },
+    "playbooks": {
+      "method": "symlink",
+      "source": "components/playbooks/",
+      "targets": [
+        "<project>/.claude/playbooks/",
+        "<project>/.codex/playbooks/"
+      ],
+      "installer": "./install.sh"
+    },
+    "principles": {
+      "method": "symlink",
+      "source": "components/principles/",
+      "targets": [
+        "<project>/.claude/principles/",
+        "<project>/.codex/principles/"
       ],
       "installer": "./install.sh"
     },

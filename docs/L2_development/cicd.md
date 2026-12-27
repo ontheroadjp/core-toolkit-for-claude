@@ -20,7 +20,7 @@
 - **build / deploy (`deploy.yml`)**: `ubuntu-latest` で Node.js 24 と `site/` の `npm ci` を準備し、`bash tests/run-ci.sh site-build` で生成した `site/.vitepress/dist` を `actions/deploy-pages@v5` で GitHub Pages へ deploy する。
 - **approval-hooks (`test.yml`)**: `ubuntu-latest`（`timeout-minutes: 10`）で `bash tests/run-ci.sh approval-hooks` を実行する（hook safety・notify-slack・tmux-agent-status・workflow-status・session-paths・verify-session-approved・check-delivery-snapshot・workflow-contracts）。
 - **installer-tests (`test.yml`)**: `bash tests/run-ci.sh installer-tests` でローカル・グローバルインストーラーおよび Codex statusline 設定を検証する。
-- **workflow-tests (`test.yml`)**: `ripgrep` を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` の契約、`container-worker.sh`（偽の `docker` を使用）、`select-patch-merge-path.sh`、`merge-pr.sh`・`require-pr-for-main.sh`（偽の `gh` を使用）を検証する。
+- **workflow-tests (`test.yml`)**: `ripgrep` を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` の契約、Playbook と原則の整合、`container-worker.sh`（偽の `docker` を使用）、`merge-pr.sh`・`require-pr-for-main.sh`（偽の `gh` を使用）を検証する。
 - **site-build (`test.yml`)**: Node.js 24 と `site/` の `npm ci` を準備し、PR 上で `bash tests/run-ci.sh site-build` を検証する。
 - **shellcheck (`test.yml`)**: `bash tests/run-ci.sh shellcheck` で、`node_modules`・`site/node_modules`・`.git` を除く全 `*.sh` に `shellcheck -x` を実行する。
 - **docker-integration (`test.yml`)**: `timeout-minutes: 15` で `bash tests/run-ci.sh docker-integration` を実行し、worker イメージを build して、実際の Docker で `container-worker.sh` のマウント権限とコンテナの除去を検証する。Claude の認証情報と secrets は使わない。
