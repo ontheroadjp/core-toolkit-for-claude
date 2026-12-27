@@ -32,17 +32,17 @@
 
 ## 在容器中运行 worker {#container}
 
-`/work --container` 会将负责实现的 worker 作为 Docker 容器内的 Claude Code 运行。worker 可以修改目标仓库，但看不到主目录中的其他内容，也没有 GitHub 凭据。推送、创建 PR、审查和合并都在宿主机上进行。对外网络访问不受限制。
+`/work` 默认会将负责实现的 worker 作为 Docker 容器内的 Claude Code 运行。worker 可以修改目标仓库，但看不到主目录中的其他内容，也没有 GitHub 凭据。推送、创建 PR、审查和合并都在宿主机上进行。对外网络访问不受限制。如需在宿主机上运行，请指定 `--no-container`。
 
 ```text
-/work --container #123
-/work --container
+/work #123
+/work --no-container #123
 ```
 
 - 可以指定一到三个 issue 编号，也可以不指定编号，直接描述一项工作。不指定编号时，会在方案获批后创建 issue。
 - 需要 Docker 和 `jq`，并且已在目标仓库中运行[项目安装脚本](./installation)。
-- 不支持 Git worktree，包括 `/work-multi` 会话。
-- 如果无法使用容器，`/work` 会报告原因并停止，不会切换到宿主机运行。
+- 容器模式不支持 Git worktree（包括 `/work-multi` 会话）；如需在宿主机运行，请指定 `--no-container`。
+- 如果无法使用容器，`/work` 会说明原因并提示使用 `--no-container` 重新运行后停止，不会自动切换到宿主机运行。
 
 首次使用前，在目标仓库中完成一次设置。`login` 需要在交互式终端中运行。
 

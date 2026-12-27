@@ -15,7 +15,7 @@
 - `worktree-status.sh` / `link-worktree-untracked.sh`: 作業ツリーの状態確認と、`/work-multi` 向けの untracked・ignored パスの遅延リンクおよび仮想環境作成
 - `verify-session-approved.sh` / `check-delivery-snapshot.sh`: Phase 1 の承認範囲検証・`session-approved` 生成と、push・PR 作成直前の配送先スナップショット照合
 - `merge-pr.sh`: 共通の merge 手順（`origin/main` から取り出して実行し、`ci-gate` 成功確認・`--match-head-commit` squash merge・ローカル `main` 同期・merge 済みブランチ削除を実施）
-- `container-worker.sh`: `/work --container` 向けに使い捨て Docker コンテナ内で Claude Code worker を起動・再開・停止
+- `container-worker.sh`: `/work`（既定、`--no-container` でホスト実行）向けに使い捨て Docker コンテナ内で Claude Code worker を起動・再開・停止
 - `rename-thread.sh`: 作業ブランチ切替後の Claude Code スレッド名更新
 - `require-pr-for-main.sh`: 対象リポジトリの既定ブランチに PR と `ci-gate` を必須とする ruleset を設定（`install.sh` のリンク対象外、ツールキットから直接実行）
 

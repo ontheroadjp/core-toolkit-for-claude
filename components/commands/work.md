@@ -6,8 +6,8 @@
 /work #123
 /work #123 #456
 /work #123 #456 #789
-/work --container #123
-/work --container
+/work --no-container #123
+/work --no-container
 ```
 
 ## ミス・停止ログへの自動追記（共有契約）
@@ -47,7 +47,7 @@
 - issue token がある場合、各 token は `^#[1-9][0-9]*$` に一致し、重複がなく、1〜3件でなければならない。
 - 4件以上、不正形式、重複は理由を報告して batch 全体を終了する。queue や issue の自動選定は行わない。
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
-- `--container` は issue token の検証前に取り除く唯一の option である。指定時は `worker_runtime: container`、それ以外は `worker_runtime: host` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host` と同じである。`container` で repository root が `.claude/worktrees/` を含む場合は非対応として終了する。コンテナを使えない場合も `host` へ自動で切り替えず、理由を報告して停止する。
+- `--no-container` は issue token の検証前に取り除く唯一の option である。指定時は `worker_runtime: host`、それ以外は `worker_runtime: container` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host`・`container` とも同じである。`container` で repository root が `.claude/worktrees/` を含む場合（`/work-multi` を含む）や、Docker などコンテナ実行の前提を満たせない場合は、`host` へ自動で切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。
 
 ### P-1: repository と workspace の確認
 

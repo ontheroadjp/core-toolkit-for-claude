@@ -32,17 +32,17 @@
 
 ## Run the worker in a container {#container}
 
-`/work --container` runs the implementation worker as Claude Code inside a Docker container. The worker can change the target repository but cannot see the rest of your home directory, and it has no GitHub credentials. Pushing, opening the PR, review, and merge stay on the host. Outbound network access is not restricted.
+`/work` runs the implementation worker as Claude Code inside a Docker container by default. The worker can change the target repository but cannot see the rest of your home directory, and it has no GitHub credentials. Pushing, opening the PR, review, and merge stay on the host. Outbound network access is not restricted. Pass `--no-container` to run on the host instead.
 
 ```text
-/work --container #123
-/work --container
+/work #123
+/work --no-container #123
 ```
 
 - Pass one to three issue numbers, or none to describe a single piece of work. Without a number, the issue is created after you approve the plan.
 - Docker and `jq` are required, and [the project installer](./installation) must have been run in the repository.
-- Git worktrees, including `/work-multi` sessions, are not supported.
-- If the container cannot be used, `/work` stops and reports the reason. It does not switch to the host.
+- Git worktrees, including `/work-multi` sessions, are not supported in container mode; pass `--no-container` to run on the host.
+- If the container cannot be used, `/work` stops and directs you to re-run with `--no-container`. It does not switch to the host automatically.
 
 Set it up once from the target repository. `login` needs an interactive terminal.
 

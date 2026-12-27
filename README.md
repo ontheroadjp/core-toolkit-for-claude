@@ -56,7 +56,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 
 | Command | Purpose |
 |---|---|
-| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes single work to `/task` and accepted batches to task-manager, and owns final cleanup. With `--container`, `/task` workers run in a container that sees only the target repository, the toolkit, and shared Git hooks. |
+| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes work to `/task` or task-manager, and owns final cleanup. By default, `/task` workers run in a container that sees only the target repository, the toolkit, and shared Git hooks; pass `--no-container` to run on the host. |
 | `/work-multi` | Explicit opt-in entry point that runs the exact same `/work` workflow inside a dedicated `EnterWorktree`-isolated worktree, for deliberate concurrent-session use. Records the original working tree and links only explicitly needed untracked/ignored paths; its self-created links are automatically excluded from status checks. |
 | `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals as short before/after summaries; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds including evidence-backed re-evaluations; classifies blocking findings as `fix`/`rebut`/`hold` and logs one-line dispositions to the PR), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue; implementation issues are created only when the user explicitly runs `/new-issue`. |
@@ -121,9 +121,13 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
                        each worker branching from post-squash latest main (no per-issue worktree)
                        -> per-issue plan approval -> per-issue sub-agent review + merge (parent) -> work cleanup
 
-/work --container [#x] [#y] [#z] (opt-in, needs Docker; without an issue number, one is created after plan approval)
+/work [#x] [#y] [#z] (default: container worker, needs Docker; without an issue number, one is created after plan approval)
   task-manager -> container worker: investigate -> plan (repository read-only) -> (approval) -> (no issue: create it) -> implement, related tests, /docs-sync, commit
                -> host: push + ready PR -> review + merge; review fixes resume the same worker conversation
+
+/work --no-container [#x] [#y] [#z] (explicit host execution)
+  one issue or one task without an issue -> /task (host)
+  two or three issues -> /task-manager (host)
 
 /work-multi (opt-in, for deliberate concurrent sessions)
   EnterWorktree -> new isolated worktree -> lazily link needed untracked files -> runs /work unchanged

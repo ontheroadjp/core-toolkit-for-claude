@@ -32,17 +32,17 @@
 
 ## コンテナで worker を動かす {#container}
 
-`/work --container` は、実装を担当する worker を Docker コンテナ内の Claude Code として動かします。worker は対象リポジトリを変更できますが、ホームディレクトリの他の部分は見えず、GitHub の認証情報も持ちません。push、PR 作成、レビュー、merge はホスト側で行います。外向きの通信は制限しません。
+`/work` は既定で、実装を担当する worker を Docker コンテナ内の Claude Code として動かします。worker は対象リポジトリを変更できますが、ホームディレクトリの他の部分は見えず、GitHub の認証情報も持ちません。push、PR 作成、レビュー、merge はホスト側で行います。外向きの通信は制限しません。ホストで実行する場合は `--no-container` を指定します。
 
 ```text
-/work --container #123
-/work --container
+/work #123
+/work --no-container #123
 ```
 
 - issue 番号を1〜3件指定します。番号なしで1件の作業を依頼することもできます。その場合は、プランの承認後に issue を作成します。
 - Docker と `jq` が必要です。対象リポジトリで[プロジェクト用インストーラー](./installation)を実行しておきます。
-- `/work-multi` のセッションを含む Git worktree には対応していません。
-- コンテナを使えない場合、`/work` は理由を報告して停止します。ホストでの実行には切り替わりません。
+- `/work-multi` のセッションを含む Git worktree にはコンテナモードでは対応していません。ホストで実行する場合は `--no-container` を指定してください。
+- コンテナを使えない場合、`/work` は理由とともに `--no-container` の指定を案内して停止します。ホストでの実行には自動で切り替わりません。
 
 最初に一度、対象リポジトリで準備します。`login` は対話できる端末で実行します。
 
