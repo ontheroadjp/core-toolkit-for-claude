@@ -39,7 +39,7 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 /tmp/claude-code-kit/<session-id>/<repo-key>/
 ```
 
-パス解決は `components/hooks/lib/session-paths.sh session-tmp-dir` が担う（内部で `components/hooks/lib/session-id.sh` の `session_id_resolve` と `repo_key_resolve` を再利用）。
+パス解決は `components/hooks/lib/session-paths.sh session-tmp-dir` が担う（内部で `components/hooks/lib/session-id.sh` の `session_id_resolve` と `repo_key_resolve` を再利用）。親のシェルにセッション ID がない場合は、`/work` が決めた `CLAUDE_CODE_KIT_SESSION_ID` を使う。それもなければ失敗する。
 
 ### 主な中間ファイル
 
@@ -80,4 +80,4 @@ EOF
 gh issue comment 123 --body-file /tmp/claude-code-kit/${SESSION_ID}/${REPO_KEY}/comment.md
 ```
 
-根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-82`, `components/hooks/lib/session-paths.sh:1-67`, `components/scripts/verify-session-approved.sh:1-267`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`, `components/commands/review-merge.md`
+根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-84`, `components/hooks/lib/session-paths.sh:1-82`, `components/scripts/verify-session-approved.sh:1-267`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`, `components/commands/review-merge.md`

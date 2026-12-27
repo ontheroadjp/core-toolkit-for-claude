@@ -33,6 +33,8 @@ bash .claude/scripts/verify-session-approved.sh
 
 承認範囲ブロックは `bash .claude/hooks/lib/session-paths.sh approved-scope` が返す session tmp 配下の `approved-scope.txt` に置く。hook はこのスクリプトが書く検証マーカー（`session-approved.verified`）が有効な間だけ `session-approved` を参照する。
 
+Claude Code と Codex CLI 以外（`agy` など）からスクリプトを直接実行する場合は、同じセッションで同じ値の `CLAUDE_CODE_KIT_SESSION_ID` を毎回付ける。`/work` はこれを自動で行う。値がない場合、`session-paths.sh` は `no stable session id` で失敗する。
+
 `merge-pr.sh` は、command が toolkit の `origin/main` から取り出して実行する（手順: `components/commands/review-merge.md` の「共通の merge 手順」）。
 
 ## `main` を PR 必須にする
@@ -114,7 +116,7 @@ bash .claude/scripts/container-worker.sh build --agent codex
 bash .claude/scripts/container-worker.sh login --agent codex
 ```
 
-以降は `/work #N`、または issue 番号なしの `/work` で使う（ホストで実行する場合は `--no-container` を指定する）。`start` と `resume` は `/task-manager` が実行する。対象リポジトリは既定で読み取り専用であり、plan 承認後の `resume --approved` だけが書き込める。承認記録を確認できない場合、`--approved` は終了コード 2 で拒否される。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで除去する。Docker に確認できない間、`stop` はエラーで終わる。
+以降は `/work #N`、または issue 番号なしの `/work` で使う（ホストで実行する場合は `--no-container` を指定する）。Codex CLI の worker を使う場合は `/work --agent codex #N` とする。`--agent` と `--no-container` は同時に指定できない。`start` と `resume` は `/task-manager` が実行する。対象リポジトリは既定で読み取り専用であり、plan 承認後の `resume --approved` だけが書き込める。承認記録を確認できない場合、`--approved` は終了コード 2 で拒否される。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで除去する。Docker に確認できない間、`stop` はエラーで終わる。
 
 ```bash
 bash .claude/scripts/container-worker.sh stop

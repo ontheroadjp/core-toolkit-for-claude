@@ -6,7 +6,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
-根拠: `components/skills/work/SKILL.md:1-29`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:49-98`, `components/commands/mtg.md:1-14`
+根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:58-109`, `components/commands/mtg.md:1-14`
 
 ## 通常作業フローとルーティング
 
@@ -14,11 +14,11 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 - `agenda` label の単一 issue: Phase 0 で `components/commands/mtg.md` へ委譲し、人間主導の対話を進める。`/new-issue` や close はユーザー明示指示でのみ実行する。
 - 全 issue が implementation-ready の場合:
-  - 既定（コンテナ実行、`--no-container` なし）の 1〜3 件の issue、または issue 番号のない1件の作業: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。番号がない場合は、プラン承認後に親が issue を作成する。`.claude/worktrees/`（`/work-multi`）や Docker 未利用環境ではホストへ自動切り替えせず、`--no-container` の指定を案内して停止する。
+  - 既定（コンテナ実行、`--no-container` なし）の 1〜3 件の issue、または issue 番号のない1件の作業: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。番号がない場合は、プラン承認後に親が issue を作成する。`.claude/worktrees/`（`/work-multi`）や Docker 未利用環境ではホストへ自動切り替えせず、`--no-container` の指定を案内して停止する。worker の CLI は `--agent claude|codex`（既定 `claude`）で選ぶ。
   - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
   - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:49-197`, `components/commands/work-multi.md:1-78`
+根拠: `components/commands/work.md:58-208`, `components/commands/work-multi.md:1-78`
 
 ## 各ワークフローの役割
 
@@ -38,13 +38,13 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 `/task`・`/task-manager` は、承認時に変更前後の要約、使用する Playbook、参照予定の原則、タスクリスト、質問1つを見せる。ユーザーの判断や作業、取り消せない影響がある場合だけ1〜2行を加える。詳細な内部プランは保持し、ユーザーが求めれば全文を表示する。`trivial.md` を使う場合は内部プランの記載が短くなるが、承認は同じく必要で、ユーザーはより詳しい Playbook を求められる。要約への承認は内部プラン全体に及び、方法・範囲・完了条件を変える場合は再承認を求める。
 
-根拠: `components/commands/task.md:141-218`
+根拠: `components/commands/task.md:141-219`
 
 ## State continuity の現状
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:152-197`, `components/commands/task-manager.md:202-206`
+根拠: `components/commands/work.md:163-208`, `components/commands/task-manager.md:203-207`
 
 ## インストール・ローカル開発コマンド
 
@@ -73,4 +73,4 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 
 AI のミス記録とワークフロー停止記録は、リポジトリルート直下の `logs/log_ai_mistakes.md` と `logs/log_workflow_stops.md` に AI が自動追記する（人間は閲覧専用）。契約の正本は `components/commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」にある。
 
-根拠: `components/commands/work.md:13-24`, `.gitignore:9-13`
+根拠: `components/commands/work.md:14-25`, `.gitignore:9-13`
