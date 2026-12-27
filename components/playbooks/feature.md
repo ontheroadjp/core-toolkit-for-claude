@@ -13,7 +13,7 @@
 
 ## 実装（Step 3）
 1. 不要なものの削除、土台、振る舞いの順に進める。1単位ごとに検証してから次へ進む。
-2. 外部からの入力は境界で変換する（`boundary-discipline.md`）。再実行されうる操作は収束させる（`make-operations-idempotent.md`）。
+2. 外部からの入力は境界で変換する（`boundary-discipline.md`）。副作用や認証情報を扱う主体には、必要な権限だけを渡す（`least-privilege-and-separation.md`）。再実行されうる操作は収束させる（`make-operations-idempotent.md`）。
 3. 既存の API を置き換える場合は、呼び出し元の移行と旧 API の削除まで行う（`migrate-callers-then-delete-legacy-apis.md`）。
 
 ## 検証（Step 3）

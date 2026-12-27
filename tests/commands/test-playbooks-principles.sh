@@ -26,9 +26,11 @@ refactoring.md'
 PRINCIPLES='attack-the-premise.md
 boundary-discipline.md
 build-the-lever.md
+curate-principles.md
 encode-lessons-in-structure.md
 fix-root-causes.md
 laziness-protocol.md
+least-privilege-and-separation.md
 make-operations-idempotent.md
 migrate-callers-then-delete-legacy-apis.md
 minimize-reader-load.md
@@ -63,9 +65,11 @@ problems() {
       grep -qxF -- "$heading" "$file" || echo "$(basename "$file") lacks $heading"
     done
   done
-  # Every *.md name that a playbook or principle mentions must be a principle, a playbook or a command.
+  # Every *.md name that a playbook or principle mentions must be a principle, a playbook, a command
+  # or a file directly under components/ (AGENTS.md, issue #630).
   while IFS= read -r reference; do
     [ -e "$root/principles/$reference" ] || [ -e "$root/playbooks/$reference" ] || [ -e "$root/commands/$reference" ] \
+      || [ -e "$root/$reference" ] \
       || echo "broken reference: $reference"
   done < <(grep -ohE '[A-Za-z-]+\.md' "$root"/playbooks/*.md "$root"/principles/*.md | sort -u)
 }
@@ -79,7 +83,8 @@ detects() { # <description> <expected problem> <command run inside a copy of com
   shift 2
   rm -rf "$copy"
   mkdir -p "$copy"
-  cp -R "$REPO_DIR/components/playbooks" "$REPO_DIR/components/principles" "$REPO_DIR/components/commands" "$copy/"
+  cp -R "$REPO_DIR/components/playbooks" "$REPO_DIR/components/principles" "$REPO_DIR/components/commands" \
+    "$REPO_DIR/components/AGENTS.md" "$copy/"
   (cd "$copy" && "$@")
   check "$description" grep -qF -- "$expected" <<<"$(problems "$copy")"
 }
@@ -89,6 +94,20 @@ detects 'a missing principle file is noticed' 'the principle files differ' rm pr
 detects 'an unlisted principle file is noticed' 'the principle files differ' cp principles/prove-it-works.md principles/extra.md
 detects 'a missing judgement test is noticed' 'lacks ## 判断テスト' sed -i '/^## 判断テスト$/d' principles/prove-it-works.md
 detects 'a broken reference is noticed' 'broken reference: gone.md' sed -i '$a `gone.md`' playbooks/general.md
+
+# The site describes every principle in each language, so a new principle must reach all three pages (issue #630).
+site_lists_principles() { # <page>
+  [ "$(sed -nE 's/^\| `([a-z-]+)` \| .+ \|$/\1.md/p' "$1" | LC_ALL=C sort)" = "$PRINCIPLES" ]
+}
+for page in site/developer/index.md site/ja/developer/index.md site/zh/developer/index.md; do
+  check "$page describes each principle exactly once" site_lists_principles "$REPO_DIR/$page"
+done
+sed '/^| `prove-it-works` |/d' "$REPO_DIR/site/developer/index.md" >"$TMP_DIR/site-page.md"
+if site_lists_principles "$TMP_DIR/site-page.md"; then
+  fail 'a principle missing from a site page is noticed'
+else
+  pass 'a principle missing from a site page is noticed'
+fi
 
 INDEX="$REPO_DIR/components/principles/INDEX.md"
 has() { check "$3" grep -qF -- "$2" "$1"; }
