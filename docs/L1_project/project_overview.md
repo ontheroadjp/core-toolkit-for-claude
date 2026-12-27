@@ -11,7 +11,7 @@
 | 領域 | 実装 | 役割 | 根拠 |
 |---|---|---|---|
 | 実装入口 | `components/commands/work.md` | 1〜3 issue の atomic preflight、workspace/context ownership、単一作業の `/task` と複数 issue の `/task-manager` への routing、final cleanup | `components/commands/work.md:1-209` |
-| 隔離 worktree 入口 | `components/commands/work-multi.md` | 並行セッション向けに `EnterWorktree` 隔離 worktree 上で `/work` をそのまま実行する opt-in 入口 | `components/commands/work-multi.md:1-78` |
+| 隔離 worktree 入口 | `components/commands/work-multi.md` | 並行セッション向けに標準 `git worktree add` で隔離 worktree（`<parent>/<repo>-worktree-N`）を作成し、`${SESSION_TMP_DIR}/work-dir.txt` を通じてコンテナ worker 対応の `/work` を実行する親非依存の opt-in 入口 | `components/commands/work-multi.md:1-103` |
 | agenda 対話 | `components/commands/mtg.md` | `agenda` label の issue を、L0 と該当する原則を踏まえて人間主導で検討し、明示指示時のみ `/new-issue` へ進む | `components/commands/mtg.md:1-112` |
 | 実装 | `components/commands/task.md` | 規模や docs 変更の要否にかかわらず、すべての実装に使う唯一のフロー。ordinary/delegated 共通（Phase 1 は実装・テスト・コード内 Why コメントのみ、Phase 2 で `/docs-sync`・`/git-pr`、Phase 3 で親によるレビュー・merge） | `components/commands/task.md:1-376` |
 | docs 同期 | `components/commands/docs-sync.md` | 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` を最小更新・commit（更新不要なら変更も commit もせず終了、HARD STOP 時は `/init-docs` documentation-only mode を自動実行） | `components/commands/docs-sync.md:1-285` |
@@ -42,7 +42,7 @@
 
 ## エントリポイント
 
-- AI 実装の唯一の入口は `/work #x [#y] [#z]`（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-209`, `components/commands/work-multi.md:1-78`
+- AI 実装の唯一の入口は `/work #x [#y] [#z]`（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-209`, `components/commands/work-multi.md:1-103`
 - Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:246-346`, `components/commands/review-merge.md:1-253`
 - 任意スタンドアロン入口: `/how`・`/why`（read-only のコード調査）、`/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
 - 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-77`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
