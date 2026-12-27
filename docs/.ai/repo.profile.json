@@ -48,6 +48,8 @@
     "container-worker:login": "bash components/scripts/container-worker.sh login",
     "container-worker:build:codex": "bash components/scripts/container-worker.sh build --agent codex",
     "container-worker:login:codex": "bash components/scripts/container-worker.sh login --agent codex",
+    "container-worker:build:agy": "bash components/scripts/container-worker.sh build --agent agy",
+    "container-worker:login:agy": "bash components/scripts/container-worker.sh login --agent agy",
     "test:analysis-scripts": "uv run --locked pytest tests/scripts/",
     "install:global": "./install_global.sh",
     "test:install-global": "bash tests/install/test-global-install.sh",
@@ -130,6 +132,7 @@
     "python3",
     "bc",
     "codex",
+    "agy",
     "curl",
     "docker"
   ],

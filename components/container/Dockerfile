@@ -51,3 +51,21 @@ RUN npm install -g "@openai/codex@${AGENT_VERSION}" && npm cache clean --force \
 ENV CODEX_HOME=/opt/worker/.codex
 
 USER worker
+
+FROM base AS agy
+
+# The official installer checks the download against its manifest but offers only the latest version.
+# AGENT_VERSION therefore selects nothing; a new host version only invalidates the cached layer.
+ARG AGENT_VERSION=latest
+RUN curl -fsSL -o /tmp/install-agy.sh https://antigravity.google/cli/install.sh \
+    && bash /tmp/install-agy.sh --dir /usr/local/bin \
+    && rm /tmp/install-agy.sh \
+    && install -d -m 700 -o worker -g "$(id -g worker)" \
+        /opt/worker/.gemini /opt/worker/.gemini/antigravity-cli
+
+# .gemini/antigravity-cli is a named volume at run time; it holds the login and the conversations.
+# A container has no keyring, so the login must be stored in a file there.
+ENV AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 \
+    AGY_CLI_DISABLE_AUTO_UPDATE=1
+
+USER worker

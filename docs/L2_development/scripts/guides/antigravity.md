@@ -2,6 +2,8 @@
 
 Antigravity CLI（`agy`）と Antigravity App で toolkit のスキルと対応フックを利用するためのガイドです。CLI 用のステータスラインも設定できます。
 
+`agy` を `/work` のコンテナ worker として使う場合（`/work --agent agy`）の準備は、[Project-local スクリプトの利用ガイド](project_scripts.md) の「コンテナ worker の準備と利用」を参照してください。このガイドの設定は不要です。
+
 ---
 
 ## ファイル構成

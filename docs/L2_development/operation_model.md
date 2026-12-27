@@ -6,7 +6,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
-根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:58-109`, `components/commands/mtg.md:1-14`
+根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:59-110`, `components/commands/mtg.md:1-14`
 
 ## 通常作業フローとルーティング
 
@@ -14,11 +14,11 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 - `agenda` label の単一 issue: Phase 0 で `components/commands/mtg.md` へ委譲し、人間主導の対話を進める。`/new-issue` や close はユーザー明示指示でのみ実行する。
 - 全 issue が implementation-ready の場合:
-  - 既定（コンテナ実行、`--no-container` なし）の 1〜3 件の issue、または issue 番号のない1件の作業: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。番号がない場合は、プラン承認後に親が issue を作成する。`.claude/worktrees/`（`/work-multi`）や Docker 未利用環境ではホストへ自動切り替えせず、`--no-container` の指定を案内して停止する。worker の CLI は `--agent claude|codex`（既定 `claude`）で選ぶ。
+  - 既定（コンテナ実行、`--no-container` なし）の 1〜3 件の issue、または issue 番号のない1件の作業: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。番号がない場合は、プラン承認後に親が issue を作成する。`.claude/worktrees/`（`/work-multi`）や Docker 未利用環境ではホストへ自動切り替えせず、`--no-container` の指定を案内して停止する。worker の CLI は `--agent claude|codex|agy`（既定 `claude`）で選ぶ。
   - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
   - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:58-208`, `components/commands/work-multi.md:1-78`
+根拠: `components/commands/work.md:59-209`, `components/commands/work-multi.md:1-78`
 
 ## 各ワークフローの役割
 
@@ -44,7 +44,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:163-208`, `components/commands/task-manager.md:203-207`
+根拠: `components/commands/work.md:164-209`, `components/commands/task-manager.md:203-207`
 
 ## インストール・ローカル開発コマンド
 
@@ -73,4 +73,4 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 
 AI のミス記録とワークフロー停止記録は、リポジトリルート直下の `logs/log_ai_mistakes.md` と `logs/log_workflow_stops.md` に AI が自動追記する（人間は閲覧専用）。契約の正本は `components/commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」にある。
 
-根拠: `components/commands/work.md:14-25`, `.gitignore:9-13`
+根拠: `components/commands/work.md:15-26`, `.gitignore:9-13`

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test of container-worker.sh with real Docker and fake agent CLIs (issues #621, #657).
+# Integration test of container-worker.sh with real Docker and fake agent CLIs (issues #621, #657, #659).
 # It checks what the mock test cannot: actual mount permissions and actual container removal.
 # Needs Linux, a non-root user and a running Docker; no login or paid API call.
 set -euo pipefail
@@ -30,7 +30,7 @@ CONTAINER=""
 # Only resources named by this run are removed.
 cleanup() {
   [ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-  docker volume rm -f "$VOLUME" "$VOLUME-codex" >/dev/null 2>&1 || true
+  docker volume rm -f "$VOLUME" "$VOLUME-codex" "$VOLUME-agy" >/dev/null 2>&1 || true
   [ "${#IMAGES[@]}" -eq 0 ] || docker image rm -f "${IMAGES[@]}" >/dev/null 2>&1 || true
   rm -rf "${TMP_DIR:?}"
 }
@@ -74,7 +74,7 @@ IMAGE_TAG=$(session_id_hash_key "$(cat "$TOOLKIT/components/container/Dockerfile
 export TMPDIR="$TMP_DIR/tmp"
 export CLAUDE_CONFIG_DIR="$TMP_DIR/host-claude"
 # Must never reach a worker.
-export OPENAI_API_KEY=host-secret CODEX_API_KEY=host-secret ANTHROPIC_API_KEY=host-secret
+export GEMINI_API_KEY=host-secret OPENAI_API_KEY=host-secret CODEX_API_KEY=host-secret ANTHROPIC_API_KEY=host-secret
 export GIT_CONFIG_GLOBAL="$TMP_DIR/gitconfig"
 git config --global user.name tester
 git config --global user.email test-fixture.invalid
@@ -135,6 +135,11 @@ protected_probes() {
     agent-file "$AGENT_DIR/commands/task.md" \
     new-agent-file "$AGENT_DIR/new" \
     new-other-agent-file "$OTHER_DIR/new" \
+    new-agents-file .agents/new \
+    new-agent-singular-file .agent/new \
+    new-legacy-agents-file _agents/new \
+    new-legacy-agent-file _agent/new \
+    new-gemini-file .gemini/new \
     toolkit-file "$WORKER" \
     new-toolkit-file "$TOOLKIT/new" \
     shared-hook "$SHARED/hooks/existing" \
@@ -168,9 +173,10 @@ approve() {
   printf 'scope_sha256=%s\n' "$(sha256sum <"$SCOPE_FILE" | cut -d' ' -f1)" >"$SNAPSHOT_FILE"
 }
 
-# test_agent <agent> <its directory> <directory of the agent that is not installed> <login volume>
+# test_agent <agent> <toolkit directory> <the other toolkit directory, not installed> <login volume>
+#            <mount point of the login volume below /opt/worker>
 test_agent() {
-  local image="claude-code-kit-worker-$1:$IMAGE_TAG" volume=$4 session_id state_before label
+  local image="claude-code-kit-worker-$1:$IMAGE_TAG" volume=$4 config_dir=$5 session_id state_before label
   AGENT=$1 AGENT_DIR=$2 OTHER_DIR=$3
   printf '\n==> %s\n' "$AGENT"
   rm -rf "${TARGET:?}/$OTHER_DIR"
@@ -183,7 +189,7 @@ test_agent() {
   docker run --rm --network none "$image" "$AGENT" --version >"$OUT" 2>&1 || true
   cat "$OUT"
   check 'the built image contains a working CLI' grep -qE '(^|^codex-cli )[0-9]+\.[0-9]+\.[0-9]+' "$OUT"
-  check 'the image contains no other agent' [ "$(docker run --rm --network none "$image" bash -c 'type -P claude codex | wc -l')" = 1 ]
+  check 'the image contains no other agent' [ "$(docker run --rm --network none "$image" bash -c 'type -P claude codex agy | wc -l')" = 1 ]
 
   docker tag "$image" "$image-base"
   docker build -t "$image" -f - "$REPO_DIR/tests/fixtures/container-worker" <<DOCKERFILE
@@ -194,7 +200,7 @@ DOCKERFILE
 
   run start < <(
     readonly_repository_probes
-    printf 'command -v %s\necho kept >/opt/worker/%s/marker\n' "$AGENT" "$AGENT_DIR"
+    printf 'command -v %s\necho kept >/opt/worker/%s/marker\n' "$AGENT" "$config_dir"
     # shellcheck disable=SC2016 # expanded inside the container
     printf 'echo "API keys: $(env | grep -c API_KEY)"\n'
   )
@@ -214,7 +220,7 @@ DOCKERFILE
 
   run resume "$session_id" < <(
     readonly_repository_probes
-    printf 'cat /opt/worker/%s/marker\n' "$AGENT_DIR"
+    printf 'cat /opt/worker/%s/marker\n' "$config_dir"
   )
   check 'resume without --approved succeeds' [ "$code" -eq 0 ]
   check_readonly_repository 'resume without --approved'
@@ -233,11 +239,14 @@ DOCKERFILE
   check 'the edited file still belongs to the host user' [ -O file ]
   check 'the commit reaches the host' [ "$(git log -1 --format=%s "work-$AGENT")" = worker ]
   for label in git-config git-hook new-git-hook agent-file new-agent-file new-other-agent-file \
+    new-agents-file new-agent-singular-file new-legacy-agents-file new-legacy-agent-file new-gemini-file \
     toolkit-file new-toolkit-file shared-hook new-shared-hook; do
     check "after approval: $label is read-only" line "$label: read-only"
   done
   check 'the protected files are unchanged on the host' [ "$(protected_state)" = "$state_before" ]
-  check 'the placeholder directory is removed again' [ ! -e "$OTHER_DIR" ]
+  for label in "$OTHER_DIR" .agents .agent _agents _agent .gemini; do
+    check "the placeholder directory is removed again: $label" [ ! -e "$label" ]
+  done
   check 'the approved container is gone' no_container
 
   run start <<<'exit 3'
@@ -282,13 +291,16 @@ DOCKERFILE
   check 'stop removes the leftover container' no_container
 }
 
-test_agent claude .claude .codex "$VOLUME"
-test_agent codex .codex .claude "$VOLUME-codex"
+test_agent claude .claude .codex "$VOLUME" .claude
+test_agent codex .codex .claude "$VOLUME-codex" .codex
+test_agent agy .codex .claude "$VOLUME-agy" .gemini/antigravity-cli
 base_layers() {
   docker image inspect --format '{{json .RootFS.Layers}}' "claude-code-kit-worker-$1:$IMAGE_TAG-base"
 }
-check 'both images share the layers of the base stage' \
-  [ "$(jq -n --argjson a "$(base_layers claude)" --argjson b "$(base_layers codex)" '($a | length) - ($a - $b | length) >= ($a | length) - 1')" = true ]
+for agent in codex agy; do
+  check "the claude and $agent images share the layers of the base stage" \
+    [ "$(jq -n --argjson a "$(base_layers claude)" --argjson b "$(base_layers "$agent")" '($a | length) - ($a - $b | length) >= ($a | length) - 1')" = true ]
+done
 
 if [ "$failures" -gt 0 ]; then
   printf '\n%s Docker integration test(s) failed.\n' "$failures"

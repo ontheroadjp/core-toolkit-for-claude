@@ -297,11 +297,13 @@ assert_contains "$TASK_SKILL" 'In container worker mode' 'task skill covers cont
 assert_contains "$TASK_MANAGER_SKILL" 'worker_runtime: container' 'task-manager skill covers the container runtime'
 
 # Worker agent selection, independent of the parent agent (issue #658).
-assert_contains "$WORK" 'option は `--no-container` と `--agent <claude|codex>` だけ' 'work accepts exactly two options'
+assert_contains "$WORK" 'option は `--no-container` と `--agent <claude|codex|agy>` だけ' 'work accepts exactly two options'
 assert_contains "$WORK" '省略時は `worker_agent: claude`' 'work defaults the worker to Claude Code'
-assert_contains "$WORK" '値がない、`claude`・`codex` 以外、重複、`--no-container` との同時指定' 'work rejects invalid --agent input'
+assert_contains "$WORK" '値がない、`claude`・`codex`・`agy` 以外、重複、`--no-container` との同時指定' 'work rejects invalid --agent input'
 assert_contains "$WORK" '`worker_runtime: container`・`worker_agent` とともに' 'work hands worker_agent to task-manager'
-assert_contains "$TASK_MANAGER" 'worker_agent: claude | codex' 'task-manager receives worker_agent'
+assert_contains "$TASK_MANAGER" 'worker_agent: claude | codex | agy' 'task-manager receives worker_agent'
+assert_contains "$TASK_MANAGER" '`codex` と `agy` は `.codex/commands`' 'task-manager gives agy an installed command root'
+assert_contains "$TASK" 'Codex CLI と同じ `.codex/` のパスを使う' 'the agy worker uses the installed toolkit paths'
 assert_contains "$TASK_MANAGER" 'container-worker.sh start --agent <worker_agent> <prompt-file>' 'task-manager starts the selected agent'
 assert_contains "$TASK_MANAGER" 'resume --agent <worker_agent> --approved <session_id> <prompt-file>' 'the approved resume keeps the agent'
 assert_contains "$TASK_MANAGER" 'すべての `resume` に付ける' 'every resume keeps the agent'

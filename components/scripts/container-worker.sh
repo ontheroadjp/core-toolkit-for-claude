@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Run a delegated /task worker (Claude Code or Codex CLI) in a container that sees only the current
-# repository, the toolkit, the shared Git hooks and its own login (issues #601, #657).
+# Run a delegated /task worker (Claude Code, Codex CLI or Antigravity CLI) in a container that sees
+# only the current repository, the toolkit, the shared Git hooks and its own login (issues #601,
+# #657, #659).
 #
 # Usage (from the target repository):
 #   container-worker.sh build [--agent <agent>]            build the agent's image
@@ -11,7 +12,7 @@
 #                                                          continue the same conversation
 #   container-worker.sh stop                               remove a leftover worker container
 #
-# <agent> is claude (default) or codex. A conversation can only be resumed with its own agent.
+# <agent> is claude (default), codex or agy. A conversation can only be resumed with its own agent.
 # Logins use a subscription; API keys from the host environment are never passed on.
 #
 # The repository is read-only unless --approved is given. --approved is refused (exit 2) when this
@@ -19,8 +20,8 @@
 #
 # start / resume print a fixed header, a `---` line and the worker's answer (or the error):
 #   worker_status: ok | failed | timeout | interrupted
-#   worker_agent: claude | codex
-#   session_id: <uuid> | unknown                           unknown: Codex ended before reporting it
+#   worker_agent: claude | codex | agy
+#   session_id: <uuid> | unknown                           unknown: Codex or agy ended before reporting it
 #   container: removed | LEFT BEHIND (<name>) | UNKNOWN (<name>)   UNKNOWN: Docker did not answer
 # Exit codes: 0 ok, 1 failed or timeout, 2 usage or environment error, 130 interrupted.
 #
@@ -32,7 +33,7 @@ readonly UUID_PATTERN='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 readonly DEFAULT_TIMEOUT_SECONDS=7200
 readonly TIMEOUT_EXIT_CODE=124
 readonly KILLED_EXIT_CODE=137
-readonly USAGE='usage: container-worker.sh build [--agent claude|codex] | login [--agent claude|codex] | start [--agent claude|codex] <prompt-file> | resume [--agent claude|codex] [--approved] <session-id> <prompt-file> | stop'
+readonly USAGE='usage: container-worker.sh build [--agent claude|codex|agy] | login [--agent claude|codex|agy] | start [--agent claude|codex|agy] <prompt-file> | resume [--agent claude|codex|agy] [--approved] <session-id> <prompt-file> | stop'
 
 die() {
     printf 'container-worker.sh: %s\n' "$*" >&2
@@ -47,7 +48,12 @@ CONTAINER_CONTEXT="$TOOLKIT_ROOT/components/container"
 
 # --- Agent adapters: everything that differs between the CLIs is in this section. ---
 #
-# select_agent sets the constants of one agent. Each agent <a> also provides:
+# select_agent sets the constants of one agent:
+#   AGENT_VOLUME, AGENT_CONFIG_DIR   the login volume and where it is mounted below /opt/worker
+#   AGENT_TOOLKIT_DIR                the repository directory with the toolkit the agent reads
+#   AGENT_LOGIN                      the login command
+#   AGENT_INPUT                      turns the prompt file (stdin) into what the CLI reads
+# Each agent <a> also provides:
 #   <a>_start, <a>_resume <session-id>   set AGENT_COMMAND; the prompt arrives on stdin
 #   <a>_answer <output> <session-id>     print the answer or the reported error; succeed only when
 #                                        the output proves that the run completed
@@ -60,15 +66,28 @@ select_agent() {
     case "$AGENT" in
         claude)
             AGENT_VOLUME=$CONFIG_VOLUME
-            AGENT_DIR=.claude
+            AGENT_CONFIG_DIR=.claude
+            AGENT_TOOLKIT_DIR=.claude
             AGENT_LOGIN=(claude auth login)
+            AGENT_INPUT=(cat)
             ;;
         codex)
             AGENT_VOLUME="$CONFIG_VOLUME-codex"
-            AGENT_DIR=.codex
+            AGENT_CONFIG_DIR=.codex
+            AGENT_TOOLKIT_DIR=.codex
             AGENT_LOGIN=(codex login --device-auth)
+            AGENT_INPUT=(cat)
             ;;
-        *) die "unknown agent: $AGENT (use claude or codex)" ;;
+        agy)
+            AGENT_VOLUME="$CONFIG_VOLUME-agy"
+            AGENT_CONFIG_DIR=.gemini/antigravity-cli
+            # install.sh has no directory for agy; it shares the one for Codex CLI.
+            AGENT_TOOLKIT_DIR=.codex
+            AGENT_LOGIN=(agy login --no-browser)
+            # agy reads a prompt from stdin only as a stream-json event; `-p` needs it as an argument.
+            AGENT_INPUT=(jq -Rsc '{event: "user", message: {content: .}}')
+            ;;
+        *) die "unknown agent: $AGENT (use claude, codex or agy)" ;;
     esac
 }
 
@@ -135,6 +154,46 @@ codex_answer() {
     [ "$(jq .ok <<<"$verdict")" = true ]
 }
 
+# Without --no-server a run could attach to a shared server that outlives it.
+AGY_RUN=(agy --no-server --input-format stream-json --output-format stream-json --dangerously-skip-permissions)
+
+agy_start() {
+    AGENT_COMMAND=("${AGY_RUN[@]}")
+}
+
+agy_resume() {
+    AGENT_COMMAND=("${AGY_RUN[@]}" --resume "$1")
+}
+
+# As with Codex, the ID is reported first and an interrupted output can end in the middle of a line.
+agy_session_id() {
+    jq -Rnr --arg uuid "$UUID_PATTERN" 'first(
+        inputs | fromjson? | objects | select(.event == "init")
+        | .conversation_id | strings | select(test($uuid)))' "$1" 2>/dev/null || true
+}
+
+# The stream is accepted only if every line is an event, it belongs to this one conversation, and it
+# ends with its only result, which is a success with a message.
+agy_answer() {
+    local verdict
+    verdict="$(jq -Rn --arg id "$2" '
+        [inputs | (fromjson? // null) | if type == "object" then . else {event: "invalid"} end] as $events
+        | [$events[] | select(.event == "result") | .result | objects] as $results
+        | $results[-1] as $result
+        | if $result and $result.status != "SUCCESS"
+          then {ok: false, text: ([$result.error, "agy ended with status \($result.status)"]
+            | map(strings | select(test("\\S"))) | first)}
+          elif $id != "" and all($events[]; .event != "invalid")
+            and [$events[] | select(.event == "init") | .conversation_id] == [$id]
+            and ($results | length) == 1 and $events[-1].event == "result"
+            and $result.conversation_id == $id
+            and ($result.response | type == "string" and test("\\S"))
+          then {ok: true, text: $result.response}
+          else {ok: false, text: null} end' "$1" 2>/dev/null)" || return 1
+    jq -r '.text // empty' <<<"$verdict"
+    [ "$(jq .ok <<<"$verdict")" = true ]
+}
+
 # --- End of the agent adapters. ---
 
 # The tag follows the Dockerfile content, so an outdated image is never used silently.
@@ -144,7 +203,7 @@ image_name() {
 
 build_image() {
     local version
-    # Both CLIs print more than the version: "2.1.0 (Claude Code)", "codex-cli 0.180.0".
+    # Some CLIs print more than the version: "2.1.0 (Claude Code)", "codex-cli 0.180.0".
     version="$("$AGENT" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+[^ ]*' | head -n 1 || true)"
     docker build --target "$AGENT" \
         --build-arg "AGENT_VERSION=${version:-latest}" \
@@ -162,7 +221,7 @@ login() {
     [ -t 0 ] || die 'login needs an interactive terminal'
     require_image
     docker run --rm -it --init \
-        --mount "type=volume,src=$AGENT_VOLUME,dst=/opt/worker/$AGENT_DIR" \
+        --mount "type=volume,src=$AGENT_VOLUME,dst=/opt/worker/$AGENT_CONFIG_DIR" \
         "$(image_name)" "${AGENT_LOGIN[@]}"
 }
 
@@ -218,19 +277,24 @@ require_approval() {
         || die "--approved refused, the approval state is unknown: ${verdict:-check failed}"
 }
 
+# Directories from which Git or an agent on the host takes what it executes: hooks, MCP servers, skills
+# and rules. agy reads all four .agents spellings, and .gemini/config.json can point it to yet another
+# directory (issue #659).
+readonly PROTECTED_DIRS=(.git/hooks .claude .codex .agents .agent _agents _agent .gemini)
+
 CREATED_DIRS=()
 mount_writable_repository() {
     local path
     # An absent path cannot be mounted read-only, and the worker could create it. Empty
     # directories hold its place during the run; cleanup removes them again.
-    for path in .git/hooks .claude .codex; do
+    for path in "${PROTECTED_DIRS[@]}"; do
         [ ! -e "$REPO_ROOT/$path" ] || continue
         mkdir "$REPO_ROOT/$path" || die "cannot protect $path"
         CREATED_DIRS+=("$REPO_ROOT/$path")
     done
     bind_mount "$REPO_ROOT"
     # The host later runs Git and an agent in this tree; the worker must not change what they execute.
-    for path in .git/config .git/hooks .claude .codex; do
+    for path in .git/config "${PROTECTED_DIRS[@]}"; do
         bind_mount "$REPO_ROOT/$path" readonly
     done
 }
@@ -311,7 +375,7 @@ run_worker() {
     [[ "$timeout_seconds" =~ ^[1-9][0-9]*$ ]] || die 'CLAUDE_CODE_KIT_WORKER_TIMEOUT must be a positive integer'
     resolve_repository
     [ -d "$REPO_ROOT/.git" ] || die 'linked worktrees and submodules are not supported; use a normal checkout'
-    [ -e "$REPO_ROOT/$AGENT_DIR/commands/task.md" ] || die "the toolkit is not installed in this repository ($AGENT_DIR); run install.sh"
+    [ -e "$REPO_ROOT/$AGENT_TOOLKIT_DIR/commands/task.md" ] || die "the toolkit is not installed in this repository ($AGENT_TOOLKIT_DIR); run install.sh"
     [ "$access" != writable ] || require_approval
     require_image
     case "$(container_state "name=^/${CONTAINER_NAME}\$")" in
@@ -323,6 +387,7 @@ run_worker() {
     trap cleanup EXIT
     trap on_signal INT TERM HUP
     collect_mounts "$access"
+    "${AGENT_INPUT[@]}" <"$prompt_file" >"$WORK_DIR/in"
 
     # The identity goes to the container's global config: GIT_AUTHOR_* would also override the
     # identities that a repository's own tests set up.
@@ -339,13 +404,13 @@ run_worker() {
     # Run in the background: bash handles a trap during `wait`, but not during a foreground command.
     docker run --rm -i --init --cidfile "$WORK_DIR/cid" --name "$CONTAINER_NAME" \
         --cap-drop ALL --security-opt no-new-privileges \
-        --mount "type=volume,src=$AGENT_VOLUME,dst=/opt/worker/$AGENT_DIR" \
+        --mount "type=volume,src=$AGENT_VOLUME,dst=/opt/worker/$AGENT_CONFIG_DIR" \
         "${MOUNTS[@]}" --workdir "$REPO_ROOT" \
         --env "WORKER_GIT_NAME=$(git config user.name || true)" \
         --env "WORKER_GIT_EMAIL=$(git config user.email || true)" \
         --env "WORKER_GIT_HOOKS=$(git config --global --type=path core.hooksPath || true)" \
         "$(image_name)" bash -c "$entry" worker "$timeout_seconds" "${AGENT_COMMAND[@]}" \
-        <"$prompt_file" >"$WORK_DIR/out" 2>"$WORK_DIR/err" &
+        <"$WORK_DIR/in" >"$WORK_DIR/out" 2>"$WORK_DIR/err" &
     DOCKER_PID=$!
     [ "$INTERRUPTED" = no ] || on_signal # a signal that arrived before the PID was known
     while :; do
@@ -378,7 +443,7 @@ run_worker() {
         printf '%s\n' "$answer"
     else
         printf 'no worker result (exit code %s)\n' "$exit_code"
-        # One Codex event can hold the whole output of a command.
+        # One event can hold the whole output of a command.
         tail -n 20 "$WORK_DIR/out" "$WORK_DIR/err" | cut -c1-500
     fi
     case "$status" in
