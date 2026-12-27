@@ -21,7 +21,8 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 5. Pass the complete project-wide context to delegated workflows and preserve `/work` ownership of workspace cleanup and stash restoration.
 6. Do not reinterpret, simplify, or merge it with other workflows unless `commands/work.md` explicitly instructs you to do so.
 7. Run workers in a container by default and on the host only when the input contains `--no-container`, as defined in `commands/work.md`; never fall back to the host silently (when a container cannot be used, including in `.claude/worktrees/`, stop and direct the user to re-run with `--no-container`).
-8. If any instruction conflicts with your assumptions, follow `commands/work.md`.
+8. Accept `--agent <claude|codex>` (default `claude`) to choose the container worker, whichever agent runs `/work`. Reject it together with `--no-container`, and pass it on as `worker_agent`.
+9. If any instruction conflicts with your assumptions, follow `commands/work.md`.
 
 ## Scope Guard
 

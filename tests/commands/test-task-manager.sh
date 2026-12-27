@@ -275,14 +275,14 @@ assert_contains "$TASK_MANAGER" 'PR コメントへの1行 disposition ログ記
 assert_contains "$TASK_MANAGER" 'gh pr comment <PR>' 'task-manager posts disposition logs via gh pr comment'
 
 # Default container workers with --no-container opt-out (issues #601, #647).
-assert_contains "$WORK" '`--no-container` は issue token の検証前に取り除く唯一の option である。指定時は `worker_runtime: host`、それ以外は `worker_runtime: container`' 'work decides the worker runtime in one place and defaults to the container'
+assert_contains "$WORK" '`--no-container` の指定時は `worker_runtime: host`、それ以外は `worker_runtime: container`' 'work decides the worker runtime in one place and defaults to the container'
 assert_absent "$WORK" '--container' 'work removes the legacy --container option'
 assert_contains "$WORK" '`host` へ自動で切り替えず' 'work never falls back from container to host silently'
 assert_contains "$WORK" '「`--no-container` を指定して実行してください」と案内して停止する' 'work directs the user to re-run with --no-container when container execution is unavailable'
 assert_contains "$TASK_MANAGER" 'worker_runtime: container | host   # 省略時は container' 'task-manager defaults worker_runtime to container'
 assert_contains "$TASK_MANAGER" '「`--no-container` を指定して実行してください」と案内する' 'task-manager directs the user to re-run with --no-container when container prerequisites are missing'
 assert_contains "$WORK" '`worker_runtime: container` では G-2 の調査を行わない' 'work does not read the project context twice for container workers'
-assert_contains "$TASK_MANAGER" 'container-worker.sh resume <session_id> <prompt-file>' 'task-manager resumes the same container conversation'
+assert_contains "$TASK_MANAGER" 'container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>' 'task-manager resumes the same container conversation'
 assert_contains "$TASK_MANAGER" '自動で再実行もホスト実行への切り替えもせず' 'task-manager stops and reports on container failure'
 assert_contains "$TASK_MANAGER" '`check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する' 'the host checks the delivery target before pushing container fixes'
 assert_contains "$TASK_MANAGER" '`OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する' 'the host releases the Phase 1 guard before the container worker resumes'
@@ -295,6 +295,22 @@ assert_contains "$TASK" '### container worker mode' 'task defines container work
 assert_contains "$TASK" 'push・PR 作成・`gh` は実行しない' 'container workers never write to GitHub'
 assert_contains "$TASK_SKILL" 'In container worker mode' 'task skill covers container worker mode'
 assert_contains "$TASK_MANAGER_SKILL" 'worker_runtime: container' 'task-manager skill covers the container runtime'
+
+# Worker agent selection, independent of the parent agent (issue #658).
+assert_contains "$WORK" 'option は `--no-container` と `--agent <claude|codex>` だけ' 'work accepts exactly two options'
+assert_contains "$WORK" '省略時は `worker_agent: claude`' 'work defaults the worker to Claude Code'
+assert_contains "$WORK" '値がない、`claude`・`codex` 以外、重複、`--no-container` との同時指定' 'work rejects invalid --agent input'
+assert_contains "$WORK" '`worker_runtime: container`・`worker_agent` とともに' 'work hands worker_agent to task-manager'
+assert_contains "$TASK_MANAGER" 'worker_agent: claude | codex' 'task-manager receives worker_agent'
+assert_contains "$TASK_MANAGER" 'container-worker.sh start --agent <worker_agent> <prompt-file>' 'task-manager starts the selected agent'
+assert_contains "$TASK_MANAGER" 'resume --agent <worker_agent> --approved <session_id> <prompt-file>' 'the approved resume keeps the agent'
+assert_contains "$TASK_MANAGER" 'すべての `resume` に付ける' 'every resume keeps the agent'
+assert_contains "$TASK_MANAGER" '`start` のヘッダーの `worker_agent` と `session_id` を組で記録' 'task-manager records the agent from the response header'
+assert_absent "$TASK_MANAGER" 'container-worker.sh start <prompt-file>' 'no start command omits the agent'
+assert_contains "$WORK" '## 親のセッション ID（共有契約）' 'work owns the parent session id contract'
+for consumer in "$TASK" "$TASK_MANAGER"; do
+  assert_contains "$consumer" '`commands/work.md` の「親のセッション ID（共有契約）」' "$(basename "$consumer") points to the parent session id contract"
+done
 
 # Container work without an issue number (issues #624, #628).
 assert_contains "$WORK" 'issue token の有無や件数の規則は `host`・`container` とも同じである' 'work accepts container runs without an issue number'

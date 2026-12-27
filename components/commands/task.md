@@ -200,6 +200,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - セッション temp ディレクトリを 1 回だけ解決する（`hooks/lib/session-paths.sh` が `session_id_resolve` を再利用して repository 別の絶対パスを 1 行で返す。brace expansion や代入への command substitution を避けるため単一コマンドで実行、issue #316/#515）:
         - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
         - Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
+        - どちらでもない親（`agy` など）: Codex CLI と同じパスを使い、`commands/work.md` の「親のセッション ID（共有契約）」に従って ID を付ける
       出力された 1 行の絶対パスを以降 `SESSION_TMP_DIR` として保持し、Phase 2・`/docs-sync`・`/git-pr`・`/review-merge` で再利用する（解決に失敗した場合は session-approved / session tmp を使う処理をスキップしてブランチ作成へ進む）。resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する。
     - 承認範囲ブロックを書く: Write ツールで `${SESSION_TMP_DIR}/approved-scope.txt` に、plan でユーザーが承認した Phase 1 の entry だけを 1 行 1 エントリで書く。許可される entry は `file:<絶対パス>`（Phase 1 で新規作成・編集する実装・テストファイル）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない。**`session-approved` への手動二重書き込みは行わない**（検証スクリプトが未作成の `session-approved` を検証済み `approved-scope.txt` から原子的に生成する）。
     - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。結果は 1 行で返る:

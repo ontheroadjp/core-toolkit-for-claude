@@ -15,6 +15,7 @@ base_sha: <validated base — 各 worker は起動時点の latest origin/main �
 workspace_owner: /work
 stash_state: <owned by /work>
 worker_runtime: container | host   # 省略時は container
+worker_agent: claude | codex       # container のときだけ。省略時は claude
 work_request: <issue 番号のない1件の作業内容>   # container のときだけ。accepted_issues の代わりに渡す
 ```
 
@@ -38,7 +39,7 @@ work_request: <issue 番号のない1件の作業内容>   # container のとき
 
 ## コンテナ worker（`worker_runtime: container` のときだけ）
 
-worker をサブエージェントではなく、対象リポジトリだけが見えるコンテナ内の Claude Code として動かす。直列実行、plan gate、レビュー・merge は以降の Phase と同じで、次の点だけが異なる。起動スクリプトは `<Command root>/../scripts/container-worker.sh` である。
+worker をサブエージェントではなく、対象リポジトリだけが見えるコンテナ内の `worker_agent`（Claude Code または Codex CLI）として動かす。直列実行、plan gate、レビュー・merge は以降の Phase と同じで、次の点だけが異なる。起動スクリプトは、親自身の `.claude/scripts/container-worker.sh`（Claude Code）または `.codex/scripts/container-worker.sh`（それ以外）である。親がどの agent でも手順は変わらない。セッション ID は `commands/work.md` の「親のセッション ID（共有契約）」に従う。
 
 **親が読む `task.md` の範囲**
 
@@ -50,9 +51,9 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 
 **起動と再開**
 
-1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、対象リポジトリで `container-worker.sh start <prompt-file>` を実行する。以降の質問への回答・修正指示・承認・レビュー指摘は、必ず `container-worker.sh resume <session_id> <prompt-file>` で同じ会話へ渡す。リポジトリは `start` と `resume` の既定で読み取り専用であり、書き込めるのは「plan 承認後」の手順を終えた `resume --approved <session_id> <prompt-file>` だけである。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。
-2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、Required 6 を `Run related tests only, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
-3. 出力は `worker_status`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
+1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、対象リポジトリで `container-worker.sh start --agent <worker_agent> <prompt-file>` を実行する。以降の質問への回答・修正指示・承認・レビュー指摘は、必ず `container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>` で同じ会話へ渡す。リポジトリは `start` と `resume` の既定で読み取り専用であり、書き込めるのは「plan 承認後」の手順を終えた `resume --agent <worker_agent> --approved <session_id> <prompt-file>` だけである。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。会話は開始した agent でだけ再開できるため、`--agent` は質問・承認・修正・失敗後の再開を含むすべての `resume` に付ける。以降の記述で省略していても同じである。
+2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、`Command root` を worker の CLI に合わせた絶対パス（`claude` は `.claude/commands`、`codex` は `.codex/commands`）、Required 6 を `Run related tests only, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
+3. 出力は `worker_status`・`worker_agent`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。`start` のヘッダーの `worker_agent` と `session_id` を組で記録し、その `worker_agent` を以降の `resume` に渡す。指定した値と違う、または欠けている場合は、再開せず停止して報告する。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
 
 **plan 承認後（親が行う）**
 
@@ -75,8 +76,8 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 
 **失敗と中断**
 
-- `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。Docker が使えないなどコンテナ実行の前提を満たせない場合は、理由とともに「`--no-container` を指定して実行してください」と案内する。ユーザーが続行を指示した場合は、同じ `session_id` で `resume` する。`--approved` は、失敗した実行に付けていた場合だけ付ける。
-- イメージがない場合は `container-worker.sh build`、未ログインの場合は別の端末での `container-worker.sh login` をユーザーへ案内する。
+- `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`worker_agent`・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。Docker が使えないなどコンテナ実行の前提を満たせない場合は、理由とともに「`--no-container` を指定して実行してください」と案内する。ユーザーが続行を指示した場合は、同じ `worker_agent` と `session_id` で `resume` する。`session_id: unknown` の場合は再開できないため、その旨を報告する。`--approved` は、失敗した実行に付けていた場合だけ付ける。
+- イメージがない場合は `container-worker.sh build --agent <worker_agent>`、未ログインの場合は別の端末での `container-worker.sh login --agent <worker_agent>` をユーザーへ案内する。
 - `container: LEFT BEHIND`・`UNKNOWN` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。`UNKNOWN` は Docker に確認できなかったことを示すため、`stop` が成功するまで削除済みとして扱わない。
 
 ## Phase 1: serial worker lifecycle

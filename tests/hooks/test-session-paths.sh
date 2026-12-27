@@ -176,6 +176,25 @@ env_hook_id=$(printf '%s' "$payload" | env -u CLAUDE_CODE_KIT_SESSION_ID -u CODE
     bash "${TMP_DIR}/.codex/hooks/resolve-probe.sh")
 assert_eq "$env_hook_id" "env-sid" 'codex path: CLAUDE_CODE_SESSION_ID still wins over payload.session_id'
 
+# --- no session id (such as an agy parent): fail instead of returning a path that changes per call (issue #658) ---
+no_id_env=(env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID
+           -u CLAUDE_CODE_KIT_SESSION_DIR -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE)
+for mode in session-approved session-verified delivery-snapshot session-tmp-dir approved-scope; do
+    rc=0
+    out=$(run_in "$REPO_A" "${no_id_env[@]}" bash "$SCRIPT" "$mode" 2>"${TMP_DIR}/err") || rc=$?
+    assert_eq "${rc}:${out}" '1:' "no session id: ${mode} fails without printing a path"
+    if grep -q 'CLAUDE_CODE_KIT_SESSION_ID' "${TMP_DIR}/err"; then
+        printf 'PASS: no session id: %s names the remedy\n' "$mode"
+    else
+        printf 'FAIL: no session id: %s names the remedy\n' "$mode"
+        failures=$((failures + 1))
+    fi
+done
+out=$(run_in "$REPO_A" "${no_id_env[@]}" CLAUDE_CODE_KIT_SESSION_APPROVED_FILE="${TMP_DIR}/explicit-file" bash "$SCRIPT" session-approved)
+assert_eq "$out" "${TMP_DIR}/explicit-file" 'no session id: an explicit approval file still works'
+out=$(run_in "$REPO_A" "${no_id_env[@]}" CLAUDE_CODE_KIT_SESSION_DIR="${TMP_DIR}/custom-session-dir" bash "$SCRIPT" session-approved)
+assert_eq "$out" "${TMP_DIR}/custom-session-dir/session-approved" 'no session id: an explicit session dir still works'
+
 # --- unknown / missing mode exits non-zero with a usage message ---
 if bash "$SCRIPT" 2>/dev/null; then
     printf 'FAIL: %s\n' 'missing mode should exit non-zero'
