@@ -5,7 +5,7 @@ site は `site/` 配下で npm を使う。npm を利用する際は最初に `n
 
 ## このリポジトリへの変更作業
 
-このリポジトリ自体を変更する場合も `/work` を呼ぶ。ただし:
+このリポジトリ自体をコンテナ worker（既定）で変更する場合は `/work-multi` を呼ぶ（本リポジトリは配布元のため、メイン checkout 上でのコンテナ実行は自己書き換え防止ガードで拒否される）。ホスト実行（`--no-container`）の場合は `/work` でもよい。作業時の注意:
 - コマンド仕様・hooks・skills は Markdown + Bash が中心
 - `site/` は VitePress + npm で、CI は `cd site && npm run docs:build` を実行する
 - 変更後は `docs/` の更新が必要になることが多い（/docs-sync を呼ぶ）

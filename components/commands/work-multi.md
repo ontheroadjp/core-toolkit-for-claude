@@ -1,30 +1,52 @@
 # /work-multi
 
-`commands/work.md` と全く同じワークフローを、`EnterWorktree` で作成した専用の worktree 内で実行するための、意図的な並行セッション利用向けエントリポイントです。並行セッションが同じ working tree を共有すると、一方の `git checkout` がもう一方の作業中ファイルを書き換えてしまう衝突が起こり得ます（issue #296）。worktree で物理的に working tree を分離することでこれを防ぎます。
+`commands/work.md` と全く同じワークフローを、標準の `git worktree add` で作成した専用の linked worktree 内で実行するための、親エージェント非依存の並行セッション利用向けエントリポイントです（Claude Code・Codex CLI・Antigravity CLI `agy` のいずれでも同じ手順で動作します）。並行セッションが同じ working tree を共有すると、一方の `git checkout` がもう一方の作業中ファイルを書き換えてしまう衝突が起こり得ます（issue #296）。worktree で物理的に working tree を分離することでこれを防ぎます。
 
-`commands/work.md` 自体の判定ロジックは変更しません。ここで行うのは、`commands/work.md` を Read する前の専用 worktree への切り替えだけです。親 issue の検出、未完了の子 issue の依存関係確認、次に実行すべき子 issue の報告と終了は、`commands/work.md` が一元的に担います。
+`commands/work.md` 自体の判定ロジックは変更しません。ここで行うのは、`commands/work.md` を Read する前の専用 worktree の作成、`${SESSION_TMP_DIR}/work-dir.txt` への記録、および未追跡アセットのリンク準備だけです。親 issue の検出、未完了の子 issue の依存関係確認、次に実行すべき子 issue の報告と終了は、`commands/work.md` が一元的に担います。
 
 ---
 
-## Step 0: worktree への切り替え
+## Step 0: 隔離 worktree の作成と `work-dir.txt` の記録
 
-### 0.1 現在の作業ディレクトリを記録する
+### 0.1 セッション ID・セッション一時ディレクトリ・元リポジトリを記録する
+
+`commands/work.md` の「親のセッション ID（共有契約）」に従い、セッション ID を確定したうえで次を実行する:
 
 ```bash
-pwd
+git rev-parse --show-toplevel
 ```
 
-出力された絶対パスを `ORIGINAL_WORKDIR` として記録する。これは Step 0.3 の lazy linker `prepare` 引数にのみリテラル値として使用する（AGENTS.md の resolve-then-embed 規約に従う）。
+出力された絶対パスを `ORIGINAL_WORKDIR` として記録する。これは worktree の作成先算出、インストール済み toolkit ディレクトリ（`.claude` / `.codex`）のリンク、および Step 0.4 の lazy linker `prepare` 引数にのみリテラル値として使用する（AGENTS.md の resolve-then-embed 規約に従う）。
 
-### 0.2 EnterWorktree を実行する
+あわせてセッション一時ディレクトリを解決し、ディレクトリを作成する:
+- Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
+- Codex CLI / `agy`: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
 
-`EnterWorktree` を `path` を指定せずに呼び出す（常に新規 worktree を作成する。既存 worktree への再入場はスコープ外）。これによりセッションの作業ディレクトリが新しい worktree（`.claude/worktrees/<name>`、`origin/<default-branch>` から分岐したブランチ `worktree-<name>`）へ切り替わる。
+出力された絶対パスを `SESSION_TMP_DIR` として保持し、`mkdir -p "<SESSION_TMP_DIR>"` を実行する。
 
-切り替え後は、新しい worktree を CWD のまま使用する。共有 checkout に `cd` したり、`git -C "$ORIGINAL_WORKDIR"` を使ったりしてはならない。`commands/work.md` の Read、現状調査、Git 操作はすべてこの worktree から実行する。
+### 0.2 標準 `git worktree add` で兄弟 worktree を作成する
 
-### 0.3 lazy linker を初期化する
+元リポジトリの親ディレクトリ `<parent>`（`dirname "<ORIGINAL_WORKDIR>"`）とリポジトリ名 `<repo>`（`basename "<ORIGINAL_WORKDIR>"`）から、フラットな兄弟ディレクトリ `<parent>/<repo>-worktree-1`, `<parent>/<repo>-worktree-2`, ... のうち、ディレクトリもブランチ `worktree-<N>` も未使用である最小の連番 `N` を選ぶ。
 
-`git worktree add`（`EnterWorktree` の内部実装）は tracked ファイルのみをチェックアウトする。開始時点では untracked/ignored ファイル・ディレクトリを symlink せず、元 worktree の絶対パスだけを current session に記録して lazy linker を初期化する。多くの作業は tracked file だけで完結し、`node_modules` のような大きな ignored directory を不要に処理しないためである:
+`git fetch --quiet origin main`（`origin/main` がない場合は `HEAD` を起点とする）を実行したうえで、標準の `git worktree add` で新規 worktree を作成する（既存 worktree への再入場はスコープ外）:
+
+```bash
+git worktree add -b "worktree-<N>" "<parent>/<repo>-worktree-<N>" origin/main
+```
+
+以降の Git 操作・現状調査・ファイル操作はすべて作成した worktree を対象とする（シェル呼び出しごとに CWD がリセットされる親エージェントでは `git -C "<worktree>"` や worktree の絶対パスを使用する）。共有 checkout（`ORIGINAL_WORKDIR`）側でブランチ切り替えや編集を行ってはならない。
+
+### 0.3 `${SESSION_TMP_DIR}/work-dir.txt` に worktree パスを記録する
+
+`commands/work.md` の「親のファイルの読み書き（共有契約）」に従い、専用のファイル書き込みツールで `${SESSION_TMP_DIR}/work-dir.txt` に作成した worktree の絶対パス（1 行のみ）を書き込む。
+
+これにより、親側の全 toolkit スクリプト（`verify-session-approved.sh`・`check-delivery-snapshot.sh`・`merge-pr.sh`・`worktree-status.sh`・`link-worktree-untracked.sh`・`container-worker.sh`）が一貫してこの worktree を対象として動作する。
+
+### 0.4 lazy linker の初期化とインストール済み toolkit ディレクトリのリンク
+
+`git worktree add` は tracked ファイルのみをチェックアウトする。
+
+1. **lazy linker の初期化**: まず元 worktree の絶対パスを current session に記録する（`node_modules` のような大きな ignored directory は開始時点では一括リンクしない）:
 
 Claude Code では次を実行する:
 
@@ -32,10 +54,24 @@ Claude Code では次を実行する:
 bash .claude/scripts/link-worktree-untracked.sh prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"
 ```
 
-Codex CLI では次を実行する:
+Codex CLI / `agy` では次を実行する:
 
 ```bash
 bash .codex/scripts/link-worktree-untracked.sh prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"
+```
+
+2. **インストール済み toolkit ディレクトリ（`.claude` / `.codex`）のリンク**: 続いて `link-toolkit` を実行し、`ORIGINAL_WORKDIR` に存在する `.claude` / `.codex` を worktree へシンボリックリンクして `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に記録する（`worktree-status.sh` が自己作成リンクを自動除外し、`/work` Phase 3 の `unlink` で `git worktree remove` 前に安全に外せるようにするため。worktree 側に既存の tracked ディレクトリがある場合は上書きせずスキップする）:
+
+Claude Code では次を実行する:
+
+```bash
+bash .claude/scripts/link-worktree-untracked.sh link-toolkit
+```
+
+Codex CLI / `agy` では次を実行する:
+
+```bash
+bash .codex/scripts/link-worktree-untracked.sh link-toolkit
 ```
 
 `install.sh` が toolkit の `scripts/link-worktree-untracked.sh` をこれらの agent 別パスへ symlink として配布するため、対象 consumer repo にこのスクリプトが tracked file として存在する必要はない。詳細: `components/scripts/link-worktree-untracked.sh`
@@ -46,7 +82,7 @@ bash .codex/scripts/link-worktree-untracked.sh prepare "<0.1 で得た ORIGINAL_
 bash .claude/scripts/link-worktree-untracked.sh link "site/node_modules"
 ```
 
-Codex CLI では `.codex/scripts/` を使う。linker は source 側でその path が untracked/ignored であること、相対 path が `.git`・`.claude`・親 directory traversal を含まないこと、worktree 側に衝突する実体がないことを検証する。作成した path だけを `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に一度だけ記録する。`commands/work.md` G-2・`commands/task.md` Phase 2 の `worktree-status.sh` は、この manifest と完全一致する path またはその親 directory だけを自動除外する。manifest が空なら status は通常どおりであり、単体 `/work` の挙動も変わらない。
+Codex CLI / `agy` では `.codex/scripts/` を使う。linker は `${SESSION_TMP_DIR}/work-dir.txt` の worktree を対象とし、source 側でその path が untracked/ignored であること、相対 path が `.git`・`.claude`・親 directory traversal を含まないこと、worktree 側に衝突する実体がないことを検証する。作成した path だけを `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に一度だけ記録する。`commands/work.md` G-1・`commands/task.md` Phase 2 の `worktree-status.sh` は、この manifest と完全一致する path またはその親 directory だけを自動除外する。manifest が空なら status は通常どおりであり、単体 `/work` の挙動も変わらない。
 
 **venv/.venv の例外**: Python の仮想環境（`venv`・`.venv`）はセッション中に `pip install` 等で書き込まれるため、`node_modules` と同様に symlink 経由で共有すると書き込み衝突を招く。この2つの path 名に限り `link` ではなく `venv <relative-path>` サブコマンドを使い、`uv` で worktree 内に独立した実体の仮想環境を構築する（symlink は作らない）:
 
@@ -54,7 +90,7 @@ Codex CLI では `.codex/scripts/` を使う。linker は source 側でその pa
 bash .claude/scripts/link-worktree-untracked.sh venv ".venv"
 ```
 
-Codex CLI では `.codex/scripts/` を使う。`venv` サブコマンドは、指定 path の basename が `venv`・`.venv` のいずれでもない場合、path が既に存在する場合、または対象 path が worktree の `.gitignore` で ignore されていない場合に失敗する（誤って `git add` の対象になることを防ぐため）。構築には `uv` があれば `uv venv` を、なければ標準ライブラリの `python3 -m venv`（pip 同梱）にフォールバックする。成功した path は他の lazy link と同じ manifest に記録され、`worktree-status.sh` の除外対象になる。
+Codex CLI / `agy` では `.codex/scripts/` を使う。`venv` サブコマンドは、指定 path の basename が `venv`・`.venv` のいずれでもない場合、path が既に存在する場合、または対象 path が worktree の `.gitignore` で ignore されていない場合に失敗する（誤って `git add` の対象になることを防ぐため）。構築には `uv` があれば `uv venv` を、なければ標準ライブラリの `python3 -m venv`（pip 同梱）にフォールバックする。成功した path は他の lazy link と同じ manifest に記録され、`worktree-status.sh` の除外対象になる。
 
 **書き込み境界（必須）**: lazy link した path は読み取り専用として扱う。単独・並行を問わず、symlink 経由でその path を書き換えるコマンドは実行してはならない。`npm install` など package manager による依存 directory への書き込みもこれに含まれる。書き込みが必要な path は link する前に、worktree 内へ独立して作成する。symlink を含む worktree を削除しても、リンク先の元 working tree に既に書き込まれた変更は元に戻らない。`venv` サブコマンドで構築した venv/.venv はこの制限の対象外であり、symlink ではなく worktree 内の独立した実体であるため、`pip install`・`uv pip install` 等の書き込みを行ってよい。
 
@@ -62,7 +98,7 @@ Codex CLI では `.codex/scripts/` を使う。`venv` サブコマンドは、�
 
 ## Step 1: /work への委譲
 
-`/work` は既定でコンテナ worker を使うが、`.claude/worktrees/` 配下の worktree はコンテナ非対応である。`/work-multi` でホスト実行する場合は `--no-container` を付けて起動する（未指定の場合は `commands/work.md` P-0 が「`--no-container` を指定して実行してください」と案内して停止する）。
+`/work-multi` で作成した linked worktree はコンテナ worker に対応している。`/work` と同じく既定でコンテナ worker（`worker_runtime: container`）が有効であり、`--no-container` や `--agent <claude|codex|agy>` も `/work` と同じ規則でそのまま引き継ぐ。
 
 1. `commands/work.md` を Read する。
 2. その内容を一字一句そのまま実行する。再解釈・簡略化・他ワークフローとの統合はしない。
@@ -75,4 +111,4 @@ Codex CLI では `.codex/scripts/` を使う。`venv` サブコマンドは、�
 
 ## 完了時の扱い
 
-`commands/work.md`（および委譲先の `task.md`）の完了報告に加えて、worktree のパスをユーザーへ報告する。`ExitWorktree` はユーザーから明示的に指示された場合のみ呼び出す。セッション終了時に worktree に残っている場合は harness が keep/remove をユーザーに確認する。
+`/work` の Phase 3 最終 cleanup が、全作業が merge 済みかつクリーンな owned worktree を通常の `git worktree remove`（`--force` なし）で自動削除する。未完了・未 merge または dirty な worktree は削除せず残し、その worktree のパスをユーザーへ報告する。

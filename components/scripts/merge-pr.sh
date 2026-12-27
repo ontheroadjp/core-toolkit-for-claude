@@ -109,8 +109,61 @@ done
 for number in "$wait_seconds" "$register_seconds" "$poll_seconds"; do
     [[ "$number" =~ ^[0-9]+$ ]] || usage 'wait options need whole seconds'
 done
-repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || usage 'not inside a git repository'
+# Resolve the target directory from ${SESSION_TMP_DIR}/work-dir.txt when present (issue #668).
+# merge-pr.sh is often extracted to a temp file from origin/main, so check installed project
+# paths first and fall back to the script's own sibling path when available.
+resolve_target_dir() {
+    local script_path session_paths="" session_tmp work_dir_file work_dir
+    script_path="${BASH_SOURCE[0]}"
+    [ -L "$script_path" ] && script_path="$(readlink -f "$script_path")"
+    if [ -f ".claude/hooks/lib/session-paths.sh" ]; then
+        session_paths=".claude/hooks/lib/session-paths.sh"
+    elif [ -f ".codex/hooks/lib/session-paths.sh" ]; then
+        session_paths=".codex/hooks/lib/session-paths.sh"
+    elif [ -f "$(dirname "$script_path")/../hooks/lib/session-paths.sh" ]; then
+        session_paths="$(dirname "$script_path")/../hooks/lib/session-paths.sh"
+    fi
+    if [ -n "$session_paths" ] \
+        && session_tmp="$(bash "$session_paths" session-tmp-dir 2>/dev/null)" \
+        && [ -n "$session_tmp" ]; then
+        work_dir_file="${session_tmp}/work-dir.txt"
+        if [ -e "$work_dir_file" ] || [ -L "$work_dir_file" ]; then
+            if [ -L "$work_dir_file" ] || [ ! -f "$work_dir_file" ]; then
+                usage "work-dir.txt must be a regular file: $work_dir_file"
+            fi
+            work_dir="$(cat "$work_dir_file")"
+            case "$work_dir" in
+                ''|*$'\n'*) usage "work-dir.txt must contain a single directory path: $work_dir_file" ;;
+            esac
+            [ -d "$work_dir" ] || usage "target directory in work-dir.txt not found: $work_dir"
+            target_dir="$(cd "$work_dir" && pwd -P)"
+            return 0
+        fi
+    fi
+    target_dir="$(pwd -P)"
+}
+
+target_dir=''
+resolve_target_dir
+repo_root="$(git -C "$target_dir" rev-parse --show-toplevel 2>/dev/null)" || usage 'not inside a git repository'
+repo_root="$(cd "$repo_root" && pwd -P)"
 cd "$repo_root"
+
+git_dir="$(git rev-parse --git-dir 2>/dev/null)" || usage 'cannot resolve git directory'
+common_git_dir="$(git rev-parse --git-common-dir 2>/dev/null)" || usage 'cannot resolve common git directory'
+git_dir="$(cd "$git_dir" && pwd -P)"
+common_git_dir="$(cd "$common_git_dir" && pwd -P)"
+is_linked_worktree=no
+main_repo_root=''
+if [ "$git_dir" != "$common_git_dir" ]; then
+    is_linked_worktree=yes
+    is_bare="$(git -C "$common_git_dir" rev-parse --is-bare-repository 2>/dev/null || printf 'true')"
+    if [ "$is_bare" = false ] && [ "$(basename "$common_git_dir")" = .git ]; then
+        main_repo_root="$(cd "$common_git_dir/.." && pwd -P)"
+    fi
+elif [[ "$repo_root" == */.claude/worktrees/* ]]; then
+    is_linked_worktree=yes
+fi
 
 git fetch --quiet origin main 2>/dev/null || stopped 'cannot fetch origin/main'
 git cat-file -e "${head}^{commit}" 2>/dev/null \
@@ -228,13 +281,30 @@ sync_main() {
     git checkout --quiet main && git pull --quiet --ff-only origin main \
         && git merge-base --is-ancestor "$merge_commit" main
 }
-case "$repo_root" in
-    */.claude/worktrees/*)
-        # main is checked out elsewhere, so a worktree can only refresh origin/main.
-        if git fetch --quiet origin 2>/dev/null; then local_main=fetched; else local_main=unsynced; fi ;;
-    *)
-        if sync_main >/dev/null 2>&1; then local_main=synced; else local_main=unsynced; fi ;;
-esac
+sync_linked_main_repo() {
+    local main_status
+    [ -n "$main_repo_root" ] || return 1
+    [ "$(git -C "$main_repo_root" branch --show-current 2>/dev/null || true)" = main ] || return 1
+    main_status="$(git -C "$main_repo_root" status --porcelain 2>/dev/null)" || return 1
+    [ -z "$main_status" ] || return 1
+    git -C "$main_repo_root" pull --quiet --ff-only origin main >/dev/null 2>&1 \
+        && git -C "$main_repo_root" merge-base --is-ancestor "$merge_commit" main >/dev/null 2>&1
+}
+if [ "$is_linked_worktree" = yes ]; then
+    # main is checked out elsewhere: refresh origin/main first, then fast-forward the main
+    # repository only when it is on main and clean (issue #668).
+    if git fetch --quiet origin 2>/dev/null; then
+        if sync_linked_main_repo; then
+            local_main=synced
+        else
+            local_main=fetched
+        fi
+    else
+        local_main=unsynced
+    fi
+else
+    if sync_main >/dev/null 2>&1; then local_main=synced; else local_main=unsynced; fi
+fi
 
 # Deletes the merged PR's branch, never by force (issue #600). A squash merge leaves the
 # branch unmerged for git, so `git branch -d` relies on its upstream origin/<branch>:

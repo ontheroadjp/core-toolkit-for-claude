@@ -1,6 +1,6 @@
 ---
 name: work-multi
-description: Run /work inside an isolated EnterWorktree worktree for concurrent sessions via commands/work-multi.md.
+description: Run /work inside an isolated git worktree for concurrent sessions via commands/work-multi.md.
 ---
 
 # Work Multi Skill

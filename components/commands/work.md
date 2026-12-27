@@ -67,12 +67,12 @@
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
 - option は `--no-container` と `--agent <claude|codex|agy>` だけであり、issue token の検証前に取り除く。
 - `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。親がどの agent かでは変えない。値がない、`claude`・`codex`・`agy` 以外、重複、`--no-container` との同時指定（ホスト実行では効かないため）は、理由を報告して invocation 全体を終了する。
-- `--no-container` の指定時は `worker_runtime: host`、それ以外は `worker_runtime: container` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host`・`container` とも同じである。`container` で repository root が `.claude/worktrees/` を含む場合（`/work-multi` を含む）や、Docker などコンテナ実行の前提を満たせない場合は、`host` へ自動で切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。
+- `--no-container` の指定時は `worker_runtime: host`、それ以外は `worker_runtime: container` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host`・`container` とも同じである。Docker などコンテナ実行の前提を満たせない場合は、`host` へ自動で切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。
 
 ### P-1: repository と workspace の確認
 
-1. `git rev-parse --show-toplevel`、GitHub auth、`docs/.ai/repo.profile.json` の存在、current branch/status、visible branch/worktree/open PR を read-only で確認する。
-2. repository root が `.claude/worktrees/` を含むかを記録する。
+1. `${SESSION_TMP_DIR}/work-dir.txt` が存在する場合はそのパスを対象作業ディレクトリとし、存在しない場合はカレントディレクトリを対象とする。対象ディレクトリについて `git -C <target> rev-parse --show-toplevel`、GitHub auth、`docs/.ai/repo.profile.json` の存在、current branch/status、visible branch/worktree/open PR を read-only で確認する。
+2. 対象ディレクトリが linked worktree であるか（`git -C <target> rev-parse --git-dir` と `--git-common-dir` が異なるか）を記録する。
 3. `docs/.ai/repo.profile.json` がなければ `/init-docs` の実行を促して終了する。この Phase では内容をまだ Read しない。
 4. issue ごとの既存 branch/worktree/PR と、別 batch session の存在を best-effort で確認する。lock とはみなさない。
 
@@ -112,7 +112,7 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 
 ### G-0: main / worktree branch
 
-- repository root が `.claude/worktrees/` を含む場合は current `worktree-` branch を維持する。
+- 対象ディレクトリが linked worktree（`${SESSION_TMP_DIR}/work-dir.txt` の対象を含む）の場合は current `worktree-` branch を維持する。
 - それ以外は `git checkout main` を実行する。
 
 ### G-1: workspace ownership
@@ -201,7 +201,7 @@ issue token がない場合は、P-0 で確認した作業内容を `work_reques
 
 委譲先が完了または停止して制御を返した後、`/work` が最終 workspace ownership を回収する。
 
-1. clean で ownership が明確な owned worktree だけを通常の `git worktree remove` で片付ける。force removal は行わない。
+1. `/work-multi` 等でこのセッションが作成した owned worktree（`${SESSION_TMP_DIR}/work-dir.txt` の対象 worktree を含む）があり、全作業が merge 済みかつ `worktree-status.sh` で clean な場合は、先に `link-worktree-untracked.sh unlink`（Claude Code: `.claude/scripts/link-worktree-untracked.sh unlink`、Codex CLI / `agy`: `.codex/scripts/link-worktree-untracked.sh unlink`）で manifest に記録された自己作成シンボリックリンク（`.claude`・`.codex` 等）を外してから、通常の `git worktree remove <worktree>`（`--force` なし）で自動削除する。未完了・未 merge または dirty な worktree は削除せず残し、そのパスを最終報告へ記載する。force removal は行わない。
 2. Phase 1 で stash した場合だけ `git stash pop` する。conflict 時は停止し、手動解決を依頼する。
 3. included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。
 4. `/task-manager` の途中停止や一部 merge を rollback しない。

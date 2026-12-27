@@ -51,14 +51,18 @@ assert_executable() {
   fi
 }
 
-# --- commands/work-multi.md: worktree switch + delegation, no duplicated workflow logic ---
-assert_contains "$WORK_MULTI" 'EnterWorktree' 'work-multi calls EnterWorktree'
+# --- commands/work-multi.md: parent-independent git worktree add + work-dir.txt + delegation ---
+assert_absent "$WORK_MULTI" 'EnterWorktree' 'work-multi does not depend on Claude-specific EnterWorktree'
+assert_absent "$WORK_MULTI" 'ExitWorktree' 'work-multi does not depend on Claude-specific ExitWorktree'
+assert_contains "$WORK_MULTI" 'git worktree add' 'work-multi creates worktrees via standard git worktree add'
+assert_contains "$WORK_MULTI" '<parent>/<repo>-worktree-1' 'work-multi uses flat sibling worktree naming'
+assert_contains "$WORK_MULTI" '${SESSION_TMP_DIR}/work-dir.txt' 'work-multi records the worktree path in work-dir.txt'
+assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh link-toolkit' 'work-multi links .claude/.codex via link-worktree-untracked.sh link-toolkit'
+assert_contains "$WORK_MULTI" '既定でコンテナ worker（`worker_runtime: container`）が有効' 'work-multi enables the container worker by default'
 assert_contains "$WORK_MULTI" '.claude/scripts/link-worktree-untracked.sh' "work-multi invokes Claude Code's project-local linker script"
 assert_contains "$WORK_MULTI" '.codex/scripts/link-worktree-untracked.sh' "work-multi invokes Codex CLI's project-local linker script"
 assert_contains "$WORK_MULTI" 'prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"' 'work-multi prepares the lazy linker without eager links'
-assert_contains "$WORK_MULTI" 'Step 0.3 の lazy linker `prepare` 引数にのみ' 'work-multi restricts ORIGINAL_WORKDIR to linker preparation'
-assert_contains "$WORK_MULTI" '共有 checkout に `cd` したり、`git -C "$ORIGINAL_WORKDIR"` を使ったりしてはならない' 'work-multi keeps commands in the isolated worktree'
-assert_contains "$WORK_MULTI" '`commands/work.md` の Read、現状調査、Git 操作はすべてこの worktree から実行する' 'work-multi runs all workflow operations from the isolated worktree'
+assert_contains "$WORK_MULTI" '共有 checkout（`ORIGINAL_WORKDIR`）側でブランチ切り替えや編集を行ってはならない' 'work-multi forbids mutations in the shared checkout'
 assert_contains "$WORK_MULTI" 'link "site/node_modules"' 'work-multi documents linking an explicitly needed path'
 assert_contains "$WORK_MULTI" 'lazy link した path は読み取り専用として扱う' 'work-multi treats lazy-linked paths as read-only'
 assert_contains "$WORK_MULTI" 'symlink 経由でその path を書き換えるコマンドは実行してはならない' 'work-multi prohibits writes through lazy symlinks'
@@ -78,12 +82,19 @@ assert_absent "$WORK_MULTI" '### G-1' 'work-multi does not duplicate work.md gat
 assert_absent "$WORK_MULTI" '### G-2' 'work-multi does not duplicate work.md gate definitions'
 
 # --- skills/work-multi/SKILL.md mirrors skills/work/SKILL.md's pattern ---
+assert_absent "$WORK_MULTI_SKILL" 'EnterWorktree' 'work-multi skill does not mention EnterWorktree'
 assert_contains "$WORK_MULTI_SKILL" 'commands/work-multi.md' 'the skill points to commands/work-multi.md as source of truth'
 assert_contains "$WORK_MULTI_SKILL" 'Do not edit `commands/work-multi.md` from this skill.' 'the skill preserves the scope guard against editing the command'
 assert_contains "$WORK_SKILL" 'Do not edit `commands/work.md` from this skill.' 'the work skill has the equivalent scope guard (pattern reference)'
+assert_absent "$WORK_SKILL" '.claude/worktrees/' 'work skill does not reject worktrees for container workers'
 
-# --- commands/work.md: worktree-path guard and branch-classification predicate ---
-assert_contains "$WORK" '.claude/worktrees/' 'work.md G-0 checks for the EnterWorktree worktree path'
+# --- commands/work.md: unified work-dir.txt, linked worktree support, and Phase 3 cleanup ---
+assert_absent "$WORK" '.claude/worktrees/' 'work.md no longer rejects .claude/worktrees/ or hardcodes EnterWorktree paths'
+assert_contains "$WORK" '${SESSION_TMP_DIR}/work-dir.txt' 'work.md reads target working directory from work-dir.txt'
+assert_contains "$WORK" 'linked worktree' 'work.md detects linked worktrees via git'
+assert_contains "$WORK" 'link-worktree-untracked.sh unlink' 'work.md Phase 3 unlinks self-created symlinks before git worktree remove'
+assert_contains "$WORK" 'git worktree remove <worktree>' 'work.md Phase 3 auto-removes clean merged owned worktrees without force'
+assert_contains "$WORK" '未完了・未 merge または dirty な worktree は削除せず残し' 'work.md Phase 3 preserves dirty or incomplete worktrees'
 assert_contains "$WORK" 'git checkout main' 'work.md G-0 still performs the normal main checkout'
 assert_contains "$WORK" 'worktree-` で始まるブランチ' 'work.md branch classification checks the worktree- prefix only'
 assert_contains "$WORK" '未コミット変更がある' 'work.md preserves the uncommitted-changes resume check (B.1) for any other non-main branch'
@@ -95,6 +106,9 @@ assert_contains "$WORK" '全 issue が `CLOSED`' 'work.md only selects children 
 assert_contains "$WORK" '次は `/work #<子issue番号>` を実行してください' 'work.md reports the next child issue and exits'
 assert_contains "$WORK" '選んだ子 issue の実装、`/task` への委譲、ブランチ作成は行わない' 'work.md never implements a selected child automatically'
 assert_contains "$WORK" '子 issue が 0 件の場合に限り、以下の label 判定へ進む' 'work.md skips label routing for parent issues'
+
+# --- AGENTS.md (outside managed block) documents /work-multi for container-worker changes ---
+assert_contains "$REPO_DIR/AGENTS.md" 'このリポジトリ自体をコンテナ worker（既定）で変更する場合は `/work-multi` を呼ぶ' 'AGENTS.md documents /work-multi for container-worker changes to this repository'
 
 # --- scripts/link-worktree-untracked.sh exists and is executable ---
 assert_executable "$LINK_SCRIPT" 'link-worktree-untracked.sh is executable'

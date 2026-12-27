@@ -187,6 +187,86 @@ setup with .claude/worktrees/wt; checks "$PASSED"; run
 expect 0 'local_main=fetched' yes 'a worktree only fetches'
 if [ "$(git branch --show-current)" = patch/x ]; then pass 'a worktree keeps its branch'; else fail 'a worktree keeps its branch'; fi
 
+# Issue #668: linked worktree auto-syncs the main repository when it is on main and clean,
+# and resolves the target worktree from ${SESSION_TMP_DIR}/work-dir.txt when present.
+setup_linked() {
+    setup with
+    local main_dir="$FAKE_WORK"
+    local wt_dir="${main_dir}-worktree-1"
+    git -C "$main_dir" checkout -q main
+    git -C "$main_dir" worktree add -q "$wt_dir" patch/x
+    LINKED_MAIN="$main_dir"
+    LINKED_WT="$wt_dir"
+    FAKE_WORK="$wt_dir"
+    cd "$wt_dir"
+}
+
+setup_linked; checks "$PASSED"; run
+expect 0 'local_main=synced' yes 'linked worktree fast-forwards clean main repository on main'
+if [ "$(git -C "$LINKED_MAIN" rev-parse main)" = "$FAKE_HEAD" ] && [ "$(git -C "$LINKED_MAIN" branch --show-current)" = main ]; then
+    pass 'main repository HEAD advanced to the merged commit'
+else
+    fail 'main repository HEAD advanced to the merged commit'
+fi
+
+setup_linked; checks "$PASSED"
+printf 'dirty\n' > "$LINKED_MAIN/untracked.txt"
+main_before="$(git -C "$LINKED_MAIN" rev-parse main)"
+run
+expect 0 'local_main=fetched' yes 'linked worktree keeps local_main=fetched when main repository is dirty'
+if [ "$(git -C "$LINKED_MAIN" rev-parse main)" = "$main_before" ]; then
+    pass 'dirty main repository is not modified'
+else
+    fail 'dirty main repository is not modified'
+fi
+
+setup_linked; checks "$PASSED"
+git -C "$LINKED_MAIN" checkout -q -b other-branch
+main_before="$(git -C "$LINKED_MAIN" rev-parse main)"
+run
+expect 0 'local_main=fetched' yes 'linked worktree keeps local_main=fetched when main repository is not on main'
+if [ "$(git -C "$LINKED_MAIN" rev-parse main)" = "$main_before" ] && [ "$(git -C "$LINKED_MAIN" branch --show-current)" = other-branch ]; then
+    pass 'non-main branch in main repository is not switched'
+else
+    fail 'non-main branch in main repository is not switched'
+fi
+
+setup_linked; checks "$PASSED"
+printf 'local\n' > "$LINKED_MAIN/local.txt"
+git -C "$LINKED_MAIN" add local.txt
+git -C "$LINKED_MAIN" commit -q -m diverged
+main_before="$(git -C "$LINKED_MAIN" rev-parse main)"
+run
+expect 0 'local_main=fetched' yes 'linked worktree keeps local_main=fetched when main repository diverged'
+if [ "$(git -C "$LINKED_MAIN" rev-parse main)" = "$main_before" ]; then
+    pass 'diverged main repository is not forced'
+else
+    fail 'diverged main repository is not forced'
+fi
+
+# work-dir.txt: run merge-pr.sh from the main repository targeting the linked worktree.
+setup_linked; checks "$PASSED"
+cd "$LINKED_MAIN"
+export CLAUDE_CODE_KIT_SESSION_ID=merge-pr-workdir-sid
+export CLAUDE_CODE_KIT_TMP_ROOT="${TMP_DIR}/merge-pr-tmp"
+merge_tmp="$(bash "${REPO_DIR}/components/hooks/lib/session-paths.sh" session-tmp-dir)"
+mkdir -p "$merge_tmp"
+printf '%s\n' "$LINKED_WT" > "${merge_tmp}/work-dir.txt"
+run
+expect 0 'local_main=synced' yes 'work-dir.txt lets merge-pr.sh run from main repo against linked worktree'
+if [ "$(git -C "$LINKED_MAIN" rev-parse main)" = "$FAKE_HEAD" ]; then
+    pass 'work-dir.txt run fast-forwards main repository'
+else
+    fail 'work-dir.txt run fast-forwards main repository'
+fi
+
+: > "${merge_tmp}/work-dir.txt"
+: > "$FAKE/calls"
+run
+expect 2 'merge-pr.sh: work-dir.txt must contain a single directory path' no 'empty work-dir.txt exits 2'
+rm -f "${merge_tmp}/work-dir.txt"
+unset CLAUDE_CODE_KIT_SESSION_ID CLAUDE_CODE_KIT_TMP_ROOT
+
 # Issue #600: the merged branch is deleted without force; a cleanup problem never changes the merge result.
 refs() { # <expected refs besides main, space separated> <description>
     local left
