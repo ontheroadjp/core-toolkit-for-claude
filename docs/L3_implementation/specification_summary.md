@@ -42,9 +42,9 @@ GitHub・push の確認は plan 項目ではなく実行直前の確認契約で
 
 根拠: `components/commands/task-manager.md:1-196`, issue #400, issue #406, issue #408, issue #414
 
-### コンテナ worker（`/work --container`）
+### コンテナ worker（`/work` 既定、`--no-container` でホスト実行）
 
-`/work` の P-0 が `--container` を取り除いて `worker_runtime`（`host` / `container`）を決める。既定は `host` で、コンテナを使えない場合も `host` へ自動では切り替えない。`container` では1〜3件の issue、または issue 番号のない1件の作業（`work_request`）を `/task-manager` が受け取り、サブエージェントの代わりに `components/scripts/container-worker.sh` で Claude Code をコンテナ内に起動する。同じ内容を二重に読まないため、`/work` は G-2 の調査を省き、worker が調査する。
+`/work` の P-0 が `--no-container` を取り除いて `worker_runtime`（`container` / `host`）を決める。既定は `container` で、`.claude/worktrees/`（`/work-multi` を含む）や Docker 未利用などでコンテナを使えない場合も `host` へ自動では切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。`container` では1〜3件の issue、または issue 番号のない1件の作業（`work_request`）を `/task-manager` が受け取り、サブエージェントの代わりに `components/scripts/container-worker.sh` で Claude Code をコンテナ内に起動する。同じ内容を二重に読まないため、`/work` は G-2 の調査を省き、worker が調査する。
 
 | 担当 | 責務 |
 |---|---|

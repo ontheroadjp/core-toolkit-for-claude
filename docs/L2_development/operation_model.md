@@ -14,9 +14,9 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 - `agenda` label の単一 issue: Phase 0 で `components/commands/mtg.md` へ委譲し、人間主導の対話を進める。`/new-issue` や close はユーザー明示指示でのみ実行する。
 - 全 issue が implementation-ready の場合:
-  - 単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
-  - 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
-  - `--container` を指定した 1〜3 件の issue、または issue 番号のない1件の作業: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。番号がない場合は、プラン承認後に親が issue を作成する。
+  - 既定（コンテナ実行、`--no-container` なし）の 1〜3 件の issue、または issue 番号のない1件の作業: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。番号がない場合は、プラン承認後に親が issue を作成する。`.claude/worktrees/`（`/work-multi`）や Docker 未利用環境ではホストへ自動切り替えせず、`--no-container` の指定を案内して停止する。
+  - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
+  - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
 根拠: `components/commands/work.md:41-189`, `components/commands/work-multi.md:1-76`
 
