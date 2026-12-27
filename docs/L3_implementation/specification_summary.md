@@ -82,7 +82,7 @@ Step 0 では `/work` Phase 0 または delegated payload で取得済みの iss
 
 Step 2 は「プラン案策定」で、AI が提示するのは案であり、ユーザー承認で初めて確定する（#529）。Phase 1 Step 3 は実装のみ（コード・テスト・コード内 Why コメント）を行い、`docs/*` および `README.md` は一切編集しない（L3 per-file doc は廃止、issue #582）。すべての `docs/*`・`README.md` の投影更新は Phase 2 Step 2 の `/docs-sync` が担う。Step 2 の plan 案は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみの内部プランで、承認済みプランからの逸脱の停止・再承認（Step 3.0）は Phase 1 の実装中だけに適用する。Phase 2 以降の異常（docs-sync・HARD STOP 時のドキュメント同期・`/git-pr` の失敗、remote 範囲の逸脱など）とリポジトリ外操作は、task.md の1つの節で再承認なしの「停止して報告」（リポジトリ外はワークスペース統括レベルの委譲を案内）として扱う。AI 運用ログの配置先は `logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md` とする。GitHub・push の確認結果は `/work` G-2 の実行直前確認の契約として書き込み担当が確認する（issue #517）。
 
-承認時にユーザーへ見せるのは、変更前後の要約、使用する Playbook、参照予定の原則、タスクリスト、merge まで続けて進める旨の質問1つ、該当する場合だけの追加行（ユーザーの判断、ユーザーの作業、取り消せない影響や副作用）である。内部プランの項目と深さは減らさず、求められたら全文を表示する。要約への承認は内部プラン全体に及び、方法・範囲・完了条件の変更には再承認が必要である。この提示規則は `task.md` Step 2 が正本で、`/task-manager` が参照する。承認画面を短く保ちつつ、範囲確認とレビューの基準を弱めないためである（issue #610, #638）。ログ追記は `work.md` の常設規則で、プラン項目として提示しない。
+承認時にユーザーへ見せるのは、変更前後の要約、使用する Playbook、参照予定の原則、タスクリスト、merge まで続けて進める旨の質問1つ、該当する場合だけの追加行（ユーザーの判断、ユーザーの作業、取り消せない影響や副作用）である。内部プランの項目と深さは減らさず、求められたら全文を表示する。例外は `trivial.md` を選んだ場合だけで、各項目を1行にし、該当しない項目を `N/A` にできる。完了条件や範囲に関わる項目は `N/A` にできず、承認、承認範囲の固定、`/docs-sync`、`/review-merge` は変わらない（issue #641）。要約への承認は内部プラン全体に及び、方法・範囲・完了条件の変更には再承認が必要である。この提示規則は `task.md` Step 2 が正本で、`/task-manager` が参照する。承認画面を短く保ちつつ、範囲確認とレビューの基準を弱めないためである（issue #610, #638）。ログ追記は `work.md` の常設規則で、プラン項目として提示しない。
 
 ローカルでは関連テストと lint を実行する。全検証は CI に任せ、対象 head の `ci-gate` 成功を merge の条件とする。
 
@@ -90,7 +90,7 @@ Phase 1 は `principles/INDEX.md` を読み、Playbook を1つと該当する原
 
 Phase 3 の修正（`changes_requested` の `fix` と修正可能な `ci_failed`）では、`INDEX.md` から該当する原則を選び直し、原因を特定してから直す。指摘や失敗の表示だけを消す回避策を防ぐためである。原則に従うと承認済みの方法・範囲・完了条件が変わる場合は、修正も push もせず `hold` で停止する。この規則は `task.md` の「修正時の原則」が正本で、`/task-manager` が再開する worker にも適用する（issue #640）。
 
-根拠: `components/commands/task.md:1-365`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640
+根拠: `components/commands/task.md:1-366`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
@@ -320,17 +320,18 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Playbooks と Principles
 
-`components/playbooks/` は、作業の種類（`feature` / `bugfix` / `refactoring` / `general`）ごとに調査・計画・実装・検証の進め方を置く。`components/principles/` は設計判断の基準を1原則1ファイルで置く。Playbook は `/task` Phase 1 の Step 1〜3 だけで使う。原則はそれに加えて、`/task` Phase 3 の修正と `/review-merge` のレビューでも使う（issue #640）。
+`components/playbooks/` は、作業の種類（`feature` / `bugfix` / `refactoring` / `trivial` / `general`）ごとに調査・計画・実装・検証の進め方を置く。`components/principles/` は設計判断の基準を1原則1ファイルで置く。Playbook は `/task` Phase 1 の Step 1〜3 だけで使う。原則はそれに加えて、`/task` Phase 3 の修正と `/review-merge` のレビューでも使う（issue #640）。
 
 - **索引**: 選び方、優先順位、発動条件の正本は `INDEX.md` だけである。発動条件に合う原則だけを全文 Read し、Phase 1 では Playbook も1つ選ぶ。読み込み量を抑えつつ、一覧の1行だけを根拠にした適用を防ぐためである。
+- **`trivial.md`**: 動作に影響しない誤字・コメント・文言・整形だけの変更で、Phase 1 の調査・計画・検証を軽くする。承認や CI を迂回する別の実装経路を作らずに、小さな変更の負担を減らすためである。適用条件をすべて満たす場合だけ使い、迷う場合や未導入の場合は `general.md` などを使う（issue #641）。
 - **優先順位**: 確認済みのユーザー指示、必ず守る制約（L0・セキュリティ・`coding-*.md`）、原則、曖昧な issue の実装メモ・暗黙の慣習の順である。曖昧な記述や慣習が原則を黙って上書きするのを防ぐ。承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されない。
 - **指示との衝突**: 指示や issue の記述が原則とぶつかる場合は、懸念と代案を示し、ユーザーが明示的に確認した場合だけ指示を優先して、ユーザー決定事項として記録する。
 - **範囲**: 原則は承認範囲を広げる理由にならない。方法・範囲・完了条件を変える場合、Phase 1 では Step 3.0 の再承認を得て、Phase 3 では `hold` で停止する。
 - **記録**: Phase 1 の内部プランには、選んだ Playbook と、判断を変えた原則だけを書く。
-- **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。`curate-principles.md` と `least-privilege-and-separation.md` は pstack に由来しない独自の原則である。
+- **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:118-131`, `components/commands/task.md:297-304`, `components/commands/review-merge.md:126-138`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:118-131`, `components/commands/task.md:298-305`, `components/commands/review-merge.md:126-138`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641
 
 ## Tests
 

@@ -29,7 +29,10 @@
 | [`bugfix.md`](../playbooks/bugfix.md) | 期待と違う既存の振る舞いを直す |
 | [`feature.md`](../playbooks/feature.md) | 新しい振る舞いを加える、または仕様を変える |
 | [`refactoring.md`](../playbooks/refactoring.md) | 振る舞いを変えずに構造を変える |
-| [`general.md`](../playbooks/general.md) | 上のどれでもない（設定、CI、文言、依存更新、指示文など） |
+| [`trivial.md`](../playbooks/trivial.md) | 動作に影響しない誤字・コメント・文言・整形だけを直し、`trivial.md` の適用条件をすべて満たす |
+| [`general.md`](../playbooks/general.md) | 上のどれでもない（設定、CI、依存更新、指示文、`trivial.md` の条件を満たさない文言など） |
+
+`trivial.md` は、条件を1つでも満たさない場合や迷う場合は選ばず、`general.md` など別の Playbook を使う。ファイルが未導入で読めない場合も `general.md` を使い、`install.sh` の再実行が必要なことを内部プランと最終報告に書く。
 
 ## 原則の発動条件
 
@@ -67,6 +70,6 @@
 
 ## 出典
 
-次の2つを除く Playbook と原則は [backnotprop/pstack](https://github.com/backnotprop/pstack)（上流は cursor/plugins の pstack、MIT License）を参考に、この toolkit の承認・工程の契約に合わせて書き直した。著作権表示とライセンス全文は同じディレクトリの `LICENSE-pstack` にある。
+次の3つを除く Playbook と原則は [backnotprop/pstack](https://github.com/backnotprop/pstack)（上流は cursor/plugins の pstack、MIT License）を参考に、この toolkit の承認・工程の契約に合わせて書き直した。著作権表示とライセンス全文は同じディレクトリの `LICENSE-pstack` にある。
 
-`curate-principles.md` と `least-privilege-and-separation.md` は pstack に由来しない、この toolkit 独自の原則である。
+原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない、この toolkit 独自のものである。
