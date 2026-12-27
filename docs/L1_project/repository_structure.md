@@ -59,7 +59,7 @@ Claude Code / Codex hook scripts と共有 helper（`components/hooks/lib/`）�
 
 ### `components/container/`
 
-`components/scripts/container-worker.sh` がビルドする worker イメージの Dockerfile を置く。対象リポジトリへは配布せず、スクリプトが toolkit 内の実体を参照する。
+`components/scripts/container-worker.sh` がビルドする worker イメージの Dockerfile を置く。共通の `base` と、agent ごとの target（`claude`・`codex`）に分かれる。対象リポジトリへは配布せず、スクリプトが toolkit 内の実体を参照する。
 
 根拠: `components/container/Dockerfile`, `components/scripts/container-worker.sh`
 

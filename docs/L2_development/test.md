@@ -92,9 +92,9 @@ bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-rename-thread.sh
 ```
 
-`test-container-worker-docker.sh` は、Claude Code の代わりに `tests/fixtures/container-worker/fake-claude.sh` を使うため、ログインも有料 API も不要である。toolkit のコピーに実行ごとの volume 名とイメージ tag を設定して動かすので、本番のログイン用 volume とイメージには触れない。終了時に自分のコンテナ・volume・イメージを削除する（build cache とベースイメージは残る）。Docker を使えない場合はスキップせず失敗する。
+`test-container-worker-docker.sh` は、Claude Code と Codex CLI の代わりに `tests/fixtures/container-worker/` の偽の CLI を使うため、ログインも有料 API も不要である。toolkit のコピーに実行ごとの volume 名とイメージ tag を設定して動かすので、本番のログイン用 volume とイメージには触れない。終了時に自分のコンテナ・volume・イメージを削除する（build cache とベースイメージは残る）。Docker を使えない場合はスキップせず失敗する。
 
-根拠: `tests/scripts/`, `tests/fixtures/container-worker/fake-claude.sh`, `tests/run-ci.sh`
+根拠: `tests/scripts/`, `tests/fixtures/container-worker/`, `tests/run-ci.sh`
 
 ## Python script tests（ローカル検証）
 

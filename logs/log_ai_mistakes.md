@@ -383,3 +383,33 @@ impact: リポジトリの内容への影響はない。2026-12-26-10 などと�
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
 status: open
+
+### 2026-12-27-02 `/git-commit` の `wip:` commit の統合を省略した
+date: 2026-12-27
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3.2 / git-commit Step 2
+issue_pr: #657
+category: wrong_branch_or_git_state
+detected_by: self
+what_happened: `git log -1` で HEAD を確認せずに commit した。Write の直前に自動作成された `wip:` commit が統合されず、実装の3ファイルが `wip:` commit に、残りの2ファイルが `feat(#657)` commit に分かれた。
+root_cause: 仕様に従わなかった
+impact: 変更の欠落はない。push 前に気付いたが、payload が履歴の書き換えを禁止しているため、2つの commit を残した。
+preventable_by: skill_change
+improvement: `commands/git-commit.md` の手順 2 を、commit と同じコマンドの中で必ず先に実行する形にする。
+status: open
+
+### 2026-12-27-03 検証用の一時ファイルをセッション用ディレクトリの外に作成した
+date: 2026-12-27
+agent: container worker
+workflow: task
+step: task Phase 1 Step 1 / Step 3
+issue_pr: #657
+category: tool_misuse
+detected_by: self
+what_happened: 調査用の CLI、編集用スクリプト、テスト出力を、`session-paths.sh session-tmp-dir` の出力ではなく `/tmp/claude-code-kit/` の下の独自名のディレクトリに作成した。
+root_cause: 仕様に従わなかった
+impact: リポジトリの内容への影響はない。2026-12-27-01 と同じ種類のミスである。
+preventable_by: hook
+improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
+status: open
