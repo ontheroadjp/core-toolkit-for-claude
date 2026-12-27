@@ -22,7 +22,8 @@ check() { # <description> <command...>
 PLAYBOOKS='bugfix.md
 feature.md
 general.md
-refactoring.md'
+refactoring.md
+trivial.md'
 PRINCIPLES='attack-the-premise.md
 boundary-discipline.md
 build-the-lever.md
@@ -121,6 +122,16 @@ has "$INDEX" '全文 Read' 'the index requires reading an applied principle in f
 has "$INDEX" '変えた判断' 'the index asks for the decisions a principle changed'
 has "$INDEX" 'Step 3.0' 'the index sends scope changes to re-approval'
 has "$INDEX" 'backnotprop/pstack' 'the index credits the source'
+
+# trivial.md lightens Phase 1, so it must stay hard to choose by mistake and must not weaken the gates (issue #641).
+TRIVIAL="$REPO_DIR/components/playbooks/trivial.md"
+has "$TRIVIAL" '次をすべて満たす場合だけ使う' 'trivial.md requires every eligibility condition'
+has "$TRIVIAL" '迷ったら使わない' 'trivial.md is not used when in doubt'
+has "$INDEX" '`trivial.md` は、条件を1つでも満たさない場合や迷う場合は選ばず' 'the index falls back when trivial.md is in doubt'
+# The upper row wins, and general.md accepts anything, so trivial.md must come after the specific playbooks and before general.md.
+playbook_order=$(sed -nE 's/^\| \[[^]]*\]\(\.\.\/playbooks\/([a-z-]+)\.md\) \|.*/\1/p' "$INDEX" | tr '\n' ' ')
+check 'the index prefers specific playbooks, then trivial.md, then general.md' [ "$playbook_order" = 'bugfix feature refactoring trivial general ' ]
+
 LICENSE="$REPO_DIR/components/principles/LICENSE-pstack"
 has "$LICENSE" 'Copyright (c) 2026 Lauren Tan' 'the source copyright notice is kept'
 has "$LICENSE" 'Permission is hereby granted, free of charge' 'the source permission notice is kept'
@@ -133,6 +144,9 @@ has "$TASK" '`install.sh` の再実行が必要なことを内部プランと最
 has "$TASK" 'Phase 2 以降はこのファイルが所有する' 'task keeps ownership of its gates and later phases'
 has "$TASK" '修正前に `principles/INDEX.md` を Read し直し' 'Phase 3 fixes select the applicable principles again'
 has "$TASK" '承認済みの方法・範囲・完了条件を変える必要がある場合は、修正も push もせず `hold`' 'Phase 3 holds when a principle would change the approved plan'
+has "$TASK" '`trivial.md` を選んだ場合だけ、各項目を1行で書いてよく' 'only trivial.md allows a concise internal plan'
+has "$TASK" '完了条件・変更対象・検証方法・利用ツール・ファイル一覧・タスクリストは `N/A` にしない' 'a concise plan still fixes the approved scope'
+has "$TASK" '短くしてよいのは記載だけで、ユーザーへの提示と承認' 'a concise plan still needs approval and the later gates'
 copied=''
 while IFS= read -r name; do
   if grep -qF -- "$name" "$TASK"; then copied+=" $name"; fi
