@@ -419,6 +419,29 @@ for name in how why; do
   done
 done
 
+# Issue #693: /work-backlog selects and orders issues, and leaves every implementation rule to /work.
+WORK_BACKLOG="$REPO_DIR/components/commands/work-backlog.md"
+assert_contains "$WORK_BACKLOG" '最大3件ずつ `/work-multi` へ渡し' 'work-backlog hands over up to three issues to /work-multi'
+assert_contains "$WORK_BACKLOG" '返答を待たずに Step 4 へ進む' 'work-backlog starts without a separate confirmation'
+assert_contains "$WORK_BACKLOG" 'issue ごとのプラン確認は `/work` の契約どおり必ず行う' 'work-backlog keeps the plan approval'
+assert_contains "$WORK_BACKLOG" '`blockers` がすべてこのバッチの前の位置に入った `waiting` の issue' 'work-backlog places blockers first in a batch'
+assert_contains "$WORK_BACKLOG" '完了も除外も1件もなければ止める' 'work-backlog cannot repeat the same batch forever'
+assert_contains "$WORK_BACKLOG" 'worktree もブランチも、clean かどうかにかかわらず何も削除しない' 'work-backlog deletes nothing after an error'
+assert_contains "$WORK_BACKLOG" '次のどちらかで merge 済みと確認できた場合だけ、`git branch -d' 'work-backlog proves the merge before deleting a branch'
+assert_contains "$WORK_BACKLOG" '`git worktree remove --force`、`git branch -D`、リモートブランチの削除、PR の close、stash の操作は行わない' 'work-backlog forbids forced cleanup'
+unlink_line=$(grep -nF '1. `link-worktree-untracked.sh unlink`' "$WORK_BACKLOG" | cut -d: -f1)
+remove_line=$(grep -nF '2. `git worktree remove "' "$WORK_BACKLOG" | cut -d: -f1)
+check 'work-backlog unlinks before it removes the worktree' [ "${unlink_line:-0}" -lt "${remove_line:-0}" ]
+assert_contains "$WORK" '`/work-backlog` が担う' 'work points to work-backlog for issue selection'
+assert_contains "$TRIAGE" '`/work-backlog` が担う' 'triage-issues points to work-backlog for the ordered run'
+check '/work-backlog has a skill' [ -f "$REPO_DIR/components/skills/work-backlog/SKILL.md" ]
+for list in AGENTS.md components/AGENTS.md; do
+  assert_contains "$REPO_DIR/$list" '| `/work-backlog` (`work-backlog.md`) |' "$list lists /work-backlog"
+done
+for page in site/guide/index.md site/ja/guide/index.md site/zh/guide/index.md; do
+  assert_contains "$REPO_DIR/$page" '| `/work-backlog` |' "$page lists /work-backlog"
+done
+
 # Issue #651: the PR records the playbook and principles, but the reviewer must not see the implementer's choice.
 assert_contains "$REVIEW_MERGE" '--add-dir <REVIEW_DIR>' 'the AGY reviewer gets only the review directory'
 assert_not_contains "$REVIEW_MERGE" '--add-dir <SESSION_TMP_DIR>' 'the AGY reviewer does not get the unfiltered PR body'

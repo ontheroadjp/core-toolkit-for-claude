@@ -175,4 +175,5 @@ EOF
 
 - 新規 issue の作成（`/new-issue` が担う）
 - 実装・コード変更・ブランチ作成（`/work` / `/task` が担う）
+- ready な issue の優先順位付けと連続実行（`/work-backlog` が担う。Step 2〜3 の判定基準だけを共有する）
 - PR 作成・ドキュメント同期（`/docs-sync` が担う）
