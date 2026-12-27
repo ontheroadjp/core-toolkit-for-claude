@@ -42,14 +42,11 @@ git worktree add -b "worktree-<N>" "<parent>/<repo>-worktree-<N>" origin/main
 
 これにより、親側の全 toolkit スクリプト（`verify-session-approved.sh`・`check-delivery-snapshot.sh`・`merge-pr.sh`・`worktree-status.sh`・`link-worktree-untracked.sh`・`container-worker.sh`）が一貫してこの worktree を対象として動作する。
 
-### 0.4 未追跡アセットのリンクと lazy linker の初期化
+### 0.4 lazy linker の初期化とインストール済み toolkit ディレクトリのリンク
 
 `git worktree add` は tracked ファイルのみをチェックアウトする。
 
-1. **インストール済み toolkit ディレクトリ（`.claude` / `.codex`）のリンク**: `ORIGINAL_WORKDIR` に `.claude` や `.codex` が存在し、worktree 側に存在しない場合は、コンテナ worker および親側スクリプトが worktree 内から toolkit 資産を参照できるようシンボリックリンクを作成する:
-   - `ln -s "<ORIGINAL_WORKDIR>/.claude" "<worktree>/.claude"`（存在時のみ）
-   - `ln -s "<ORIGINAL_WORKDIR>/.codex" "<worktree>/.codex"`（存在時のみ）
-2. **lazy linker の初期化**: その他の untracked/ignored ファイル・ディレクトリは開始時点では一括 symlink せず、元 worktree の絶対パスだけを current session に記録して lazy linker を初期化する。多くの作業は tracked file だけで完結し、`node_modules` のような大きな ignored directory を不要に処理しないためである:
+1. **lazy linker の初期化**: まず元 worktree の絶対パスを current session に記録する（`node_modules` のような大きな ignored directory は開始時点では一括リンクしない）:
 
 Claude Code では次を実行する:
 
@@ -61,6 +58,20 @@ Codex CLI / `agy` では次を実行する:
 
 ```bash
 bash .codex/scripts/link-worktree-untracked.sh prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"
+```
+
+2. **インストール済み toolkit ディレクトリ（`.claude` / `.codex`）のリンク**: 続いて `link-toolkit` を実行し、`ORIGINAL_WORKDIR` に存在する `.claude` / `.codex` を worktree へシンボリックリンクして `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に記録する（`worktree-status.sh` が自己作成リンクを自動除外し、`/work` Phase 3 の `unlink` で `git worktree remove` 前に安全に外せるようにするため。worktree 側に既存の tracked ディレクトリがある場合は上書きせずスキップする）:
+
+Claude Code では次を実行する:
+
+```bash
+bash .claude/scripts/link-worktree-untracked.sh link-toolkit
+```
+
+Codex CLI / `agy` では次を実行する:
+
+```bash
+bash .codex/scripts/link-worktree-untracked.sh link-toolkit
 ```
 
 `install.sh` が toolkit の `scripts/link-worktree-untracked.sh` をこれらの agent 別パスへ symlink として配布するため、対象 consumer repo にこのスクリプトが tracked file として存在する必要はない。詳細: `components/scripts/link-worktree-untracked.sh`

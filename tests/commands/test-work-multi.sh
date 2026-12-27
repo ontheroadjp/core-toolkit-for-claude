@@ -57,8 +57,7 @@ assert_absent "$WORK_MULTI" 'ExitWorktree' 'work-multi does not depend on Claude
 assert_contains "$WORK_MULTI" 'git worktree add' 'work-multi creates worktrees via standard git worktree add'
 assert_contains "$WORK_MULTI" '<parent>/<repo>-worktree-1' 'work-multi uses flat sibling worktree naming'
 assert_contains "$WORK_MULTI" '${SESSION_TMP_DIR}/work-dir.txt' 'work-multi records the worktree path in work-dir.txt'
-assert_contains "$WORK_MULTI" 'ln -s "<ORIGINAL_WORKDIR>/.claude" "<worktree>/.claude"' 'work-multi symlinks .claude from the main repository'
-assert_contains "$WORK_MULTI" 'ln -s "<ORIGINAL_WORKDIR>/.codex" "<worktree>/.codex"' 'work-multi symlinks .codex from the main repository'
+assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh link-toolkit' 'work-multi links .claude/.codex via link-worktree-untracked.sh link-toolkit'
 assert_contains "$WORK_MULTI" '既定でコンテナ worker（`worker_runtime: container`）が有効' 'work-multi enables the container worker by default'
 assert_contains "$WORK_MULTI" '.claude/scripts/link-worktree-untracked.sh' "work-multi invokes Claude Code's project-local linker script"
 assert_contains "$WORK_MULTI" '.codex/scripts/link-worktree-untracked.sh' "work-multi invokes Codex CLI's project-local linker script"
@@ -93,6 +92,7 @@ assert_absent "$WORK_SKILL" '.claude/worktrees/' 'work skill does not reject wor
 assert_absent "$WORK" '.claude/worktrees/' 'work.md no longer rejects .claude/worktrees/ or hardcodes EnterWorktree paths'
 assert_contains "$WORK" '${SESSION_TMP_DIR}/work-dir.txt' 'work.md reads target working directory from work-dir.txt'
 assert_contains "$WORK" 'linked worktree' 'work.md detects linked worktrees via git'
+assert_contains "$WORK" 'link-worktree-untracked.sh unlink' 'work.md Phase 3 unlinks self-created symlinks before git worktree remove'
 assert_contains "$WORK" 'git worktree remove <worktree>' 'work.md Phase 3 auto-removes clean merged owned worktrees without force'
 assert_contains "$WORK" '未完了・未 merge または dirty な worktree は削除せず残し' 'work.md Phase 3 preserves dirty or incomplete worktrees'
 assert_contains "$WORK" 'git checkout main' 'work.md G-0 still performs the normal main checkout'

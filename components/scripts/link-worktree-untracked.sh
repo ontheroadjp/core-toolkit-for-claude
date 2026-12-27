@@ -8,7 +8,7 @@ MANIFEST_NAME='worktree-untracked-symlinks.txt'
 SOURCE_NAME='worktree-untracked-source.txt'
 
 usage() {
-    echo "Usage: $0 prepare <source-working-tree> | link <relative-path> | venv <relative-path>" >&2
+    echo "Usage: $0 prepare <source-working-tree> | link-toolkit | link <relative-path> | venv <relative-path> | unlink" >&2
     exit 1
 }
 
@@ -119,6 +119,36 @@ case "$1" in
         printf '%s\n' "$source_dir" > "$source_file"
         touch "$manifest"
         ;;
+    link-toolkit)
+        [[ "$#" -eq 1 ]] || usage
+        if [[ ! -f "$source_file" ]]; then
+            echo 'lazy worktree linker is not prepared for this session' >&2
+            exit 1
+        fi
+        source_dir="$(<"$source_file")"
+        case "$target_dir" in
+            "${source_dir}/.claude"|"${source_dir}/.claude/"*)
+                echo 'refusing link-toolkit inside source .claude directory' >&2
+                exit 1
+                ;;
+        esac
+        cd "$target_dir"
+        for toolkit_dir in .claude .codex; do
+            [[ -e "${source_dir}/${toolkit_dir}" ]] || continue
+            if [[ -L "$toolkit_dir" ]]; then
+                if [[ "$(readlink "$toolkit_dir")" != "${source_dir}/${toolkit_dir}" ]]; then
+                    echo "refusing existing symlink with another target: $toolkit_dir" >&2
+                    exit 1
+                fi
+            elif [[ -e "$toolkit_dir" ]]; then
+                # Keep tracked/existing real directories intact without overwriting them.
+                continue
+            else
+                ln -s "${source_dir}/${toolkit_dir}" "$toolkit_dir"
+            fi
+            append_manifest_path "$manifest" "$toolkit_dir"
+        done
+        ;;
     link)
         [[ "$#" -eq 2 ]] || usage
         relative_path=${2%/}
@@ -190,6 +220,25 @@ case "$1" in
 
         # Record the real venv in the same manifest so worktree-status.sh excludes it uniformly.
         append_manifest_path "$manifest" "$relative_path"
+        ;;
+    unlink)
+        [[ "$#" -eq 1 ]] || usage
+        if [[ ! -f "$manifest" || ! -f "$source_file" ]]; then
+            exit 0
+        fi
+        source_dir="$(<"$source_file")"
+        cd "$target_dir"
+        remaining_tmp="${manifest}.tmp.$$"
+        : > "$remaining_tmp"
+        while IFS= read -r recorded_path; do
+            [[ -n "$recorded_path" ]] || continue
+            if [[ -L "$recorded_path" && "$(readlink "$recorded_path")" == "${source_dir}/${recorded_path}" ]]; then
+                rm -f -- "$recorded_path"
+            elif [[ -e "$recorded_path" || -L "$recorded_path" ]]; then
+                printf '%s\n' "$recorded_path" >> "$remaining_tmp"
+            fi
+        done < "$manifest"
+        mv -f -- "$remaining_tmp" "$manifest"
         ;;
     *) usage ;;
 esac
