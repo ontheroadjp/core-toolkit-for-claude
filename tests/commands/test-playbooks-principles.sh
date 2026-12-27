@@ -118,6 +118,7 @@ has "$INDEX" '黙って従わず' 'the index surfaces a conflict before followin
 has "$INDEX" '明示的に確認した場合だけ' 'the index accepts an override only after explicit confirmation'
 has "$INDEX" '| `/task` Phase 3 の修正 |' 'the index covers Phase 3 fixes'
 has "$INDEX" '| `/review-merge` のレビュー |' 'the index covers independent review'
+has "$INDEX" '| `/mtg` の提案・見解 |' 'the index covers mtg proposals'
 has "$INDEX" '全文 Read' 'the index requires reading an applied principle in full'
 has "$INDEX" 'ワイルドカード指定や一括読みは禁止' 'the index forbids wildcard and bulk reads'
 has "$INDEX" '同じ会話で読んだこの索引・Playbook・原則は再読しない' 'the index forbids rereading in the same conversation'
