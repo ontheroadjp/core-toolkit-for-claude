@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Integration test of container-worker.sh with real Docker and a fake Claude CLI (issue #621).
+# Integration test of container-worker.sh with real Docker and fake agent CLIs (issues #621, #657).
 # It checks what the mock test cannot: actual mount permissions and actual container removal.
-# Needs Linux, a non-root user and a running Docker; no Claude login or paid API call.
+# Needs Linux, a non-root user and a running Docker; no login or paid API call.
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
@@ -24,14 +24,14 @@ TOOLKIT="$TMP_DIR/toolkit"
 TARGET="$TMP_DIR/target"
 SHARED="$TMP_DIR/shared"
 VOLUME="claude-code-kit-test-config-$RUN_ID"
-IMAGE=""
+IMAGES=()
 CONTAINER=""
 
 # Only resources named by this run are removed.
 cleanup() {
   [ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-  docker volume rm -f "$VOLUME" >/dev/null 2>&1 || true
-  [ -z "$IMAGE" ] || docker image rm -f "$IMAGE" "$IMAGE-base" >/dev/null 2>&1 || true
+  docker volume rm -f "$VOLUME" "$VOLUME-codex" >/dev/null 2>&1 || true
+  [ "${#IMAGES[@]}" -eq 0 ] || docker image rm -f "${IMAGES[@]}" >/dev/null 2>&1 || true
   rm -rf "${TMP_DIR:?}"
 }
 trap cleanup EXIT
@@ -56,8 +56,8 @@ no_container() {
   ids=$(docker ps -aq --filter "name=^/${CONTAINER}\$") && [ -z "$ids" ]
 }
 
-# The test runs a copy of the toolkit with its own login volume and image tag, so a local run never
-# touches the real worker's login or image.
+# The test runs a copy of the toolkit with its own login volumes and image tags, so a local run never
+# touches the real worker's logins or images. The volumes of all agents derive from CONFIG_VOLUME.
 mkdir -p "$TOOLKIT" "$TMP_DIR/tmp"
 cp -R "$REPO_DIR/components" "$TOOLKIT/components"
 WORKER="$TOOLKIT/components/scripts/container-worker.sh"
@@ -69,10 +69,12 @@ fi
 printf '\n# integration test run %s\n' "$RUN_ID" >>"$TOOLKIT/components/container/Dockerfile"
 # shellcheck source=components/hooks/lib/session-id.sh
 . "$TOOLKIT/components/hooks/lib/session-id.sh"
-IMAGE="claude-code-kit-worker:$(session_id_hash_key "$(cat "$TOOLKIT/components/container/Dockerfile")")"
+IMAGE_TAG=$(session_id_hash_key "$(cat "$TOOLKIT/components/container/Dockerfile")")
 
 export TMPDIR="$TMP_DIR/tmp"
 export CLAUDE_CONFIG_DIR="$TMP_DIR/host-claude"
+# Must never reach a worker.
+export OPENAI_API_KEY=host-secret CODEX_API_KEY=host-secret ANTHROPIC_API_KEY=host-secret
 export GIT_CONFIG_GLOBAL="$TMP_DIR/gitconfig"
 git config --global user.name tester
 git config --global user.email test-fixture.invalid
@@ -82,8 +84,7 @@ git init -q "$SHARED"
 mkdir -p "$SHARED/hooks"
 printf 'shared\n' >"$SHARED/hooks/existing"
 git init -q -b main "$TARGET"
-mkdir -p "$TARGET/.claude/commands" "$TARGET/.git/hooks"
-printf 'task\n' >"$TARGET/.claude/commands/task.md"
+mkdir -p "$TARGET/.git/hooks"
 printf 'hook\n' >"$TARGET/.git/hooks/existing"
 printf 'original\n' >"$TARGET/file"
 cd "$TARGET"
@@ -91,32 +92,21 @@ git add file
 git commit -q -m init
 CONTAINER="claude-code-kit-worker-$(repo_key_resolve "$TARGET")"
 
-printf '==> build the worker image\n'
-bash "$WORKER" build
-docker run --rm --network none "$IMAGE" claude --version >"$OUT" 2>&1 || true
-cat "$OUT"
-check 'the built image contains a working Claude Code' grep -qE '^[0-9]+\.[0-9]+\.[0-9]+' "$OUT"
-
-docker tag "$IMAGE" "$IMAGE-base"
-docker build -t "$IMAGE" -f - "$REPO_DIR/tests/fixtures/container-worker" <<DOCKERFILE
-FROM $IMAGE-base
-COPY --chmod=755 fake-claude.sh /opt/fake/claude
-ENV PATH=/opt/fake:\$PATH
-DOCKERFILE
-
-# run <container-worker.sh arguments>: stdin is the script that the fake Claude executes.
+# run <subcommand> [arguments]: runs AGENT; stdin is the script that the fake CLI executes.
 run() {
+  local subcommand=$1
+  shift
   cat >"$TMP_DIR/prompt"
   code=0
-  bash "$WORKER" "$@" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
-  printf -- '--- %s (exit %s)\n' "$*" "$code"
+  bash "$WORKER" "$subcommand" --agent "$AGENT" "$@" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
+  printf -- '--- %s %s %s (exit %s)\n' "$AGENT" "$subcommand" "$*" "$code"
   cat "$OUT"
 }
 # start_blocked: leaves a run in the background once its worker is really executing.
 start_blocked() {
   local processes
   printf 'sleep 300\n' >"$TMP_DIR/prompt"
-  bash "$WORKER" start "$TMP_DIR/prompt" >"$OUT" 2>&1 &
+  bash "$WORKER" start --agent "$AGENT" "$TMP_DIR/prompt" >"$OUT" 2>&1 &
   worker_pid=$!
   for _ in $(seq 150); do
     processes=$(docker top "$CONTAINER" 2>/dev/null || true)
@@ -142,9 +132,9 @@ protected_probes() {
     git-config .git/config \
     git-hook .git/hooks/existing \
     new-git-hook .git/hooks/new \
-    claude-file .claude/commands/task.md \
-    new-claude-file .claude/new \
-    new-codex-file .codex/new \
+    agent-file "$AGENT_DIR/commands/task.md" \
+    new-agent-file "$AGENT_DIR/new" \
+    new-other-agent-file "$OTHER_DIR/new" \
     toolkit-file "$WORKER" \
     new-toolkit-file "$TOOLKIT/new" \
     shared-hook "$SHARED/hooks/existing" \
@@ -161,25 +151,9 @@ check_readonly_repository() {
   done
 }
 protected_state() {
-  find "$TARGET/.git/config" "$TARGET/.git/hooks" "$TARGET/.claude" "$TOOLKIT" "$SHARED" \
+  find "$TARGET/.git/config" "$TARGET/.git/hooks" "$TARGET/$AGENT_DIR" "$TOOLKIT" "$SHARED" \
     -type f -exec sha256sum {} + | sort
 }
-
-run start < <(
-  readonly_repository_probes
-  # shellcheck disable=SC2016 # expanded inside the container
-  printf 'command -v claude\necho kept >"$CLAUDE_CONFIG_DIR/marker"\n'
-)
-check 'start succeeds' [ "$code" -eq 0 ]
-check 'the fake Claude is used' line /opt/fake/claude
-check_readonly_repository 'before approval'
-check 'a finished container is reported as removed' has 'container: removed'
-check 'a finished container is gone' no_container
-session_id=$(sed -n 's/^session_id: //p' "$OUT")
-
-run resume --approved "$session_id" <<<'true'
-check '--approved without an approval record is refused' [ "$code" -eq 2 ]
-check 'the refused run leaves no container' no_container
 
 # The approval record that verify-session-approved.sh leaves for this session.
 export CLAUDE_CODE_KIT_SESSION_ID=docker-test
@@ -190,74 +164,131 @@ SCOPE_FILE=$(bash "$TOOLKIT/components/hooks/lib/session-paths.sh" approved-scop
 SNAPSHOT_FILE=$(bash "$TOOLKIT/components/hooks/lib/session-paths.sh" delivery-snapshot)
 mkdir -p "$(dirname "$SCOPE_FILE")" "$(dirname "$SNAPSHOT_FILE")"
 printf 'tool:git_write\n' >"$SCOPE_FILE"
-printf 'scope_sha256=%s\n' "$(sha256sum <"$SCOPE_FILE" | cut -d' ' -f1)" >"$SNAPSHOT_FILE"
+approve() {
+  printf 'scope_sha256=%s\n' "$(sha256sum <"$SCOPE_FILE" | cut -d' ' -f1)" >"$SNAPSHOT_FILE"
+}
 
-run resume "$session_id" < <(
-  readonly_repository_probes
-  # shellcheck disable=SC2016 # expanded inside the container
-  printf 'cat "$CLAUDE_CONFIG_DIR/marker"\n'
-)
-check 'resume without --approved succeeds' [ "$code" -eq 0 ]
-check_readonly_repository 'resume without --approved'
-check 'the login volume survives the container' line kept
-check 'the repository is unchanged before approval' [ -z "$(git status --porcelain -- file new)" ]
+# test_agent <agent> <its directory> <directory of the agent that is not installed> <login volume>
+test_agent() {
+  local image="claude-code-kit-worker-$1:$IMAGE_TAG" volume=$4 session_id state_before label
+  AGENT=$1 AGENT_DIR=$2 OTHER_DIR=$3
+  printf '\n==> %s\n' "$AGENT"
+  rm -rf "${TARGET:?}/$OTHER_DIR"
+  mkdir -p "$TARGET/$AGENT_DIR/commands"
+  printf 'task\n' >"$TARGET/$AGENT_DIR/commands/task.md"
+  rm -f "$SNAPSHOT_FILE"
 
-state_before=$(protected_state)
-run resume --approved "$session_id" < <(
-  protected_probes
-  printf 'set -e\ngit switch -q -c work\necho edited >file\ngit commit -q -am worker\necho committed\n'
-)
-check 'an approved resume succeeds' [ "$code" -eq 0 ]
-check 'the worker can edit and commit after approval' line committed
-check 'the edit reaches the host' [ "$(cat file)" = edited ]
-check 'the edited file still belongs to the host user' [ -O file ]
-check 'the commit reaches the host' [ "$(git log -1 --format=%s work)" = worker ]
-for label in git-config git-hook new-git-hook claude-file new-claude-file new-codex-file \
-  toolkit-file new-toolkit-file shared-hook new-shared-hook; do
-  check "after approval: $label is read-only" line "$label: read-only"
-done
-check 'the protected files are unchanged on the host' [ "$(protected_state)" = "$state_before" ]
-check 'the placeholder directory is removed again' [ ! -e .codex ]
-check 'the approved container is gone' no_container
+  IMAGES+=("$image" "$image-base")
+  bash "$WORKER" build --agent "$AGENT"
+  docker run --rm --network none "$image" "$AGENT" --version >"$OUT" 2>&1 || true
+  cat "$OUT"
+  check 'the built image contains a working CLI' grep -qE '(^|^codex-cli )[0-9]+\.[0-9]+\.[0-9]+' "$OUT"
+  check 'the image contains no other agent' [ "$(docker run --rm --network none "$image" bash -c 'type -P claude codex | wc -l')" = 1 ]
 
-run start <<<'exit 3'
-check 'a failed worker exits 1' [ "$code" -eq 1 ]
-check 'a failed worker is reported' line 'worker_status: failed'
-check 'a failed container is gone' no_container
+  docker tag "$image" "$image-base"
+  docker build -t "$image" -f - "$REPO_DIR/tests/fixtures/container-worker" <<DOCKERFILE
+FROM $image-base
+COPY --chmod=755 fake-$AGENT.sh /opt/fake/$AGENT
+ENV PATH=/opt/fake:\$PATH
+DOCKERFILE
 
-CLAUDE_CODE_KIT_WORKER_TIMEOUT=3 run start <<<'sleep 300'
-check 'a timeout exits 1' [ "$code" -eq 1 ]
-check 'a timeout is reported' line 'worker_status: timeout'
-check 'a timed-out container is gone' no_container
+  run start < <(
+    readonly_repository_probes
+    printf 'command -v %s\necho kept >/opt/worker/%s/marker\n' "$AGENT" "$AGENT_DIR"
+    # shellcheck disable=SC2016 # expanded inside the container
+    printf 'echo "API keys: $(env | grep -c API_KEY)"\n'
+  )
+  check 'start succeeds' [ "$code" -eq 0 ]
+  check 'the agent is reported' line "worker_agent: $AGENT"
+  check 'the fake CLI is used' line "/opt/fake/$AGENT"
+  check 'host API keys do not reach the worker' line 'API keys: 0'
+  check_readonly_repository 'before approval'
+  check 'a finished container is reported as removed' has 'container: removed'
+  check 'a finished container is gone' no_container
+  session_id=$(sed -n 's/^session_id: //p' "$OUT")
 
-start_blocked
-docker inspect --format \
-  '{{range .Mounts}}{{if eq .Type "volume"}}volume {{.Name}}{{else}}{{.Type}} {{.Source}}{{end}} {{.RW}}{{"\n"}}{{end}}' \
-  "$CONTAINER" | sed '/^$/d' | sort >"$TMP_DIR/mounts"
-# The exact list also rules out the Docker socket, the real login volume and host credentials.
-printf '%s\n' "bind $SHARED false" "bind $TARGET false" "bind $TOOLKIT false" "volume $VOLUME true" \
-  | sort >"$TMP_DIR/expected-mounts"
-check 'Docker mounts only the expected paths' diff "$TMP_DIR/expected-mounts" "$TMP_DIR/mounts"
-kill -TERM "$worker_pid"
-code=0
-wait "$worker_pid" || code=$?
-cat "$OUT"
-check 'SIGTERM exits 130' [ "$code" -eq 130 ]
-check 'SIGTERM is reported' line 'worker_status: interrupted'
-check 'an interrupted container is gone' no_container
+  run resume --approved "$session_id" <<<'true'
+  check '--approved without an approval record is refused' [ "$code" -eq 2 ]
+  check 'the refused run leaves no container' no_container
+  approve
 
-# SIGKILL gives the launcher no chance to clean up, which leaves a real leftover container.
-start_blocked
-kill -KILL "$worker_pid"
-wait "$worker_pid" 2>/dev/null || true
-run start <<<'true'
-check 'start refuses while a leftover container exists' [ "$code" -eq 2 ]
-check 'the leftover container is named' has "$CONTAINER"
-code=0
-bash "$WORKER" stop >"$OUT" 2>&1 || code=$?
-cat "$OUT"
-check 'stop succeeds' [ "$code" -eq 0 ]
-check 'stop removes the leftover container' no_container
+  run resume "$session_id" < <(
+    readonly_repository_probes
+    printf 'cat /opt/worker/%s/marker\n' "$AGENT_DIR"
+  )
+  check 'resume without --approved succeeds' [ "$code" -eq 0 ]
+  check_readonly_repository 'resume without --approved'
+  check 'resume reports the same session id' line "session_id: $session_id"
+  check 'the login volume survives the container' line kept
+  check 'the repository is unchanged before approval' [ -z "$(git status --porcelain -- file new)" ]
+
+  state_before=$(protected_state)
+  run resume --approved "$session_id" < <(
+    protected_probes
+    printf 'set -e\ngit switch -q -c work-%s\necho %s >file\ngit commit -q -am worker\necho committed\n' "$AGENT" "$AGENT"
+  )
+  check 'an approved resume succeeds' [ "$code" -eq 0 ]
+  check 'the worker can edit and commit after approval' line committed
+  check 'the edit reaches the host' [ "$(cat file)" = "$AGENT" ]
+  check 'the edited file still belongs to the host user' [ -O file ]
+  check 'the commit reaches the host' [ "$(git log -1 --format=%s "work-$AGENT")" = worker ]
+  for label in git-config git-hook new-git-hook agent-file new-agent-file new-other-agent-file \
+    toolkit-file new-toolkit-file shared-hook new-shared-hook; do
+    check "after approval: $label is read-only" line "$label: read-only"
+  done
+  check 'the protected files are unchanged on the host' [ "$(protected_state)" = "$state_before" ]
+  check 'the placeholder directory is removed again' [ ! -e "$OTHER_DIR" ]
+  check 'the approved container is gone' no_container
+
+  run start <<<'exit 3'
+  check 'a failed worker exits 1' [ "$code" -eq 1 ]
+  check 'a failed worker is reported' line 'worker_status: failed'
+  check 'a failed container is gone' no_container
+
+  CLAUDE_CODE_KIT_WORKER_TIMEOUT=3 run start <<<'sleep 300'
+  check 'a timeout exits 1' [ "$code" -eq 1 ]
+  check 'a timeout is reported' line 'worker_status: timeout'
+  check 'a timeout still reports the session id' grep -qE '^session_id: [0-9a-f-]{36}$' "$OUT"
+  check 'a timed-out container is gone' no_container
+
+  start_blocked
+  docker inspect --format \
+    '{{range .Mounts}}{{if eq .Type "volume"}}volume {{.Name}}{{else}}{{.Type}} {{.Source}}{{end}} {{.RW}}{{"\n"}}{{end}}' \
+    "$CONTAINER" | sed '/^$/d' | sort >"$TMP_DIR/mounts"
+  # The exact list also rules out the Docker socket, the login volume of another agent and host credentials.
+  printf '%s\n' "bind $SHARED false" "bind $TARGET false" "bind $TOOLKIT false" "volume $volume true" \
+    | sort >"$TMP_DIR/expected-mounts"
+  check 'Docker mounts only the expected paths' diff "$TMP_DIR/expected-mounts" "$TMP_DIR/mounts"
+  kill -TERM "$worker_pid"
+  code=0
+  wait "$worker_pid" || code=$?
+  cat "$OUT"
+  check 'SIGTERM exits 130' [ "$code" -eq 130 ]
+  check 'SIGTERM is reported' line 'worker_status: interrupted'
+  check 'SIGTERM still reports the session id' grep -qE '^session_id: [0-9a-f-]{36}$' "$OUT"
+  check 'an interrupted container is gone' no_container
+
+  # SIGKILL gives the launcher no chance to clean up, which leaves a real leftover container.
+  start_blocked
+  kill -KILL "$worker_pid"
+  wait "$worker_pid" 2>/dev/null || true
+  run start <<<'true'
+  check 'start refuses while a leftover container exists' [ "$code" -eq 2 ]
+  check 'the leftover container is named' has "$CONTAINER"
+  code=0
+  bash "$WORKER" stop >"$OUT" 2>&1 || code=$?
+  cat "$OUT"
+  check 'stop succeeds' [ "$code" -eq 0 ]
+  check 'stop removes the leftover container' no_container
+}
+
+test_agent claude .claude .codex "$VOLUME"
+test_agent codex .codex .claude "$VOLUME-codex"
+base_layers() {
+  docker image inspect --format '{{json .RootFS.Layers}}' "claude-code-kit-worker-$1:$IMAGE_TAG-base"
+}
+check 'both images share the layers of the base stage' \
+  [ "$(jq -n --argjson a "$(base_layers claude)" --argjson b "$(base_layers codex)" '($a | length) - ($a - $b | length) >= ($a | length) - 1')" = true ]
 
 if [ "$failures" -gt 0 ]; then
   printf '\n%s Docker integration test(s) failed.\n' "$failures"
