@@ -4,23 +4,34 @@
 
 ## 設計原則
 
-インストーラーは対象リポジトリ内にツールキットへの symlink を作成します。`/task` が変更したソースのファイル別仕様を整え、`/docs-sync` が Git の差分を元に残りのドキュメントを同期します。広範囲の再構築が必要な場合は `/init-docs` の documentation-only モードを実行し、同期を再開します。
+`install.sh` は対象リポジトリ内にツールキット資産（commands・hooks・scripts・skills・templates・playbooks・principles）への symlink を作成し、Claude Code と Codex CLI で共有する `AGENTS.md` の管理ブロックを更新します。PR ワークフローが未導入のリポジトリでは、`.github/workflows/ci-gate.yml` も作成します。
+
+ドキュメントはコードからの単方向投影（`implementation code -> docs/`）で管理します。`/task` の Phase 1 はコード・テスト・コード内 Why コメントの実装のみを行い、`docs/*` や `README.md` は編集しません。すべてのドキュメントと `docs/.ai/repo.profile.json` の同期は、Phase 2 の `/docs-sync` が Git の差分（`git diff main...HEAD`）を事実として担います。広範囲の再構築が必要な場合（HARD STOP）は `/init-docs` の documentation-only モードを自動実行し、同期を再開します。L0（`docs/L0_concept/`）はユーザー管理であり、既存 L0 への追記は `/concept-maker` 経由のユーザー承認後のみ行います。
 
 ## Scripts
 
-`components/scripts/` には、作業ツリーの状態、承認範囲、GitHub の操作先を検証する補助スクリプトがあります。`scripts/aggregate_native_logs.py` は各エージェントのネイティブログを週次集計します。
+`components/scripts/` にはワークフローを支える補助スクリプトがあります。`require-pr-for-main.sh` を除き、`install.sh` が両エージェントの `scripts/` に symlink します。
+
+- `worktree-status.sh` / `link-worktree-untracked.sh`: 作業ツリーの状態確認と、`/work-multi` 向けの untracked・ignored パスの遅延リンクおよび仮想環境作成
+- `verify-session-approved.sh` / `check-delivery-snapshot.sh`: Phase 1 の承認範囲検証・`session-approved` 生成と、push・PR 作成直前の配送先スナップショット照合
+- `merge-pr.sh`: 共通の merge 手順（`origin/main` から取り出して実行し、`ci-gate` 成功確認・`--match-head-commit` squash merge・ローカル `main` 同期・merge 済みブランチ削除を実施）
+- `container-worker.sh`: `/work --container` 向けに使い捨て Docker コンテナ内で Claude Code worker を起動・再開・停止
+- `rename-thread.sh`: 作業ブランチ切替後の Claude Code スレッド名更新
+- `require-pr-for-main.sh`: 対象リポジトリの既定ブランチに PR と `ci-gate` を必須とする ruleset を設定（`install.sh` のリンク対象外、ツールキットから直接実行）
+
+`scripts/aggregate_native_logs.py` は Claude Code と Codex CLI のネイティブログを ISO 週ごとに集計し、`logs/native-weekly/summary.jsonl` に追記します。
 
 ## Template
 
-`components/templates/` に issue、PR、README と2種類のワークフローログのひな形があります。インストーラーが両エージェントのプロジェクト内の `templates/` に symlink します。
+`components/templates/` に `issue.md`、`pr.md`、`readme.md` と2種類のワークフローログ（`log_ai_mistakes.md`、`log_workflow_stops.md`）のひな形があり、インストーラーが両エージェントのプロジェクト内 `templates/` に symlink します。あわせて `ci-gate.yml` を保持しており、PR ワークフローがない対象リポジトリではインストーラーが `.github/workflows/ci-gate.yml` として配置します。
 
 ## Playbook と原則 {#playbooks-and-principles}
 
-`components/playbooks/` には、機能追加・不具合修正・リファクタリング・その他の変更の進め方があります。`components/principles/` には、設計判断の基準が、1ファイルに1つずつあります。`/task` は Phase 1 で `principles/INDEX.md` を読み、Playbook を1つと該当する原則を選び、それによって変えた判断をプランに記録します。`/review-merge` のレビュアーは、PR の差分から該当する原則を独立に選びます。`/task` は、レビュー指摘や CI 失敗を修正するときにも原則を適用します。
+`components/playbooks/` には、機能追加（`feature`）・不具合修正（`bugfix`）・リファクタリング（`refactoring`）・動作に影響しない軽微な変更（`trivial`）・その他の変更（`general`）の進め方があります。`trivial` は誤字・コメント・文言・整形など適用条件をすべて満たす変更だけで Phase 1 の調査と記載を軽くしますが、承認ゲート・範囲固定・`/docs-sync`・`/review-merge` は変わりません。`components/principles/` には、設計判断の基準が1ファイルに1つずつあります。`/task` は Phase 1 で `principles/INDEX.md` を読み、Playbook を1つと該当する原則を選び、それによって変えた判断をプランに記録します。`/review-merge` のレビュアーは、PR の差分から該当する原則を独立に選びます。`/task` は、レビュー指摘や CI 失敗を修正するときにも原則を適用します。
 
 優先順位は、確認済みのユーザー指示、必ず守る制約（L0・セキュリティ・`coding-*`）、原則、曖昧な実装メモや暗黙の慣習の順です。指示が原則とぶつかる場合、エージェントは懸念と代案を示し、ユーザーが確認した場合だけ指示に従います。承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されません。
 
-インストーラーは、両方のディレクトリを Claude Code と Codex CLI の両方に symlink します。内容は [pstack](https://github.com/backnotprop/pstack)（MIT License）を参考にしています。ただし、`curate-principles` と `least-privilege-and-separation` はこの toolkit 独自の原則です。
+インストーラーは、両方のディレクトリを Claude Code と Codex CLI の両方に symlink します。内容は [pstack](https://github.com/backnotprop/pstack)（MIT License）を参考にしています。ただし、原則の `curate-principles` と `least-privilege-and-separation`、および Playbook の `trivial` はこの toolkit 独自のものです。
 
 原則の一覧を、使う場面ごとに示します。
 
@@ -55,3 +66,9 @@
 | `test-behavior-not-implementation` | 内部の実装ではなく、利用者から見える振る舞いをテストする。 |
 | `prove-it-works` | 完了を宣言する前に、実際の成果物で動作を確かめる。 |
 | `encode-lessons-in-structure` | 繰り返すミスは、注意書きを増やさず、型・lint・テストなどの仕組みで防ぐ。 |
+
+## テストと CI
+
+ローカルでは変更に関連するテストと lint を実行し、全検証は CI に任せます。`bash tests/run-ci.sh` は Docker が必要な統合テストを除く全検証グループを実行します。グループ名（`approval-hooks`・`installer-tests`・`workflow-tests`・`site-build`・`shellcheck`・`docker-integration`）を引数に渡すと個別に実行できます。
+
+GitHub Actions（`.github/workflows/test.yml`）では、`ci-gate` ジョブが PR のすべてのチェック結果を1つに集約します。マージには対象 head での `ci-gate` 成功が必須です。
