@@ -68,7 +68,6 @@ APPROVED_FILE="$(bash "$SESSION_PATHS" session-approved)" || die 'cannot resolve
 MARKER_FILE="$(bash "$SESSION_PATHS" session-verified)"
 SCOPE_FILE="$(bash "$SESSION_PATHS" approved-scope)"
 TMP_DIR="$(bash "$SESSION_PATHS" session-tmp-dir)"
-REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die 'not inside a git repository'
 ATTEMPTS_FILE="${APPROVED_FILE}.attempts"
 RELEASED_FILE="${APPROVED_FILE}.released"
 AMEND_LOG="${APPROVED_FILE}.amend-log"
@@ -90,6 +89,24 @@ if [ "$MODE" = release ]; then
     printf 'OK: released; marker removed, delivery snapshot kept\n'
     exit 0
 fi
+
+# Resolve the target directory from ${TMP_DIR}/work-dir.txt when present (issue #668).
+TARGET_DIR="$(pwd -P)"
+WORK_DIR_FILE="${TMP_DIR}/work-dir.txt"
+if [ -e "$WORK_DIR_FILE" ] || [ -L "$WORK_DIR_FILE" ]; then
+    if [ -L "$WORK_DIR_FILE" ] || [ ! -f "$WORK_DIR_FILE" ]; then
+        die "work-dir.txt must be a regular file: $WORK_DIR_FILE"
+    fi
+    _work_dir="$(cat "$WORK_DIR_FILE")"
+    case "$_work_dir" in
+        ''|*$'\n'*) die "work-dir.txt must contain a single directory path: $WORK_DIR_FILE" ;;
+    esac
+    [ -d "$_work_dir" ] || die "target directory in work-dir.txt not found: $_work_dir"
+    TARGET_DIR="$(cd "$_work_dir" && pwd -P)"
+fi
+
+REPO_ROOT="$(git -C "$TARGET_DIR" rev-parse --show-toplevel 2>/dev/null)" || die 'not inside a git repository'
+REPO_ROOT="$(cd "$REPO_ROOT" && pwd -P)"
 
 [ -f "$SCOPE_FILE" ] || die "approved-scope block not found: $SCOPE_FILE"
 { [ ! -L "$SCOPE_FILE" ] && [ ! -L "$APPROVED_FILE" ]; } || die 'symlinked scope/session-approved files are refused'

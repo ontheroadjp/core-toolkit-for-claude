@@ -12,13 +12,22 @@ usage() {
     exit 1
 }
 
+die() {
+    printf 'link-worktree-untracked.sh: %s\n' "$*" >&2
+    exit 2
+}
+
 session_tmp_dir() {
-    local session_paths=""
+    local script_path session_paths=""
+    script_path="${BASH_SOURCE[0]}"
+    [ -L "$script_path" ] && script_path="$(readlink -f "$script_path")"
 
     if [[ -f "$CLAUDE_SESSION_PATHS" ]]; then
         session_paths="$CLAUDE_SESSION_PATHS"
     elif [[ -f "$CODEX_SESSION_PATHS" ]]; then
         session_paths="$CODEX_SESSION_PATHS"
+    elif [[ -f "$(dirname "$script_path")/../hooks/lib/session-paths.sh" ]]; then
+        session_paths="$(dirname "$script_path")/../hooks/lib/session-paths.sh"
     else
         echo 'session-paths.sh is required for lazy worktree links' >&2
         exit 1
@@ -80,6 +89,21 @@ tmp_dir="$(session_tmp_dir)"
 manifest="${tmp_dir}/${MANIFEST_NAME}"
 source_file="${tmp_dir}/${SOURCE_NAME}"
 
+# Resolve the target directory from ${SESSION_TMP_DIR}/work-dir.txt when present (issue #668).
+target_dir="$(pwd -P)"
+work_dir_file="${tmp_dir}/work-dir.txt"
+if [[ -e "$work_dir_file" || -L "$work_dir_file" ]]; then
+    if [[ -L "$work_dir_file" || ! -f "$work_dir_file" ]]; then
+        die "work-dir.txt must be a regular file: $work_dir_file"
+    fi
+    work_dir="$(cat "$work_dir_file")"
+    case "$work_dir" in
+        ''|*$'\n'*) die "work-dir.txt must contain a single directory path: $work_dir_file" ;;
+    esac
+    [[ -d "$work_dir" ]] || die "target directory in work-dir.txt not found: $work_dir"
+    target_dir="$(cd "$work_dir" && pwd -P)"
+fi
+
 case "$1" in
     prepare)
         [[ "$#" -eq 2 ]] || usage
@@ -99,6 +123,7 @@ case "$1" in
         [[ "$#" -eq 2 ]] || usage
         relative_path=${2%/}
         reject_unsafe_path "$relative_path"
+        cd "$target_dir"
 
         if [[ ! -f "$source_file" ]]; then
             echo 'lazy worktree linker is not prepared for this session' >&2
@@ -133,6 +158,7 @@ case "$1" in
         [[ "$#" -eq 2 ]] || usage
         relative_path=${2%/}
         reject_unsafe_path "$relative_path"
+        cd "$target_dir"
 
         case "$(basename -- "$relative_path")" in
             venv|.venv) ;;

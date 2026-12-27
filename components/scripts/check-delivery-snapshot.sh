@@ -46,48 +46,78 @@ config_value() {
     if [ -n "$value" ]; then printf '%s' "$value"; else printf 'unset'; fi
 }
 
+_SCRIPT="${BASH_SOURCE[0]}"
+[ -L "$_SCRIPT" ] && _SCRIPT="$(readlink -f "$_SCRIPT")"
+SESSION_PATHS="$(cd "$(dirname "$_SCRIPT")/../hooks/lib" && pwd)/session-paths.sh"
+[ -f "$SESSION_PATHS" ] || die "session-paths.sh not found at $SESSION_PATHS"
+
+# Resolve the target directory from ${SESSION_TMP_DIR}/work-dir.txt when present (issue #668).
+TARGET_DIR=""
+resolve_target_dir() {
+    local session_tmp work_dir_file work_dir
+    if session_tmp="$(bash "$SESSION_PATHS" session-tmp-dir 2>/dev/null)" && [ -n "$session_tmp" ]; then
+        work_dir_file="${session_tmp}/work-dir.txt"
+        if [ -e "$work_dir_file" ] || [ -L "$work_dir_file" ]; then
+            if [ -L "$work_dir_file" ] || [ ! -f "$work_dir_file" ]; then
+                die "work-dir.txt must be a regular file: $work_dir_file"
+            fi
+            work_dir="$(cat "$work_dir_file")"
+            case "$work_dir" in
+                ''|*$'\n'*) die "work-dir.txt must contain a single directory path: $work_dir_file" ;;
+            esac
+            [ -d "$work_dir" ] || die "target directory in work-dir.txt not found: $work_dir"
+            TARGET_DIR="$(cd "$work_dir" && pwd -P)"
+            return 0
+        fi
+    fi
+    TARGET_DIR="$(pwd -P)"
+}
+
 emit_snapshot() {
-    git rev-parse --show-toplevel >/dev/null 2>&1 || die 'not inside a git repository'
+    (
+        cd "$TARGET_DIR"
+        git rev-parse --show-toplevel >/dev/null 2>&1 || die 'not inside a git repository'
 
-    local remote remotes_count gh_out host name base
-    remotes_count="$(git remote | wc -l | tr -d ' ')"
-    if [ "$remotes_count" = "1" ]; then
-        remote="$(git remote)"
-    elif git remote | grep -qxF origin; then
-        remote=origin
-    else
-        remote=unresolved
-    fi
+        local remote remotes_count gh_out host name base
+        remotes_count="$(git remote | wc -l | tr -d ' ')"
+        if [ "$remotes_count" = "1" ]; then
+            remote="$(git remote)"
+        elif git remote | grep -qxF origin; then
+            remote=origin
+        else
+            remote=unresolved
+        fi
 
-    gh_out="$(gh repo view --json url,nameWithOwner,defaultBranchRef \
-        --jq '.url + " " + .nameWithOwner + " " + .defaultBranchRef.name' 2>/dev/null || true)"
-    host=unresolved name=unresolved base=unresolved
-    if [ -n "$gh_out" ]; then
-        read -r url name base <<<"$gh_out" || true
-        host="$(printf '%s' "$url" | sed -E 's#^[a-z]+://([^/]+)/.*#\1#')"
-        [ -n "$host" ] || host=unresolved
-        [ -n "$name" ] || name=unresolved
-        [ -n "$base" ] || base=unresolved
-    fi
+        gh_out="$(gh repo view --json url,nameWithOwner,defaultBranchRef \
+            --jq '.url + " " + .nameWithOwner + " " + .defaultBranchRef.name' 2>/dev/null || true)"
+        host=unresolved name=unresolved base=unresolved
+        if [ -n "$gh_out" ]; then
+            read -r url name base <<<"$gh_out" || true
+            host="$(printf '%s' "$url" | sed -E 's#^[a-z]+://([^/]+)/.*#\1#')"
+            [ -n "$host" ] || host=unresolved
+            [ -n "$name" ] || name=unresolved
+            [ -n "$base" ] || base=unresolved
+        fi
 
-    printf 'host=%s\n' "$host"
-    printf 'repo=%s\n' "$name"
-    printf 'base_branch=%s\n' "$base"
-    printf 'remote=%s\n' "$remote"
-    if [ "$remote" = "unresolved" ]; then
-        printf 'fetch_urls=unresolved\npush_urls=unresolved\n'
-    else
-        printf 'fetch_urls=%s\n' "$(git remote get-url --all "$remote" 2>/dev/null | strip_url_credentials | join_lines || true)"
-        printf 'push_urls=%s\n' "$(git remote get-url --push --all "$remote" 2>/dev/null | strip_url_credentials | join_lines || true)"
-        printf 'remote_pushurl_set=%s\n' "$([ -n "$(git config --get-all "remote.${remote}.pushurl" 2>/dev/null || true)" ] && echo yes || echo no)"
-        printf 'remote_mirror=%s\n' "$(config_value "remote.${remote}.mirror")"
-    fi
-    printf 'remote_pushdefault=%s\n' "$(config_value remote.pushDefault)"
-    printf 'push_default=%s\n' "$(config_value push.default)"
-    printf 'push_followtags=%s\n' "$(config_value push.followTags)"
-    printf 'push_recursesubmodules=%s\n' "$(config_value push.recurseSubmodules)"
-    printf 'url_rewrite_count=%s\n' "$(git config --get-regexp '^url\..*\.(insteadof|pushinsteadof)$' 2>/dev/null | wc -l | tr -d ' ')"
-    printf 'submodules=%s\n' "$([ -f "$(git rev-parse --show-toplevel)/.gitmodules" ] && echo yes || echo no)"
+        printf 'host=%s\n' "$host"
+        printf 'repo=%s\n' "$name"
+        printf 'base_branch=%s\n' "$base"
+        printf 'remote=%s\n' "$remote"
+        if [ "$remote" = "unresolved" ]; then
+            printf 'fetch_urls=unresolved\npush_urls=unresolved\n'
+        else
+            printf 'fetch_urls=%s\n' "$(git remote get-url --all "$remote" 2>/dev/null | strip_url_credentials | join_lines || true)"
+            printf 'push_urls=%s\n' "$(git remote get-url --push --all "$remote" 2>/dev/null | strip_url_credentials | join_lines || true)"
+            printf 'remote_pushurl_set=%s\n' "$([ -n "$(git config --get-all "remote.${remote}.pushurl" 2>/dev/null || true)" ] && echo yes || echo no)"
+            printf 'remote_mirror=%s\n' "$(config_value "remote.${remote}.mirror")"
+        fi
+        printf 'remote_pushdefault=%s\n' "$(config_value remote.pushDefault)"
+        printf 'push_default=%s\n' "$(config_value push.default)"
+        printf 'push_followtags=%s\n' "$(config_value push.followTags)"
+        printf 'push_recursesubmodules=%s\n' "$(config_value push.recurseSubmodules)"
+        printf 'url_rewrite_count=%s\n' "$(git config --get-regexp '^url\..*\.(insteadof|pushinsteadof)$' 2>/dev/null | wc -l | tr -d ' ')"
+        printf 'submodules=%s\n' "$([ -f "$(git rev-parse --show-toplevel)/.gitmodules" ] && echo yes || echo no)"
+    )
 }
 
 readonly USAGE='usage: check-delivery-snapshot.sh [--emit|--scope]'
@@ -95,6 +125,7 @@ readonly USAGE='usage: check-delivery-snapshot.sh [--emit|--scope]'
 SCOPE_ONLY=no
 case "${1:-}" in
     --emit)
+        resolve_target_dir
         emit_snapshot
         exit 0
         ;;
@@ -102,11 +133,6 @@ case "${1:-}" in
     '') ;;
     *) die "$USAGE" ;;
 esac
-
-_SCRIPT="${BASH_SOURCE[0]}"
-[ -L "$_SCRIPT" ] && _SCRIPT="$(readlink -f "$_SCRIPT")"
-SESSION_PATHS="$(cd "$(dirname "$_SCRIPT")/../hooks/lib" && pwd)/session-paths.sh"
-[ -f "$SESSION_PATHS" ] || die "session-paths.sh not found at $SESSION_PATHS"
 
 SNAPSHOT_FILE="$(bash "$SESSION_PATHS" delivery-snapshot)" || die 'cannot resolve delivery snapshot (not inside a git repository?)'
 SCOPE_FILE="$(bash "$SESSION_PATHS" approved-scope)"
@@ -141,6 +167,7 @@ fi
 
 # Compare raw snapshot lines without URL normalization (e.g. ssh:// vs scp-style differences
 # intentionally trigger a mismatch).
+resolve_target_dir
 current="$(emit_snapshot)"
 changed=""
 while IFS= read -r line; do
@@ -157,7 +184,7 @@ while IFS= read -r key; do
 done <<<"$current_keys"
 
 # The working branch must be a real branch other than the base.
-branch="$(git branch --show-current 2>/dev/null || true)"
+branch="$(git -C "$TARGET_DIR" branch --show-current 2>/dev/null || true)"
 base_snapshot="$(sed -n 's/^base_branch=//p' "$SNAPSHOT_FILE" | head -n 1)"
 if [ -z "$branch" ] || [ "$branch" = "$base_snapshot" ]; then
     changed="${changed}${changed:+,}working_branch"

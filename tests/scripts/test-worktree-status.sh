@@ -87,6 +87,48 @@ mkdir -p "$normal_dir"
 normal_status="$(cd "$normal_dir" && HOME="$HOME_DIR" bash "$SCRIPT")"
 assert_contains "$normal_status" '?? real.txt' 'non-worktree status is returned unchanged'
 
+# Issue #668: sibling linked worktree targeted via ${SESSION_TMP_DIR}/work-dir.txt from main repo.
+LINKED_MAIN="${TMP_DIR}/linked-main"
+LINKED_WT="${TMP_DIR}/linked-main-worktree-1"
+LINKED_TMP="${TMP_DIR}/linked-session-tmp"
+mkdir -p "$LINKED_MAIN" "$LINKED_TMP"
+(
+    cd "$LINKED_MAIN"
+    git init -q -b main
+    git config user.email test@example.com
+    git config user.name test
+    printf 'tracked\n' > tracked.txt
+    git add tracked.txt
+    git commit -qm init
+    printf 'linked\n' > linked.txt
+    git worktree add -q -b worktree-1 "$LINKED_WT"
+    mkdir -p .codex/hooks/lib
+    cat > .codex/hooks/lib/session-paths.sh <<EOF
+#!/usr/bin/env bash
+printf '%s\\n' "${LINKED_TMP}"
+EOF
+    chmod +x .codex/hooks/lib/session-paths.sh
+)
+ln -s "${LINKED_MAIN}/linked.txt" "${LINKED_WT}/linked.txt"
+printf 'real\n' > "${LINKED_WT}/real.txt"
+printf '%s\n' "$LINKED_WT" > "${LINKED_TMP}/work-dir.txt"
+printf 'linked.txt\n' > "${LINKED_TMP}/worktree-untracked-symlinks.txt"
+
+workdir_status="$(cd "$LINKED_MAIN" && HOME="$HOME_DIR" bash "$SCRIPT")"
+assert_not_contains "$workdir_status" 'linked.txt' 'work-dir.txt linked worktree excludes manifest symlink'
+assert_contains "$workdir_status" '?? real.txt' 'work-dir.txt linked worktree keeps real untracked change'
+
+printf '%s\n' "${TMP_DIR}/missing-dir" > "${LINKED_TMP}/work-dir.txt"
+rc=0
+(cd "$LINKED_MAIN" && HOME="$HOME_DIR" bash "$SCRIPT" >/dev/null 2>&1) || rc=$?
+if [[ "$rc" -eq 2 ]]; then
+    printf 'PASS: %s\n' 'invalid work-dir.txt exits 2'
+else
+    printf 'FAIL: %s (rc=%s)\n' 'invalid work-dir.txt exits 2' "$rc"
+    failures=$((failures + 1))
+fi
+rm -f "${LINKED_TMP}/work-dir.txt"
+
 if ((failures > 0)); then
     printf '\n%d worktree-status test(s) failed.\n' "$failures"
     exit 1

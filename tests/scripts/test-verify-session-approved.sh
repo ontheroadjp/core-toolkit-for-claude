@@ -415,6 +415,37 @@ if [ "$CONC_PATH_A" != "$CONC_PATH_B" ]; then pass 'concurrent: one session id r
 conc_round "conc-sid-control" "${TMP_DIR}/shared-session-dir"
 if [ -n "$CONC_VIOLATIONS" ]; then pass 'concurrent control: removing per-repository separation is detected'; else fail 'concurrent control: shared session dir was not detected as a violation'; fi
 
+# --- work-dir.txt resolution targets the linked worktree (issue #668) ---
+git -C "$WORK" config user.email test-fixture.invalid
+git -C "$WORK" config user.name t
+git -C "$WORK" commit -q --allow-empty -m init
+WT_DIR="${TMP_DIR}/work-repo-worktree-1"
+git -C "$WORK" worktree add -q -b worktree-1 "$WT_DIR"
+WT_REAL="$(cd "$WT_DIR" && pwd -P)"
+
+new_session
+WT_TMP_DIR="$(dirname "$SCOPE")"
+printf '%s\n' "$WT_REAL" > "${WT_TMP_DIR}/work-dir.txt"
+WT_PHASE1=$'file:'"${WT_REAL}"$'/src/a.md\ntool:git_write'
+write_files "$WT_PHASE1" "$WT_PHASE1"
+verify
+assert_eq "$RC" "0" 'work-dir.txt: scope file inside linked worktree is accepted'
+assert_present "$MARKER" 'work-dir.txt: marker written in caller session state'
+
+# A file inside the main repository is outside the linked worktree target.
+new_session
+WT_TMP_DIR="$(dirname "$SCOPE")"
+printf '%s\n' "$WT_REAL" > "${WT_TMP_DIR}/work-dir.txt"
+write_files "$PHASE1" "$PHASE1"
+verify
+assert_eq "$RC" "3" 'work-dir.txt: file in main repo is rejected as outside target worktree'
+
+# Invalid work-dir.txt fails with exit 2.
+printf '%s\n' "${TMP_DIR}/does-not-exist" > "${WT_TMP_DIR}/work-dir.txt"
+verify
+assert_eq "$RC" "2" 'work-dir.txt: missing target directory exits 2'
+rm -f "${WT_TMP_DIR}/work-dir.txt"
+
 if [ "$failures" -ne 0 ]; then
     printf '%d verify-session-approved test(s) failed\n' "$failures"
     exit 1

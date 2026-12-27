@@ -193,6 +193,23 @@ write_decision() {
 }
 assert_contains "$(write_decision)" 'block' 'hook blocks direct Write to the snapshot'
 
+# --- work-dir.txt resolution targets the linked worktree (issue #668) ---
+git -C "$WORK" checkout -q main
+WT_SNAP="${TMP_DIR}/work-repo-worktree-1"
+git -C "$WORK" worktree add -q -b feat/2-wt "$WT_SNAP"
+SNAP_TMP_DIR="$(dirname "$SCOPE")"
+printf '%s\n' "$WT_SNAP" > "${SNAP_TMP_DIR}/work-dir.txt"
+verify
+assert_eq "$RC" "0" 'work-dir.txt: verifier succeeds while main repo is on main'
+check
+assert_eq "$RC:$OUT" "0:OK" 'work-dir.txt: delivery snapshot check uses linked worktree branch'
+
+: > "${SNAP_TMP_DIR}/work-dir.txt"
+check
+assert_eq "$RC" "2" 'work-dir.txt: empty work-dir.txt exits 2'
+rm -f "${SNAP_TMP_DIR}/work-dir.txt"
+git -C "$WORK" checkout -q feat/1-x
+
 if [ "$failures" -ne 0 ]; then
     printf '%d check-delivery-snapshot test(s) failed\n' "$failures"
     exit 1

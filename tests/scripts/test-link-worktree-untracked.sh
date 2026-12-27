@@ -206,4 +206,41 @@ if ((failures > 0)); then
     exit 1
 fi
 
+# --- work-dir.txt resolution when invoked from the main repository (issue #668) ---
+WD_MAIN="${TMP_DIR}/wd-main"
+WD_WT="${TMP_DIR}/wd-main-worktree-1"
+WD_TMP="${TMP_DIR}/wd-session-tmp"
+mkdir -p "$WD_MAIN" "$WD_TMP"
+(
+    cd "$WD_MAIN"
+    git init -q -b main
+    git config user.email 'test@example.com'
+    git config user.name test
+    printf 'tracked\n' > tracked.txt
+    git add tracked.txt
+    git commit -qm init
+    printf 'asset\n' > extra.txt
+    git worktree add -q -b worktree-1 "$WD_WT"
+    mkdir -p .codex/hooks/lib
+    cat > .codex/hooks/lib/session-paths.sh <<EOF
+#!/usr/bin/env bash
+printf '%s\\n' "${WD_TMP}"
+EOF
+    chmod +x .codex/hooks/lib/session-paths.sh
+)
+printf '%s\n' "$WD_WT" > "${WD_TMP}/work-dir.txt"
+(
+    cd "$WD_MAIN"
+    HOME="$HOME_DIR" bash "$SCRIPT" prepare "$WD_MAIN"
+    HOME="$HOME_DIR" bash "$SCRIPT" link extra.txt
+)
+assert_symlink_to "${WD_WT}/extra.txt" "${WD_MAIN}/extra.txt" \
+    'work-dir.txt: link invoked from main repo creates symlink inside linked worktree'
+rm -f "${WD_TMP}/work-dir.txt"
+
+if ((failures > 0)); then
+    printf '\n%d link-worktree-untracked test(s) failed.\n' "$failures"
+    exit 1
+fi
+
 printf '\nAll link-worktree-untracked tests passed.\n'
