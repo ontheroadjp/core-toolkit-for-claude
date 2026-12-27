@@ -112,7 +112,7 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 
 ### G-0: main / worktree branch
 
-- 対象ディレクトリが linked worktree（`${SESSION_TMP_DIR}/work-dir.txt` の対象を含む）の場合は current `worktree-` branch を維持する。
+- 対象ディレクトリが linked worktree（`${SESSION_TMP_DIR}/work-dir.txt` の対象を含む）の場合は現在の HEAD（`/work-multi` が作る detached HEAD、または `worktree-` branch）を維持し、`main` を checkout しない。
 - それ以外は `git checkout main` を実行する。
 
 ### G-1: workspace ownership
@@ -165,7 +165,7 @@ stash_state:
 
 ### R-0: branch classification
 
-`main`、または `worktree-` で始まるブランチは新規作業。それ以外の非 main branch は既存単一 issue work の再開として扱う。複数 issue invocation は既存作業 branch 上で開始せず、Phase 0 の conflicting work として停止する。
+`main`、`worktree-` で始まるブランチ、または `origin/main` にないコミットを持たない linked worktree の detached HEAD は新規作業。`origin/main` にないコミットを持つ detached HEAD は、変更せずに停止して報告する。それ以外の非 main branch は既存単一 issue work の再開として扱う。複数 issue invocation は既存作業 branch 上で開始せず、Phase 0 の conflicting work として停止する。
 
 ### コンテナ実行
 
@@ -203,7 +203,7 @@ issue token がない場合は、P-0 で確認した作業内容を `work_reques
 
 1. `/work-multi` 等でこのセッションが作成した owned worktree（`${SESSION_TMP_DIR}/work-dir.txt` の対象 worktree を含む）があり、全作業が merge 済みかつ `worktree-status.sh` で clean な場合は、先に `link-worktree-untracked.sh unlink`（Claude Code: `.claude/scripts/link-worktree-untracked.sh unlink`、Codex CLI / `agy`: `.codex/scripts/link-worktree-untracked.sh unlink`）で manifest に記録された自己作成シンボリックリンク（`.claude`・`.codex` 等）を外してから、通常の `git worktree remove <worktree>`（`--force` なし）で自動削除する。未完了・未 merge または dirty な worktree は削除せず残し、そのパスを最終報告へ記載する。force removal は行わない。
 2. Phase 1 で stash した場合だけ `git stash pop` する。conflict 時は停止し、手動解決を依頼する。
-3. included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。
+3. included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。`branch_cleanup=kept` の PR があれば、残ったブランチ・理由・手動手順（委譲先が返す merge 結果に含まれる）も必ず報告する。
 4. `/task-manager` の途中停止や一部 merge を rollback しない。
 
 単一 issue の `/task` は Ready PR 作成後、`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー（最大3回）し、approve なら squash merge してローカル main へ取り込む。複数 issue は `/task-manager` が同じ Phase 3 を親として入力順に行う。コンテナ実行では、`/task-manager` が親として merge まで行う。

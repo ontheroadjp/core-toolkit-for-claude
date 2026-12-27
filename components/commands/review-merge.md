@@ -235,8 +235,8 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 - `local_main=unsynced` は「merge 済み・ローカル main 未同期」と報告し、`git checkout main && git pull --ff-only origin main` を案内する。merge の結果は変えない。`fetched` は worktree のため fetch だけ行ったことを示す。
 - GitHub Actions の `pull_request` で対象 head の `ci-gate` が明示的に成功した場合だけ merge する。欠落・スキップ・重複・別イベント・検証不能時は merge しない。
 - 他のチェックの成否はゲートで集約する。ローカル検証による代替はできない。
-- merge 後、その PR の作業ブランチだけをローカル（`git branch -d`）、リモートの順に削除する。ローカルとリモートの先端が merge した head と一致しない場合や、`-d` が拒否された場合（worktree で使用中、upstream なしなど）は削除しない。
-- `branch_cleanup=kept: <理由>` は merge の結果を変えない。理由と、残ったブランチの手動手順を報告する: 未 push のコミットや使用中の worktree がないことを確認し、`git branch -d <branch>`、`git push origin --delete <branch>` の順に実行する。`-d` が拒否される場合は、強制せずユーザーの判断に委ねる。
+- merge 後、その PR の作業ブランチだけをローカル（`git branch -d`）、リモートの順に削除する。linked worktree では、その worktree が作業ブランチを使用中のままだと `-d` が拒否されるため、先に `origin/main` へ detach する。追跡中のファイルに未コミットの変更がある場合は、detach も削除もしない。ローカルとリモートの先端が merge した head と一致しない場合や、`-d` が拒否された場合（別の worktree で使用中、upstream なしなど）は削除しない。
+- `branch_cleanup=kept: <理由>` は merge の結果を変えない。理由と、残ったブランチの手動手順を報告する: 未 push のコミットや使用中の worktree がないことを確認し（使用中なら、変更を退避してからその worktree で `git checkout --detach origin/main` を実行し）、`git branch -d <branch>`、`git push origin --delete <branch>` の順に実行する。`-d` が拒否される場合は、強制せずユーザーの判断に委ねる。
 
 ## 最終報告（standalone モード）
 
