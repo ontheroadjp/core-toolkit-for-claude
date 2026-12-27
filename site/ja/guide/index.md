@@ -10,6 +10,8 @@
 | `/work-multi` | `/work` と同じ流れを専用の Git worktree 内で実行。1つのリポジトリで複数のセッションを同時に進める場合に使います。 |
 | `/mtg` | `agenda` ラベル付き issue について、人間主導で議論します。終了を宣言すると議事録を issue に投稿します。実装は行いません。 |
 | `/triage-issues` | open issue を確認し、stale / unclear / ready などへ分類して `/work #N` で着手できる状態へ整えるスタンドアロン workflow。 |
+| `/how` | 現在のコードを読み、仕組みや、新しい処理を置くべき場所を解説します。何も変更しません。 |
+| `/why` | 現在の形になった理由を、commit や PR などの記録を引用して説明します。推測は推測と明記し、記録に答えがなければそう伝えます。何も変更しません。 |
 | `/new-issue` | 任意の `/work` 前段ステップ。漠然としたアイデアを整形された GitHub issue に変換。複数 issue では技術的順序を native `blocked_by` 依存として設定可能。実装は行わない。 |
 | `/review-merge` | PR を編集せずに1回レビューし、CI の確認、squash merge、ローカル `main` の同期、`/close-issue` の呼び出しまで行います。主なレビュアーは Antigravity CLI（`agy`）で、`agy` を使えない場合は新規サブエージェントが担当します。変更を求められた場合、単独実行では merge せずに終了します。`/task`・`/task-manager` からも使われますが、`/work` から直接は呼ばれません。 |
 | `/close-issue` | issue を close します。親 issue の sub-issue がすべて closed になると、親の Done Criteria を確認し、全項目を満たす場合だけ親も close します。さらに上の親にも同じ確認を繰り返します。 |

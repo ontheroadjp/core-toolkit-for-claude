@@ -20,6 +20,7 @@
 | L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示承認を経て `docs/L0_concept/` へ追記し、PR 経由で merge する唯一の経路 | `components/commands/concept-maker.md:1-98` |
 | batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した 2〜3 issue（`--container` では 1〜3 issue、または issue 番号のない1件の作業）を入力順に完全直列で実装する delegated task workers と per-issue plan 承認を管理し、親として Phase 3 のレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-195` |
 | コンテナ worker | `components/scripts/container-worker.sh`, `components/container/` | `/work --container` のときだけ、対象リポジトリに範囲を限定したコンテナ内で `/task` の worker を動かす | `components/scripts/container-worker.sh`, `components/container/Dockerfile` |
+| コード調査 | `components/commands/how.md`, `components/commands/why.md` | 仕組みを実コードから解説する `/how` と、設計の理由を記録から答える `/why`。どちらも read-only のスタンドアロン入口 | `components/commands/how.md`, `components/commands/why.md` |
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後にアクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
 | issue 作成 | `components/commands/new-issue.md` | アイデアから整形済み issue を作成する任意 pre-`/work` 入口 | `components/commands/new-issue.md:1-183` |
 | 既存 PR レビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）・CI/merge 前検証・squash merge・ローカル `main` 同期・merge 済みブランチの削除・`/close-issue` 呼び出しの唯一の正本。merge の手順は `/concept-maker` も使う | `components/commands/review-merge.md:1-244` |
@@ -43,7 +44,7 @@
 
 - AI 実装の唯一の入口は `/work #x [#y] [#z]`（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-189`, `components/commands/work-multi.md:1-76`
 - Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:233-325`, `components/commands/review-merge.md:1-244`
-- 任意スタンドアロン入口: `/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
+- 任意スタンドアロン入口: `/how`・`/why`（read-only のコード調査）、`/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
 - 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-77`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
 
 ## Workflow authority と責務分担
@@ -54,6 +55,7 @@
 |---|---|---|
 | user-controlled workflow | ユーザーの明示意図で開始し、方向性・承認を伴う入口 | `/work`, `/work-multi`, `/mtg`, `/new-issue`, `/triage-issues`, `/review-merge`, `/close-issue`, `/concept-maker`, `/init-docs`, `skill-improvement` |
 | internal workflow / stage | 上位 workflow が定めた順序で委譲する処理 | `/task-manager`, `/task`, `/docs-sync`, `/git-commit`, `/git-pr` |
+| standalone read-only investigation | ユーザーの質問に答えるだけで状態を変えず、承認を伴わない調査 | `/how`, `/why` |
 | supporting capability / policy | active workflow が対象技術や状況に応じて適用する知識・規約 | `coding-*` commands と skills、playbooks、principles、hooks、templates |
 
 Codex では各 workflow を skill wrapper で公開するが、workflow definition は対応する `components/commands/*.md` に一元化している。wrapper は現行 workflow を再解釈せず読み込む adapter であり、user-controlled workflow の開始権限を agent の自発的選択へ移すものではない。

@@ -10,6 +10,8 @@
 | `/work-multi` | 在独立的 Git worktree 中执行与 `/work` 相同的流程，适合在同一仓库中同时运行多个会话。 |
 | `/mtg` | 由人主导，讨论带有 `agenda` 标签的 issue。宣布结束后，会将会议记录发布到该 issue。不执行实现。 |
 | `/triage-issues` | 独立工作流，用于审查 open issue、分类 stale/unclear/ready 等状态，并整理到可通过 `/work #N` 开始的状态。 |
+| `/how` | 通过阅读当前代码，说明某部分如何工作，或新代码应放在哪里。不做任何修改。 |
+| `/why` | 引用 commit、PR 等记录，说明为什么是现在这样。推测会明确标注，记录中没有答案时会直接说明。不做任何修改。 |
 | `/new-issue` | 可选的 `/work` 前置步骤。将模糊的想法转化为规范的 GitHub issue；多个 issue 时可将技术上的先后顺序设置为原生 `blocked_by` 依赖。不执行实现。 |
 | `/review-merge` | 对 PR 进行一次不修改代码的审查，然后检查 CI、执行 squash merge、同步本地 `main` 并调用 `/close-issue`。主要审查者是 Antigravity CLI（`agy`），无法使用 `agy` 时由新的子代理负责。如果审查要求修改，独立运行时会直接结束，不合并。`/task` 和 `/task-manager` 也会使用它，但 `/work` 不会直接路由到它。 |
 | `/close-issue` | 关闭 issue。当父 issue 的所有子 issue 都已关闭时，会检查父 issue 的 Done Criteria，只有全部满足才关闭父 issue，然后对更上一级的父 issue 重复同样的检查。 |

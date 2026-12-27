@@ -2,7 +2,7 @@
 
 ## Invocation authority
 
-workflow の開始権限は user-controlled workflow、internal workflow / stage、supporting capability の三種類で扱う。前者はユーザーの明示的な開始意図を必要とし、後二者は active workflow の定義に従ってのみ用いる。Codex skill はこの区別を変えない。対応する command specification を Source of Truth として読み、その workflow を再解釈せず実行する adapter である。
+workflow の開始権限は user-controlled workflow、internal workflow / stage、supporting capability の三種類で扱う。前者はユーザーの明示的な開始意図を必要とし、後二者は active workflow の定義に従ってのみ用いる。このほか、`/how` と `/why` は状態を変えない read-only の調査で、`/work` を通さず質問に応じて使える。Codex skill はこの区別を変えない。対応する command specification を Source of Truth として読み、その workflow を再解釈せず実行する adapter である。
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
@@ -28,6 +28,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 - **docs-sync flow** (`components/commands/docs-sync.md`): 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新・孤立 doc 整理・`docs/.ai/l0_candidates.md` の整理を行う。`/task` から常に呼ばれ、更新不要と判断した場合は変更も commit もせず終了する。HARD STOP 時は `/init-docs` documentation-only mode を自動実行する。`docs/L0_concept/` には書き込まない。
 - **init-docs flow** (`components/commands/init-docs.md`): repo 再観測・local tooling 観測・repo profile 生成・L1〜L3 docs 再構築・整合性検証・README 検証・`AGENTS.md` 更新を行う。既存 `docs/L0_concept/` は変更しない。standalone mode はユーザー確認後に commit・Ready PR・squash merge・ローカル `main` 取り込みまで実施し、documentation-only mode は Phase 6 で制御を返す。
 - **concept-maker flow** (`components/commands/concept-maker.md`): `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの対話・明示承認を経て `docs/L0_concept/` へ追記する唯一の経路（初回作成を除く）。文言の承認後は、差分を機械的に確認して PR 経由で merge する。
+- **how / why** (`components/commands/how.md`, `components/commands/why.md`): `/how` は仕組みと置き場所を実コードから解説し、`/why` は設計の理由を commit・PR などの記録から答える。どちらも read-only で、変更が必要になれば `/work` を案内する。
 - **triage-issues flow** (`components/commands/triage-issues.md`): open issue を `repo.profile.json` と `specification_summary.md` に照合して分類し、ユーザー承認後のみ操作を実行する。
 - **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`agy` プライマリ + サブエージェントフォールバック）、CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチ削除の共通手順、`/close-issue` 呼び出しの正本。merge のスクリプトは toolkit の `origin/main` から取り出して実行する。`/concept-maker` も同じ手順を使う。
 

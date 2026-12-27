@@ -11,7 +11,7 @@
 
 ## 実装（Step 3）
 1. 現状を固定するテストを、変更前のコードで成功させる。
-2. 死んだコードと素通しの層を先に消す（`subtract-before-you-add.md`）。
+2. 死んだコードと素通しの層を先に消す（`subtract-before-you-add.md`）。存在する理由が分からないものは、消す前に記録で確かめる（`commands/why.md`）。
 3. 小さな段階で動かし、段階ごとにテストを通す。一括の改名や移動は、件数を検査するスクリプトで行う（`build-the-lever.md`）。
 4. 呼び出し元をすべて移し、古い入口を消す（`migrate-callers-then-delete-legacy-apis.md`）。文字列や文章に残った旧名も検索する。
 

@@ -369,6 +369,25 @@ hard_stop_line=$(grep -nF '#### Step 4. 変更の分類と HARD STOP 判定' "$D
 fast_path_line=$(grep -nF '#### Step 5. 更新不要時の fast path' "$DOCS_SYNC" | cut -d: -f1)
 check 'docs-sync judges HARD STOP before the fast path' [ "${hard_stop_line:-0}" -lt "${fast_path_line:-0}" ]
 
+# Issue #634: /how and /why are standalone read-only investigations, reachable from every command list.
+for name in how why; do
+  command_file="$REPO_DIR/components/commands/$name.md"
+  check "/$name has a command" [ -f "$command_file" ]
+  check "/$name has a skill" [ -f "$REPO_DIR/components/skills/$name/SKILL.md" ]
+  [ -f "$command_file" ] || continue
+  assert_contains "$command_file" '**read-only**' "/$name is read-only"
+  assert_contains "$command_file" 'components/principles/LICENSE-pstack' "/$name credits its source"
+  # Both agents read these files, so naming one agent's launch tool would break the other.
+  assert_not_contains "$command_file" 'spawn_agent' "/$name names no Codex launch tool"
+  assert_not_contains "$command_file" 'subagent_type' "/$name names no Claude Code launch parameter"
+  for list in AGENTS.md components/AGENTS.md; do
+    assert_contains "$REPO_DIR/$list" "| \`/$name\` (\`$name.md\`) |" "$list lists /$name"
+  done
+  for page in site/guide/index.md site/ja/guide/index.md site/zh/guide/index.md; do
+    assert_contains "$REPO_DIR/$page" "| \`/$name\` |" "$page lists /$name"
+  done
+done
+
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")
   if grep -qE '^`\.codex/commands/' "$skill_file"; then
