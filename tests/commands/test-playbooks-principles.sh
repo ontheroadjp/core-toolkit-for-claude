@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # assertion strings are literal Markdown excerpts; backticks must remain literal
-# Contract of the playbooks and principles that /task Phase 1 reads (issue #628).
+# Contract of the playbooks and principles that /task and the /review-merge reviewer read (issues #628, #640).
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -111,7 +111,12 @@ fi
 
 INDEX="$REPO_DIR/components/principles/INDEX.md"
 has() { check "$3" grep -qF -- "$2" "$1"; }
-has "$INDEX" 'ユーザーの明示指示 > issue の契約 > 対象リポジトリの L0・既存制約 > 原則' 'the index states the priority order'
+has "$INDEX" '確認済みのユーザー指示 > 必ず守る制約（L0・セキュリティ・`commands/coding-*.md`） > 原則 > 曖昧な issue の実装メモ・暗黙の慣習' 'the index states the priority order'
+has "$INDEX" '承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されない' 'the priority order does not waive the safeguards'
+has "$INDEX" '黙って従わず' 'the index surfaces a conflict before following the instruction'
+has "$INDEX" '明示的に確認した場合だけ' 'the index accepts an override only after explicit confirmation'
+has "$INDEX" '| `/task` Phase 3 の修正 |' 'the index covers Phase 3 fixes'
+has "$INDEX" '| `/review-merge` のレビュー |' 'the index covers independent review'
 has "$INDEX" '全文 Read' 'the index requires reading an applied principle in full'
 has "$INDEX" '変えた判断' 'the index asks for the decisions a principle changed'
 has "$INDEX" 'Step 3.0' 'the index sends scope changes to re-approval'
@@ -126,6 +131,8 @@ has "$TASK" '選んだ Playbook と、適用した原則ごとに変えた判断
 has "$TASK" '<Command root>/../principles/INDEX.md' 'workers resolve the index from the command root'
 has "$TASK" '`install.sh` の再実行が必要なことを内部プランと最終報告に書き' 'task continues and reports when the assets are not installed'
 has "$TASK" 'Phase 2 以降はこのファイルが所有する' 'task keeps ownership of its gates and later phases'
+has "$TASK" '修正前に `principles/INDEX.md` を Read し直し' 'Phase 3 fixes select the applicable principles again'
+has "$TASK" '承認済みの方法・範囲・完了条件を変える必要がある場合は、修正も push もせず `hold`' 'Phase 3 holds when a principle would change the approved plan'
 copied=''
 while IFS= read -r name; do
   if grep -qF -- "$name" "$TASK"; then copied+=" $name"; fi

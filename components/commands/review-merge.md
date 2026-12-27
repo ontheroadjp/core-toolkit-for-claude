@@ -26,7 +26,7 @@ PR に対する単発（single-shot）の read-only レビュー・判定検証�
 caller_mode: standalone | task | task-manager
 pr: <#N | N | full PR URL>          # task / task-manager では承認済み repository と base・head を照合した完全な PR URL
 issue: <#N | none>                  # standalone で未指定時は PR 本文の Closes / Fixes / Resolves から取得
-approved_plan: <完了条件・方法・ユーザー決定事項 | none>   # standalone 時は none
+approved_plan: <完了条件・範囲・承認済みの方法・ユーザー決定事項 | none>   # この4項目だけ。standalone 時は none
 rebuttals: <blocking 指摘への一次証拠つき反証一覧 | none>   # 任意。初回レビューと standalone では none。1つの blocking 指摘につき最大1回
 session_tmp_dir: <解決済み SESSION_TMP_DIR | none>   # 任意。caller から引き継ぐ場合のみ
 parent_issue: <#P | none | unknown>   # 任意。/work Phase 0 で取得済みの親 issue（none なら /parent 走査を省略）
@@ -92,7 +92,8 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
   - Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`。`gh pr view` を再実行しない）
   - `gh pr diff` の出力（例: `pr-diff.patch`）
   - `gh pr checks` の出力（例: `pr-checks.txt`）
-  - レビュープロンプト（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、上記一時ファイルのパス。誘導注記や個人情報・秘密情報は含めない）
+  - 原則の実体コピー（`<SESSION_TMP_DIR>/principles/`）。インストール済みの原則は toolkit への symlink で、参照先が AGY の読める範囲の外になり得るため、`mkdir -p` の後に `cp -RL ".claude/principles/." "<SESSION_TMP_DIR>/principles/"`（Codex CLI は `.codex/principles/.`）で実体を写す。選ばずに全体を写し、どれが該当するかは伝えない
+  - レビュープロンプト（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、上記一時ファイルのパス、原則の索引のパス `<SESSION_TMP_DIR>/principles/INDEX.md`（未導入ならその旨）。誘導注記や個人情報・秘密情報は含めない）
 - 起動コマンドはモデルを `--model gemini-4-neon-medium` に固定し、`--effort` は指定しない（モデル ID に思考レベルが含まれるため）。`-p` は直後のトークンをプロンプト文字列として解釈するため他フラグの後に配置する:
   ```bash
   agy --model gemini-4-neon-medium --sandbox --disable-slash-commands \
@@ -117,9 +118,10 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 - サブエージェントへフォールバックする場合、親は毎回**サブエージェントを新規コンテキストで起動**する（resume せず、model override は指定しない）。
 - AGY・サブエージェントのいずれを使う場合も、以下を共通で守る:
   - 初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）は一切渡さず、Issue・承認済みプランの完了条件/互換条件・PR diff のみに基づいて独立レビューさせる。
-  - 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
+  - 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・範囲・承認済みの方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、`principles/INDEX.md` のパス（AGY は上記のコピー、サブエージェントはインストール先。未導入ならその旨）、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
+  - 承認済みプランに、実装者が選んだ Playbook・原則とその理由は含めない。レビュアーが原則を独立に選べるようにするためである。
   - 親は上記以外の評価を誘導し得る情報（「既知の逸脱」「問題ない」「意図的」等の注記、結論や期待する判定の示唆）をレビュアーの入力に加えない。逸脱がある場合は PR 本文の `Deviations from the approved plan` に事実として書き、レビュアーは PR 本文と diff から自分で確認する。
-  - レビュアーは read-only とする。AGY は親が `/tmp/claude-code-kit/$SESSION_ID/` に書き出した一時ファイルと repo の docs/コードの Read のみ、サブエージェントは `gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コードの Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
+  - レビュアーは read-only とする。AGY は親が `/tmp/claude-code-kit/$SESSION_ID/` に書き出した一時ファイル（原則のコピーを含む）と repo の docs/コードの Read のみ、サブエージェントは `gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コード・インストール済みの原則の Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
   - レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
 
 ### レビュー観点
@@ -128,7 +130,11 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 2. 承認済みプランと一致しているか: 範囲を超えた変更がないこと、および承認済みの方法・ユーザー決定事項が置換されておらず、完了条件・プラン項目に未達や代替がないこと。PR 本文の `Deviations from the approved plan` が実際の diff と整合していること。未申告の逸脱は blocking
 3. テスト・検証が十分か
 4. docs 同期・SSOT 所有境界・`docs/` 純度ルールを満たしているか: 実装変更に対する `docs/`（`specification_summary.md`・`docs/.ai/repo.profile.json` 等）および `README.md` の同期が取れていること。単方向投影（`implementation code -> docs/`）と SSOT 所有マトリクスに従い、ファイル単位の L3 doc（per-file doc）の新規作成や、`docs/` への将来計画・未確定アイデア・open issue 参照・特定時点テストログの混入、空の `## 未確認事項` セクションの残置、`docs/L0_concept/` への直接書き込み、AI 運用ログの `docs/` 配下配置（正本はリポジトリルート `logs/`）がないこと
-5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）
+5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）。該当する原則にも沿っているか:
+   - `principles/INDEX.md` を Read し、PR の差分と変更対象が発動条件に当てはまる原則だけを自分で選び、全文 Read してから評価する。全原則は読まない。適用した原則名を `5_conventions` の行に書く
+   - 承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking とし、原則名と具体的な不具合を示す。承認範囲を超える再設計の提案は non-blocking とする。好みの違いは指摘しない
+   - 記録済みのユーザー決定事項に従った箇所は、原則違反として扱わない（観点 6 は例外なく適用する）
+   - `INDEX.md` がない場合は、原則なしで残りを評価し、未導入であることを `5_conventions` の行に書く。未導入だけを理由に `ng` や停止にしない
 6. セキュリティ・プライバシー: diff・PR 本文・コミットメッセージ・docs・テスト・ログに、個人情報（氏名・メールアドレス・ユーザー固有の絶対パス・ホームディレクトリ名）や秘密情報（トークン・API キー・認証情報）が含まれていないか。見つかった場合は**常に blocking** とし、**反証不可（non-rebuttable）** とする。指摘では該当箇所（ファイルと行）だけを示し、値そのものを引用しない。
 
 ### 判定フォーマット
