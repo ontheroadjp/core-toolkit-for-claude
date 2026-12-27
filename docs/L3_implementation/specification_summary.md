@@ -302,9 +302,10 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **索引**: 選び方、優先順位、発動条件の正本は `INDEX.md` だけである。Playbook を1つと、発動条件に合う原則だけを全文 Read する。読み込み量を抑えつつ、一覧の1行だけを根拠にした適用を防ぐためである。
 - **優先順位**: ユーザーの明示指示、issue の契約、対象リポジトリの L0・既存制約（`coding-*.md` を含む）が原則に優先する。原則は承認範囲を広げる理由にならず、方法・範囲・完了条件を変える場合は Step 3.0 の再承認を得る。
 - **記録**: 内部プランには、選んだ Playbook と、判断を変えた原則だけを書く。
-- **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。
+- **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。`curate-principles.md` と `least-privilege-and-separation.md` は pstack に由来しない独自の原則である。
+- **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:118-131`, issue #628
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:118-131`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630
 
 ## Tests
 
@@ -324,9 +325,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-workflow-contracts.sh:1-387`
 
-`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、`/task` からの参照、ライセンス表示を検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
+`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、`/task` からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していることを検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
 
-根拠: `tests/commands/test-playbooks-principles.sh:1-120`, issue #628
+根拠: `tests/commands/test-playbooks-principles.sh:1-139`, issue #628, issue #630
 
 `tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` 直接管理・旧 `CLAUDE.md` 構成からの自動移行・shadowing 警告・冪等性に加え、Playbook と原則の両 agent への導入、廃止した資産の symlink の除去、ユーザー所有ファイルの保持を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 
