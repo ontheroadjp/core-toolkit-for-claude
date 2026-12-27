@@ -413,3 +413,33 @@ impact: リポジトリの内容への影響はない。2026-12-27-01 と同じ�
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
 status: open
+
+### 2026-12-27-04 空の `thread_id` を持つ Codex の出力を成功と判定した
+date: 2026-12-27
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #657 / PR #663
+category: wrong_assumption
+detected_by: reviewer
+what_happened: `codex_answer` は、有効な ID が見つからないことを表す空文字を期待値として `thread_id` と比較していた。`thread_id` が空文字のとき一致とみなし、`worker_status: ok`・`session_id: unknown` を返した。ID がない場合と形式が不正な場合はテストしたが、空文字の場合をテストしていなかった。
+root_cause: 仕様に従わなかった
+impact: レビュー1回分の手戻り。merge 前に修正した。
+preventable_by: none
+improvement: 「値なし」を空文字で表す場合は、外部入力が空文字のときのテストを加える。
+status: open
+
+### 2026-12-27-05 テスト出力を `/tmp` 直下に作成した
+date: 2026-12-27
+agent: container worker
+workflow: task
+step: task Phase 3 修正
+issue_pr: #657 / PR #663
+category: tool_misuse
+detected_by: self
+what_happened: 修正後のテスト出力を `/tmp` 直下のファイルに書き、使用後に削除した。`AGENTS.md` は `/tmp` 直下への作成を禁止している。
+root_cause: 仕様に従わなかった
+impact: リポジトリの内容への影響はない。2026-12-27-01 と同じ種類のミスである。
+preventable_by: hook
+improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
+status: open

@@ -111,6 +111,7 @@ codex_session_id() {
 # The JSONL is accepted only if every line is an event, it belongs to this one conversation, and its
 # last turn completed with a message. An `error` before that completion was a retry that recovered:
 # the JSONL does not mark it as such, but after a fatal one Codex also exits with 1.
+# <session-id> is empty if no valid ID was found; it must not match an event with an empty ID.
 codex_answer() {
     local verdict
     verdict="$(jq -Rn --arg id "$2" '
@@ -124,7 +125,7 @@ codex_answer() {
         | ([$events[] | select(.type == "turn.failed")] | last) as $failure
         | if $failure then {ok: false, text: $failure.error.message?}
           elif $states[-1].type == "error" then {ok: false, text: $states[-1].message}
-          elif all($events[]; .type != "invalid")
+          elif $id != "" and all($events[]; .type != "invalid")
             and [$events[] | select(.type == "thread.started") | .thread_id] == [$id]
             and $states[-1].type == "turn.completed"
             and ($message | type == "string" and test("\\S"))
