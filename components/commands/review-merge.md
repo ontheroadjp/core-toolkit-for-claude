@@ -1,6 +1,6 @@
 # /review-merge
 
-PR に対する単発（single-shot）の read-only レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの**唯一の正本（single source of truth）**です。standalone 入口としても、`commands/task.md` Phase 3、`commands/task-manager.md` Phase 3 および `commands/patch.md` Phase 3 から呼ばれる共通のレビュー・merge 手順としても機能します。CI 待機・squash merge・ローカル `main` 同期の実行手順は `commands/patch-merge.md` の「共通の merge 手順」を使います。`/work` のルーティングには組み込まない。
+PR に対する単発（single-shot）の read-only レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの**唯一の正本（single source of truth）**です。standalone 入口としても、`commands/task.md` Phase 3 および `commands/task-manager.md` Phase 3 から呼ばれる共通のレビュー・merge 手順としても機能します。CI 待機・squash merge・ローカル `main` 同期の実行手順は下記「共通の merge 手順」にあり、`commands/concept-maker.md` も同じ手順を使います。`/work` のルーティングには組み込まない。
 
 ```text
 /review-merge #123
@@ -13,19 +13,19 @@ PR に対する単発（single-shot）の read-only レビュー・判定検証�
 - この command が所有するのは **1 回分のレビュー実行、判定フォーマット検証、CI/merge 前検証、squash merge、ローカル `main` 同期、`close-issue` 呼び出し** のみである。
 - **全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・`/git-commit`・commit・`git push`・PR ブランチへの checkout による修正・リトライループの実行を明示的に禁止する。**
 - PR の作り直し、`/git-pr` の再実行、force push、branch protection の回避、最新 `main` の自動 conflict 解決、共通の merge 手順以外での作業ブランチの削除、新規 worktree 作成、stash の作成・操作も全モードで禁止する。
-- `changes_requested` や修正可能な `ci_failed` に対するコード修正・commit・delivery-snapshot 検証・push・最大3回のリトライループは、呼び出し元（`commands/task.md` Phase 3 / `commands/task-manager.md` Phase 3 / `commands/patch.md` Phase 3）の責務である。`standalone` モードでは blocking 指摘や失敗理由を報告して未 merge のまま終了する。
+- `changes_requested` や修正可能な `ci_failed` に対するコード修正・commit・delivery-snapshot 検証・push・最大3回のリトライループは、呼び出し元（`commands/task.md` Phase 3 / `commands/task-manager.md` Phase 3）の責務である。`standalone` モードでは blocking 指摘や失敗理由を報告して未 merge のまま終了する。
 - この command を実行しているエージェントが「親エージェント」である。プライマリレビュアーとして Antigravity CLI（`agy`）を read-only サンドボックスで起動し、フォールバック条件（親自身が AGY、`agy` 未導入・起動失敗等）に該当する場合は新規コンテキストの read-only サブエージェントへフォールバックする。この command 自身がサブエージェントとして起動された場合、または AGY を利用できずサブエージェントも起動できない環境では、レビューも merge も行わず、`status: stopped`（`standalone` ではその旨を報告）で終了する。
 
 ## 呼び出し契約（Caller Input / Output Contract）
 
 ### 入力
 
-`standalone` モードではユーザー引数から解決し、`task` / `task-manager` / `patch` モードでは呼び出し元が次を渡す。以降の `task` / `task-manager` モードの規則は `patch` にも適用する。
+`standalone` モードではユーザー引数から解決し、`task` / `task-manager` モードでは呼び出し元が次を渡す。
 
 ```text
-caller_mode: standalone | task | task-manager | patch
-pr: <#N | N | full PR URL>          # task / task-manager / patch では承認済み repository と base・head を照合した完全な PR URL
-issue: <#N | none>                  # patch では none。standalone で未指定時は PR 本文の Closes / Fixes / Resolves から取得
+caller_mode: standalone | task | task-manager
+pr: <#N | N | full PR URL>          # task / task-manager では承認済み repository と base・head を照合した完全な PR URL
+issue: <#N | none>                  # standalone で未指定時は PR 本文の Closes / Fixes / Resolves から取得
 approved_plan: <完了条件・方法・ユーザー決定事項 | none>   # standalone 時は none
 rebuttals: <blocking 指摘への一次証拠つき反証一覧 | none>   # 任意。初回レビューと standalone では none。1つの blocking 指摘につき最大1回
 session_tmp_dir: <解決済み SESSION_TMP_DIR | none>   # 任意。caller から引き継ぐ場合のみ
@@ -166,7 +166,7 @@ findings:   # changes_requested の場合のみ
 
 ## Step 3: CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue`（`approve` 時のみ）
 
-CI の判定・待機・squash merge・ローカル `main` 同期は、`commands/patch-merge.md` の「main 版スクリプトの取り出し」と「共通の merge 手順」に従って `merge-pr.sh` で行う。`gh pr merge` を直接実行しない。
+CI の判定・待機・squash merge・ローカル `main` 同期は、下記「共通の merge 手順」に従って `merge-pr.sh` で行う。`gh pr merge` を直接実行しない。
 
 1. 判定が `approve` で、blocking 指摘が残っていないことを確認する。満たさなければ `merge-pr.sh` を実行しない。
 2. CI がないリポジトリに限り、「CI がないリポジトリ」に従ってローカルで検証する。失敗したら `status: ci_failed` を返す。
@@ -179,6 +179,55 @@ CI の判定・待機・squash merge・ローカル `main` 同期は、`commands
    - `task` / `task-manager`: 呼び出し元から `parent_issue: none` を受け取っている場合は親 chain を `none` として `/parent` を走査しない。`parent_issue` が指定済みならその親から、未指定なら `<N>` から 1 回だけ `gh api repos/:owner/:repo/issues/.../parent` で祖先を解決する（read のみ）。
    解決した番号（なければ `none`）を `close-issue-plan` の第 2 引数として渡し、その番号だけを `close-issue` に渡して close する（確認は挟まない）。`close-issue` の失敗・未 close・親の保留は merge 結果に影響せず、`close_issue_result` に事実のまま含める。merge していない場合は呼ばない。
 6. `status: merged` と構造化出力を返す（`standalone` では最終報告を出力する）。
+
+## 共通の merge 手順
+
+CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチの削除の正本。Step 3 と `commands/concept-maker.md` が使う。
+
+### main 版スクリプトの取り出し
+
+merge のスクリプトは、作業ツリーのものではなく toolkit の `origin/main` にあるものを実行する。toolkit 自身を変更する場合、インストール済みの symlink は作業ブランチの内容を指すため、そのまま実行すると変更自身が merge 条件を書き換えられる。
+
+1. 対象リポジトリで `git fetch origin main` を実行する。
+2. `readlink -f .claude/scripts/check-delivery-snapshot.sh`（Codex CLI は `.codex/scripts/...`）の出力から、末尾の `/components/scripts/check-delivery-snapshot.sh` を除いたパスを `<toolkit_root>` とする。
+3. `SESSION_TMP_DIR` を使う（未解決なら `hooks/lib/session-paths.sh session-tmp-dir` で解決し、resolve-then-embed で `mkdir -p` する）。スクリプトを取り出す。
+    ```bash
+    git -C "<toolkit_root>" show origin/main:components/scripts/merge-pr.sh > "<SESSION_TMP_DIR>/merge-pr.sh"
+    ```
+4. `git show` が失敗した場合、取り出したファイルは実行しない。作業ツリー版で代用もしない。`status: stopped` とする。
+
+### merge の実行
+
+呼び出し元は、merge してよいという判断（レビューの approve、または L0 文言のユーザー承認）を済ませてから実行する。スクリプトはこの判断を確認しない。
+
+```bash
+bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge してよいと判断した full SHA>
+```
+
+| 出力 | 対応 |
+|---|---|
+| `status=merged` | 完了。`ci`・`merge_commit`・`local_main`・`branch_cleanup` を報告する |
+| `status=ci_failed` | merge されていない。失敗した check 名を呼び出し元へ返す |
+| `status=pending` | CI が未完了。同じコマンドを再実行する。4回続けて `pending` なら `stopped` として扱う |
+| `status=unconfirmed` | merge 済みの可能性がある。同じコマンドを再実行する。4回続くか、再実行が PR を読めずに止まったら、`stopped`・`stop_reason: merge 結果未確認` として返す。「未 merge」と報告しない |
+| `status=stopped`・出力なし・その他の終了コード | merge されていない。`reason` を返す |
+
+- 1回の実行は最長で約9分待つ。前景実行の時間制限が短い環境では、制限を延ばすか background で実行する。
+- 失敗・キャンセル・未完了の check があれば merge しない。スキップされた check は失敗と扱わないが、成功した check が1件以上必要である。
+- ワークフローがあるのに check が0件のままなら merge しない。
+- `local_main=unsynced` は「merge 済み・ローカル main 未同期」と報告し、`git checkout main && git pull --ff-only origin main` を案内する。merge の結果は変えない。`fetched` は worktree のため fetch だけ行ったことを示す。
+- merge 後、その PR の作業ブランチだけをローカル（`git branch -d`）、リモートの順に削除する。ローカルとリモートの先端が merge した head と一致しない場合や、`-d` が拒否された場合（worktree で使用中、upstream なしなど）は削除しない。
+- `branch_cleanup=kept: <理由>` は merge の結果を変えない。理由と、残ったブランチの手動手順を報告する: 未 push のコミットや使用中の worktree がないことを確認し、`git branch -d <branch>`、`git push origin --delete <branch>` の順に実行する。`-d` が拒否される場合は、強制せずユーザーの判断に委ねる。
+
+### CI がないリポジトリ
+
+ワークフローも check もない場合だけ、ローカル検証で代替できる。
+
+1. `docs/.ai/repo.profile.json` の `commands["test:ci"]`、なければ test コマンドを、対象の head を checkout した clean な状態で実行する。
+2. 全て成功したら `--local-validation <head SHA>` を付けて共通手順を実行する。失敗したら `status: ci_failed` とする。
+3. テストコマンドもない場合、`/review-merge` は approve 後に `--validation-unavailable` を付けて実行し、「検証手段なし」と記録する。`/concept-maker` もユーザーの文言承認後に同じ指定と記録を行う。
+
+このオプションは、CI があるリポジトリでは効果を持たない。
 
 ## 最終報告（standalone モード）
 

@@ -65,7 +65,6 @@ issue の形態は **AI が決定する**。ユーザーに選択肢を提示し
 - タイトル: 英語、簡潔に what + 主目的を表現する
 - 本文の各セクション（Overview / Background / Scope (initial estimate) / Done Criteria）を埋める
 - 埋められない箇所は推測せず、ユーザーに確認する
-- 「Changes Already Made in /patch」「Additional Scope」セクションは `/new-issue` では使用しない（テンプレートのコメント通り削除する）
 
 #### 親子issue化（Step 3 で [3] に決定した場合）
 

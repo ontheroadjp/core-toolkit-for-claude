@@ -35,7 +35,6 @@ workflow_tests() {
     tests/commands/test-work-multi.sh \
     tests/commands/test-task-manager.sh \
     tests/scripts/test-container-worker.sh \
-    tests/scripts/test-select-patch-merge-path.sh \
     tests/scripts/test-merge-pr.sh \
     tests/scripts/test-require-pr-for-main.sh
 }

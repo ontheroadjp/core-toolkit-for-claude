@@ -100,7 +100,7 @@ printf 'tool:gh_label_write\n' >> "$APPROVED"
 verify 516
 assert_eq "$RC" "1" 'tamper: edited session-approved is re-checked and rejected'
 
-# --- the issue number is optional (patch has none) ---
+# --- the issue number is optional (the scope holds none) ---
 new_session
 write_files "$PHASE1" "$PHASE1"
 verify
@@ -183,18 +183,18 @@ assert_eq "$(wc -l < "${APPROVED}.amend-log")" "1" 'amend: exactly one audit lin
 assert_present "${MARKER}.delivery-snapshot" 'amend: delivery snapshot recaptured'
 assert_eq "$(sed -n 's/^scope_sha256=//p' "${MARKER}.delivery-snapshot")" "$(sha "$SCOPE")" 'amend: snapshot binds the new scope hash'
 
-# /patch -> /task escalation (issue #609): the patch guard is still active, and only amend
-# accepts the scope of the newly approved task plan.
+# A second plan in the same session (issue #609): the first guard is still active, and only amend
+# accepts the scope of the newly approved plan.
 new_session
 write_files "$PHASE1" "$PHASE1"
 verify
 printf '%s\ntool:gh_label_write\n' "$WIDER" > "$SCOPE"
 verify
-assert_eq "$RC" "1" 'escalation: a plain verify does not accept the task scope'
+assert_eq "$RC" "1" 'second plan: a plain verify does not accept the new scope'
 verify amend
-assert_eq "$RC" "0" 'escalation: amend accepts the re-approved task scope'
-assert_contains "$(cat "$APPROVED")" 'tool:gh_label_write' 'escalation: session-approved holds the task scope'
-assert_present "${MARKER}.delivery-snapshot" 'escalation: delivery snapshot recaptured'
+assert_eq "$RC" "0" 'second plan: amend accepts the approved scope'
+assert_contains "$(cat "$APPROVED")" 'tool:gh_label_write' 'second plan: session-approved holds the new scope'
+assert_present "${MARKER}.delivery-snapshot" 'second plan: delivery snapshot recaptured'
 
 # amend after release restores a guard for the re-approved scope
 new_session

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared CI wait, squash merge, local main sync and branch cleanup for /patch-merge, /review-merge and
+# Shared CI wait, squash merge, local main sync and branch cleanup for /review-merge and
 # /concept-maker (issue #599). Approval is the caller's job: this script never judges it.
 #
 # Usage: merge-pr.sh --pr <PR URL> --head <full SHA>
@@ -19,7 +19,7 @@
 #   (usage error)     2   message on stderr
 # Callers treat missing output as stopped.
 #
-# Run the copy extracted from the toolkit's origin/main (see commands/patch-merge.md), so
+# Run the copy extracted from the toolkit's origin/main (see commands/review-merge.md), so
 # a change under delivery cannot rewrite its own merge conditions. Keep it self-contained.
 set -euo pipefail
 

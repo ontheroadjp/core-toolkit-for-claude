@@ -68,9 +68,9 @@ Codex CLI では `.codex/scripts/` を使う。`venv` サブコマンドは、�
 
 ## Scope Guard
 
-- `commands/work.md`・`task.md`・`patch.md` をこのファイルから編集しない。
+- `commands/work.md`・`task.md` をこのファイルから編集しない。
 - 親 issue の検出・子 issue の依存関係判定を含むロジック（ゲート確認・ルーティング判定・実装フロー）を重複定義しない。
 
 ## 完了時の扱い
 
-`commands/work.md`（および委譲先の `task.md`/`patch.md`）の完了報告に加えて、worktree のパスをユーザーへ報告する。`ExitWorktree` はユーザーから明示的に指示された場合のみ呼び出す。セッション終了時に worktree に残っている場合は harness が keep/remove をユーザーに確認する。
+`commands/work.md`（および委譲先の `task.md`）の完了報告に加えて、worktree のパスをユーザーへ報告する。`ExitWorktree` はユーザーから明示的に指示された場合のみ呼び出す。セッション終了時に worktree に残っている場合は harness が keep/remove をユーザーに確認する。

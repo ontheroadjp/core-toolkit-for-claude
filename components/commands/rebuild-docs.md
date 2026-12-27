@@ -2,7 +2,7 @@
 
 肥大化・陳腐化・構造崩れが生じたリポジトリの `docs/`・運用ログ・`AGENTS.md` を、実態診断とユーザー承認を経て整理（リセット）し、最新の SSOT 所有マトリクスと `docs/` 純度ルールに沿って再正規化するスタンドアロンコマンドです。
 
-- `/work`・`/task`・`/patch`・`/docs-sync` とは独立したスタンドアロン入口です
+- `/work`・`/task`・`/docs-sync` とは独立したスタンドアロン入口です
 - **既存の `docs/L0_concept/`（L0）は一切変更しない**（削除・編集・移動のいずれも禁止。L0 への追記は `/concept-maker` 経由のみ）
 - **ユーザー承認前のファイル変更・削除・移動・ブランチ作成は禁止**（Phase 1 の read-only 診断 → Phase 2 の明示承認を経てから Phase 3 を実行する）
 - **ドキュメント再構築の仕様は複製しない**。整理後の再正規化・整合性検証・`docs/.ai/repo.profile.json`・`README.md`・`AGENTS.md` 更新は `commands/init-docs.md` の **documentation-only mode** へ委譲する
@@ -164,5 +164,5 @@ gh pr create \
 ## スコープ外
 
 - `docs/L0_concept/` の編集・削除・追記（`/concept-maker` の責務）
-- 機能実装・リファクタリング・バグ修正（`/work`・`/task`・`/patch` の責務）
+- 機能実装・リファクタリング・バグ修正（`/work`・`/task` の責務）
 - ツールキット本体の symlink・hook 更新（対象リポジトリでの `install.sh` 実行の責務）

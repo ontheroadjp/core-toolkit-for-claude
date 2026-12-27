@@ -1342,7 +1342,7 @@ assert_no_output "$output"
 # file (the normal case once hooks/cleanup-session.sh's Stop hook has
 # deleted it) into an existing-but-empty file, and the hook's initial-write
 # free pass only applies while the file is absent -- so the very next real
-# write (task.md/patch.md Step 2's actual approved content) was diffed
+# write (task.md Step 2's actual approved content) was diffed
 # against that empty baseline and every line was flagged as scope expansion,
 # deterministically blocking Step 2 on every /work run. G-0 no longer
 # performs that write; these tests characterize the Write handler states
@@ -1363,8 +1363,8 @@ run_auto_write_262() {
             bash "$AUTO_HOOK"
 }
 
-# Absent file + a real (non-empty) approval write, exactly what task.md/
-# patch.md Step 2 does now that G-0 no longer writes first -- must be
+# Absent file + a real (non-empty) approval write, exactly what task.md
+# Step 2 does now that G-0 no longer writes first -- must be
 # approved as an initial write, with no confirmation prompt.
 output=$(run_auto_write_262 $'tool:git_write\nfile:/abs/path/to/file.md')
 assert_json_decision "$output" "approve"

@@ -1,6 +1,6 @@
 # Issue Template
 
-<!-- Used by task.md (Step 2) and patch.md (escalation) -->
+<!-- Used by task.md (Step 2) and new-issue.md -->
 <!-- Fill in the [ ] placeholders; remove lines that don't apply -->
 
 ## Overview
@@ -14,12 +14,3 @@
 
 ## Done Criteria
 [How we know it's complete — make it verifiable]
-
----
-<!-- Add the following only when escalating from patch → task -->
-
-## Changes Already Made in /patch
-[What was committed before escalation]
-
-## Additional Scope (escalation reason)
-[Why docs changes turned out to be necessary]
