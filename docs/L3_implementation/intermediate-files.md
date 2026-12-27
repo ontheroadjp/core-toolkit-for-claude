@@ -50,6 +50,7 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 | `pr-body.md` | 同上 | `/git-pr` |
 | `docs-sync-handoff.md` | `/task` Phase 2 Step 1 | `/docs-sync` |
 | `pr-docs-sync-result.md` | `/docs-sync` Phase 3 | `/git-pr`（`/concept-maker` からの呼び出しでは参照しない） |
+| `principles/` | `/review-merge` Step 2（AGY でレビューする場合。インストール済みの原則の実体コピー） | AGY レビュアー |
 | `merge-pr.sh` | `/review-merge` の「main 版スクリプトの取り出し」 | `/review-merge`・`/concept-maker` |
 | `worktree-untracked-symlinks.txt` | `link-worktree-untracked.sh` | `worktree-status.sh` |
 
@@ -77,4 +78,4 @@ EOF
 gh issue comment 123 --body-file /tmp/claude-code-kit/${SESSION_ID}/${REPO_KEY}/comment.md
 ```
 
-根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-82`, `components/hooks/lib/session-paths.sh:1-67`, `components/scripts/verify-session-approved.sh:1-267`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`
+根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-82`, `components/hooks/lib/session-paths.sh:1-67`, `components/scripts/verify-session-approved.sh:1-267`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`, `components/commands/review-merge.md`
