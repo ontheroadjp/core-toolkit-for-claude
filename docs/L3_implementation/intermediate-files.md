@@ -55,6 +55,7 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 | `review/principles/` | `/review-merge` Step 2（AGY でレビューする場合。インストール済みの原則の実体コピー） | AGY レビュアー |
 | `merge-pr.sh` | `/review-merge` の「main 版スクリプトの取り出し」 | `/review-merge`・`/concept-maker` |
 | `worktree-untracked-symlinks.txt` | `link-worktree-untracked.sh` | `worktree-status.sh` |
+| `work-dir.txt` | 呼び出し元（必要時） | `container-worker.sh`（対象ディレクトリ解決） |
 
 ### 削除
 
