@@ -55,6 +55,8 @@
     "components/commands/work-multi.md",
     "components/commands/task-manager.md",
     "components/commands/mtg.md",
+    "components/commands/how.md",
+    "components/commands/why.md",
     "components/commands/triage-issues.md",
     "components/commands/new-issue.md",
     "components/commands/task.md",
@@ -174,6 +176,8 @@
     "components/skills/work-multi/SKILL.md",
     "components/skills/task-manager/SKILL.md",
     "components/skills/mtg/SKILL.md",
+    "components/skills/how/SKILL.md",
+    "components/skills/why/SKILL.md",
     "components/skills/triage-issues/SKILL.md",
     "components/skills/task/SKILL.md",
     "components/skills/review-merge/SKILL.md",
@@ -223,7 +227,11 @@
     "skills": {
       "method": "symlink",
       "source": "components/skills/",
-      "target": "<project>/.codex/skills/"
+      "targets": [
+        "<project>/.claude/skills/",
+        "<project>/.codex/skills/"
+      ],
+      "installer": "./install.sh"
     },
     "templates": {
       "method": "symlink",

@@ -136,6 +136,20 @@ Phase 2 では生成先を根拠から確認できる場合、repo profile の�
 
 根拠: `components/commands/concept-maker.md:1-98`, issue #582, issue #599
 
+### `/how` (`components/commands/how.md`)
+
+仕組み、実行フロー、処理の置き場所に答える read-only の独立した調査コマンド。`/work` を通さず直接呼べる。範囲が曖昧でも質問で止まらず、解釈を明示して探索を始める。read-only のサブエージェント1つに探索から解説までを任せ、起動できない環境では自分で行う。親は軽い調整だけで提示し、大きく書き換えない。`docs/.ai/repo.profile.json` と仕様書は入口探しにだけ使い、結論は実コードで確かめる。
+
+根拠: `components/commands/how.md`, `components/skills/how/SKILL.md`, issue #634
+
+### `/why` (`components/commands/why.md`)
+
+設計意図、トレードオフ、回帰の経緯、閾値の根拠に答える read-only の独立した調査コマンド。コードは結果を示すだけで選んだ理由を示さないため、コードから推測せず記録から答える。対象を導入した commit と後続の変更、PR の議論の順に辿り、不足すれば issue、`docs/L0_concept/`、仕様書、`logs/` などを見る。答えでは、引用した記録、推測、「記録にはない」ことを分ける。`gh` を使えないなどで読めなかった記録は「未確認」とし、記録がないこととは区別する。
+
+`/task` の Playbook のうち、`bugfix.md` は変更履歴の辿り方として、`refactoring.md` は理由の分からないコードを消す前の確認として参照する。どちらのコマンドも backnotprop/pstack（MIT License）を参考に書き直したものである。
+
+根拠: `components/commands/why.md`, `components/skills/why/SKILL.md`, `components/playbooks/bugfix.md`, `components/playbooks/refactoring.md`, issue #634
+
 ### `/triage-issues` (`components/commands/triage-issues.md`)
 
 open issue が溜まったタイミングで実行するスタンドアロンのトリアージ入口。`gh issue list` で全 open issue を取得（`body` は untrusted data として扱う）し、`docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md`（全文 Read せず AGENTS.md の絞り込み読み原則に従う）と照合して stale / inconsistent / duplicated / unclear / ready の 5 カテゴリに分類する。分類結果をユーザーに提示し、issue ごとに推奨アクション（close / comment / edit-title / edit-body / label / link-duplicate / skip）を「理由 + 推奨アクション」付きで提示してユーザー承認後のみ実行し、Step 6 で全アクション別件数を報告する。`/work`・`/task`・`/new-issue` とは独立しており、既存コマンドの振る舞いは変更しない。
@@ -321,9 +335,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-coding-guidelines.sh:1-55`
 
-`tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/concept-maker` が承認後に PR 経由で merge まで進むこと、merge のスクリプトを `origin/main` から取り出すこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、テスト規則の正本が1か所であることも固定する（issue #609, #610）。廃止した `/patch`・`/patch-merge` への参照が残っていないこと、`/docs-sync` の更新不要時の終了条件も検査する（issue #628）。
+`tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/concept-maker` が承認後に PR 経由で merge まで進むこと、merge のスクリプトを `origin/main` から取り出すこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、テスト規則の正本が1か所であることも固定する（issue #609, #610）。廃止した `/patch`・`/patch-merge` への参照が残っていないこと、`/docs-sync` の更新不要時の終了条件も検査する（issue #628）。`/how`・`/why` の実体、read-only の明記、出典、特定の agent に固有の起動ツール名がないこと、両 `AGENTS.md` とサイト3言語への掲載も検査する（issue #634）。
 
-根拠: `tests/commands/test-workflow-contracts.sh:1-387`
+根拠: `tests/commands/test-workflow-contracts.sh:1-406`
 
 `tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、`/task` からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していることを検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
 
@@ -373,7 +387,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `components_global/scripts/setup_statusline_for_claude.sh` は `components_global/scripts/statusline.sh` を `~/.claude/statusline.sh` に symlink し、settings に `statusLine` を追加する。`components_global/scripts/setup_statusline_for_codex.sh` は既存 TOML の他設定を維持しながら `[tui].status_line` を `context-used`, `used-tokens`, `five-hour-limit`, `weekly-limit` へ冪等更新する。Codex は取得不能な項目を表示時に省略する。
 
-根拠: `install.sh:13-291`, `install_global.sh:6-13`, `components_global/scripts/setup_statusline_for_claude.sh:6-57`, `components_global/scripts/setup_statusline_for_codex.sh:6-93`, `components_global/scripts/statusline.sh:10-83`
+根拠: `install.sh:13-300`, `install_global.sh:6-13`, `components_global/scripts/setup_statusline_for_claude.sh:6-57`, `components_global/scripts/setup_statusline_for_codex.sh:6-93`, `components_global/scripts/statusline.sh:10-83`
 
 `scripts/aggregate_native_logs.py` は Claude Code の transcript（`~/.claude/projects`）と Codex のセッション（`~/.codex/sessions`）を読み取り専用で ISO 週（UTC）ごとに集計し、`(week, agent, model, repo)` 単位の行を `logs/native-weekly/summary.jsonl` へ追記専用で保存する。同じキーは再実行しても追記されず、`--check` は欠週を表示して終了コード1、`--backfill` は native log の保持期間内の欠週を追記する。model・cwd・turn が解決できないセッションは行にせず理由つきで報告する。`duplicate_reads` / `steps_to_first_read` は Claude Code のみで、Codex は構造化された read イベントが無いため `null`。
 
