@@ -74,6 +74,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 | `/rebuild-docs` | Standalone entry point that diagnoses bloated or stale `docs/`, cleans up legacy per-file L3 docs, redundant guides, operational logs under `docs/`, and `AGENTS.md` duplicates with explicit user approval while keeping `docs/L0_concept/` untouched, then delegates re-normalization to `/init-docs` (documentation-only mode). |
 | `/concept-maker` | Standalone entry point that processes L0 promotion candidates queued in `docs/.ai/l0_candidates.md` by `/docs-sync`, iterating on wording with the user until explicit approval, then appends to `docs/L0_concept/` and merges through a PR without another confirmation. The only AI-facing write path to L0 besides `/init-docs`'s first-time creation. |
 | `skill-improvement <skill-name>` | Reviews native agent logs, records approved improvements, starts `work`, and measures effects after implementation. |
+| `principle-improvement [--since YYYY-MM-DD]` | Measures how the playbooks and principles performed from merged PRs and the AI logs, then proposes what to keep, refine, remove, or mechanize. Read-only; works only in this repository. |
 | `/coding-general` | Language-independent coding principles. |
 | `/coding-py` | Python-specific coding conventions. |
 | `/coding-js` | JavaScript-specific coding conventions. |
