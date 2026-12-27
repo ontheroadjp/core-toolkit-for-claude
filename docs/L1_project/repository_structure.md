@@ -110,7 +110,7 @@ issue、PR、README scaffold、AI 運用ログ（ミス・停止）のテンプ�
 
 VitePress の公開ドキュメントサイト（en / ja / zh）を置く。`site/.vitepress/dist/` は `.gitignore` 対象の build output である。
 
-根拠: `site/package.json:1-15`, `site/.vitepress/config.mts:1-183`, `.gitignore:18-21`
+根拠: `site/package.json:1-15`, `site/.vitepress/config.mts:1-183`, `.gitignore:20-23`
 
 ### `tests/`
 

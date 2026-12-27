@@ -32,7 +32,7 @@ G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.s
 
 `/work` と全く同じワークフローを `EnterWorktree` 隔離下の専用 worktree 内で実行する、意図的な並行セッション利用向けの明示的 opt-in 入口（issue #296）。Step 0 で現在の作業ディレクトリを `ORIGINAL_WORKDIR` として記録し、`EnterWorktree`（`path` 指定なし、常に新規 worktree）で切り替えた後、installer が agent 別に配布する lazy linker の `prepare` で元 working tree を current session に記録する。`ORIGINAL_WORKDIR` はこの初期化専用であり、切り替え後の Read・現状調査・Git 操作は共有 checkout へ移動せず隔離 worktree から行う。この段階では untracked/ignored path を link しない。必要になった path だけを `link <relative-path>` で作成し、manifest に記録する。lazy link した path は読み取り専用であり、単独・並行を問わず symlink 経由で書き換えてはならない。書き込みが必要な path は link 前に worktree 内へ独立して作成する。venv/.venv だけは `link` の対象外で、`venv <relative-path>` サブコマンドを使う（issue #374）。basename が `venv`・`.venv`・path が既存・`.gitignore` で ignore されていない、のいずれかに該当すると拒否し、通過した場合のみ `uv`（無ければ `python3 -m venv`）で symlink ではない実体の仮想環境を worktree 内に構築する。構築した venv/.venv は書き込み境界の対象外で自由に書き込んでよく、symlink と同じ manifest に記録されて `worktree-status.sh` の除外対象になる。`worktree-status.sh` はその manifest を使い、後続の `components/commands/work.md` G-2・`components/commands/task.md` Phase 2 から自己作成 symlink（および venv 実体）を自動除外する。manifest が空または不在なら通常 status を返すため、単体 `/work` の挙動は変わらない。親 issue の検出と次に実行すべき子 issue の報告・終了は `components/commands/work.md` に一元化し、`work-multi` は worktree 準備後に同ファイルを一字一句そのまま実行する（ゲート・ルーティングロジックは重複定義しない）。
 
-根拠: `components/commands/work-multi.md:1-76`, `install.sh:24-29,264-291`, issue #374
+根拠: `components/commands/work-multi.md:1-78`, `install.sh:24-29,264-291`, issue #374
 
 ### `/task-manager` (`components/commands/task-manager.md`)
 
@@ -70,7 +70,13 @@ plan の作成・修正と再承認待ちの間は、worker への指示では�
 
 `agenda` label の issue を人間と AI が非線形に検討する workflow。開始時には issue 本文と全コメントを読み、必要に応じて Facts、Assessment、Opinions、Proposals を使うが、方向性・実装境界・close は人間だけが決定する。今回の mtg の終了をユーザーが明示した場合は、日付・開始時刻・終了時刻を含む議事録を issue に投稿する。この投稿は issue close と独立しており、`/new-issue` はユーザーの明示指示でのみ実行する。
 
-根拠: `components/commands/mtg.md:1-87`
+- **開始**: issue 番号がなければ、open な `agenda` issue の候補を示して番号を尋ね、確定するまで議論に入らない。`agenda` label の検証後、議論の前にタイムゾーン付きの開始時刻を取得して表示する。終了時にログから逆算せずに済むようにするためである。
+- **提案の根拠**: 最初の提案や見解の前に `docs/L0_concept/` と `principles/INDEX.md` を読み、論点に該当する原則だけを全文読む。L0 や原則とぶつかる案には懸念と代案を示し、決定は人間に委ねる。
+- **見解の示し方**: 無検証の賛成・迎合を禁止し、リスク・破綻条件・代替案を比べてから見解を述べる。リポジトリ外の一般論は、一次資料で確認した事実と未確認の一般知識を分け、未確認のまま推奨を断定しない。
+- **読み方**: 専用のファイル読み取りツールを使い、複数のファイルや issue の出力を1つのシェルコマンドに連結しない。途中で切れた出力を前提に議論するのを防ぐためである。
+- **議事録**: 途中終了や合意不成立の場合も、ユーザーが述べた終了理由、合意しなかった事実、未決事項を事実どおり記録し、述べられていない理由は補わない。
+
+根拠: `components/commands/mtg.md:1-112`, issue #661
 
 ### `/task` (`components/commands/task.md`)
 
@@ -331,7 +337,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Playbooks と Principles
 
-`components/playbooks/` は、作業の種類（`feature` / `bugfix` / `refactoring` / `trivial` / `general`）ごとに調査・計画・実装・検証の進め方を置く。`components/principles/` は設計判断の基準を1原則1ファイルで置く。Playbook は `/task` Phase 1 の Step 1〜3 だけで使う。原則はそれに加えて、`/task` Phase 3 の修正と `/review-merge` のレビューでも使う（issue #640）。
+`components/playbooks/` は、作業の種類（`feature` / `bugfix` / `refactoring` / `trivial` / `general`）ごとに調査・計画・実装・検証の進め方を置く。`components/principles/` は設計判断の基準を1原則1ファイルで置く。Playbook は `/task` Phase 1 の Step 1〜3 だけで使う。原則はそれに加えて、`/task` Phase 3 の修正と `/review-merge` のレビュー（issue #640）、`/mtg` の提案・見解（issue #661）でも使う。
 
 - **索引**: 選び方、優先順位、発動条件の正本は `INDEX.md` だけである。発動条件に合う原則だけを全文 Read し、Phase 1 では Playbook も1つ選ぶ。読み込み量を抑えつつ、一覧の1行だけを根拠にした適用を防ぐためである。同じ理由で、ワイルドカード指定などの一括読みと、同じ会話での再読を禁止する（issue #649）。
 - **`trivial.md`**: 動作に影響しない誤字・コメント・文言・整形だけの変更で、Phase 1 の調査・計画・検証を軽くする。承認や CI を迂回する別の実装経路を作らずに、小さな変更の負担を減らすためである。適用条件をすべて満たす場合だけ使い、迷う場合や未導入の場合は `general.md` などを使う（issue #641）。
@@ -342,7 +348,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:126-139`, `components/commands/task.md:307-314`, `components/commands/review-merge.md:142-153`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:126-139`, `components/commands/task.md:307-314`, `components/commands/review-merge.md:142-153`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661
 
 ## Tests
 
@@ -350,9 +356,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/hooks/test-approval-hooks.sh:1-2093`
 
-`tests/commands/test-mtg.sh` は exact `agenda` label による単独委譲とバッチ全体の停止、非線形の検討、明示指示だけでの `/new-issue`、ユーザー主導の close、command/skill contract を静的検証する。
+`tests/commands/test-mtg.sh` は exact `agenda` label による単独委譲とバッチ全体の停止、非線形の検討、明示指示だけでの `/new-issue`、ユーザー主導の close、command/skill contract を静的検証する。提案前の検討と L0・原則の参照、ファイルの読み方、番号確定までの待機、時刻の取得、事実どおりの議事録も検査する（issue #661）。
 
-根拠: `tests/commands/test-mtg.sh:1-67`
+根拠: `tests/commands/test-mtg.sh:1-86`
 
 `tests/commands/test-coding-guidelines.sh` はReact/Next.js layerの依存順、代表anti-pattern、task の routing、およびcoding commandにlocal absolute pathやrepository名が混入しないことを静的検証する。
 
@@ -366,11 +372,11 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式を検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
 
-根拠: `tests/commands/test-playbooks-principles.sh:1-171`, issue #628, issue #630, issue #640, issue #649
+根拠: `tests/commands/test-playbooks-principles.sh:1-172`, issue #628, issue #630, issue #640, issue #649
 
 `tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` 直接管理・旧 `CLAUDE.md` 構成からの自動移行・shadowing 警告・冪等性に加え、Playbook と原則の両 agent への導入、廃止した資産の symlink の除去、ユーザー所有ファイルの保持を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 
-根拠: `tests/install/test-local-install.sh:1-495`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
+根拠: `tests/install/test-local-install.sh:1-530`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
 
 `tests/hooks/test-session-paths.sh` は `components/hooks/lib/session-paths.sh`（issue #316）の functional test である。`session-approved`/`session-tmp-dir` 両モードの既定 formula、`CLAUDE_CODE_KIT_STATE_HOME`/`CLAUDE_CODE_KIT_SESSION_DIR`/`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE`/`CLAUDE_CODE_KIT_TMP_ROOT` オーバーライドの優先順位、symlink 経由実行時の自己位置解決、不正引数時の異常終了、repository 別パス（repo ごとに別パス・同一 repo は同一パス・repository 外は exit 1）を検証する。
 

@@ -6,7 +6,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
-根拠: `components/skills/work/SKILL.md:1-29`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-27`, `components/commands/work.md:49-98`, `components/commands/mtg.md:1-15`
+根拠: `components/skills/work/SKILL.md:1-29`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:49-98`, `components/commands/mtg.md:1-14`
 
 ## 通常作業フローとルーティング
 
@@ -18,11 +18,11 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
   - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
   - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:49-197`, `components/commands/work-multi.md:1-76`
+根拠: `components/commands/work.md:49-197`, `components/commands/work-multi.md:1-78`
 
 ## 各ワークフローの役割
 
-- **mtg flow** (`components/commands/mtg.md`): `agenda` issue を起点に、方向性・フェーズ・スコープ・保留を非線形に検討する。決定・issue 起案・close は人間が明示的に行う。
+- **mtg flow** (`components/commands/mtg.md`): `agenda` issue を起点に、方向性・フェーズ・スコープ・保留を非線形に検討する。AI は L0 と該当する原則を読み、リスクと代替案を比べてから見解を示す。決定・issue 起案・close は人間が明示的に行う。
 - **task flow** (`components/commands/task.md`): ordinary/delegated 共通の唯一の実装 workflow。Phase 1 は、作業の種類に合う Playbook と該当する原則（`components/principles/INDEX.md`）に沿って実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行 → `/git-pr` による Ready PR 作成を行う。通常モードでは親（トップレベル agent）が Phase 3 で `commands/review-merge.md`（`caller_mode: task`）を最大 3 回呼び出し、指摘や CI 失敗の修正にも該当する原則を適用し、approve 時に squash merge・ローカル `main` 同期・`/close-issue` まで完了する。
 - **task-manager flow** (`components/commands/task-manager.md`): `/work` が検証した 2〜3 issue を入力順に完全直列で 1 件ずつ処理する internal orchestrator（`MAX_TASK_WORKERS = 1`）。各 worker は `origin/main` から共有 working tree 上で作業ブランチを作成し、Ready PR handoff を返す。親の `/task-manager` が `commands/review-merge.md`（`caller_mode: task-manager`）でレビュー・merge を行い、`#k` の merge 完了後に `#(k+1)` を起動する。
 - **docs-sync flow** (`components/commands/docs-sync.md`): 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新・孤立 doc 整理・`docs/.ai/l0_candidates.md` の整理を行う。`/task` から常に呼ばれ、更新不要と判断した場合は変更も commit もせず終了する。HARD STOP 時は `/init-docs` documentation-only mode を自動実行する。`docs/L0_concept/` には書き込まない。
