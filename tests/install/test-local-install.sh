@@ -58,17 +58,35 @@ test "$(readlink "$PROJECT_ROOT/.codex/skills/README.md")" = "$TMP_DIR/custom-gu
 # Broken toolkit symlinks are removed; everything else is left untouched.
 ln -s "$TOOLKIT_ROOT/components/commands/gone.md" "$PROJECT_ROOT/.codex/commands/gone.md"
 ln -s "$TOOLKIT_ROOT/components/hooks/lib/gone.sh" "$PROJECT_ROOT/.codex/hooks/lib/gone.sh"
+# Links left by the name used before issue #695.
+for agent in .claude .codex; do
+  ln -s "$TOOLKIT_ROOT/components/commands/work-backlog.md" "$PROJECT_ROOT/$agent/commands/work-backlog.md"
+  ln -s "$TOOLKIT_ROOT/components/skills/work-backlog" "$PROJECT_ROOT/$agent/skills/work-backlog"
+  rm "$PROJECT_ROOT/$agent/commands/work-multi-auto.md" "$PROJECT_ROOT/$agent/skills/work-multi-auto"
+  mkdir "$PROJECT_ROOT/$agent/skills/own-skill"
+  printf 'own\n' >"$PROJECT_ROOT/$agent/skills/own-skill/SKILL.md"
+  ln -s "$TMP_DIR/not-existing-skill" "$PROJECT_ROOT/$agent/skills/foreign-broken"
+done
 ln -s "$TMP_DIR/not-existing.md" "$PROJECT_ROOT/.codex/commands/foreign-broken.md"
 ln -s "$TMP_DIR/custom-guide.md" "$PROJECT_ROOT/.codex/commands/foreign-valid.md"
 printf 'plain\n' >"$PROJECT_ROOT/.codex/commands/plain.md"
 (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
 test ! -L "$PROJECT_ROOT/.codex/commands/gone.md"
 test ! -L "$PROJECT_ROOT/.codex/hooks/lib/gone.sh"
+for agent in .claude .codex; do
+  test ! -L "$PROJECT_ROOT/$agent/commands/work-backlog.md"
+  test ! -L "$PROJECT_ROOT/$agent/skills/work-backlog"
+  test "$(readlink "$PROJECT_ROOT/$agent/commands/work-multi-auto.md")" = "$TOOLKIT_ROOT/components/commands/work-multi-auto.md"
+  test "$(readlink "$PROJECT_ROOT/$agent/skills/work-multi-auto")" = "$TOOLKIT_ROOT/components/skills/work-multi-auto"
+  test "$(cat "$PROJECT_ROOT/$agent/skills/own-skill/SKILL.md")" = own
+  test "$(readlink "$PROJECT_ROOT/$agent/skills/foreign-broken")" = "$TMP_DIR/not-existing-skill"
+  rm -r "$PROJECT_ROOT/$agent/skills/own-skill" "$PROJECT_ROOT/$agent/skills/foreign-broken"
+done
 test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-broken.md")" = "$TMP_DIR/not-existing.md"
 test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-valid.md")" = "$TMP_DIR/custom-guide.md"
 test -f "$PROJECT_ROOT/.codex/commands/plain.md" && test ! -L "$PROJECT_ROOT/.codex/commands/plain.md"
 rm -f "$PROJECT_ROOT/.codex/commands/foreign-broken.md" "$PROJECT_ROOT/.codex/commands/foreign-valid.md" "$PROJECT_ROOT/.codex/commands/plain.md"
-for item in commands/work.md hooks/lib/session-id.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh commands/work-backlog.md skills/work-backlog skills/work templates/pr.md; do
+for item in commands/work.md hooks/lib/session-id.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh commands/work-multi-auto.md skills/work-multi-auto skills/work templates/pr.md; do
   test "$(readlink "$PROJECT_ROOT/.codex/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$PROJECT_ROOT/.codex/$item"
 done
@@ -141,7 +159,7 @@ fi
 test ! -L "$CLAUDE_PROJECT/.claude/commands/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/skills/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/templates/README.md"
-for item in commands/work.md hooks/auto-approve-readonly.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh commands/work-backlog.md skills/work-backlog skills/work templates/pr.md; do
+for item in commands/work.md hooks/auto-approve-readonly.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh commands/work-multi-auto.md skills/work-multi-auto skills/work templates/pr.md; do
   test "$(readlink "$CLAUDE_PROJECT/.claude/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$CLAUDE_PROJECT/.claude/$item"
 done

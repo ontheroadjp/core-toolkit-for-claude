@@ -9,7 +9,7 @@
 | `/work` | **Main entry point** for all development tasks. Gates → investigates → runs the task flow. |
 | `/work-multi` | Runs the same workflow as `/work` in its own Git worktree, so that several sessions can work on one repository at the same time. |
 | `/mtg` | Human-led discussion of an issue labeled `agenda`. Posts the minutes to the issue when you end the meeting. Does not implement. |
-| `/work-backlog` | Picks the open issues that are ready, orders them by priority and `blocked by`, and hands them to `/work-multi` up to three at a time until none are left. You still approve each plan. |
+| `/work-multi-auto` | Picks the open issues that are ready, orders them by priority and `blocked by`, asks you once to confirm the order and contents, and hands them to `/work-multi` up to three at a time until none are left. You still approve each plan. |
 | `/triage-issues` | Standalone workflow for reviewing open issues, classifying stale or unclear work, and preparing issues for `/work #N`. |
 | `/how` | Explains how something works, or where new code should live, by reading the current code. Changes nothing. |
 | `/why` | Explains why something is the way it is, citing commits, PRs, and other records. Marks inferences and says when the record has no answer. Changes nothing. |

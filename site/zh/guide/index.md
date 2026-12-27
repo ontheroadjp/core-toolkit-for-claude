@@ -9,7 +9,7 @@
 | `/work` | 所有开发任务的**主入口**。门控检查 → 调查 → 执行 task 流程。 |
 | `/work-multi` | 在独立的 Git worktree 中执行与 `/work` 相同的流程，适合在同一仓库中同时运行多个会话。 |
 | `/mtg` | 由人主导，讨论带有 `agenda` 标签的 issue。宣布结束后，会将会议记录发布到该 issue。不执行实现。 |
-| `/work-backlog` | 选出可以着手的 open issue，按优先级和 `blocked by` 排序，每次最多三个交给 `/work-multi`，直到全部处理完。每个计划仍需由你批准。 |
+| `/work-multi-auto` | 选出可以着手的 open issue，按优先级和 `blocked by` 排序，在开始前请你确认一次顺序和内容，然后每次最多三个交给 `/work-multi`，直到全部处理完。每个计划仍需由你批准。 |
 | `/triage-issues` | 独立工作流，用于审查 open issue、分类 stale/unclear/ready 等状态，并整理到可通过 `/work #N` 开始的状态。 |
 | `/how` | 通过阅读当前代码，说明某部分如何工作，或新代码应放在哪里。不做任何修改。 |
 | `/why` | 引用 commit、PR 等记录，说明为什么是现在这样。推测会明确标注，记录中没有答案时会直接说明。不做任何修改。 |
