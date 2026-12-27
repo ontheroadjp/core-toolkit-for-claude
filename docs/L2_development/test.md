@@ -68,7 +68,9 @@ bash tests/install/test-setup-statusline-for-codex.sh
 bash tests/install/test-install.sh
 ```
 
-根拠: `tests/install/`, `tests/run-ci.sh:26-31`
+`install.sh` が PR ワークフローの解析に使うため、Python 3 の PyYAML が必要である。
+
+根拠: `tests/install/`, `tests/run-ci.sh:26-31`, `.github/workflows/test.yml`
 
 ## Shell script functional tests
 

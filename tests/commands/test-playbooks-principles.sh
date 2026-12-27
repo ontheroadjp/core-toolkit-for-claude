@@ -30,6 +30,7 @@ build-the-lever.md
 curate-principles.md
 encode-lessons-in-structure.md
 fix-root-causes.md
+foundational-thinking.md
 laziness-protocol.md
 least-privilege-and-separation.md
 make-operations-idempotent.md
@@ -134,6 +135,16 @@ has "$INDEX" '`trivial.md` は、条件を1つでも満たさない場合や迷�
 # The upper row wins, and general.md accepts anything, so trivial.md must come after the specific playbooks and before general.md.
 playbook_order=$(sed -nE 's/^\| \[[^]]*\]\(\.\.\/playbooks\/([a-z-]+)\.md\) \|.*/\1/p' "$INDEX" | tr '\n' ' ')
 check 'the index prefers specific playbooks, then trivial.md, then general.md' [ "$playbook_order" = 'bugfix feature refactoring trivial general ' ]
+
+# Deficient upstream data shapes are questioned before planning around them (issue #681).
+FOUNDATIONAL="$REPO_DIR/components/principles/foundational-thinking.md"
+REDESIGN="$REPO_DIR/components/principles/redesign-from-first-principles.md"
+has "$INDEX" '新しいロジック・集計・変換を書く前に、データの形、入出力の契約、土台を決める' 'the index triggers foundational-thinking before new logic'
+has "$FOUNDATIONAL" '下流で補わず、上流の形を直す' 'foundational-thinking fixes a deficient shape upstream'
+has "$REDESIGN" '推奨しないと明記し、中断して上流を先に直すことを勧める' 'redesign recommends an upstream-first pause over a workaround'
+has "$REDESIGN" '具体的な証拠' 'the pause recommendation needs concrete evidence'
+has "$REDESIGN" '人間が決めた後は蒸し返さない' 'a decided pause question is not reopened'
+check 'redesign does not name an approved scope before approval' [ "$(grep -cF '承認範囲' "$REDESIGN")" -eq 0 ]
 
 LICENSE="$REPO_DIR/components/principles/LICENSE-pstack"
 has "$LICENSE" 'Copyright (c) 2026 Lauren Tan' 'the source copyright notice is kept'

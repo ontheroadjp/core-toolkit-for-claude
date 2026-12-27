@@ -41,6 +41,7 @@
 
 | 原則 | 発動条件 |
 |---|---|
+| [`foundational-thinking.md`](foundational-thinking.md) | 新しいロジック・集計・変換を書く前に、データの形、入出力の契約、土台を決める |
 | [`model-the-domain.md`](model-the-domain.md) | 状態を持つロジックを書く。分岐が多い、同じ形の前提が複数ファイルにある |
 | [`boundary-discipline.md`](boundary-discipline.md) | 入力検証、エラー処理、外部やフレームワークとの接続を書く |
 | [`type-system-discipline.md`](type-system-discipline.md) | 型や関数のシグネチャを決める |

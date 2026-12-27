@@ -104,6 +104,7 @@
     "components/principles/curate-principles.md",
     "components/principles/encode-lessons-in-structure.md",
     "components/principles/fix-root-causes.md",
+    "components/principles/foundational-thinking.md",
     "components/principles/laziness-protocol.md",
     "components/principles/least-privilege-and-separation.md",
     "components/principles/make-operations-idempotent.md",
@@ -167,6 +168,8 @@
         "setup_commands": [
           "sudo apt-get update",
           "sudo apt-get install -y ripgrep",
+          "python3 -m venv \"$RUNNER_TEMP/gate-env\"",
+          "\"$RUNNER_TEMP/gate-env/bin/python3\" -m pip install PyYAML==6.0.3",
           "cd site && npm ci"
         ]
       }
