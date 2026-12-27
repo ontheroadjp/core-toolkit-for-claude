@@ -40,9 +40,11 @@ G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.s
 
 issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS = 1`）。各 `#k` の起動前に共有 working tree を latest `origin/main`（`#(k-1)` の squash commit を含む）へ fast-forward し、その SHA を `Base SHA` として、解決済みの command root パスとともに payload で渡し、delegated `components/commands/task.md` を完全に実行させる。per-issue worktree は作らず、worker は plan 承認後に共有 working tree 上で作業ブランチ `feat/<issue-number>-<slug>` を作る（別 worktree なし、branch の付け替えなし）。investigation・planning・実装がすべて直列で、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。plan approval は issue 単独で relay し（Ready PR の人間承認ゲートはなく、サブエージェントレビューが代替）、複数 issue の gate を1プロンプトに束ねず、まとめ承認も求めない。cross-issue の待ちは「`#(k+1)` 起動 = `#k` の merge 完了」の1つだけ。承認時は、worker が返した内部プランの要約だけを `task.md` の提示形式で見せ、全文は保持して求めに応じて表示する（issue #610）。Ready PR handoff 後は親として `commands/review-merge.md`（`caller_mode: task-manager`）を最大3回（`rebuttals` による再評価を含む）まで呼び出し、`changes_requested` の blocking 指摘は一次証拠に基づき `fix`（同 worker を resume して修正・`check-delivery-snapshot.sh` 検証・同 PR へ push）/ `rebut`（一次証拠を `rebuttals` に添えて1回限りの再評価を依頼。観点 6 は反証不可。未解消なら停止して人間へエスカレーション）/ `hold`（停止して人間へエスカレーション）に分類し、各指摘の1行 disposition ログを PR コメントへ記録する（issue #574）。修正可能な `ci_failed` も同 worker の resume で修正・push させて再試行し、completion/failure/head/PR/worktree state を `/work` へ返す。直列化による短縮は目的でなく、batch のコストは逐次 `/work` 以下に保つ（3 issue の wall time は概ね 3×）。#412 の approved-head chain は実測の squash divergence conflict を受けて issue #414 で撤回した。final batch docs PR、Draft-only pipeline、persistent batch state は持たない。
 
+worker が中断を勧めている場合（`/task` の節を参照）は、通常の承認の質問の代わりに、中断して上流を先に直すか、範囲内の案で進めるかを尋ねる。状態は `awaiting_plan_approval` のまま扱う。中断が選ばれたら、worker を再開せず、リポジトリも GitHub も変更しないで `/work` へ返す。その issue は `completed` にならないため、後続の issue も起動しない（issue #681）。
+
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
-根拠: `components/commands/task-manager.md:1-207`, issue #400, issue #406, issue #408, issue #414, issue #649, issue #653
+根拠: `components/commands/task-manager.md:1-212`, issue #400, issue #406, issue #408, issue #414, issue #649, issue #653, issue #681
 
 ### コンテナ worker（`/work` 既定、`--no-container` でホスト実行）
 
@@ -114,7 +116,9 @@ Step 0 では `/work` Phase 0 または delegated payload で取得済みの iss
 
 Step 2 は「プラン案策定」で、AI が提示するのは案であり、ユーザー承認で初めて確定する（#529）。Phase 1 Step 3 は実装のみ（コード・テスト・コード内 Why コメント）を行い、`docs/*` および `README.md` は一切編集しない（L3 per-file doc は廃止、issue #582）。すべての `docs/*`・`README.md` の投影更新は Phase 2 Step 2 の `/docs-sync` が担う。Step 2 の plan 案は Phase 1 の内容（完了条件、ユーザー決定事項、Before/After、変更対象、検証、ロールバック、ファイル一覧、`tool:git_write`・`tool:gh_label_write`、タスクリスト）のみの内部プランで、承認済みプランからの逸脱の停止・再承認（Step 3.0）は Phase 1 の実装中だけに適用する。Phase 2 以降の異常（docs-sync・HARD STOP 時のドキュメント同期・`/git-pr` の失敗、remote 範囲の逸脱など）とリポジトリ外操作は、task.md の1つの節で再承認なしの「停止して報告」（リポジトリ外はワークスペース統括レベルの委譲を案内）として扱う。AI 運用ログの配置先は `logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md` とする。GitHub・push の確認結果は `/work` G-2 の実行直前確認の契約として書き込み担当が確認する（issue #517）。
 
-承認時にユーザーへ見せるのは、変更前後の要約、使用する Playbook、参照予定の原則、タスクリスト、merge まで続けて進める旨の質問1つ、該当する場合だけの追加行（ユーザーの判断、ユーザーの作業、取り消せない影響や副作用）である。内部プランの項目と深さは減らさず、求められたら全文を表示する。例外は `trivial.md` を選んだ場合だけで、各項目を1行にし、該当しない項目を `N/A` にできる。完了条件や範囲に関わる項目は `N/A` にできず、承認、承認範囲の固定、`/docs-sync`、`/review-merge` は変わらない（issue #641）。要約への承認は内部プラン全体に及び、方法・範囲・完了条件の変更には再承認が必要である。この提示規則は `task.md` Step 2 が正本で、`/task-manager` が参照する。承認画面を短く保ちつつ、範囲確認とレビューの基準を弱めないためである（issue #610, #638）。ログ追記は `work.md` の常設規則で、プラン項目として提示しない。
+承認時にユーザーへ見せるのは、変更前後の要約、使用する Playbook、適用した原則ごとに変えた判断、タスクリスト、merge まで続けて進める旨の質問1つ、該当する場合だけの追加行（ユーザーの判断、ユーザーの作業、取り消せない影響や副作用）である。内部プランの項目と深さは減らさず、求められたら全文を表示する。例外は `trivial.md` を選んだ場合だけで、各項目を1行にし、該当しない項目を `N/A` にできる。完了条件や範囲に関わる項目は `N/A` にできず、承認、承認範囲の固定、`/docs-sync`、`/review-merge` は変わらない（issue #641）。要約への承認は内部プラン全体に及び、方法・範囲・完了条件の変更には再承認が必要である。この提示規則は `task.md` Step 2 が正本で、`/task-manager` が参照する。承認画面を短く保ちつつ、範囲確認とレビューの基準を弱めないためである（issue #610, #638）。ログ追記は `work.md` の常設規則で、プラン項目として提示しない。
+
+上流のデータ形式・契約・設計の制約により、範囲内の実装が回避策にしかならないことを具体的な証拠で示せる場合は、上流の理想形、範囲内の案とそれを推奨しない理由、中断して上流を先に直す推奨を示し、どちらにするかを尋ねる。上流の制約を動かせない前提とみなし、回避策のプランへの承認だけを求めるのを防ぐためである。理想形との差があるだけなら通常の提示を使う。範囲内の案が選ばれたら、内部プラン全体と merge までの承認とみなす。中断が選ばれたら、ブランチ・issue・承認範囲を作らずに終了する。決めるのは人間で、決定後は蒸し返さない（issue #681）。
 
 ローカルでは関連テストと lint を実行する。全検証は CI に任せ、対象 head の `ci-gate` 成功を merge の条件とする。
 
@@ -124,7 +128,7 @@ Phase 3 の修正（`changes_requested` の `fix` と修正可能な `ci_failed`
 
 仕様・Playbook・原則・docs は、シェルの `cat` などではなく専用のファイル読み取りツールで読み、同じ会話で読んだ内容を Phase 1 から Phase 3 まで再利用する。シェルの出力が途中で切れ、読み直しが重なるのを防ぐためである。変更された場合や内容が会話に残っていない場合などは、必要な範囲だけ再読できる。正本は `task.md` の「ファイルの読み方」で、`/task-manager` は `task.md` を読む前から効くよう worker への payload にも書く（issue #649）。
 
-根拠: `components/commands/task.md:1-376`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649
+根拠: `components/commands/task.md:1-391`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649, issue #681
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
@@ -367,12 +371,13 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **`trivial.md`**: 動作に影響しない誤字・コメント・文言・整形だけの変更で、Phase 1 の調査・計画・検証を軽くする。承認や CI を迂回する別の実装経路を作らずに、小さな変更の負担を減らすためである。適用条件をすべて満たす場合だけ使い、迷う場合や未導入の場合は `general.md` などを使う（issue #641）。
 - **優先順位**: 確認済みのユーザー指示、必ず守る制約（L0・セキュリティ・`coding-*.md`）、原則、曖昧な issue の実装メモ・暗黙の慣習の順である。曖昧な記述や慣習が原則を黙って上書きするのを防ぐ。承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されない。
 - **指示との衝突**: 指示や issue の記述が原則とぶつかる場合は、懸念と代案を示し、ユーザーが明示的に確認した場合だけ指示を優先して、ユーザー決定事項として記録する。
+- **上流の制約**: `foundational-thinking.md` は、ロジックより先に入出力のデータの形を決め、不足を下流で補わないことを求める。`redesign-from-first-principles.md` は、範囲内の案が回避策にしかならない場合に、中断して上流を先に直すことを勧めるよう求める（issue #681）。
 - **範囲**: 原則は承認範囲を広げる理由にならない。方法・範囲・完了条件を変える場合、Phase 1 では Step 3.0 の再承認を得て、Phase 3 では `hold` で停止する。
 - **記録**: Phase 1 の内部プランと PR 本文には、選んだ Playbook と、判断を変えた原則だけを書く。PR 本文は `components/templates/pr.md` の `Playbook and principles` の固定形式に従い、`scripts/analyze_playbook_principles.py` が集計する。効果を後から確かめて見直すためである（issue #651）。
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:126-139`, `components/commands/task.md:308-315`, `components/commands/review-merge.md:142-153`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:126-139`, `components/commands/task.md:323-330`, `components/commands/review-merge.md:142-153`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661, issue #681
 
 ## Tests
 
@@ -388,15 +393,15 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-coding-guidelines.sh:1-55`
 
-`tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/concept-maker` が承認後に PR 経由で merge まで進むこと、merge のスクリプトを `origin/main` から取り出すこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、テスト規則の正本が1か所であることも固定する（issue #609, #610）。廃止した `/patch`・`/patch-merge` への参照が残っていないこと、`/docs-sync` の更新不要時の終了条件も検査する（issue #628）。`/how`・`/why` の実体、read-only の明記、出典、特定の agent に固有の起動ツール名がないこと、両 `AGENTS.md` とサイト3言語への掲載も検査する（issue #634）。レビュアーによる原則の独立選択、AGY への索引の受け渡し、`approved_plan` の限定、原則違反の blocking の境界も検査する（issue #640）。
+`tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/concept-maker` が承認後に PR 経由で merge まで進むこと、merge のスクリプトを `origin/main` から取り出すこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、テスト規則の正本が1か所であることも固定する（issue #609, #610）。廃止した `/patch`・`/patch-merge` への参照が残っていないこと、`/docs-sync` の更新不要時の終了条件も検査する（issue #628）。`/how`・`/why` の実体、read-only の明記、出典、特定の agent に固有の起動ツール名がないこと、両 `AGENTS.md` とサイト3言語への掲載も検査する（issue #634）。レビュアーによる原則の独立選択、AGY への索引の受け渡し、`approved_plan` の限定、原則違反の blocking の境界も検査する（issue #640）。原則ごとに変えた判断の表示と、中断を勧める出口の契約も検査する（issue #681）。
 
 既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。
 
-根拠: `tests/commands/test-workflow-contracts.sh:1-445`
+根拠: `tests/commands/test-workflow-contracts.sh:1-456`
 
-`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式を検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
+`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
 
-根拠: `tests/commands/test-playbooks-principles.sh:1-172`, issue #628, issue #630, issue #640, issue #649
+根拠: `tests/commands/test-playbooks-principles.sh:1-183`, issue #628, issue #630, issue #640, issue #649
 
 `tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` 直接管理・旧 `CLAUDE.md` 構成からの自動移行・shadowing 警告・冪等性に加え、Playbook と原則の両 agent への導入、廃止した資産の symlink の除去、ユーザー所有ファイルの保持を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 
@@ -412,9 +417,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、削除済みコマンド参照の不在）、コンテナ worker の契約（承認前の読み取り専用、issue 番号なしの作業）を検証する。
 
-worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。
+worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。中断の推奨を中継し、worker を再開せずに停止する契約も検査する（issue #681）。
 
-根拠: `tests/commands/test-task-manager.sh:1-347`
+根拠: `tests/commands/test-task-manager.sh:1-353`
 
 `tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。
 

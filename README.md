@@ -196,7 +196,7 @@ For Python tests, install `uv` and run `uv sync --locked` once to create the ign
 - Treat agreed work contracts, normally represented by implementation-ready Issues, as the basic units of continuous development.
 - Keep requirement refinement flexible, but do not let the agent silently decide unresolved direction or scope.
 - Do not allow the agent to skip mandatory gates, procedure order, required artifacts, or approval points.
-- Plan approval shows a short before/after summary, the playbook and principles, the task list, and one question; the full internal plan still governs implementation and review, and is shown on request.
+- Plan approval shows a short before/after summary, the playbook, the decision each applied principle changed, the task list, and one question; the full internal plan still governs implementation and review, and is shown on request. When an upstream constraint would make the in-scope work only a workaround, the agent recommends pausing to fix the upstream first, and the human decides.
 - Run only related tests locally and leave the full suite to CI, which must pass before a merge.
 - Use deterministic procedures where they improve safety, correctness, reproducibility, or token efficiency.
 - Use agentic fallback for exceptional cases without bypassing guardrails or approval boundaries.

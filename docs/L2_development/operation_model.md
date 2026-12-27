@@ -36,15 +36,17 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 ## プラン承認の見え方
 
-`/task`・`/task-manager` は、承認時に変更前後の要約、使用する Playbook、参照予定の原則、タスクリスト、質問1つを見せる。ユーザーの判断や作業、取り消せない影響がある場合だけ1〜2行を加える。詳細な内部プランは保持し、ユーザーが求めれば全文を表示する。`trivial.md` を使う場合は内部プランの記載が短くなるが、承認は同じく必要で、ユーザーはより詳しい Playbook を求められる。要約への承認は内部プラン全体に及び、方法・範囲・完了条件を変える場合は再承認を求める。
+`/task`・`/task-manager` は、承認時に変更前後の要約、使用する Playbook、適用した原則ごとに変えた判断、タスクリスト、質問1つを見せる。ユーザーの判断や作業、取り消せない影響がある場合だけ1〜2行を加える。詳細な内部プランは保持し、ユーザーが求めれば全文を表示する。`trivial.md` を使う場合は内部プランの記載が短くなるが、承認は同じく必要で、ユーザーはより詳しい Playbook を求められる。要約への承認は内部プラン全体に及び、方法・範囲・完了条件を変える場合は再承認を求める。
 
-根拠: `components/commands/task.md:141-219`
+上流の制約により範囲内の実装が回避策にしかならない場合は、質問が「中断して上流を先に直すか、範囲内の案で進めるか」に変わる。中断を選ぶと、何も変更せずに終了する。範囲内の案を選ぶと、merge までの承認になる。
+
+根拠: `components/commands/task.md:141-234`
 
 ## State continuity の現状
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:164-209`, `components/commands/task-manager.md:203-207`
+根拠: `components/commands/work.md:164-209`, `components/commands/task-manager.md:208-212`
 
 ## インストール・ローカル開発コマンド
 
