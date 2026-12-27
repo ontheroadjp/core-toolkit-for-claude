@@ -225,8 +225,54 @@ login() {
         "$(image_name)" "${AGENT_LOGIN[@]}"
 }
 
+# Resolve the target directory from ${SESSION_TMP_DIR}/work-dir.txt when present, falling back to
+# the current directory when absent (issue #667).
+TARGET_DIR=""
+resolve_target_dir() {
+    local session_tmp work_dir_file work_dir
+    if session_tmp="$(bash "$TOOLKIT_ROOT/components/hooks/lib/session-paths.sh" session-tmp-dir 2>/dev/null)" \
+        && [ -n "$session_tmp" ]; then
+        work_dir_file="$session_tmp/work-dir.txt"
+        if [ -e "$work_dir_file" ] || [ -L "$work_dir_file" ]; then
+            if [ -L "$work_dir_file" ] || [ ! -f "$work_dir_file" ]; then
+                die "work-dir.txt must be a regular file: $work_dir_file"
+            fi
+            work_dir="$(cat "$work_dir_file")"
+            case "$work_dir" in
+                ''|*$'\n'*) die "work-dir.txt must contain a single directory path: $work_dir_file" ;;
+            esac
+            [ -d "$work_dir" ] || die "target directory in work-dir.txt not found: $work_dir"
+            TARGET_DIR="$(cd "$work_dir" && pwd -P)"
+            return 0
+        fi
+    fi
+    TARGET_DIR="$(pwd -P)"
+}
+
+REPO_ROOT=""
+GIT_DIR=""
+COMMON_GIT_DIR=""
+IS_LINKED_WORKTREE=no
+MAIN_REPO_ROOT=""
 resolve_repository() {
-    REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die 'not inside a git repository'
+    local git_dir common_git_dir is_bare
+    resolve_target_dir
+    REPO_ROOT="$(git -C "$TARGET_DIR" rev-parse --show-toplevel 2>/dev/null)" || die 'not inside a git repository'
+    REPO_ROOT="$(cd "$REPO_ROOT" && pwd -P)"
+    git_dir="$(git -C "$REPO_ROOT" rev-parse --git-dir 2>/dev/null)" || die 'cannot resolve git directory'
+    common_git_dir="$(git -C "$REPO_ROOT" rev-parse --git-common-dir 2>/dev/null)" || die 'cannot resolve common git directory'
+    GIT_DIR="$(cd "$REPO_ROOT" && cd "$git_dir" && pwd -P)"
+    COMMON_GIT_DIR="$(cd "$REPO_ROOT" && cd "$common_git_dir" && pwd -P)"
+    IS_LINKED_WORKTREE=no
+    MAIN_REPO_ROOT=""
+    if [ "$GIT_DIR" != "$COMMON_GIT_DIR" ]; then
+        IS_LINKED_WORKTREE=yes
+        # A non-bare main repository sits directly above its .git directory.
+        is_bare="$(git -C "$COMMON_GIT_DIR" rev-parse --is-bare-repository 2>/dev/null || printf 'true')"
+        if [ "$is_bare" = false ] && [ "$(basename "$COMMON_GIT_DIR")" = .git ]; then
+            MAIN_REPO_ROOT="$(cd "$COMMON_GIT_DIR/.." && pwd -P)"
+        fi
+    fi
     CONTAINER_NAME="claude-code-kit-worker-$(repo_key_resolve "$REPO_ROOT")"
 }
 
@@ -253,15 +299,20 @@ stop_worker() {
 }
 
 MOUNTS=()
+MOUNTED_PATHS=()
 bind_mount() {
-    local path=$1 mode=${2:-}
+    local path=$1 mode=${2:-} existing
+    for existing in ${MOUNTED_PATHS[@]+"${MOUNTED_PATHS[@]}"}; do
+        [ "$existing" != "$path" ] || return 0
+    done
+    MOUNTED_PATHS+=("$path")
     MOUNTS+=(--mount "type=bind,src=$path,dst=$path${mode:+,$mode}")
 }
 
 # True when mounting $1 would also expose the home directory or everything around a repository.
 is_too_broad() {
     local base
-    for base in "$(realpath -- "$HOME")" "$REPO_ROOT" "$TOOLKIT_ROOT"; do
+    for base in "$(realpath -- "$HOME")" "$REPO_ROOT" "$TOOLKIT_ROOT" ${MAIN_REPO_ROOT:+"$MAIN_REPO_ROOT"}; do
         case "$base/" in
             "${1%/}"/*) return 0 ;;
         esac
@@ -277,25 +328,40 @@ require_approval() {
         || die "--approved refused, the approval state is unknown: ${verdict:-check failed}"
 }
 
-# Directories from which Git or an agent on the host takes what it executes: hooks, MCP servers, skills
-# and rules. agy reads all four .agents spellings, and .gemini/config.json can point it to yet another
-# directory (issue #659).
-readonly PROTECTED_DIRS=(.git/hooks .claude .codex .agents .agent _agents _agent .gemini)
+# Directories from which an agent on the host takes what it executes: MCP servers, skills and rules.
+# agy reads all four .agents spellings, and .gemini/config.json can point it to yet another directory
+# (issue #659). Git hooks are protected separately under $COMMON_GIT_DIR/hooks so linked worktrees
+# protect the shared hooks directory rather than a non-existent worktree .git/hooks (issue #667).
+readonly PROTECTED_DIRS=(.claude .codex .agents .agent _agents _agent .gemini)
 
 CREATED_DIRS=()
-mount_writable_repository() {
-    local path
+protect_dir() {
+    local dir=$1
     # An absent path cannot be mounted read-only, and the worker could create it. Empty
     # directories hold its place during the run; cleanup removes them again.
-    for path in "${PROTECTED_DIRS[@]}"; do
-        [ ! -e "$REPO_ROOT/$path" ] || continue
-        mkdir "$REPO_ROOT/$path" || die "cannot protect $path"
-        CREATED_DIRS+=("$REPO_ROOT/$path")
-    done
+    if [ ! -e "$dir" ] && [ ! -L "$dir" ]; then
+        mkdir "$dir" || die "cannot protect $dir"
+        CREATED_DIRS+=("$dir")
+    fi
+    bind_mount "$dir" readonly
+}
+
+mount_writable_repository() {
+    local path
+    if [ "$IS_LINKED_WORKTREE" = yes ]; then
+        # Main repository is read-only so symlinks from the worktree to untracked paths
+        # (e.g., .claude/, .codex/, node_modules) resolve without allowing writes there.
+        [ -z "$MAIN_REPO_ROOT" ] || bind_mount "$MAIN_REPO_ROOT" readonly
+        bind_mount "$COMMON_GIT_DIR"
+    fi
     bind_mount "$REPO_ROOT"
     # The host later runs Git and an agent in this tree; the worker must not change what they execute.
-    for path in .git/config "${PROTECTED_DIRS[@]}"; do
-        bind_mount "$REPO_ROOT/$path" readonly
+    bind_mount "$COMMON_GIT_DIR/config" readonly
+    protect_dir "$COMMON_GIT_DIR/hooks"
+    # In a linked worktree, .git is a pointer file; keep it read-only so the worker cannot redirect gitdir.
+    [ "$IS_LINKED_WORKTREE" != yes ] || bind_mount "$REPO_ROOT/.git" readonly
+    for path in "${PROTECTED_DIRS[@]}"; do
+        protect_dir "$REPO_ROOT/$path"
     done
 }
 
@@ -307,11 +373,15 @@ collect_mounts() {
     if [ "$access" = writable ]; then
         mount_writable_repository
     else
+        if [ "$IS_LINKED_WORKTREE" = yes ]; then
+            [ -z "$MAIN_REPO_ROOT" ] || bind_mount "$MAIN_REPO_ROOT" readonly
+            bind_mount "$COMMON_GIT_DIR" readonly
+        fi
         bind_mount "$REPO_ROOT" readonly
     fi
-    [ "$TOOLKIT_ROOT" = "$REPO_ROOT" ] || bind_mount "$TOOLKIT_ROOT" readonly
+    bind_mount "$TOOLKIT_ROOT" readonly
 
-    hooks_path="$(git config --type=path core.hooksPath || true)"
+    hooks_path="$(git -C "$REPO_ROOT" config --type=path core.hooksPath || true)"
     case "$hooks_path" in
         /*) ;;
         *) return 0 ;; # unset, or relative to the repository that is already mounted
@@ -320,7 +390,7 @@ collect_mounts() {
     # Shared hooks call sibling scripts, so the repository that holds them is mounted.
     hooks_root="$(git -C "$hooks_path" rev-parse --show-toplevel 2>/dev/null || printf '%s' "$hooks_path")"
     case "$hooks_root" in
-        "$REPO_ROOT"|"$TOOLKIT_ROOT") return 0 ;;
+        "$REPO_ROOT"|"$TOOLKIT_ROOT"|"$MAIN_REPO_ROOT") return 0 ;;
     esac
     # A home directory kept in Git would expose keys and logins. Then only the hooks are mounted:
     # a hook that needs a sibling script fails visibly instead of the isolation failing silently.
@@ -374,7 +444,12 @@ run_worker() {
     [ -f "$prompt_file" ] || die "prompt file not found: $prompt_file"
     [[ "$timeout_seconds" =~ ^[1-9][0-9]*$ ]] || die 'CLAUDE_CODE_KIT_WORKER_TIMEOUT must be a positive integer'
     resolve_repository
-    [ -d "$REPO_ROOT/.git" ] || die 'linked worktrees and submodules are not supported; use a normal checkout'
+    # Self-hosting guard: never run directly in $TOOLKIT_ROOT, where unreviewed edits to
+    # components/ would take effect immediately on the host (issue #667).
+    [ "$REPO_ROOT" != "$TOOLKIT_ROOT" ] \
+        || die 'refusing to run in the toolkit repository itself; use a linked git worktree'
+    [ "$IS_LINKED_WORKTREE" = yes ] || [ -d "$REPO_ROOT/.git" ] \
+        || die 'submodules and separate git directories are not supported; use a normal checkout or linked worktree'
     [ -e "$REPO_ROOT/$AGENT_TOOLKIT_DIR/commands/task.md" ] || die "the toolkit is not installed in this repository ($AGENT_TOOLKIT_DIR); run install.sh"
     [ "$access" != writable ] || require_approval
     require_image
@@ -406,8 +481,8 @@ run_worker() {
         --cap-drop ALL --security-opt no-new-privileges \
         --mount "type=volume,src=$AGENT_VOLUME,dst=/opt/worker/$AGENT_CONFIG_DIR" \
         "${MOUNTS[@]}" --workdir "$REPO_ROOT" \
-        --env "WORKER_GIT_NAME=$(git config user.name || true)" \
-        --env "WORKER_GIT_EMAIL=$(git config user.email || true)" \
+        --env "WORKER_GIT_NAME=$(git -C "$REPO_ROOT" config user.name || true)" \
+        --env "WORKER_GIT_EMAIL=$(git -C "$REPO_ROOT" config user.email || true)" \
         --env "WORKER_GIT_HOOKS=$(git config --global --type=path core.hooksPath || true)" \
         "$(image_name)" bash -c "$entry" worker "$timeout_seconds" "${AGENT_COMMAND[@]}" \
         <"$WORK_DIR/in" >"$WORK_DIR/out" 2>"$WORK_DIR/err" &

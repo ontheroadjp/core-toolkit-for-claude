@@ -492,11 +492,179 @@ for arguments in "start --agent other $TMP_DIR/prompt" 'build --agent' 'stop --a
   check "refused: ${arguments%% /*}" [ "$code" -eq 2 ]
 done
 
+# --- Linked git worktrees, work-dir.txt, and self-hosting guard (issue #667) ---
 git commit -q --allow-empty -m init
-git worktree add -q "$TMP_DIR/linked"
-cd "$TMP_DIR/linked"
+LINKED="$TMP_DIR/linked"
+git worktree add -q "$LINKED"
+ln -s "$TARGET/.claude" "$LINKED/.claude"
+
+cd "$LINKED"
+LINKED_SCOPE=$(bash "$REPO_DIR/components/hooks/lib/session-paths.sh" approved-scope)
+LINKED_SNAPSHOT=$(bash "$REPO_DIR/components/hooks/lib/session-paths.sh" delivery-snapshot)
+mkdir -p "$(dirname "$LINKED_SCOPE")" "$(dirname "$LINKED_SNAPSHOT")"
+printf 'tool:git_write\n' >"$LINKED_SCOPE"
+printf 'scope_sha256=%s\n' "$(sha256sum <"$LINKED_SCOPE" | cut -d' ' -f1)" >"$LINKED_SNAPSHOT"
+
 run ok start "$TMP_DIR/prompt"
-check 'a linked worktree is refused' [ "$code" -eq 2 ]
+check 'linked worktree start succeeds' [ "$code" -eq 0 ]
+check 'linked worktree start uses the worktree as workdir' [ "$(grep -xA1 -- --workdir "$FAKE_STATE/args" | tail -n 1)" = "$LINKED" ]
+check 'linked worktree start mounts worktree read-only' mounts "$LINKED" readonly
+check 'linked worktree start mounts common git dir read-only' mounts "$TARGET/.git" readonly
+check 'linked worktree start mounts main repository read-only' mounts "$TARGET" readonly
+check 'linked worktree start mounts toolkit read-only' mounts "$REPO_DIR" readonly
+check 'linked worktree start has no writable bind mount' only_readonly_binds
+check 'linked worktree start creates no placeholder directory' [ ! -e "$LINKED/.codex" ]
+linked_sid=$(sed -n 's/^session_id: //p' "$OUT")
+
+run ok resume "$linked_sid" "$TMP_DIR/prompt"
+check 'linked worktree resume without --approved succeeds' [ "$code" -eq 0 ]
+check 'linked worktree resume without --approved has no writable bind mount' only_readonly_binds
+
+run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
+check 'linked worktree approved resume succeeds' [ "$code" -eq 0 ]
+check 'linked worktree approved resume makes worktree writable' mounts "$LINKED"
+check 'linked worktree approved resume makes common git dir writable' mounts "$TARGET/.git"
+for path in "$TARGET" "$TARGET/.git/config" "$TARGET/.git/hooks" \
+  "$LINKED"/{.git,.claude,.codex,.agents,.agent,_agents,_agent,.gemini} "$REPO_DIR" "$SHARED"; do
+  check "linked worktree read-only mount: ${path#"$TMP_DIR"/}" mounts "$path" readonly
+done
+# 2 writable (worktree, common git dir) + 13 read-only above + 1 login volume.
+check 'linked worktree approved resume mounts nothing else' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 16 ]
+for path in .codex .agents .agent _agents _agent .gemini; do
+  check "linked worktree placeholder removed: $path" [ ! -e "$LINKED/$path" ]
+done
+check 'linked worktree .claude symlink is kept' [ -L "$LINKED/.claude" ]
+
+mv "$TARGET/.git/hooks" "$TMP_DIR/hooks-aside"
+run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
+check 'linked worktree protects absent common git hooks' mounts "$TARGET/.git/hooks" readonly
+check 'linked worktree removes placeholder common git hooks' [ ! -e "$TARGET/.git/hooks" ]
+mv "$TMP_DIR/hooks-aside" "$TARGET/.git/hooks"
+
+# work-dir.txt resolution from main repository into linked worktree.
+cd "$TARGET"
+approve
+TARGET_TMP_DIR=$(bash "$REPO_DIR/components/hooks/lib/session-paths.sh" session-tmp-dir)
+mkdir -p "$TARGET_TMP_DIR"
+printf '%s\n' "$LINKED" >"$TARGET_TMP_DIR/work-dir.txt"
+
+run ok start "$TMP_DIR/prompt"
+check 'work-dir.txt start succeeds' [ "$code" -eq 0 ]
+check 'work-dir.txt start targets the linked worktree' [ "$(grep -xA1 -- --workdir "$FAKE_STATE/args" | tail -n 1)" = "$LINKED" ]
+check 'work-dir.txt start mounts worktree read-only' mounts "$LINKED" readonly
+
+run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
+check 'work-dir.txt approved resume uses caller approval record' [ "$code" -eq 0 ]
+check 'work-dir.txt approved resume mounts worktree writable' mounts "$LINKED"
+
+run conflict start "$TMP_DIR/prompt"
+check 'work-dir.txt conflict leaves container' [ -e "$FAKE_STATE/container" ]
+bash "$SCRIPT" stop >"$OUT" 2>&1
+check 'work-dir.txt stop removes the worktree container' no_container
+
+: >"$TARGET_TMP_DIR/work-dir.txt"
+run ok start "$TMP_DIR/prompt"
+check 'empty work-dir.txt is refused' [ "$code" -eq 2 ]
+check 'empty work-dir.txt starts no container' never_ran
+
+printf '%s\n%s\n' "$LINKED" "$TARGET" >"$TARGET_TMP_DIR/work-dir.txt"
+run ok start "$TMP_DIR/prompt"
+check 'multi-line work-dir.txt is refused' [ "$code" -eq 2 ]
+check 'multi-line work-dir.txt starts no container' never_ran
+
+printf '%s\n' "$TMP_DIR/no-such-dir" >"$TARGET_TMP_DIR/work-dir.txt"
+run ok start "$TMP_DIR/prompt"
+check 'missing directory in work-dir.txt is refused' [ "$code" -eq 2 ]
+check 'missing directory in work-dir.txt starts no container' never_ran
+
+rm -f "$TARGET_TMP_DIR/work-dir.txt"
+ln -s "$LINKED" "$TARGET_TMP_DIR/work-dir.txt"
+run ok start "$TMP_DIR/prompt"
+check 'symlink work-dir.txt is refused' [ "$code" -eq 2 ]
+check 'symlink work-dir.txt starts no container' never_ran
+rm -f "$TARGET_TMP_DIR/work-dir.txt"
+
+# Self-hosting isolation guard ($REPO_ROOT == $TOOLKIT_ROOT) and deduplicated main==toolkit mount.
+SELFHOST="$TMP_DIR/selfhost-toolkit"
+git init -q -b main "$SELFHOST"
+mkdir -p "$SELFHOST/components/scripts" "$SELFHOST/components/hooks/lib" "$SELFHOST/components/container" "$SELFHOST/.claude/commands"
+cp "$REPO_DIR/components/scripts/container-worker.sh" "$SELFHOST/components/scripts/"
+cp "$REPO_DIR/components/scripts/check-delivery-snapshot.sh" "$SELFHOST/components/scripts/"
+cp "$REPO_DIR/components/hooks/lib/session-id.sh" "$SELFHOST/components/hooks/lib/"
+cp "$REPO_DIR/components/hooks/lib/session-paths.sh" "$SELFHOST/components/hooks/lib/"
+cp "$REPO_DIR/components/container/Dockerfile" "$SELFHOST/components/container/"
+touch "$SELFHOST/.claude/commands/task.md"
+git -C "$SELFHOST" commit -q --allow-empty -m init
+SELFHOST_SCRIPT="$SELFHOST/components/scripts/container-worker.sh"
+run_selfhost() {
+  local mode=$1
+  shift
+  new_state
+  code=0
+  FAKE_MODE=$mode bash "$SELFHOST_SCRIPT" "$@" >"$OUT" 2>&1 || code=$?
+}
+
+cd "$SELFHOST"
+SELFHOST_SCOPE=$(bash "$SELFHOST/components/hooks/lib/session-paths.sh" approved-scope)
+SELFHOST_SNAPSHOT=$(bash "$SELFHOST/components/hooks/lib/session-paths.sh" delivery-snapshot)
+SELFHOST_TMP_DIR=$(bash "$SELFHOST/components/hooks/lib/session-paths.sh" session-tmp-dir)
+mkdir -p "$(dirname "$SELFHOST_SCOPE")" "$(dirname "$SELFHOST_SNAPSHOT")" "$SELFHOST_TMP_DIR"
+printf 'tool:git_write\n' >"$SELFHOST_SCOPE"
+printf 'scope_sha256=%s\n' "$(sha256sum <"$SELFHOST_SCOPE" | cut -d' ' -f1)" >"$SELFHOST_SNAPSHOT"
+
+run_selfhost ok start "$TMP_DIR/prompt"
+check 'self-hosting start in TOOLKIT_ROOT is refused' [ "$code" -eq 2 ]
+check 'self-hosting start starts no container' never_ran
+run_selfhost ok resume "$session_id" "$TMP_DIR/prompt"
+check 'self-hosting resume in TOOLKIT_ROOT is refused' [ "$code" -eq 2 ]
+check 'self-hosting resume starts no container' never_ran
+run_selfhost ok resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'self-hosting approved resume in TOOLKIT_ROOT is refused' [ "$code" -eq 2 ]
+check 'self-hosting approved resume starts no container' never_ran
+
+SELFHOST_LINK="$TMP_DIR/selfhost-link"
+ln -s "$SELFHOST" "$SELFHOST_LINK"
+cd "$SELFHOST_LINK"
+run_selfhost ok start "$TMP_DIR/prompt"
+check 'self-hosting via symlink to TOOLKIT_ROOT is refused' [ "$code" -eq 2 ]
+check 'self-hosting via symlink starts no container' never_ran
+
+cd "$TARGET"
+printf '%s\n' "$SELFHOST" >"$TARGET_TMP_DIR/work-dir.txt"
+run_selfhost ok start "$TMP_DIR/prompt"
+check 'self-hosting via work-dir.txt pointing to TOOLKIT_ROOT is refused' [ "$code" -eq 2 ]
+check 'self-hosting via work-dir.txt starts no container' never_ran
+rm -f "$TARGET_TMP_DIR/work-dir.txt"
+
+SELFHOST_WT="$TMP_DIR/selfhost-wt"
+git -C "$SELFHOST" worktree add -q "$SELFHOST_WT"
+ln -s "$SELFHOST/.claude" "$SELFHOST_WT/.claude"
+cd "$SELFHOST"
+printf '%s\n' "$SELFHOST_WT" >"$SELFHOST_TMP_DIR/work-dir.txt"
+run_selfhost ok start "$TMP_DIR/prompt"
+check 'self-hosting linked worktree via work-dir.txt start succeeds' [ "$code" -eq 0 ]
+check 'self-hosting deduplicates main==toolkit mount on start' \
+  [ "$(grep -cxF "type=bind,src=$SELFHOST,dst=$SELFHOST,readonly" "$FAKE_STATE/args")" -eq 1 ]
+run_selfhost ok resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'self-hosting linked worktree approved resume succeeds' [ "$code" -eq 0 ]
+check 'self-hosting deduplicates main==toolkit mount on approved resume' \
+  [ "$(grep -cxF "type=bind,src=$SELFHOST,dst=$SELFHOST,readonly" "$FAKE_STATE/args")" -eq 1 ]
+check 'self-hosting linked worktree mounts worktree writable' mounts "$SELFHOST_WT"
+check 'self-hosting linked worktree mounts common git dir writable' mounts "$SELFHOST/.git"
+check 'self-hosting linked worktree protects common git config' mounts "$SELFHOST/.git/config" readonly
+check 'self-hosting linked worktree protects common git hooks' mounts "$SELFHOST/.git/hooks" readonly
+rm -f "$SELFHOST_TMP_DIR/work-dir.txt"
+
+# Non-worktree .git file (submodule / separate git dir) is still refused.
+SUBMOD_GIT="$TMP_DIR/submod.git"
+SUBMOD_WT="$TMP_DIR/submod-wt"
+mkdir -p "$SUBMOD_WT/.claude/commands"
+touch "$SUBMOD_WT/.claude/commands/task.md"
+git init -q --separate-git-dir="$SUBMOD_GIT" "$SUBMOD_WT"
+cd "$SUBMOD_WT"
+run ok start "$TMP_DIR/prompt"
+check 'a separate git dir / submodule is still refused' [ "$code" -eq 2 ]
+check 'a separate git dir starts no container' never_ran
 
 if [ "$failures" -gt 0 ]; then
   printf '\n%s container worker test(s) failed.\n' "$failures"
