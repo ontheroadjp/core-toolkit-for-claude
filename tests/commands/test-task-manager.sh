@@ -76,6 +76,21 @@ assert_contains "$TASK_MANAGER" 'rereading files already read in this conversati
 assert_contains "$TASK" '専用のファイル読み取りツールを使い、シェルの `cat`・`sed`・`head` では読まない' 'task requires the dedicated file-reading tool'
 assert_contains "$TASK" '出力の上限に収まる範囲に分け、重複なく読む' 'task covers agents without a dedicated file-reading tool'
 
+# Parents read specs once and write temporary files without the shell (issue #653, WORK-03 / WORK-04).
+assert_contains "$WORK" '## 親のファイルの読み書き（共有契約）' 'work owns the parent file contract'
+assert_contains "$TASK_MANAGER" '`commands/work.md` の「親のファイルの読み書き（共有契約）」' 'task-manager points to the parent file contract'
+for parent in "$WORK" "$TASK_MANAGER"; do
+  name=$(basename "$parent")
+  assert_contains "$parent" '`commands/task.md` の「ファイルの読み方（正本）」' "$name applies the shared reading rule to the parent (WORK-03)"
+  assert_contains "$parent" '`task.md` を全文で読み直さない' "$name avoids full task.md re-reads in container runs (WORK-03)"
+  assert_contains "$parent" '専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'"'EOF'"'`）を使わない' "$name writes temporary files with the dedicated tool (WORK-04)"
+  assert_contains "$parent" '破壊的コマンドのガードが誤検知' "$name explains why heredocs are avoided (WORK-04)"
+done
+# The parent reads task.md by section name, so a renamed heading would leave it without the rule.
+for heading in '## ファイルの読み方（正本）' '#### Step 2: プラン案策定' '##### ユーザーへの提示' 'ユーザーから OK が出た場合' '#### 修正時の原則'; do
+  assert_contains "$TASK" "$heading" "task keeps the section the parent reads: $heading"
+done
+
 # task-manager contains orchestration, not duplicated work/task logic.
 assert_contains "$TASK_MANAGER" 'internal batch orchestrator' 'task-manager is internal orchestration'
 assert_contains "$TASK_MANAGER" 'input validation、issue readiness、project-wide investigation を再実行しない' 'task-manager reuses work preflight'

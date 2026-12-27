@@ -38,6 +38,14 @@
 
 `/work` の親は Phase 3 の必要な処理がすべて成功した時点で完了を記載する。Ready PR の引き渡し、子の応答終了、部分完了、失敗では完了を記載しない。
 
+## 親のファイルの読み書き（共有契約）
+
+親として動く `/work` と `/task-manager` が従う。
+
+- **読む**: `commands/task.md` の「ファイルの読み方（正本）」に、親も従う。同じセッションで先に別の作業を行った場合も、読んだ仕様を再利用する。
+- **コンテナ実行で読む範囲**: `worker_runtime: container` では、親は `task.md` を全文で読み直さない。全文を読んで実行するのは worker であり、親は見出しを検索して、必要な節の未読の範囲だけを読む。読む節は `commands/task-manager.md` の「コンテナ worker」節で定める。
+- **一時ファイルを書く**: `worker-prompt.md`・`approved-scope.txt`・`pr-title.txt`・`pr-body.md` など、ワークフローの一時ファイルは専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'EOF'`）を使わない。本文中のコマンド例を、破壊的コマンドのガードが誤検知して止めるためである。止められても、ガードを緩めたり本文を言い換えて回避したりせず、専用ツールで書く。
+
 ## Phase 0: atomic read-only preflight（必須）
 
 この Phase が完了するまで、project-wide investigation、checkout、stash、branch/worktree 作成、file 編集、commit、push、issue/PR 書き込みを行わない。

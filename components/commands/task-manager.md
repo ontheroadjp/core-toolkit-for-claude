@@ -33,11 +33,20 @@ work_request: <issue 番号のない1件の作業内容>   # container のとき
 - source/test/docs の調査・plan・実装・validation・PR 作成契約を親で複製しない。
 - delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。単発のレビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり、ここでは複製しない。`/task-manager` は最大3回のリトライループと修正時の worker 再開を所有する。worker は Ready PR handoff を返すだけで、レビュー・merge は行わない。
 - parent workspace と stash の cleanup owner は常に `/work`。
+- 親としてのファイルの読み書きは `commands/work.md` の「親のファイルの読み書き（共有契約）」に従う。仕様は `commands/task.md` の「ファイルの読み方（正本）」に従って読む。一時ファイルは専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'EOF'`）を使わない（本文中のコマンド例を、破壊的コマンドのガードが誤検知するため）。
 - ミス・想定外の停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従う。各 worker は共有契約の常設規則に従い、追記を自分の作業ブランチ上で行い、`/task-manager` は自分が `main` 上で検知した事象を、ファイルに追記せず `/work` への最終報告に事実のまま含める（作業ブランチが無い場面の扱い。共有契約 7）。Phase 3 でレビューが通らず停止した issue は、PR ブランチへの追記・commit・push を共有契約 7 に従って同じ worker に行わせてよい。
 
 ## コンテナ worker（`worker_runtime: container` のときだけ）
 
 worker をサブエージェントではなく、対象リポジトリだけが見えるコンテナ内の Claude Code として動かす。直列実行、plan gate、レビュー・merge は以降の Phase と同じで、次の点だけが異なる。起動スクリプトは `<Command root>/../scripts/container-worker.sh` である。
+
+**親が読む `task.md` の範囲**
+
+親は `task.md` を全文で読み直さない。見出しを検索し、その時点で必要な次の節だけを読む。足りない場合は、必要な未読の範囲を加える。
+
+- plan の提示: Step 2 の「ユーザーへの提示」
+- 承認後: Step 2 の「ユーザーから OK が出た場合」（issue の作成、`approved-scope.txt` の形式、検証結果の扱い）
+- レビュー指摘や CI 失敗の修正: Phase 3 の「修正時の原則」
 
 **起動と再開**
 
