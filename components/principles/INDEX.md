@@ -5,7 +5,7 @@
 ## 運用ルール
 
 1. **優先順位**: ユーザーの明示指示 > issue の契約 > 対象リポジトリの L0・既存制約 > 原則。`commands/coding-*.md` は既存制約に含める。書き方は `coding-*`、設計判断は原則が担い、矛盾したら `coding-*` に従う。
-2. **選ぶ**: Playbook を1つ選び、発動条件に当てはまる原則だけを選ぶ。15個すべてを読まない。作業中に別の条件が当てはまったら、その時点で加える。
+2. **選ぶ**: Playbook を1つ選び、発動条件に当てはまる原則だけを選ぶ。すべてを読まない。作業中に別の条件が当てはまったら、その時点で加える。
 3. **全文 Read**: 選んだ Playbook と原則は、判断に使う前にファイルを全文 Read する。この一覧の1行だけを根拠にしない。
 4. **記録**: 内部プランに、Playbook 名、適用した原則、それぞれが変えた判断を書く。読んでいない原則や、判断を変えなかった原則は書かない。
 5. **範囲**: 原則は承認範囲を広げる理由にならない。承認済みの方法・範囲・完了条件を変える必要があれば `task.md` の Step 3.0 に従って再承認を得る。今回の目的に不要な改善は、別 issue として提案する。
@@ -33,6 +33,7 @@
 | [`type-system-discipline.md`](type-system-discipline.md) | 型や関数のシグネチャを決める |
 | [`redesign-from-first-principles.md`](redesign-from-first-principles.md) | 既存の設計に新しい要件を組み込む |
 | [`make-operations-idempotent.md`](make-operations-idempotent.md) | 再実行、中断、再試行がありうる操作を作る |
+| [`least-privilege-and-separation.md`](least-privilege-and-separation.md) | ワーカー、サブエージェント、CLI、バッチ、API 連携など、副作用や認証情報を扱う境界を設計する |
 
 ### 変更の進め方
 
@@ -43,6 +44,7 @@
 | [`migrate-callers-then-delete-legacy-apis.md`](migrate-callers-then-delete-legacy-apis.md) | 呼び出し元が残っている内部 API や名前を置き換える |
 | [`minimize-reader-load.md`](minimize-reader-load.md) | 構造を整理する。処理の流れを追いにくい |
 | [`build-the-lever.md`](build-the-lever.md) | 自明でない一括編集、移行、分析、確認を行う |
+| [`curate-principles.md`](curate-principles.md) | 原則、ルール、ガイドライン、`AGENTS.md`、L0 などを追加・編集する |
 
 ### 不具合と検証
 
@@ -56,4 +58,6 @@
 
 ## 出典
 
-Playbook と原則は [backnotprop/pstack](https://github.com/backnotprop/pstack)（上流は cursor/plugins の pstack、MIT License）を参考に、この toolkit の承認・工程の契約に合わせて書き直した。著作権表示とライセンス全文は同じディレクトリの `LICENSE-pstack` にある。
+次の2つを除く Playbook と原則は [backnotprop/pstack](https://github.com/backnotprop/pstack)（上流は cursor/plugins の pstack、MIT License）を参考に、この toolkit の承認・工程の契約に合わせて書き直した。著作権表示とライセンス全文は同じディレクトリの `LICENSE-pstack` にある。
+
+`curate-principles.md` と `least-privilege-and-separation.md` は pstack に由来しない、この toolkit 独自の原則である。
