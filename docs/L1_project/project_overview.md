@@ -13,17 +13,17 @@
 | 実装入口 | `components/commands/work.md` | 1〜3 issue の atomic preflight、workspace/context ownership、単一作業の `/task` と複数 issue の `/task-manager` への routing、final cleanup | `components/commands/work.md:1-189` |
 | 隔離 worktree 入口 | `components/commands/work-multi.md` | 並行セッション向けに `EnterWorktree` 隔離 worktree 上で `/work` をそのまま実行する opt-in 入口 | `components/commands/work-multi.md:1-76` |
 | agenda 対話 | `components/commands/mtg.md` | `agenda` label の issue を人間主導で検討し、明示指示時のみ `/new-issue` へ進む | `components/commands/mtg.md:1-87` |
-| 実装 | `components/commands/task.md` | 規模や docs 変更の要否にかかわらず、すべての実装に使う唯一のフロー。ordinary/delegated 共通（Phase 1 は実装・テスト・コード内 Why コメントのみ、Phase 2 で `/docs-sync`・`/git-pr`、Phase 3 で親によるレビュー・merge） | `components/commands/task.md:1-366` |
+| 実装 | `components/commands/task.md` | 規模や docs 変更の要否にかかわらず、すべての実装に使う唯一のフロー。ordinary/delegated 共通（Phase 1 は実装・テスト・コード内 Why コメントのみ、Phase 2 で `/docs-sync`・`/git-pr`、Phase 3 で親によるレビュー・merge） | `components/commands/task.md:1-374` |
 | docs 同期 | `components/commands/docs-sync.md` | 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` を最小更新・commit（更新不要なら変更も commit もせず終了、HARD STOP 時は `/init-docs` documentation-only mode を自動実行） | `components/commands/docs-sync.md:1-285` |
 | docs 初期化 | `components/commands/init-docs.md` | repo 再観測、local tooling 観測、repo profile 生成、L0-L3 docs 生成（既存 L0 は不変）、整合性検証、standalone 時はユーザー確認後の Ready PR・squash merge・ローカル main 取り込み | `components/commands/init-docs.md:1-449` |
 | docs 再構築・整理 | `components/commands/rebuild-docs.md` | 肥大化・陳腐化した `docs/`・運用ログ・`AGENTS.md` を L0 不変保護・read-only 診断・ユーザー承認付きで整理し、`/init-docs`（documentation-only mode）へ委譲して再正規化するスタンドアロン入口 | `components/commands/rebuild-docs.md:1-168` |
 | L0 昇格 | `components/commands/concept-maker.md` | `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの壁打ちと明示承認を経て `docs/L0_concept/` へ追記し、PR 経由で merge する唯一の経路 | `components/commands/concept-maker.md:1-98` |
-| batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した accepted issue（既定のコンテナ実行では 1〜3 issue または issue 番号のない1件の作業、`--no-container` では 2〜3 issue）を入力順に完全直列で実装する delegated task workers と per-issue plan 承認を管理し、親として Phase 3 のレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-196` |
+| batch orchestrator | `components/commands/task-manager.md` | `/work` が検証した accepted issue（既定のコンテナ実行では 1〜3 issue または issue 番号のない1件の作業、`--no-container` では 2〜3 issue）を入力順に完全直列で実装する delegated task workers と per-issue plan 承認を管理し、親として Phase 3 のレビュー・merge を入力順に実行する | `components/commands/task-manager.md:1-197` |
 | コンテナ worker | `components/scripts/container-worker.sh`, `components/container/` | `/work` の既定実行（`--no-container` でホスト実行へ切替）で、対象リポジトリに範囲を限定したコンテナ内で `/task` の worker を動かす | `components/scripts/container-worker.sh`, `components/container/Dockerfile` |
 | コード調査 | `components/commands/how.md`, `components/commands/why.md` | 仕組みを実コードから解説する `/how` と、設計の理由を記録から答える `/why`。どちらも read-only のスタンドアロン入口 | `components/commands/how.md`, `components/commands/why.md` |
 | issue トリアージ | `components/commands/triage-issues.md` | open issue を stale/inconsistent/duplicated/unclear/ready に分類し、ユーザー承認後にアクションを実行するスタンドアロン入口 | `components/commands/triage-issues.md:1-178` |
 | issue 作成 | `components/commands/new-issue.md` | アイデアから整形済み issue を作成する任意 pre-`/work` 入口 | `components/commands/new-issue.md:1-183` |
-| 既存 PR レビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）・CI/merge 前検証・squash merge・ローカル `main` 同期・merge 済みブランチの削除・`/close-issue` 呼び出しの唯一の正本。merge の手順は `/concept-maker` も使う | `components/commands/review-merge.md:1-238` |
+| 既存 PR レビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（Antigravity CLI `agy` プライマリ + 新規コンテキストのサブエージェントフォールバック）・CI/merge 前検証・squash merge・ローカル `main` 同期・merge 済みブランチの削除・`/close-issue` 呼び出しの唯一の正本。merge の手順は `/concept-maker` も使う | `components/commands/review-merge.md:1-239` |
 | issue close | `components/commands/close-issue.md` | issue および全 sub-issue が closed で親の Done Criteria を満たす親 chain を close するスタンドアロン入口 | `components/commands/close-issue.md:1-136` |
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layer を合成する汎用実装規約 | `components/commands/coding-general.md:1-59`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
 | Playbook と原則 | `components/playbooks/`, `components/principles/` | 作業の種類ごとの進め方（`/task` の Phase 1 が使う）と、設計判断の基準（Phase 1、Phase 3 の修正、`/review-merge` のレビューが使う）。選び方の正本は `INDEX.md` | `components/principles/INDEX.md` |
@@ -43,7 +43,7 @@
 ## エントリポイント
 
 - AI 実装の唯一の入口は `/work #x [#y] [#z]`（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-189`, `components/commands/work-multi.md:1-76`
-- Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:237-336`, `components/commands/review-merge.md:1-238`
+- Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:245-344`, `components/commands/review-merge.md:1-239`
 - 任意スタンドアロン入口: `/how`・`/why`（read-only のコード調査）、`/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（open issue 分類）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
 - 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-77`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
 

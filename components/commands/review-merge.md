@@ -93,7 +93,7 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
   - `gh pr diff` の出力（例: `pr-diff.patch`）
   - `gh pr checks` の出力（例: `pr-checks.txt`）
   - 原則の実体コピー（`<SESSION_TMP_DIR>/principles/`）。インストール済みの原則は toolkit への symlink で、参照先が AGY の読める範囲の外になり得るため、`mkdir -p` の後に `cp -RL ".claude/principles/." "<SESSION_TMP_DIR>/principles/"`（Codex CLI は `.codex/principles/.`）で実体を写す。選ばずに全体を写し、どれが該当するかは伝えない
-  - レビュープロンプト（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、上記一時ファイルのパス、原則の索引のパス `<SESSION_TMP_DIR>/principles/INDEX.md`（未導入ならその旨）。誘導注記や個人情報・秘密情報は含めない）
+  - レビュープロンプト（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、下記の「レビュアーの読み取り範囲」、上記一時ファイルのパス、原則の索引のパス `<SESSION_TMP_DIR>/principles/INDEX.md`（未導入ならその旨）。誘導注記や個人情報・秘密情報は含めない）
 - 起動コマンドはモデルを `--model gemini-4-neon-medium` に固定し、`--effort` は指定しない（モデル ID に思考レベルが含まれるため）。`-p` は直後のトークンをプロンプト文字列として解釈するため他フラグの後に配置する:
   ```bash
   agy --model gemini-4-neon-medium --sandbox --disable-slash-commands \
@@ -118,10 +118,11 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 - サブエージェントへフォールバックする場合、親は毎回**サブエージェントを新規コンテキストで起動**する（resume せず、model override は指定しない）。
 - AGY・サブエージェントのいずれを使う場合も、以下を共通で守る:
   - 初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）は一切渡さず、Issue・承認済みプランの完了条件/互換条件・PR diff のみに基づいて独立レビューさせる。
-  - 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・範囲・承認済みの方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、`principles/INDEX.md` のパス（AGY は上記のコピー、サブエージェントはインストール先。未導入ならその旨）、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
+  - 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・範囲・承認済みの方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、下記の「レビュアーの読み取り範囲」、`principles/INDEX.md` のパス（AGY は上記のコピー、サブエージェントはインストール先。未導入ならその旨）、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
   - 承認済みプランに、実装者が選んだ Playbook・原則とその理由は含めない。レビュアーが原則を独立に選べるようにするためである。
   - 親は上記以外の評価を誘導し得る情報（「既知の逸脱」「問題ない」「意図的」等の注記、結論や期待する判定の示唆）をレビュアーの入力に加えない。逸脱がある場合は PR 本文の `Deviations from the approved plan` に事実として書き、レビュアーは PR 本文と diff から自分で確認する。
   - レビュアーは read-only とする。AGY は親が `/tmp/claude-code-kit/$SESSION_ID/` に書き出した一時ファイル（原則のコピーを含む）と repo の docs/コードの Read のみ、サブエージェントは `gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コード・インストール済みの原則の Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
+  - **レビュアーの読み取り範囲**: `playbooks/` は Phase 1 の実装者専用なので読まない（差分に含まれる場合に、変更対象として確認するのは除く）。同じレビュー内で読んだファイル（`pr-diff.patch`・`pr-view.json`・選んだ原則・仕様など）は読み直さず、未読の範囲だけを追加で読む。
   - レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
 
 ### レビュー観点

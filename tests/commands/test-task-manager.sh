@@ -70,6 +70,12 @@ assert_absent "$TASK" 'gh pr create --draft' 'delegated task does not introduce 
 assert_contains "$TASK" 'payload の絶対パス（`Command root`）から直接読む' 'delegated task reads command/helper files from payload paths'
 assert_contains "$TASK" 'ファイルシステム探索はしない' 'delegated task does not search the filesystem for command/helper files'
 
+# Workers read files once, with a tool whose output is not cut off (issue #649).
+assert_contains "$TASK_MANAGER" 'completely with the dedicated file-reading tool, not shell cat/sed/head' 'the payload sets the reading tool before task.md is read'
+assert_contains "$TASK_MANAGER" 'rereading files already read in this conversation' 'the payload forbids rereading files'
+assert_contains "$TASK" '専用のファイル読み取りツールを使い、シェルの `cat`・`sed`・`head` では読まない' 'task requires the dedicated file-reading tool'
+assert_contains "$TASK" '出力の上限に収まる範囲に分け、重複なく読む' 'task covers agents without a dedicated file-reading tool'
+
 # task-manager contains orchestration, not duplicated work/task logic.
 assert_contains "$TASK_MANAGER" 'internal batch orchestrator' 'task-manager is internal orchestration'
 assert_contains "$TASK_MANAGER" 'input validation、issue readiness、project-wide investigation を再実行しない' 'task-manager reuses work preflight'

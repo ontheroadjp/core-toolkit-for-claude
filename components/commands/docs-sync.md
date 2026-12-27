@@ -68,7 +68,7 @@
 - `docs-sync-handoff.md` の内容と git diff が矛盾する場合は常に git diff を優先する
 
 #### Step 3. 関係ファイルの絞り込みとピンポイント diff 取得
-- 既に読み込み済みの `docs/.ai/repo.profile.json`（`/work` からの引き継ぎ等）がある場合はそれを再利用して `generated_paths` を確認し、再読込しない（未読込の standalone 実行時のみ Read する）。未設定または空配列なら Step 1 の全件一覧を使い、以下の Python 処理は実行しない。宣言が空でない配列の場合だけ、次の照合処理を実行する。空でない文字列の配列以外の値は設定の誤りとして報告し、同期を停止する。
+- 既に読み込み済みの `docs/.ai/repo.profile.json`（`/work` からの引き継ぎや、container worker を含む `/task` の同じ会話での既読）がある場合はそれを再利用して `generated_paths` を確認し、再読込しない（未読込の場合のみ Read する）。未設定または空配列なら Step 1 の全件一覧を使い、以下の Python 処理は実行しない。宣言が空でない配列の場合だけ、次の照合処理を実行する。空でない文字列の配列以外の値は設定の誤りとして報告し、同期を停止する。
 - 照合処理はリポジトリルートで実行し、一致するパスを除いた一覧を NUL 区切りで返す。glob は大文字・小文字を区別してリポジトリルート相対パス全体に照合し、`*` は `/` にも一致する。
 
     ```bash
@@ -162,7 +162,7 @@ HARD STOP に該当しない場合だけ判定する（HARD STOP の自動同期
 - 最小更新方針を確定する:
     - 事実更新（パス/設定値/コマンド/型/エンドポイント）
     - 手順更新（setup/run/test）
-    - 仕様サマリ更新（specification_summary は該当箇所のみ。Phase 1 Step 2 で citation を取得済みの場合は、AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」原則に従って対象読みし、検証に成功すれば独自の再特定は行わない。同原則による検証に失敗した場合、または citation がない場合は該当箇所を独自に特定する）
+    - 仕様サマリ更新（specification_summary は該当箇所のみ。`/task` と同じ会話で既に読んだ範囲は再利用し、小分けに読み直さず、新しく必要な範囲だけを読む。Phase 1 Step 2 で citation を取得済みの場合は、AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」原則に従って対象読みし、検証に成功すれば独自の再特定は行わない。同原則による検証に失敗した場合、または citation がない場合は該当箇所を独自に特定する）
 - **L0_concept の扱い**: `/docs-sync` では L0_concept（concept.md / policy.md）を一切更新しない
     - L0 は「意思決定の記録」であり、git diff から機械的に追従できる性質ではないため
     - L0 相当の記述を検知した場合の扱いは Phase 3 Step 2（L0 昇格候補のキューイング）を参照。`/init-docs` へは促さない（`/init-docs` は L0 が存在しない場合の新規作成のみを行い、既存 L0 の更新経路ではない）
