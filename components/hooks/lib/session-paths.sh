@@ -29,15 +29,30 @@ resolve_repo_key() {
     fi
 }
 
+# The process-<PPID> fallback changes with every call, so state saved under it is never found
+# again: a verified approval would look missing (issue #658). Fail with the remedy instead.
+resolve_session_id() {
+    SESSION_ID="$(session_id_resolve "")"
+    case "$SESSION_ID" in
+        process-*)
+            echo "session-paths.sh: no stable session id; set CLAUDE_CODE_KIT_SESSION_ID to one fixed value for the whole session" >&2
+            exit 1
+            ;;
+    esac
+}
+
 case "${1:-}" in
     session-approved)
         if [ -n "${CLAUDE_CODE_KIT_SESSION_APPROVED_FILE:-}" ]; then
             printf '%s\n' "$CLAUDE_CODE_KIT_SESSION_APPROVED_FILE"
         else
             resolve_repo_key
-            SESSION_ID="$(session_id_resolve "")"
-            STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state}/claude-code-kit}"
-            SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-${STATE_ROOT}/sessions/${SESSION_ID}/${REPO_KEY}}"
+            SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-}"
+            if [ -z "$SESSION_DIR" ]; then
+                resolve_session_id
+                STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state}/claude-code-kit}"
+                SESSION_DIR="${STATE_ROOT}/sessions/${SESSION_ID}/${REPO_KEY}"
+            fi
             printf '%s\n' "${SESSION_DIR}/session-approved"
         fi
         ;;
@@ -56,7 +71,7 @@ case "${1:-}" in
         ;;
     session-tmp-dir)
         resolve_repo_key
-        SESSION_ID="$(session_id_resolve "")"
+        resolve_session_id
         SESSION_TMP_ROOT="${CLAUDE_CODE_KIT_TMP_ROOT:-/tmp/claude-code-kit}"
         printf '%s\n' "${SESSION_TMP_ROOT}/${SESSION_ID}/${REPO_KEY}"
         ;;

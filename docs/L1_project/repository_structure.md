@@ -37,7 +37,7 @@ core-toolkit-for-claude/
 
 Claude Code / Codex CLI が読む Markdown command 仕様の正本を置く。`work.md` が単一・複数 issue の統一実装入口、`task.md` が唯一の実装フロー、`task-manager.md` が 2〜3 issue の直列オーケストレーター、`review-merge.md` が単発 read-only PR レビューと共通の merge 手順の正本を担う。全量一覧は `docs/.ai/repo.profile.json:active_commands` を正本とする。
 
-根拠: `components/commands/work.md:1-197`, `components/commands/task.md:1-375`, `components/commands/task-manager.md:1-206`, `components/commands/review-merge.md:1-253`
+根拠: `components/commands/work.md:1-208`, `components/commands/task.md:1-376`, `components/commands/task-manager.md:1-207`, `components/commands/review-merge.md:1-253`
 
 ### `components/skills/`
 
@@ -98,7 +98,7 @@ issue、PR、README scaffold、AI 運用ログ（ミス・停止）のテンプ�
 - Git 管理対象（AI 自動追記・人間閲覧専用）: `logs/log_ai_mistakes.md`（AI ミス記録）、`logs/log_workflow_stops.md`（ワークフロー停止記録）。
 - machine-local（gitignore 対象）: `logs/auto-approve/YYYY-MM.log`（blocked 判定のみ）、`logs/native-weekly/summary.jsonl`（native log 週次集計）、および退役済みログ機能の履歴ディレクトリ（`logs/access/`・`logs/token-usage/`・`logs/work-runs/`・`logs/reports/` は削除・移動せず保持）。
 
-根拠: `.gitignore:9-13`, `components/commands/work.md:13-24`, `scripts/aggregate_native_logs.py`
+根拠: `.gitignore:9-13`, `components/commands/work.md:14-25`, `scripts/aggregate_native_logs.py`
 
 ### `scripts/`
 

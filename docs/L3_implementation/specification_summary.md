@@ -12,7 +12,7 @@
 
 この構成は command directory を全面移行するための暫定互換層ではなく、Claude Code と Codex の公開機構を分けながら workflow definition を一元化する実装である。
 
-根拠: `components/skills/work/SKILL.md:1-29`, `components/skills/task-manager/SKILL.md:1-31`, `docs/.ai/repo.profile.json`
+根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task-manager/SKILL.md:1-31`, `docs/.ai/repo.profile.json`
 
 ## Command Specifications
 
@@ -26,7 +26,7 @@ G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.s
 
 親として動く `/work` と `/task-manager` のファイルの読み書きは、`work.md` の「親のファイルの読み書き（共有契約）」が正本である。読み方は `task.md` の「ファイルの読み方」に従う。コンテナ実行では、全文を読むのは worker なので、親は `task.md` の必要な節だけを読む（節は `task-manager.md` で定める）。ワークフローの一時ファイルは、Bash の heredoc ではなく専用のファイル書き込みツールで書く。本文中のコマンド例を `guard-destructive-cmd.sh` が誤検知して止めるのを、ガードを緩めずに防ぐためである（issue #653）。
 
-根拠: `components/commands/work.md:1-197`, issue #400, issue #583, issue #628, issue #653
+根拠: `components/commands/work.md:1-208`, issue #400, issue #583, issue #628, issue #653
 
 ### `/work-multi` (`components/commands/work-multi.md`)
 
@@ -42,11 +42,11 @@ issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS =
 
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
-根拠: `components/commands/task-manager.md:1-206`, issue #400, issue #406, issue #408, issue #414, issue #649, issue #653
+根拠: `components/commands/task-manager.md:1-207`, issue #400, issue #406, issue #408, issue #414, issue #649, issue #653
 
 ### コンテナ worker（`/work` 既定、`--no-container` でホスト実行）
 
-`/work` の P-0 が `--no-container` を取り除いて `worker_runtime`（`container` / `host`）を決める。既定は `container` で、`.claude/worktrees/`（`/work-multi` を含む）や Docker 未利用などでコンテナを使えない場合も `host` へ自動では切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。`container` では1〜3件の issue、または issue 番号のない1件の作業（`work_request`）を `/task-manager` が受け取り、サブエージェントの代わりに `components/scripts/container-worker.sh` で Claude Code をコンテナ内に起動する。同じ内容を二重に読まないため、`/work` は G-2 の調査を省き、worker が調査する。
+`/work` の P-0 が `--no-container` を取り除いて `worker_runtime`（`container` / `host`）を決める。既定は `container` で、`.claude/worktrees/`（`/work-multi` を含む）や Docker 未利用などでコンテナを使えない場合も `host` へ自動では切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。`container` では1〜3件の issue、または issue 番号のない1件の作業（`work_request`）を `/task-manager` が受け取り、サブエージェントの代わりに `components/scripts/container-worker.sh` で worker の CLI をコンテナ内に起動する。同じ内容を二重に読まないため、`/work` は G-2 の調査を省き、worker が調査する。
 
 | 担当 | 責務 |
 |---|---|
@@ -58,6 +58,10 @@ issue 番号がない場合は、親がプランの承認後に issue を作成�
 `container-worker.sh` は `start` / `resume` ごとに使い捨てのコンテナを1つ動かす。会話はログインと同じ named volume に残るため、コンテナを消しても同じ `session_id` で再開できる。
 
 動かす CLI は `build` / `login` / `start` / `resume` の `--agent claude|codex`（既定 `claude`）で選ぶ。CLI ごとの差はスクリプト内の agent adapter（設定ディレクトリ、volume、login・実行コマンド、結果の解析）に閉じ込め、マウント・承認確認・時間制限・後片付けは共通である。会話は開始した agent でだけ再開できる。
+
+`/work` の `--agent claude|codex`（省略時は `claude`）が worker の CLI を決める。P-0 が値を1度だけ検証し、値なし・不正値・重複のほか、ホスト実行では効かない `--no-container` との同時指定も拒否する。`/task-manager` は受け取った `worker_agent` を `start` に渡し、応答ヘッダーの `worker_agent` を `session_id` と組で記録して、すべての `resume` に同じ値を付ける（issue #658）。
+
+worker の CLI は `/work` を動かす親の agent に依存しない。承認記録と一時ファイルはセッション ID ごとに置かれるため、親のシェルに `CLAUDE_CODE_SESSION_ID` も `CODEX_THREAD_ID` もない場合（`agy` など）は、`/work` が開始時に `agy-<UUID>` を1つ決め、toolkit のスクリプトを実行するたびに `CLAUDE_CODE_KIT_SESSION_ID` として渡す。`agy` の hook は `conversationId` を使うため、この ID とは一致しない。そのため hook は承認記録を参照せず通常の確認になり、完了時の自動削除も効かない。正本は `work.md` の「親のセッション ID（共有契約）」である（issue #658）。
 
 | | Claude Code | Codex CLI |
 |---|---|---|
@@ -80,7 +84,7 @@ plan の作成・修正と再承認待ちの間は、worker への指示では�
 
 コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`worker_agent`・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。linked worktree は対象外である。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
 
-根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, issue #601, issue #624, issue #628, issue #657
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658
 
 ### `/mtg` (`components/commands/mtg.md`)
 
@@ -116,7 +120,7 @@ Phase 3 の修正（`changes_requested` の `fix` と修正可能な `ci_failed`
 
 仕様・Playbook・原則・docs は、シェルの `cat` などではなく専用のファイル読み取りツールで読み、同じ会話で読んだ内容を Phase 1 から Phase 3 まで再利用する。シェルの出力が途中で切れ、読み直しが重なるのを防ぐためである。変更された場合や内容が会話に残っていない場合などは、必要な範囲だけ再読できる。正本は `task.md` の「ファイルの読み方」で、`/task-manager` は `task.md` を読む前から効くよう worker への payload にも書く（issue #649）。
 
-根拠: `components/commands/task.md:1-375`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649
+根拠: `components/commands/task.md:1-376`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
@@ -286,7 +290,7 @@ session-approved は検証マーカー（`session-approved.verified`）が存在
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2754`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-82`, `AGENTS.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2754`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-84`, `AGENTS.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 
@@ -298,7 +302,7 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 `components/hooks/auto-approve-readonly.sh` と `components/hooks/cleanup-session.sh` が共有するセッション ID 解決 helper（`session_id_resolve`/`session_id_sanitize`/`session_id_hash_key`/`session_id_is_codex_hook`）。両ファイルに重複していたロジックを一本化した。`components/commands/*.md` は任意のユーザープロジェクトディレクトリで実行されるためこのファイルを `source` しない。以前は同じ解決式を各 `components/commands/*.md` にインライン展開していたが、この式自体（brace expansion・代入への command substitution）が `/work-multi` の worktree 隔離セッションで harness に拒否されていたため、現在は `components/hooks/lib/session-paths.sh` 経由で間接的に再利用する（issue #316）。
 
-根拠: `components/hooks/lib/session-id.sh:1-82`
+根拠: `components/hooks/lib/session-id.sh:1-84`
 
 ### `components/hooks/lib/workflow-status.sh`
 
@@ -308,9 +312,9 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 ### `components/hooks/lib/session-paths.sh`
 
-`components/commands/task.md`・`docs-sync.md`・`git-pr.md`が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-verified|session-tmp-dir|approved-scope>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。session state は repository 別で、repo-key（`<basename>-<hash8>`）は `session-id.sh` の `repo_key_resolve "$PWD"` が `git rev-parse --show-toplevel` から導出し、repository 外では exit 1 となる（issue #515）。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-verified` は検証マーカー（`<session-approved>.verified`）、`approved-scope` は session tmp 配下の承認範囲ブロック `approved-scope.txt`（issue #516）、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
+`components/commands/task.md`・`docs-sync.md`・`git-pr.md`が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-verified|session-tmp-dir|approved-scope>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。session state は repository 別で、repo-key（`<basename>-<hash8>`）は `session-id.sh` の `repo_key_resolve "$PWD"` が `git rev-parse --show-toplevel` から導出し、repository 外では exit 1 となる（issue #515）。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-verified` は検証マーカー（`<session-approved>.verified`）、`approved-scope` は session tmp 配下の承認範囲ブロック `approved-scope.txt`（issue #516）、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。安定したセッション ID がなく `process-<PPID>` になる場合は、パスを返さず、対処（`CLAUDE_CODE_KIT_SESSION_ID` の指定）を示して exit 1 とする。呼び出しごとに値が変わり、保存した承認記録を二度と見つけられないためである。パスを直接指定するオーバーライドは ID がなくても使える（issue #658）。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
 
-根拠: `components/hooks/lib/session-paths.sh:1-67`, issue #316
+根拠: `components/hooks/lib/session-paths.sh:1-82`, issue #316
 
 ### `components/hooks/guard-destructive-cmd.sh`
 
@@ -364,7 +368,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:126-139`, `components/commands/task.md:307-314`, `components/commands/review-merge.md:142-153`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:126-139`, `components/commands/task.md:308-315`, `components/commands/review-merge.md:142-153`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661
 
 ## Tests
 
@@ -394,9 +398,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/install/test-local-install.sh:1-530`, `tests/install/test-setup-statusline-for-codex.sh:1-122`
 
-`tests/hooks/test-session-paths.sh` は `components/hooks/lib/session-paths.sh`（issue #316）の functional test である。`session-approved`/`session-tmp-dir` 両モードの既定 formula、`CLAUDE_CODE_KIT_STATE_HOME`/`CLAUDE_CODE_KIT_SESSION_DIR`/`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE`/`CLAUDE_CODE_KIT_TMP_ROOT` オーバーライドの優先順位、symlink 経由実行時の自己位置解決、不正引数時の異常終了、repository 別パス（repo ごとに別パス・同一 repo は同一パス・repository 外は exit 1）を検証する。
+`tests/hooks/test-session-paths.sh` は `components/hooks/lib/session-paths.sh`（issue #316）の functional test である。`session-approved`/`session-tmp-dir` 両モードの既定 formula、`CLAUDE_CODE_KIT_STATE_HOME`/`CLAUDE_CODE_KIT_SESSION_DIR`/`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE`/`CLAUDE_CODE_KIT_TMP_ROOT` オーバーライドの優先順位、symlink 経由実行時の自己位置解決、不正引数時の異常終了、repository 別パス（repo ごとに別パス・同一 repo は同一パス・repository 外は exit 1）、安定したセッション ID がない場合の失敗と対処の表示を検証する。
 
-根拠: `tests/hooks/test-session-paths.sh:1-199`
+根拠: `tests/hooks/test-session-paths.sh:1-218`
 
 `tests/commands/test-work-multi.sh` は `components/commands/work-multi.md` が `EnterWorktree` 呼び出しと `components/commands/work.md` への委譲のみで構成されゲート定義を重複していないこと、`ORIGINAL_WORKDIR` を lazy linker 初期化に限定して以後の操作を隔離 worktree に留めること、`components/skills/work-multi/SKILL.md` の scope guard、`components/commands/work.md` の worktree パスガードと `worktree-` prefix ベースのブランチ分類、lazy linker と shared status helper の契約を静的検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外し、実際の変更と単体 `/work` 相当の通常 status を保持することを functional に検証する。
 
@@ -404,9 +408,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、削除済みコマンド参照の不在）、コンテナ worker の契約（承認前の読み取り専用、issue 番号なしの作業）を検証する。
 
-worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。
+worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。
 
-根拠: `tests/commands/test-task-manager.sh:1-329`
+根拠: `tests/commands/test-task-manager.sh:1-345`
 
 `tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。
 
@@ -426,7 +430,7 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/scripts/test-link-worktree-untracked.sh:1-209`
 
-`tests/scripts/test-check-delivery-snapshot.sh` は配送先スナップショットの取得（資格情報・ローカルパスを保存しない）・一致・新しいタグで停止しないこと・各種不一致の停止（キー名のみ出力）・`--scope` による承認記録だけの確認・hook による Write block を検証する（issue #517）。`tests/scripts/test-verify-session-approved.sh` は verifier の通過・拒否・STOP・マーカー・固定 entry と hook の参照可否を検証する。`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path と通常 worktree の status を保持する。
+`tests/scripts/test-check-delivery-snapshot.sh` は配送先スナップショットの取得（資格情報・ローカルパスを保存しない）・一致・新しいタグで停止しないこと・各種不一致の停止（キー名のみ出力）・`--scope` による承認記録だけの確認・親が Claude Code / Codex CLI / `agy` のいずれでも承認から `release` 後まで記録を確認でき、別セッションの承認は使えないこと（issue #658）・hook による Write block を検証する（issue #517）。`tests/scripts/test-verify-session-approved.sh` は verifier の通過・拒否・STOP・マーカー・固定 entry と hook の参照可否を検証する。`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path と通常 worktree の status を保持する。
 
 根拠: `tests/scripts/test-rename-thread.sh:1-48`, `tests/scripts/test-worktree-status.sh:1-95`
 

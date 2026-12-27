@@ -52,6 +52,12 @@ Antigravity のセキュリティ仕様により、エージェント自身か�
 - 従来の `setup_statusline_for_agy.sh`（`~/.local/bin/agy-rate-status`）は stdin を読まず存在しない `~/.cache/agy/rate_limit.json` を参照していたため、常に `5h: --% | W: --%` となっていました。
 - `agy/statusline.sh` は Antigravity CLI が渡す stdin JSON を直接パースし、モード・モデル名・コンテキスト使用率（`CTX:%`）と各 Quota バケットの残量%・リセット時刻を描画します（`3p-weekly` の後ろで2段目へ改行します）。
 
+### 5. セッション ID
+
+Antigravity の公式資料には、`run_command` のシェルに会話 ID が渡るという記載がない。そのため `agy` で `/work` を動かす場合は、`/work` が開始時に ID を1つ決め、toolkit のスクリプトを実行するたびに `CLAUDE_CODE_KIT_SESSION_ID` として渡す。フックは `conversationId` を使うため、この ID とは一致しない。承認済みの操作でも確認が出ることがあり、完了後の承認記録も自動では削除されない。
+
+根拠: `components/commands/work.md`（「親のセッション ID」節）, `agy/hooks/agy-adapter.sh`
+
 ---
 
 ## 各フックの対応表

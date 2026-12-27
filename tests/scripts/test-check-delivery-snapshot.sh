@@ -155,6 +155,36 @@ assert_contains "$OUT" 'unresolved' 'unresolved snapshot is reported'
 RC=0; (cd "$WORK" && bash "$SCRIPT" --bogus >/dev/null 2>&1) || RC=$?
 assert_eq "$RC" "2" 'usage error exits 2'
 
+# --- the approval guard works whichever agent is the parent (issue #658) ---
+# Each step is a separate process, as when an agent runs one command at a time. Only the variables
+# that the agent gives its shells differ; agy gives none, so /work supplies the explicit id.
+as_parent() {
+    local id=$1
+    shift
+    run env -u CLAUDE_CODE_KIT_SESSION_ID -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID "$id" bash "$@"
+}
+git -C "$WORK" checkout -q main # the approval happens before the work branch exists
+for parent in 'claude CLAUDE_CODE_SESSION_ID' 'codex CODEX_THREAD_ID' 'agy CLAUDE_CODE_KIT_SESSION_ID'; do
+    name=${parent% *} variable=${parent#* }
+    as_parent "${variable}=${name}-1" "$PATHS" approved-scope
+    parent_scope=$OUT
+    mkdir -p "$(dirname "$parent_scope")"
+    printf 'tool:git_write\n' > "$parent_scope"
+    as_parent "${variable}=${name}-1" "$SCRIPT" --scope
+    assert_eq "$RC" "3" "${name} parent: --scope stops before the approval"
+    as_parent "${variable}=${name}-1" "$VERIFY"
+    assert_eq "$RC" "0" "${name} parent: the approval is verified"
+    as_parent "${variable}=${name}-1" "$VERIFY" release
+    assert_eq "$RC" "0" "${name} parent: the guard is released"
+    as_parent "${variable}=${name}-1" "$SCRIPT" --scope
+    assert_eq "$RC:$OUT" "0:OK" "${name} parent: --scope finds the approval after the release"
+    as_parent "${variable}=${name}-2" "$SCRIPT" --scope
+    assert_eq "$RC" "3" "${name} parent: another session has no approval"
+done
+as_parent UNRELATED=1 "$SCRIPT" --scope
+assert_eq "$RC" "2" 'a parent without any session id is refused'
+git -C "$WORK" checkout -q feat/1-x
+
 # --- hook protects the snapshot like the marker ---
 verify
 write_decision() {

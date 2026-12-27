@@ -30,7 +30,8 @@ session_id_is_codex_hook() {
 # JSON string; omit it when calling from a context with no hook payload.
 #
 # Priority:
-#   1. CLAUDE_CODE_KIT_SESSION_ID    - test/override hook
+#   1. CLAUDE_CODE_KIT_SESSION_ID    - explicit id; also the entry point for a parent agent
+#                                      that gives its shells no session id, such as agy (issue #658)
 #   2. CLAUDE_CODE_SESSION_ID        - Claude Code's own session id env var, present in
 #                                      both the hook process and any Bash-tool-invoked shell
 #   3. payload.session_id            - hook payload (hook context only); in a Codex hook
@@ -39,7 +40,8 @@ session_id_is_codex_hook() {
 #   4. hash of payload.transcript_path (hook context only)
 #   5. hash of CODEX_THREAD_ID       - Codex CLI
 #   6. process-<PPID> fallback (weak; hook and Bash-tool shells have different PPIDs so
-#                               this can never match across sides — callers treat as unresolved)
+#                               this can never match across sides — callers treat as unresolved,
+#                               and session-paths.sh refuses it)
 session_id_resolve() {
     local payload="${1:-}" session_id transcript_path
     session_id="${CLAUDE_CODE_KIT_SESSION_ID:-}"

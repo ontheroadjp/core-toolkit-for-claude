@@ -6,6 +6,7 @@
 /work #123
 /work #123 #456
 /work #123 #456 #789
+/work --agent codex #123
 /work --no-container #123
 /work --no-container
 ```
@@ -46,6 +47,14 @@
 - **コンテナ実行で読む範囲**: `worker_runtime: container` では、親は `task.md` を全文で読み直さない。全文を読んで実行するのは worker であり、親は見出しを検索して、必要な節の未読の範囲だけを読む。読む節は `commands/task-manager.md` の「コンテナ worker」節で定める。
 - **一時ファイルを書く**: `worker-prompt.md`・`approved-scope.txt`・`pr-title.txt`・`pr-body.md` など、ワークフローの一時ファイルは専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'EOF'`）を使わない。本文中のコマンド例を、破壊的コマンドのガードが誤検知して止めるためである。止められても、ガードを緩めたり本文を言い換えて回避したりせず、専用ツールで書く。
 
+## 親のセッション ID（共有契約）
+
+承認記録と一時ファイルはセッション ID ごとに置かれる。親がどの agent でも、同じセッションの全コマンドが同じ ID を使う。
+
+- シェルに `CLAUDE_CODE_SESSION_ID`（Claude Code）、`CODEX_THREAD_ID`（Codex CLI）、`CLAUDE_CODE_KIT_SESSION_ID` のいずれかがあれば、何もしない。
+- どれもない場合（Antigravity CLI `agy` など）は、`/work` の開始時に `agy-<UUID>` 形式の値を1つだけ決める。以降、toolkit のスクリプト（`hooks/lib/session-paths.sh` と `scripts/*.sh`）を実行するときは、毎回コマンドの先頭に `CLAUDE_CODE_KIT_SESSION_ID=<決めた値>` をリテラルで付ける。途中で値を変えたり、作り直したりしない。
+- `session-paths.sh` が `no stable session id` で失敗した場合は、この指定が漏れている。指定を付けて実行し直し、承認の確認を省略しない。
+
 ## Phase 0: atomic read-only preflight（必須）
 
 この Phase が完了するまで、project-wide investigation、checkout、stash、branch/worktree 作成、file 編集、commit、push、issue/PR 書き込みを行わない。
@@ -55,7 +64,9 @@
 - issue token がある場合、各 token は `^#[1-9][0-9]*$` に一致し、重複がなく、1〜3件でなければならない。
 - 4件以上、不正形式、重複は理由を報告して batch 全体を終了する。queue や issue の自動選定は行わない。
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
-- `--no-container` は issue token の検証前に取り除く唯一の option である。指定時は `worker_runtime: host`、それ以外は `worker_runtime: container` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host`・`container` とも同じである。`container` で repository root が `.claude/worktrees/` を含む場合（`/work-multi` を含む）や、Docker などコンテナ実行の前提を満たせない場合は、`host` へ自動で切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。
+- option は `--no-container` と `--agent <claude|codex>` だけであり、issue token の検証前に取り除く。
+- `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。親がどの agent かでは変えない。値がない、`claude`・`codex` 以外、重複、`--no-container` との同時指定（ホスト実行では効かないため）は、理由を報告して invocation 全体を終了する。
+- `--no-container` の指定時は `worker_runtime: host`、それ以外は `worker_runtime: container` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host`・`container` とも同じである。`container` で repository root が `.claude/worktrees/` を含む場合（`/work-multi` を含む）や、Docker などコンテナ実行の前提を満たせない場合は、`host` へ自動で切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。
 
 ### P-1: repository と workspace の確認
 
@@ -157,7 +168,7 @@ stash_state:
 
 ### コンテナ実行
 
-`worker_runtime: container` の場合は、件数にかかわらず R-1 ではなく R-2 に従い、1〜3件の accepted issue を `worker_runtime: container` とともに `commands/task-manager.md` へ委譲する。
+`worker_runtime: container` の場合は、件数にかかわらず R-1 ではなく R-2 に従い、1〜3件の accepted issue を `worker_runtime: container`・`worker_agent` とともに `commands/task-manager.md` へ委譲する。
 
 issue token がない場合は、P-0 で確認した作業内容を `work_request` として1件だけ委譲する。issue は R-1 と同じく plan 承認後に作成する。
 
