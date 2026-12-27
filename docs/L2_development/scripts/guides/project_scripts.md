@@ -125,7 +125,9 @@ bash .claude/scripts/container-worker.sh login --agent agy
 
 公式インストーラーは版を指定できないため、`agy` のイメージにはホストの版にかかわらず build 時点の最新版が入る。ホストの版も Dockerfile も変わっていなければ、再度 `build` しても Docker のキャッシュが使われ、版は変わらない。
 
-以降は `/work #N`、または issue 番号なしの `/work` で使う（ホストで実行する場合は `--no-container` を指定する）。Codex CLI の worker を使う場合は `/work --agent codex #N`、Antigravity CLI の worker を使う場合は `/work --agent agy #N` とする。`--agent` と `--no-container` は同時に指定できない。`start` と `resume` は `/task-manager` が実行する。対象リポジトリは既定で読み取り専用であり、plan 承認後の `resume --approved` だけが書き込める。その場合も、Git のフックと設定、および agent の設定ディレクトリ（`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/`）は変更できない。承認記録を確認できない場合、`--approved` は終了コード 2 で拒否される。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで除去する。Docker に確認できない間、`stop` はエラーで終わる。
+自明でない作業では、`/work` を動かす agent 以外の2つがプランを作る。両方の `build` と `login` を済ませておく。使えない agent がある場合は、別の agent で代替して続ける。
+
+以降は `/work #N`、または issue 番号なしの `/work` で使う（ホストで実行する場合は `--no-container` を指定する）。Codex CLI の worker を使う場合は `/work --agent codex #N`、Antigravity CLI の worker を使う場合は `/work --agent agy #N` とする。`--agent` と `--no-container` は同時に指定できない。`--agent` を指定すると、その agent が必ずプランを作り、実装も行う。`start` と `resume` は `/task-manager` が実行する。同じリポジトリで並行できるのは、agent の異なる読み取り専用の実行だけである。対象リポジトリは既定で読み取り専用であり、plan 承認後の `resume --approved` だけが書き込める。その場合も、Git のフックと設定、および agent の設定ディレクトリ（`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/`）は変更できない。承認記録を確認できない場合、`--approved` は終了コード 2 で拒否される。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで次を実行する。`stop` は、このリポジトリの worker を実行中のものも含めてすべて除去する。Docker に確認できない間、`stop` はエラーで終わる。
 
 ```bash
 bash .claude/scripts/container-worker.sh stop

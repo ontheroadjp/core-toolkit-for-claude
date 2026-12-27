@@ -56,7 +56,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 
 | Command | Purpose |
 |---|---|
-| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes work to `/task` or task-manager, and owns final cleanup. By default, `/task` workers run in a container that sees only the target repository, the toolkit, and shared Git hooks; pass `--agent codex` or `--agent agy` to use Codex CLI or Antigravity CLI instead of Claude Code for the worker, or `--no-container` to run on the host. |
+| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes work to `/task` or task-manager, and owns final cleanup. By default, `/task` workers run in a container that sees only the target repository, the toolkit, and shared Git hooks; for a non-trivial task, two agents other than the parent plan independently and the one with the adopted plan implements it. Pass `--agent claude`, `--agent codex`, or `--agent agy` to choose the implementing agent, or `--no-container` to run on the host. |
 | `/work-multi` | Parent-independent opt-in entry point that creates a sibling linked worktree (`<parent>/<repo>-worktree-N`) via standard `git worktree add`, records it in `${SESSION_TMP_DIR}/work-dir.txt`, links installed toolkit dirs and lazily links needed untracked/ignored paths, and runs `/work` with container workers enabled. Clean merged worktrees are removed automatically in `/work` final cleanup. |
 | `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals as short before/after summaries; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds including evidence-backed re-evaluations; classifies blocking findings as `fix`/`rebut`/`hold` and logs one-line dispositions to the PR), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue. The agent reads L0 and the applicable principles, and weighs risks and alternatives before giving an opinion; implementation issues are created only when the user explicitly runs `/new-issue`. |
@@ -75,6 +75,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 | `/concept-maker` | Standalone entry point that processes L0 promotion candidates queued in `docs/.ai/l0_candidates.md` by `/docs-sync`, iterating on wording with the user until explicit approval, then appends to `docs/L0_concept/` and merges through a PR without another confirmation. The only AI-facing write path to L0 besides `/init-docs`'s first-time creation. |
 | `skill-improvement <skill-name>` | Reviews native agent logs, records approved improvements, starts `work`, and measures effects after implementation. |
 | `principle-improvement [--since YYYY-MM-DD]` | Measures how the playbooks and principles performed from merged PRs and the AI logs, then proposes what to keep, refine, remove, or mechanize. Read-only; works only in this repository. |
+| `second-opinion` | Internal skill used by `/task-manager` with container workers. Two agents plan the same task independently in read-only containers; the parent compares the plans on four criteria, picks one as the base, grafts only valuable points from the other, and records the outcome in the PR body. Skipped for trivial tasks and host runs. |
 | `/coding-general` | Language-independent coding principles. |
 | `/coding-py` | Python-specific coding conventions. |
 | `/coding-js` | JavaScript-specific coding conventions. |
@@ -123,7 +124,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
                        -> per-issue plan approval -> per-issue sub-agent review + merge (parent) -> work cleanup
 
 /work [--agent claude|codex|agy] [#x] [#y] [#z] (default: container worker, needs Docker; without an issue number, one is created after plan approval)
-  task-manager -> container worker: investigate -> plan (repository read-only) -> (approval) -> (no issue: create it) -> implement, related tests, /docs-sync, commit
+  task-manager -> container workers: investigate -> plan (repository read-only; two agents in parallel unless trivial, merged into one plan) -> (approval) -> (no issue: create it) -> implement, related tests, /docs-sync, commit
                -> host: push + ready PR -> review + merge; review fixes resume the same worker conversation
 
 /work --no-container [#x] [#y] [#z] (explicit host execution)
@@ -141,7 +142,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
   not a speedup: a 3-issue batch's wall time is ~3x one issue
 ```
 
-Prepare container workers once with `container-worker.sh build` and `container-worker.sh login` (add `--agent codex` or `--agent agy` to prepare Codex CLI or Antigravity CLI instead of Claude Code); see the [project scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
+Prepare container workers once with `container-worker.sh build` and `container-worker.sh login` (add `--agent codex` or `--agent agy` to prepare Codex CLI or Antigravity CLI; plan comparison uses the two agents other than the one running `/work`); see the [project scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
 
 Site commands are under `site/`:
 
@@ -205,7 +206,7 @@ For Python tests, install `uv` and run `uv sync --locked` once to create the ign
 - `/task` Phase 1 is implementation-only (code, tests, and concise in-code Why comments) and never edits `docs/*` or `README.md`; `/docs-sync` (Phase 2 Step 2) owns all single-direction `implementation code -> docs/` projection updates, `docs/.ai/repo.profile.json` sync, and SSOT / `docs/` purity enforcement (no L3 per-file docs or automated `git log` pasting; AI operational logs live under repository-root `logs/`).
 - `/docs-sync` makes minimal updates and, when the structure can no longer be explained locally, runs `/init-docs` in documentation-only mode before resuming its normal commit/result flow.
 - `/work` owns atomic issue preflight, one-time project context, routing, and final workspace/stash cleanup for both single and multiple issue work.
-- `/task-manager` runs delegated `/task` workers strictly one at a time in user-provided order — each `#k` branches from the post-squash `origin/main` that already contains `#(k-1)`, in the shared working tree with no per-issue worktree — so divergence conflicts cannot arise and delivery stays sequential. It is not a speed optimization (a batch costs no more than the same issues run as sequential `/work`) and does not duplicate `/work` investigation or `/task` implementation contracts.
+- `/task-manager` runs delegated `/task` workers strictly one at a time in user-provided order — each `#k` branches from the post-squash `origin/main` that already contains `#(k-1)`, in the shared working tree with no per-issue worktree — so divergence conflicts cannot arise and delivery stays sequential. It is not a speed optimization (a batch costs no more than the same issues run as sequential `/work`) and does not duplicate `/work` investigation or `/task` implementation contracts. Only read-only planning runs in parallel; one worker implements.
 - `/task` parent agents (the top-level agent for a single issue, `/task-manager` for batches) review each Ready PR with a fresh sub-agent (max 3 rounds, security/privacy included), then squash-merge with the head SHA pinned and fast-forward local main; fixes are pushed to the same PR. Delegated workers only return the Ready PR handoff.
 - `/init-docs` defaults to standalone mode; documentation-only mode is used only when explicitly instructed and never creates a branch, commit, push, or PR.
 - Project-local toolkit assets are symlinks to this repository; global components are installed separately.
