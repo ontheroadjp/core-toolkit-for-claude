@@ -1,0 +1,59 @@
+# 原則と Playbook の索引
+
+`/task` の Phase 1（Step 1〜3）が読む、進め方（Playbook）と設計判断の基準（原則）の正本。選び方と運用規則はここだけに書く。
+
+## 運用ルール
+
+1. **優先順位**: ユーザーの明示指示 > issue の契約 > 対象リポジトリの L0・既存制約 > 原則。`commands/coding-*.md` は既存制約に含める。書き方は `coding-*`、設計判断は原則が担い、矛盾したら `coding-*` に従う。
+2. **選ぶ**: Playbook を1つ選び、発動条件に当てはまる原則だけを選ぶ。15個すべてを読まない。作業中に別の条件が当てはまったら、その時点で加える。
+3. **全文 Read**: 選んだ Playbook と原則は、判断に使う前にファイルを全文 Read する。この一覧の1行だけを根拠にしない。
+4. **記録**: 内部プランに、Playbook 名、適用した原則、それぞれが変えた判断を書く。読んでいない原則や、判断を変えなかった原則は書かない。
+5. **範囲**: 原則は承認範囲を広げる理由にならない。承認済みの方法・範囲・完了条件を変える必要があれば `task.md` の Step 3.0 に従って再承認を得る。今回の目的に不要な改善は、別 issue として提案する。
+6. **衝突**: 原則どうしがぶつかる場合は、issue の完了条件を満たす最小の変更を選び、理由を内部プランに残す。
+
+## Playbook の選択
+
+変更の主目的で1つ選ぶ。複数の性質がある場合は、上の行を優先する。
+
+| Playbook | 選ぶ条件 |
+|---|---|
+| [`bugfix.md`](../playbooks/bugfix.md) | 期待と違う既存の振る舞いを直す |
+| [`feature.md`](../playbooks/feature.md) | 新しい振る舞いを加える、または仕様を変える |
+| [`refactoring.md`](../playbooks/refactoring.md) | 振る舞いを変えずに構造を変える |
+| [`general.md`](../playbooks/general.md) | 上のどれでもない（設定、CI、文言、依存更新、指示文など） |
+
+## 原則の発動条件
+
+### 設計
+
+| 原則 | 発動条件 |
+|---|---|
+| [`model-the-domain.md`](model-the-domain.md) | 状態を持つロジックを書く。分岐が多い、同じ形の前提が複数ファイルにある |
+| [`boundary-discipline.md`](boundary-discipline.md) | 入力検証、エラー処理、外部やフレームワークとの接続を書く |
+| [`type-system-discipline.md`](type-system-discipline.md) | 型や関数のシグネチャを決める |
+| [`redesign-from-first-principles.md`](redesign-from-first-principles.md) | 既存の設計に新しい要件を組み込む |
+| [`make-operations-idempotent.md`](make-operations-idempotent.md) | 再実行、中断、再試行がありうる操作を作る |
+
+### 変更の進め方
+
+| 原則 | 発動条件 |
+|---|---|
+| [`subtract-before-you-add.md`](subtract-before-you-add.md) | 追加・整理・書き直しの順序を決める |
+| [`laziness-protocol.md`](laziness-protocol.md) | 差分の大きさを決める。抽象や層を足したくなった |
+| [`migrate-callers-then-delete-legacy-apis.md`](migrate-callers-then-delete-legacy-apis.md) | 呼び出し元が残っている内部 API や名前を置き換える |
+| [`minimize-reader-load.md`](minimize-reader-load.md) | 構造を整理する。処理の流れを追いにくい |
+| [`build-the-lever.md`](build-the-lever.md) | 自明でない一括編集、移行、分析、確認を行う |
+
+### 不具合と検証
+
+| 原則 | 発動条件 |
+|---|---|
+| [`fix-root-causes.md`](fix-root-causes.md) | 不具合の原因を調べる、直す |
+| [`attack-the-premise.md`](attack-the-premise.md) | 同じ前提の修正が2回失敗した |
+| [`test-behavior-not-implementation.md`](test-behavior-not-implementation.md) | テストを書く、直す、残すかを決める |
+| [`prove-it-works.md`](prove-it-works.md) | 完了を判断する（すべての作業で適用） |
+| [`encode-lessons-in-structure.md`](encode-lessons-in-structure.md) | 同じ注意や指摘が2度目である |
+
+## 出典
+
+Playbook と原則は [backnotprop/pstack](https://github.com/backnotprop/pstack)（上流は cursor/plugins の pstack、MIT License）を参考に、この toolkit の承認・工程の契約に合わせて書き直した。著作権表示とライセンス全文は同じディレクトリの `LICENSE-pstack` にある。

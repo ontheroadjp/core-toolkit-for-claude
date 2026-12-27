@@ -34,6 +34,7 @@ workflow_tests() {
   run_tests \
     tests/commands/test-work-multi.sh \
     tests/commands/test-task-manager.sh \
+    tests/commands/test-playbooks-principles.sh \
     tests/scripts/test-container-worker.sh \
     tests/scripts/test-merge-pr.sh \
     tests/scripts/test-require-pr-for-main.sh

@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016  # assertion strings are literal Markdown excerpts; backticks must remain literal
+# Contract of the playbooks and principles that /task Phase 1 reads (issue #628).
+set -euo pipefail
+
+REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+readonly MIN_LINES=15
+readonly MAX_LINES=25
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
+failures=0
+
+pass() { printf 'PASS: %s\n' "$1"; }
+fail() { printf 'FAIL: %s\n' "$1"; failures=$((failures + 1)); }
+check() { # <description> <command...>
+  local description=$1
+  shift
+  if "$@"; then pass "$description"; else fail "$description"; fi
+}
+
+# The agreed set. Adding or removing an asset is a deliberate change that updates this list.
+PLAYBOOKS='bugfix.md
+feature.md
+general.md
+refactoring.md'
+PRINCIPLES='attack-the-premise.md
+boundary-discipline.md
+build-the-lever.md
+encode-lessons-in-structure.md
+fix-root-causes.md
+laziness-protocol.md
+make-operations-idempotent.md
+migrate-callers-then-delete-legacy-apis.md
+minimize-reader-load.md
+model-the-domain.md
+prove-it-works.md
+redesign-from-first-principles.md
+subtract-before-you-add.md
+test-behavior-not-implementation.md
+type-system-discipline.md'
+
+markdown_files() { find "$1" -mindepth 1 -maxdepth 1 -name '*.md' -exec basename {} \; | LC_ALL=C sort; }
+# File names in the first column of the INDEX.md table rows; duplicates are kept so they fail the comparison.
+indexed() { sed -nE "s/^\| \[[^]]*\]\($2([a-z-]+\.md)\) \|.*/\1/p" "$1/principles/INDEX.md" | LC_ALL=C sort; }
+
+# Prints one line per problem in <components dir>; prints nothing when it is consistent.
+problems() {
+  local root=$1 file lines heading reference
+  [ "$(markdown_files "$root/playbooks")" = "$PLAYBOOKS" ] || echo 'the playbook files differ from the agreed set'
+  [ "$(markdown_files "$root/principles" | grep -vx 'INDEX.md')" = "$PRINCIPLES" ] || echo 'the principle files differ from the agreed set'
+  [ "$(indexed "$root" '')" = "$PRINCIPLES" ] || echo 'INDEX.md does not list each principle exactly once'
+  [ "$(indexed "$root" '\.\.\/playbooks\/')" = "$PLAYBOOKS" ] || echo 'INDEX.md does not list each playbook exactly once'
+  for file in "$root"/principles/*.md; do
+    [ "$(basename "$file")" != INDEX.md ] || continue
+    lines=$(wc -l <"$file")
+    { [ "$lines" -ge "$MIN_LINES" ] && [ "$lines" -le "$MAX_LINES" ]; } || echo "$(basename "$file") has $lines lines"
+    for heading in '## 判断テスト' '## 見落としの兆候' '## やりすぎ・例外'; do
+      grep -qxF -- "$heading" "$file" || echo "$(basename "$file") lacks $heading"
+    done
+  done
+  for file in "$root"/playbooks/*.md; do
+    for heading in '## 調査と計画（Step 1〜2）' '## 実装（Step 3）' '## 検証（Step 3）' '## `/task` が所有すること'; do
+      grep -qxF -- "$heading" "$file" || echo "$(basename "$file") lacks $heading"
+    done
+  done
+  # Every *.md name that a playbook or principle mentions must be a principle, a playbook or a command.
+  while IFS= read -r reference; do
+    [ -e "$root/principles/$reference" ] || [ -e "$root/playbooks/$reference" ] || [ -e "$root/commands/$reference" ] \
+      || echo "broken reference: $reference"
+  done < <(grep -ohE '[A-Za-z-]+\.md' "$root"/playbooks/*.md "$root"/principles/*.md | sort -u)
+}
+
+found=$(problems "$REPO_DIR/components")
+check "playbooks and principles are consistent${found:+: $found}" [ -z "$found" ]
+
+# The check itself must notice each kind of drift.
+detects() { # <description> <expected problem> <command run inside a copy of components/>
+  local description=$1 expected=$2 copy="$TMP_DIR/copy"
+  shift 2
+  rm -rf "$copy"
+  mkdir -p "$copy"
+  cp -R "$REPO_DIR/components/playbooks" "$REPO_DIR/components/principles" "$REPO_DIR/components/commands" "$copy/"
+  (cd "$copy" && "$@")
+  check "$description" grep -qF -- "$expected" <<<"$(problems "$copy")"
+}
+detects 'a principle missing from the index is noticed' 'INDEX.md does not list each principle' sed -i '/^| \[.*(prove-it-works\.md)/d' principles/INDEX.md
+detects 'a playbook missing from the index is noticed' 'INDEX.md does not list each playbook' sed -i '/playbooks\/bugfix\.md/d' principles/INDEX.md
+detects 'a missing principle file is noticed' 'the principle files differ' rm principles/prove-it-works.md
+detects 'an unlisted principle file is noticed' 'the principle files differ' cp principles/prove-it-works.md principles/extra.md
+detects 'a missing judgement test is noticed' 'lacks ## 判断テスト' sed -i '/^## 判断テスト$/d' principles/prove-it-works.md
+detects 'a broken reference is noticed' 'broken reference: gone.md' sed -i '$a `gone.md`' playbooks/general.md
+
+INDEX="$REPO_DIR/components/principles/INDEX.md"
+has() { check "$3" grep -qF -- "$2" "$1"; }
+has "$INDEX" 'ユーザーの明示指示 > issue の契約 > 対象リポジトリの L0・既存制約 > 原則' 'the index states the priority order'
+has "$INDEX" '全文 Read' 'the index requires reading an applied principle in full'
+has "$INDEX" '変えた判断' 'the index asks for the decisions a principle changed'
+has "$INDEX" 'Step 3.0' 'the index sends scope changes to re-approval'
+has "$INDEX" 'backnotprop/pstack' 'the index credits the source'
+LICENSE="$REPO_DIR/components/principles/LICENSE-pstack"
+has "$LICENSE" 'Copyright (c) 2026 Lauren Tan' 'the source copyright notice is kept'
+has "$LICENSE" 'Permission is hereby granted, free of charge' 'the source permission notice is kept'
+
+if ((failures > 0)); then
+  printf '\n%d playbook and principle contract test(s) failed.\n' "$failures"
+  exit 1
+fi
+printf '\nAll playbook and principle contract tests passed.\n'
