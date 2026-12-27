@@ -27,7 +27,7 @@
 
 ## Playbook 和原则 {#playbooks-and-principles}
 
-`components/playbooks/` 说明新增功能（`feature`）、修复缺陷（`bugfix`）、重构（`refactoring`）、不影响行为的轻微改动（`trivial`）以及其他改动（`general`）的推进方式。`trivial` 仅在满足全部适用条件（如拼写、注释、文案或格式调整）时简化 Phase 1 的调研和方案记录，但审批关卡、范围锁定、`/docs-sync` 和 `/review-merge` 保持不变。`components/principles/` 包含设计判断标准，每个文件一条。`/task` 在 Phase 1 读取 `principles/INDEX.md`，选择一个 Playbook 和适用的原则，并在方案中记录因此改变的判断。`/review-merge` 的审查者会根据 PR 差异独立选择适用的原则。`/task` 在修复审查意见或 CI 失败时也会再次应用原则。
+`components/playbooks/` 说明新增功能（`feature`）、修复缺陷（`bugfix`）、重构（`refactoring`）、不影响行为的轻微改动（`trivial`）以及其他改动（`general`）的推进方式。`trivial` 仅在满足全部适用条件（如拼写、注释、文案或格式调整）时简化 Phase 1 的调研和方案记录，但审批关卡、范围锁定、`/docs-sync` 和 `/review-merge` 保持不变。`components/principles/` 包含设计判断标准，每个文件一条。`/task` 在 Phase 1 读取 `principles/INDEX.md`，选择一个 Playbook 和适用的原则，并在方案中记录因此改变的判断。`/review-merge` 的审查者会根据 PR 差异独立选择适用的原则。`/task` 在修复审查意见或 CI 失败时也会再次应用原则。`/mtg` 在提出建议之前，会先阅读 L0 和与议题相关的原则。
 
 优先顺序依次为：已确认的用户指示、必须遵守的约束（L0、安全、`coding-*`）、原则、含糊的实现备注和不成文的习惯。如果指示与原则冲突，代理会说明顾虑并提出替代方案，只有在用户确认后才按指示执行。此顺序不会解除审批关卡、禁止直接编辑 L0 的规定，也不会免除安全和隐私方面的审查意见。
 

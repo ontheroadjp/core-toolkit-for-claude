@@ -55,6 +55,25 @@ assert_contains "$MTG" '**Assessment**' 'mtg can structure detailed discussion a
 assert_contains "$MTG" '**Opinions**' 'mtg can structure detailed discussion as opinions'
 assert_contains "$MTG" '**Proposals**' 'mtg can structure detailed discussion as proposals'
 assert_contains "$MTG" 'issue に最終要約をコメントし、issue を close する' 'mtg only closes after the user-confirmed summary'
+# Issue #661 (MTG-01): proposals are checked against evidence, L0 and the principles before the agent takes a position.
+assert_contains "$MTG" '無検証で賛成・迎合しない' 'mtg forbids agreeing without examination'
+assert_contains "$MTG" 'リスク、破綻条件、代替案との公平な比較を検討してから見解を述べる' 'mtg weighs risks, failure conditions and alternatives first'
+assert_contains "$MTG" '一次資料で確認した事実と、未確認の一般知識を分けて示す' 'mtg separates verified sources from general knowledge'
+assert_contains "$MTG" '未確認のまま推奨を断定しない' 'mtg does not assert unverified recommendations'
+assert_contains "$MTG" '最初の提案や見解を示す前に、`docs/L0_concept/` と `principles/INDEX.md` を読む' 'mtg reads L0 and the principles index before proposing'
+# Issue #661 (MTG-02): truncated shell output must not become the basis of the discussion.
+assert_contains "$MTG" '専用のファイル読み取りツール' 'mtg reads files with the dedicated tool'
+assert_contains "$MTG" '1つのシェルコマンドに連結しない' 'mtg does not concatenate large outputs'
+assert_contains "$SKILL" 'dedicated file-reading tool' 'the skill requires the dedicated tool before the command file is read'
+assert_contains "$SKILL" 'Do not concatenate' 'the skill forbids concatenated reads'
+# Issue #661 (MTG-03): the meeting starts only with a known issue and time, and the minutes stay factual.
+assert_contains "$MTG" 'gh issue list --label agenda --state open' 'mtg looks up agenda candidates when no number is given'
+assert_contains "$MTG" '番号が確定するまで議論に入らない' 'mtg does not start a discussion without an issue number'
+assert_contains "$MTG" "date '+%Y-%m-%d %H:%M:%S %z'" 'mtg takes timestamps with a time zone'
+assert_contains "$MTG" 'ユーザーが述べた終了理由、合意しなかった事実、未決事項' 'mtg minutes keep the facts of an early end or disagreement'
+assert_contains "$MTG" '`agenda` と完全一致することを確認する' 'mtg still verifies the exact agenda label'
+assert_contains "$MTG" 'ユーザーが明示的に指示するまで読み取り専用で扱う' 'mtg stays read-only until instructed'
+
 assert_contains "$SKILL" 'commands/mtg.md' 'the skill points to the command source of truth'
 assert_contains "$SKILL" 'Do not start `/new-issue` unless the user explicitly instructs it.' 'the skill preserves the explicit issue-creation gate'
 assert_contains "$SKILL" 'Do not end or close an agenda unless the user explicitly declares close.' 'the skill preserves user-led closure'
