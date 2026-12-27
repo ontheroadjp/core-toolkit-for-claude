@@ -493,3 +493,38 @@ for agent in codex claude; do
     cmp -s "$project/.$agent/commands/$command.md" "$TOOLKIT_ROOT/components/commands/$command.md"
   done
 done
+
+# Even a fresh install has a tracked PR workflow. Verify its actual shell step.
+gate="$PROJECT_ROOT/.github/workflows/ci-gate.yml"
+cmp "$TOOLKIT_ROOT/components/templates/ci-gate.yml" "$gate"
+step=$(python3 -I -c 'import yaml,sys; print(yaml.safe_load(sys.stdin)["jobs"]["ci-gate"]["steps"][0]["run"])' < "$gate")
+for results in '[]' '["success"]' '["skipped","success"]'; do
+  NEEDS_JSON="$results" bash -c "$step" >/dev/null
+done
+for results in '["skipped"]' '["success","failure"]' '["success","cancelled"]' '["unknown"]' 'null'; do
+  if NEEDS_JSON="$results" bash -c "$step" >/dev/null; then
+    echo "Unexpected gate success for $results" >&2
+    exit 1
+  fi
+done
+
+# Preserve existing workflows. A missing dependency or a second PR
+# workflow must never be silently covered by an empty gate.
+(
+  cd "$PROJECT_ROOT"
+  mv "$gate" .github/workflows/ci.yaml
+  gate=.github/workflows/ci.yaml
+  sed -i -e '/^jobs:/a\  test: {runs-on: ubuntu-latest, steps: [{run: echo OK}]}' "$gate"
+  if bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1; then exit 1; fi
+  sed -i 's/# needs: .*/needs: [test]/' "$gate"
+  cp "$gate" "$TMP_DIR/gate.before"
+  HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null
+  cmp "$gate" "$TMP_DIR/gate.before"
+  test ! -e .github/workflows/ci-gate.yml
+  printf 'on: [push, pull_request]\njobs: {lint: {runs-on: ubuntu-latest}}\n' > .github/workflows/other.yml
+  if bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1; then exit 1; fi
+  mv "$gate" "$TMP_DIR/ci.saved"
+  if bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1; then exit 1; fi
+  test ! -e .github/workflows/ci-gate.yml
+)
+printf 'CI gate installer tests passed.\n'

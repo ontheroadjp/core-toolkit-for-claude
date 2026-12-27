@@ -72,7 +72,7 @@
     - キューから消えた行が、追記した候補と、削除が確定した見送り候補だけであること
 2. `origin` の fetch URL と push URL が同じ GitHub repository を指すことを確認し、以降の `gh` 操作をその repository に固定する。
 3. `SESSION_TMP_DIR` を解決し、英語の `pr-title.txt`（`docs: <description>`）と `pr-body.md`（追記・見送りの一覧、ユーザーが文言を承認済みであること）を書き出す。`/git-pr` を `caller: concept-maker` で実行する。
-4. `commands/review-merge.md` の「共通の merge 手順」（「main 版スクリプトの取り出し」を含む）に従い、確認した差分の head SHA で merge する。AI レビューは行わない（ユーザーの文言承認がレビューに当たる）。CI がない場合は同ファイルの「CI がないリポジトリ」に従う。
+4. `commands/review-merge.md` の「共通の merge 手順」（「main 版スクリプトの取り出し」を含む）に従い、確認した差分の head SHA で merge する。AI レビューは行わない（ユーザーの文言承認がレビューに当たる）。対象 head の `ci-gate` 成功が必須。
 5. `ci_failed`・`stopped` の場合は、承認済みの文言を変えずに停止し、PR URL と理由を報告する。
 
 ### Step 5: 報告

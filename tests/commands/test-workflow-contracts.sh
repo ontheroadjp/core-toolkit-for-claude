@@ -167,7 +167,7 @@ done
 assert_contains "$TASK" '## テスト実行の規則（正本）' 'task owns the shared test rule'
 assert_contains "$TASK" 'ローカルでは、変更に関連するテスト・lint だけを実行する。失敗したまま push しない' 'only related tests run locally and failures block the push'
 assert_contains "$TASK" '全検証は CI に任せ、計画中も push 前もローカルで実行しない' 'the full suite is left to CI'
-assert_contains "$TASK" 'merge 時に `commands/review-merge.md` の「CI がないリポジトリ」に従って行う' 'a repository without CI follows the merge procedure'
+assert_contains "$TASK" '対象 head の `ci-gate` 成功が必須' 'task requires the PR gate'
 assert_contains "$TASK" '環境構築・依存導入・公開のコマンドは含めない' 'local tests exclude setup and deployment'
 for command_file in "$REPO_DIR"/components/commands/*.md; do
   command_name=$(basename "$command_file")
@@ -335,7 +335,7 @@ for command_file in "$REPO_DIR"/components/commands/*.md; do
 done
 assert_contains "$TASK" 'ユーザー確認なしに即座に Phase 2 へ進む' 'task continues to Phase 2 without confirmation'
 assert_contains "$REVIEW_MERGE" '作業ツリー版で代用もしない' 'the shared merge never falls back to working tree scripts'
-assert_contains "$REVIEW_MERGE" 'なければ test コマンドを、対象の head を checkout した clean な状態で実行する' 'a repository without CI needs a local full run at the PR head'
+assert_contains "$REVIEW_MERGE" 'ローカル検証による代替はできない' 'local tests cannot replace the gate'
 assert_contains "$REVIEW_MERGE" '| `status=unconfirmed` | merge 済みの可能性がある' 'an unconfirmed merge is not treated as unmerged'
 assert_contains "$REVIEW_MERGE" '## 共通の merge 手順' 'review-merge owns the shared merge procedure'
 assert_contains "$REVIEW_MERGE" '判定が `approve` で、blocking 指摘が残っていないことを確認する。満たさなければ `merge-pr.sh` を実行しない' 'review-merge still requires an approved review'
@@ -357,7 +357,7 @@ assert_contains "$WORK" '同ファイルが plan 承認後に issue を作成す
 assert_contains "$SHARED_AGENTS" '**実装経路は1つ**' 'shared AGENTS.md states the single route'
 assert_contains "$REVIEW_MERGE" '### main 版スクリプトの取り出し' 'review-merge owns the trusted script extraction'
 assert_contains "$REVIEW_MERGE" 'show origin/main:components/scripts/merge-pr.sh' 'review-merge runs the origin/main merge script'
-assert_contains "$REVIEW_MERGE" '--validation-unavailable' 'review-merge covers repositories without any validation'
+assert_not_contains "$REVIEW_MERGE" '--validation-unavailable' 'no validation bypass'
 
 # Issue #628: /docs-sync always runs and ends as a no-op when nothing needs an update.
 assert_contains "$DOCS_SYNC" '#### Step 5. 更新不要時の fast path（no-op 終了）' 'docs-sync defines the no-op fast path'

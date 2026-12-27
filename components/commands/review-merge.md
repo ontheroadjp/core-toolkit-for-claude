@@ -46,7 +46,7 @@ review_result:
   criteria: <6観点の判定行 | none>
   findings: <blocking / non-blocking 指摘一覧 | none>
   malformed_or_retry_note: <形式不正や head 不一致再試行の記録 | none>
-merge_result: <CI 結果（検証手段なしを含む）・merge commit SHA・ローカル main 取り込み結果（未同期時はコマンド含む）・branch_cleanup（kept なら理由と手動手順） | none>
+merge_result: <CI 結果・merge commit SHA・ローカル main 取り込み結果（未同期時はコマンド含む）・branch_cleanup（kept なら理由と手動手順） | none>
 close_issue_result: <close した issue・親、保留した親、未 close と理由 | none>
 stop_reason: <未 merge 時の理由（ci_failed 時は失敗 check 情報を含む） | none>
 log_events: <ミス・想定外の停止の記録一覧 | none>
@@ -169,9 +169,7 @@ findings:   # changes_requested の場合のみ
 CI の判定・待機・squash merge・ローカル `main` 同期は、下記「共通の merge 手順」に従って `merge-pr.sh` で行う。`gh pr merge` を直接実行しない。
 
 1. 判定が `approve` で、blocking 指摘が残っていないことを確認する。満たさなければ `merge-pr.sh` を実行しない。
-2. CI がないリポジトリに限り、「CI がないリポジトリ」に従ってローカルで検証する。失敗したら `status: ci_failed` を返す。
-   - テストコマンドもない場合は `--validation-unavailable` を付け、`merge_result` に「検証手段なし」と記録する。
-   - CI が失敗した PR をローカルテスト成功で merge してはならない。
+2. 対象 head の PR ワークフローで全ジョブが `ci-gate` の `needs` に登録され、ゲートが結果を正しく判定することを確認する。
 3. `--head <reviewed_head_sha>` を指定して共通手順を実行する。結果の `merged` / `ci_failed` / `stopped` をそのまま `status` に、`reason` を `stop_reason` に対応させる。`local_main=unsynced` の場合も停止せず `status: merged` のまま、`merge_result` に「merge 済み・ローカル main 未同期」と実行すべきコマンドを記録する。
 4. 作業ブランチの削除は `merge-pr.sh` が行う。`branch_cleanup` の結果を `merge_result` に記録し、`kept` でも `status: merged` を変えない。自分で追加の削除や強制削除をしない。
 5. merge 成功後、対象 `issue` 番号がある場合のみ `commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。親 chain の解決は重複走査しない:
@@ -213,21 +211,11 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 | `status=stopped`・出力なし・その他の終了コード | merge されていない。`reason` を返す |
 
 - 1回の実行は最長で約9分待つ。前景実行の時間制限が短い環境では、制限を延ばすか background で実行する。
-- 失敗・キャンセル・未完了の check があれば merge しない。スキップされた check は失敗と扱わないが、成功した check が1件以上必要である。
-- ワークフローがあるのに check が0件のままなら merge しない。
 - `local_main=unsynced` は「merge 済み・ローカル main 未同期」と報告し、`git checkout main && git pull --ff-only origin main` を案内する。merge の結果は変えない。`fetched` は worktree のため fetch だけ行ったことを示す。
+- GitHub Actions の `pull_request` で対象 head の `ci-gate` が明示的に成功した場合だけ merge する。欠落・スキップ・重複・別イベント・検証不能時は merge しない。
+- 他のチェックの成否はゲートで集約する。ローカル検証による代替はできない。
 - merge 後、その PR の作業ブランチだけをローカル（`git branch -d`）、リモートの順に削除する。ローカルとリモートの先端が merge した head と一致しない場合や、`-d` が拒否された場合（worktree で使用中、upstream なしなど）は削除しない。
 - `branch_cleanup=kept: <理由>` は merge の結果を変えない。理由と、残ったブランチの手動手順を報告する: 未 push のコミットや使用中の worktree がないことを確認し、`git branch -d <branch>`、`git push origin --delete <branch>` の順に実行する。`-d` が拒否される場合は、強制せずユーザーの判断に委ねる。
-
-### CI がないリポジトリ
-
-ワークフローも check もない場合だけ、ローカル検証で代替できる。
-
-1. `docs/.ai/repo.profile.json` の `commands["test:ci"]`、なければ test コマンドを、対象の head を checkout した clean な状態で実行する。
-2. 全て成功したら `--local-validation <head SHA>` を付けて共通手順を実行する。失敗したら `status: ci_failed` とする。
-3. テストコマンドもない場合、`/review-merge` は approve 後に `--validation-unavailable` を付けて実行し、「検証手段なし」と記録する。`/concept-maker` もユーザーの文言承認後に同じ指定と記録を行う。
-
-このオプションは、CI があるリポジトリでは効果を持たない。
 
 ## 最終報告（standalone モード）
 

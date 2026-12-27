@@ -47,3 +47,11 @@ bash tests/run-ci.sh
 `tests/commands/test-mtg.sh`・`tests/commands/test-coding-guidelines.sh`・`tests/commands/test-close-issue.sh`・`tests/commands/test-new-issue.sh`・`tests/install/test-install.sh`・`tests/scripts/test-link-worktree-untracked.sh`・`tests/scripts/test-rename-thread.sh`・`tests/scripts/test-worktree-status.sh` および pytest（`uv run --locked pytest tests/scripts/`）は CI には未登録であり、ローカル検証で実行する（詳細: `docs/L2_development/test.md`）。
 
 根拠: `tests/run-ci.sh:1-77`, `.github/workflows/test.yml`, `docs/L2_development/test.md`
+
+### 配布先の移行
+
+`install.sh` と共通の `merge-pr.sh` は Python 3 と PyYAML（`python3 -I -c 'import yaml'` で確認）を使う。共通スクリプト更新後は未移行のリポジトリでもゲートなしの merge は停止する。初回の PR 自体にゲートを含めればよい。
+
+- PR ワークフローがない場合は `.github/workflows/ci-gate.yml` を生成する。登録0件なら成功する。テストを追加するときは同じファイルにジョブを作り、すべての ID を `ci-gate.needs` に登録する。成功が1件以上あり、残りが成功またはスキップのときだけ通過する。
+- 既存ゲートは上書きしない。PR 用のジョブが複数ファイルに分かれている場合や登録漏れがある場合は停止する。PR 用のジョブを1つのワークフローにまとめ、上記のテンプレートと同様に結果を検査する。`pull_request_target` を含む構成は自動移行の対象外。
+- 判定はレビューした head のワークフローを読み、GitHub Actions の同じ PR・head・ワークフローの最新実行と、その最新試行のジョブに照合する。ゲートの判定コード自体の正しさはレビューでも確認する。GitHub の ruleset 設定は変更しない。
