@@ -13,3 +13,9 @@
 ## Template
 
 `components/templates/` に issue、PR、README と2種類のワークフローログのひな形があります。インストーラーが両エージェントのプロジェクト内の `templates/` に symlink します。
+
+## Playbook と原則 {#playbooks-and-principles}
+
+`components/playbooks/` には、機能追加・不具合修正・リファクタリング・その他の変更の進め方があります。`components/principles/` には、設計判断の基準が15個、1ファイルに1つずつあります。`/task` は Phase 1 で `principles/INDEX.md` を読み、Playbook を1つと該当する原則を選び、それによって変えた判断をプランに記録します。ユーザーの指示、issue、対象リポジトリの規則は、原則より優先されます。
+
+インストーラーは、両方のディレクトリを Claude Code と Codex CLI の両方に symlink します。内容は [pstack](https://github.com/backnotprop/pstack)（MIT License）を参考にしています。

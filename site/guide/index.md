@@ -6,16 +6,14 @@
 
 | Command | Purpose |
 |---|---|
-| `/work` | **Main entry point** for all development tasks. Gates → investigates → routes to patch flow or task flow automatically. |
+| `/work` | **Main entry point** for all development tasks. Gates → investigates → runs the task flow. |
 | `/work-multi` | Runs the same workflow as `/work` in its own Git worktree, so that several sessions can work on one repository at the same time. |
 | `/mtg` | Human-led discussion of an issue labeled `agenda`. Posts the minutes to the issue when you end the meeting. Does not implement. |
 | `/triage-issues` | Standalone workflow for reviewing open issues, classifying stale or unclear work, and preparing issues for `/work #N`. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more well-formed GitHub issues, optionally with native `blocked_by` dependencies between them. Does not implement. |
-| `/review-merge` | Reviews a PR once without editing it, then checks CI, squash merges it, syncs local `main`, and calls `/close-issue`. Antigravity CLI (`agy`) is the primary reviewer. A fresh sub-agent takes over when `agy` is unavailable. If changes are requested, a standalone run ends without merging. `/task`, `/task-manager`, and `/patch` also use it, but `/work` does not route to it. |
+| `/review-merge` | Reviews a PR once without editing it, then checks CI, squash merges it, syncs local `main`, and calls `/close-issue`. Antigravity CLI (`agy`) is the primary reviewer. A fresh sub-agent takes over when `agy` is unavailable. If changes are requested, a standalone run ends without merging. `/task` and `/task-manager` also use it, but `/work` does not route to it. |
 | `/close-issue` | Closes an issue. When all sub-issues of its parent are closed, it checks the parent's Done Criteria and closes the parent only if every item is met. It then repeats the check for the next parent up. |
-| `/patch` | *(delegated by /work)* Lightweight fixes without documentation changes. Plan approval → PR → CI → squash merge, with an AI review only for larger or protected changes. |
-| `/patch-merge` | Merges a small, unprotected patch PR after CI without an AI review. Also defines the CI, merge, and sync procedure shared with `/review-merge` and `/concept-maker`. |
-| `/task` | Runs implementation after plan approval, syncs docs, and opens a Ready PR. |
+| `/task` | The only implementation flow, whatever the size of the change. Creates an issue after plan approval if none was given, chooses a [playbook and principles](/developer/#playbooks-and-principles), implements, syncs docs, and opens a Ready PR. |
 | `/docs-sync` | Updates docs from the implementation diff before `/git-pr` opens a Ready PR. |
 | `/init-docs` | Full re-observation and reconstruction of project design docs. Run when `/docs-sync` hits a HARD STOP. |
 | `/rebuild-docs` | Diagnoses bloated or outdated `docs/`, cleans them up after your approval, and rebuilds them with `/init-docs`. Never changes `docs/L0_concept/`. |
@@ -26,8 +24,8 @@
 ## The /work workflow {#work}
 
 1. Validate all requested issues before making changes. A single eligible issue labeled `agenda` goes to `/mtg` for discussion.
-2. Load project context once. An explicit implementation issue or a change that requires `docs/` updates goes to `/task`. A small request without an issue or docs changes goes to `/patch`.
-3. Approve the plan before implementation. `/patch` opens a PR and squash merges it after CI, adding an AI review when the change is larger or touches protected files. `/task` syncs docs before opening a Ready PR, then the parent agent runs `/review-merge` (up to three rounds), squash merges on approval, and updates local `main`.
+2. Load project context once, then hand the work to `/task`. Without an issue number, `/task` creates the issue after you approve the plan.
+3. Approve the plan before implementation. `/task` syncs docs before opening a Ready PR, then the parent agent runs `/review-merge` (up to three rounds), squash merges on approval, and updates local `main`.
 4. For two or three issues, `/task-manager` handles each issue in input order and starts the next one after the previous merge. `/work` owns final workspace cleanup.
 
 ## Run the worker in a container {#container}
@@ -39,7 +37,7 @@
 /work --container
 ```
 
-- Pass one to three issue numbers, or none to describe a single piece of work. Without a number, the worker investigates and chooses `/patch` or `/task`. If it chooses `/task`, the issue is created after you approve the plan.
+- Pass one to three issue numbers, or none to describe a single piece of work. Without a number, the issue is created after you approve the plan.
 - Docker and `jq` are required, and [the project installer](./installation) must have been run in the repository.
 - Git worktrees, including `/work-multi` sessions, are not supported.
 - If the container cannot be used, `/work` stops and reports the reason. It does not switch to the host.

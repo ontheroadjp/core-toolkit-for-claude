@@ -75,7 +75,7 @@ done
 
 assert_line_count "$PROJECT_ROOT/.gitignore" 'node_modules/' 1
 assert_line_count "$PROJECT_ROOT/.gitignore" '# core-toolkit-for-claude (install.sh)' 1
-for name in commands hooks scripts skills templates; do
+for name in commands hooks scripts skills templates playbooks principles; do
   assert_line_count "$PROJECT_ROOT/.gitignore" ".codex/$name/" 1
 done
 assert_line_count "$PROJECT_ROOT/.gitignore" '.codex/hooks.json' 1
@@ -145,7 +145,7 @@ for item in commands/work.md hooks/auto-approve-readonly.sh scripts/worktree-sta
   test "$(readlink "$CLAUDE_PROJECT/.claude/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$CLAUDE_PROJECT/.claude/$item"
 done
-for name in commands hooks scripts skills templates; do
+for name in commands hooks scripts skills templates playbooks principles; do
   assert_line_count "$CLAUDE_PROJECT/.gitignore" ".claude/$name/" 1
 done
 assert_line_count "$CLAUDE_PROJECT/.gitignore" '.claude/settings.local.json' 1
@@ -164,6 +164,34 @@ printf '.claude/\n' >"$IGNORED_PROJECT/.gitignore"
 # Already-ignored .claude paths add nothing; only the Codex entries are appended.
 test "$(head -n 1 "$IGNORED_PROJECT/.gitignore")" = '.claude/'
 if grep -q '^\.claude/' <(tail -n +2 "$IGNORED_PROJECT/.gitignore"); then printf 'FAIL: .claude entries were added to an ignored project\n' >&2; exit 1; fi
+
+# Issue #628: playbooks and principles reach both agents, and links to retired assets disappear on reinstall.
+ASSET_PROJECT="$TMP_DIR/asset-project"
+RETIRED_LINKS='commands/patch.md commands/patch-merge.md scripts/select-patch-merge-path.sh skills/patch skills/patch-merge'
+git init -q "$ASSET_PROJECT"
+for agent in claude codex; do
+  mkdir -p "$ASSET_PROJECT/.$agent"/{commands,scripts,skills/my-skill,principles}
+  for item in $RETIRED_LINKS; do ln -s "$TOOLKIT_ROOT/components/$item" "$ASSET_PROJECT/.$agent/$item"; done
+  ln -s "$TOOLKIT_ROOT/components/principles/gone.md" "$ASSET_PROJECT/.$agent/principles/gone.md"
+  printf 'mine\n' >"$ASSET_PROJECT/.$agent/principles/team-rule.md"
+  printf 'mine\n' >"$ASSET_PROJECT/.$agent/skills/my-skill/SKILL.md"
+done
+installed_state() { (cd "$ASSET_PROJECT" && find .claude .codex .gitignore AGENTS.md \( -type l -printf '%p -> %l\n' \) -o \( -type f -exec md5sum {} \; \) | LC_ALL=C sort); }
+(cd "$ASSET_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+state_after_first=$(installed_state)
+(cd "$ASSET_PROJECT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+test "$state_after_first" = "$(installed_state)" || { printf 'FAIL: reinstall changed the installed assets\n' >&2; exit 1; }
+for agent in claude codex; do
+  for source in "$TOOLKIT_ROOT"/components/playbooks/*.md "$TOOLKIT_ROOT"/components/principles/*.md; do
+    item=${source#"$TOOLKIT_ROOT/components/"}
+    test "$(readlink "$ASSET_PROJECT/.$agent/$item")" = "$source" || { printf 'FAIL: .%s/%s is not linked\n' "$agent" "$item" >&2; exit 1; }
+  done
+  for item in $RETIRED_LINKS principles/gone.md; do
+    test ! -L "$ASSET_PROJECT/.$agent/$item" || { printf 'FAIL: retired link .%s/%s was kept\n' "$agent" "$item" >&2; exit 1; }
+  done
+  test "$(cat "$ASSET_PROJECT/.$agent/principles/team-rule.md")" = mine
+  test "$(cat "$ASSET_PROJECT/.$agent/skills/my-skill/SKILL.md")" = mine
+done
 
 printf 'Local installer tests passed.\n'
 

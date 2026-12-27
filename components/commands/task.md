@@ -14,6 +14,11 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 - Claude Code: `.claude/templates`
 - Codex CLI: `.codex/templates`
 
+Phase 1 で使う Playbook（進め方）と原則（設計判断の基準）も同じ方式で参照する。選び方と運用規則の正本は `principles/INDEX.md` であり、ここには複製しない:
+- Claude Code: `.claude/principles/INDEX.md`（Playbook は `.claude/playbooks/`）
+- Codex CLI: `.codex/principles/INDEX.md`（Playbook は `.codex/playbooks/`）
+- delegated / container worker: `<Command root>/../principles/INDEX.md`（Playbook は `<Command root>/../playbooks/`）
+
 ```
 Phase 1: 実装（コード変更を完結させる）
 Phase 2: PR 本文・タイトルの準備（Step 1）→ ドキュメントの更新 = /docs-sync 自動実行（Step 2）→ PR の作成 = /git-pr 自動実行（Step 3）
@@ -112,6 +117,9 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 
 #### Step 1: 現状調査の引き継ぎと補完
 
+- `principles/INDEX.md` を Read し、その規則に従って Playbook を1つと該当する原則を選び、全文 Read する。以降の調査・計画・実装・検証は、選んだ Playbook の該当する節に沿って進める
+    - `INDEX.md` がない場合は、対象リポジトリで `install.sh` の再実行が必要なことを内部プランと最終報告に書き、Playbook と原則なしで続ける
+    - Playbook と原則は Step 1〜3 の進め方だけを補う。承認ゲート、`approved-scope.txt`、ブランチ作成、Step 3.0、`/git-commit`、Phase 2 以降はこのファイルが所有する
 - work.md の現状調査結果を引き継ぐ
 - `docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md` は work フェーズで既に Read 済みのため、再度 Read しない
 - Step 2（プラン案策定）に必要な情報が不足している場合のみ、差分を調査・補完する
@@ -132,6 +140,7 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
 
 - 完了条件
 - ユーザー決定事項（ユーザーが対話の中で明示的に選んだ方法・方針・範囲。選択肢と選択結果をそのまま記録する。なければ `none`）
+- 選んだ Playbook と、適用した原則ごとに変えた判断（判断を変えなかった原則は書かない）
 - 変更前 / 変更後の状態（Before / After）
 - 変更対象（最小単位。Phase 1 で更新する実装・テストのみ。README.md・docs/* は一切含めない）
 - 想定される影響とリスク
@@ -209,9 +218,10 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
     - ログ追記: 実装中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、作業ブランチ上で該当ログへ追記する。merge 前の head は変えない。Phase 2 以降の異常は本規則ではなく「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
 
-3.1 作業プランに従って実装を行う。非自明な設計判断・不変条件（invariant）・制約および関連 issue 参照は、ファイル単位の L3 doc を作成せず、`commands/coding-general.md` の原則に従って該当コードの近傍に簡潔な Why コメントとして残す
+3.1 作業プランと、選んだ Playbook の「実装」に従って実装を行う。作業中に別の原則の発動条件に当てはまったら、その原則を全文 Read して適用する。原則に従うために承認済みの方法・範囲・完了条件を変える場合は 3.0 に従う。非自明な設計判断・不変条件（invariant）・制約および関連 issue 参照は、ファイル単位の L3 doc を作成せず、`commands/coding-general.md` の原則に従って該当コードの近傍に簡潔な Why コメントとして残す
 
 3.2 実装完了後:
+    - 選んだ Playbook の「検証」を行う。ローカルで実行する範囲は「テスト実行の規則」に従う。
     - 承認済みプランの関連テストを実行する。完了条件を1項目ずつ「達成 / 未達 / 代替」に分類し、各項目の根拠（実行したコマンドと結果、対応する diff 箇所など）を記録する。CI の結果を根拠とする項目は、CI の成功後に確定する。未達・代替があれば Step 3.0 に従い停止して再承認を得る。生成物を出力するスクリプトを変更した場合は、生成物が最新かも確認する。実行できないことが分かっている検証コマンドは、理由を記録して「未達」または「代替」として扱う。
     - 実装レビューの確認を待たずに以下を実行する（`docs/*` および `README.md` は一切更新しない）。追加修正が必要になった場合は同じ PR にコミットを追加する。
         - `/git-commit` を実行する

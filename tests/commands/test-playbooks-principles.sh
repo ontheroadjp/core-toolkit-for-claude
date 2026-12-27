@@ -101,6 +101,18 @@ LICENSE="$REPO_DIR/components/principles/LICENSE-pstack"
 has "$LICENSE" 'Copyright (c) 2026 Lauren Tan' 'the source copyright notice is kept'
 has "$LICENSE" 'Permission is hereby granted, free of charge' 'the source permission notice is kept'
 
+TASK="$REPO_DIR/components/commands/task.md"
+has "$TASK" '`principles/INDEX.md` を Read し、その規則に従って Playbook を1つと該当する原則を選び、全文 Read する' 'task Phase 1 reads the index, one playbook and the applicable principles'
+has "$TASK" '選んだ Playbook と、適用した原則ごとに変えた判断' 'the internal plan records the playbook and the changed decisions'
+has "$TASK" '<Command root>/../principles/INDEX.md' 'workers resolve the index from the command root'
+has "$TASK" '`install.sh` の再実行が必要なことを内部プランと最終報告に書き' 'task continues and reports when the assets are not installed'
+has "$TASK" 'Phase 2 以降はこのファイルが所有する' 'task keeps ownership of its gates and later phases'
+copied=''
+while IFS= read -r name; do
+  if grep -qF -- "$name" "$TASK"; then copied+=" $name"; fi
+done <<<"$PRINCIPLES"
+check "task does not copy the principle list${copied:+:$copied}" [ -z "$copied" ]
+
 if ((failures > 0)); then
   printf '\n%d playbook and principle contract test(s) failed.\n' "$failures"
   exit 1

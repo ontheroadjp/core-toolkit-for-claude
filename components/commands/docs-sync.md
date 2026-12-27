@@ -5,6 +5,7 @@
 - **実装ファイルへの変更は一切行わない**
 - 単方向投影モデル（`implementation code -> docs/`）に従い、`docs/*`・`docs/.ai/repo.profile.json`・root `README.md` のすべての投影更新を担う。対象 repository が詳細ドキュメントを `docs/` に集約する方針を定めている場合は、その方針に従って同期する。ただし HARD STOP 時は、包括的なドキュメント再構築を `/init-docs` の documentation-only mode へ委譲する
 - **`docs/L0_concept/`（concept.md, policy.md）には一切書き込まない**。L0 相当の記述を検知した場合は `docs/.ai/l0_candidates.md` へ候補を追記するに留める（L0 への実際の追記はユーザー承認を経て `/concept-maker` が行う）
+- **`/task` Phase 2 から常に呼び出される**。更新が必要かどうかは呼び出し元ではなく、この command が判断する。不要なら「更新不要時の fast path」で終了する
 - 判断の根拠: `git diff main...HEAD`（事実）+ セッション temp の `docs-sync-handoff.md`（補助）
 - 作業完了後、docs sync 結果をセッション temp の `pr-docs-sync-result.md` に書き出す
 - push・PR 作成は `/git-pr` が担う
@@ -134,6 +135,23 @@
 
 この同期経路でも `/docs-sync` 自身は push・PR 作成を行わない。後続の `/git-pr` が通常どおり ready PR を作成する。
 
+#### Step 5. 更新不要時の fast path（no-op 終了）
+
+HARD STOP に該当しない場合だけ判定する（HARD STOP の自動同期を、この fast path で省略してはならない）。Step 1 の一覧と Step 3 の差分に対して、次をすべて満たすなら更新不要とする。
+
+- `docs/.ai/repo.profile.json` の同期対象（Phase 2 の一覧）と `.github/workflows/*` に変更がない
+- 差分で変わったパス・コマンド・設定・公開された振る舞いを `docs/` と `README.md` で検索し、古くなる記述も、追加すべき記述もない
+- Phase 2 の README.md 更新要否の条件に該当しない
+- L0 昇格候補になる設計判断がない
+
+更新不要なら、Phase 2・Phase 3 と `docs/.ai/l0_candidates.md` の整理を行わず、次だけを行って終了する。
+
+1. リポジトリのファイルを変更せず、コミットもしない。
+2. `${SESSION_TMP_DIR}/pr-docs-sync-result.md` に、Phase 3 Step 3 の形式で `Updated files: none` と書く（リポジトリ外の一時ファイル。同じ session の以前の結果が PR 本文に混ざるのを防ぐ）。
+3. 「docs・README.md 更新不要」と理由を1行で報告し、通常の完了として呼び出し元へ制御を返す。
+
+1つでも満たさない、または判断できない場合は Phase 2 へ進む。
+
 ---
 
 ### Phase 2: 更新対象の特定（docs/* および README.md）
@@ -154,6 +172,7 @@
         - スキル定義（`components/skills/*` 等）
         - フック定義（`components/hooks/*` 等）
         - テンプレート定義（`components/templates/*` 等）
+        - Playbook・原則の定義（`components/playbooks/*`・`components/principles/*` 等）
         - 実行定義・CI・パッケージ定義（`.github/workflows/*`、スクリプト、lockfile、`generated_paths` の根拠となる生成スクリプト・設定等）
     - 上記いずれにも該当しない場合は原則更新しない
 - **孤立・重複 doc の整理チェック**:
@@ -170,8 +189,8 @@
     - 上記に該当しない場合のみ「README.md 更新不要」と判断する
 - タスクリストを作成する
 - **更新対象がゼロの場合**:
-    - 「docs・README.md 更新不要」とユーザーに報告する
-    - Phase 3 Step 1・Step 2 をスキップし、Step 3（結果書き出し）へ進む
+    - L0 昇格候補もなければ、Phase 1 Step 5 の「更新不要なら」以降の手順で終了する
+    - L0 昇格候補がある場合だけ、Phase 3 Step 2 へ進む
 
 #### ユーザー確認の要否判定
 

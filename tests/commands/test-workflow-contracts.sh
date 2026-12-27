@@ -359,6 +359,16 @@ assert_contains "$REVIEW_MERGE" '### main 版スクリプトの取り出し' 're
 assert_contains "$REVIEW_MERGE" 'show origin/main:components/scripts/merge-pr.sh' 'review-merge runs the origin/main merge script'
 assert_contains "$REVIEW_MERGE" '--validation-unavailable' 'review-merge covers repositories without any validation'
 
+# Issue #628: /docs-sync always runs and ends as a no-op when nothing needs an update.
+assert_contains "$DOCS_SYNC" '#### Step 5. 更新不要時の fast path（no-op 終了）' 'docs-sync defines the no-op fast path'
+assert_contains "$DOCS_SYNC" 'HARD STOP の自動同期を、この fast path で省略してはならない' 'the fast path never skips HARD STOP recovery'
+assert_contains "$DOCS_SYNC" 'リポジトリのファイルを変更せず、コミットもしない' 'the fast path changes and commits nothing'
+assert_contains "$DOCS_SYNC" '`Updated files: none` と書く' 'the fast path replaces a stale result of the same session'
+assert_contains "$DOCS_SYNC" '判断できない場合は Phase 2 へ進む' 'an undecided change takes the normal docs-sync path'
+hard_stop_line=$(grep -nF '#### Step 4. 変更の分類と HARD STOP 判定' "$DOCS_SYNC" | cut -d: -f1)
+fast_path_line=$(grep -nF '#### Step 5. 更新不要時の fast path' "$DOCS_SYNC" | cut -d: -f1)
+check 'docs-sync judges HARD STOP before the fast path' [ "${hard_stop_line:-0}" -lt "${fast_path_line:-0}" ]
+
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")
   if grep -qE '^`\.codex/commands/' "$skill_file"; then

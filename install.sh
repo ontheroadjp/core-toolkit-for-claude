@@ -46,7 +46,7 @@ remove_broken_toolkit_links() {
 
 remove_broken_toolkit_links_in() {
   local agent_dir=$1 name
-  for name in commands hooks hooks/lib scripts skills templates; do
+  for name in commands hooks hooks/lib scripts skills templates playbooks principles; do
     remove_broken_toolkit_links "$agent_dir/$name"
   done
 }
@@ -144,7 +144,7 @@ configure_codex_hooks() {
 
 ensure_gitignore_entries() {
   local agent_dir=$1 settings_name=$2 gitignore="$PROJECT_ROOT/.gitignore" marker='# core-toolkit-for-claude (install.sh)' path entry
-  for path in "$agent_dir/commands" "$agent_dir/hooks" "$agent_dir/scripts" "$agent_dir/skills" "$agent_dir/templates" "$agent_dir/$settings_name"; do
+  for path in "$agent_dir/commands" "$agent_dir/hooks" "$agent_dir/scripts" "$agent_dir/skills" "$agent_dir/templates" "$agent_dir/playbooks" "$agent_dir/principles" "$agent_dir/$settings_name"; do
     entry="$path"
     [ -d "$PROJECT_ROOT/$path" ] && entry="$path/"
     # Skip exact duplicates and paths an existing rule already ignores.
@@ -270,6 +270,8 @@ install_claude() {
   install_project_scripts "$target"
   link_directory "$TOOLKIT_ROOT/components/skills" "$target/skills" '*'
   link_directory "$TOOLKIT_ROOT/components/templates" "$target/templates" '*.md'
+  link_directory "$TOOLKIT_ROOT/components/playbooks" "$target/playbooks" '*.md'
+  link_directory "$TOOLKIT_ROOT/components/principles" "$target/principles" '*.md'
   ensure_gitignore_entries .claude settings.local.json
   configure_claude_hooks
 }
@@ -283,6 +285,8 @@ install_codex() {
   install_project_scripts "$target"
   link_directory "$TOOLKIT_ROOT/components/skills" "$target/skills" '*'
   link_directory "$TOOLKIT_ROOT/components/templates" "$target/templates" '*.md'
+  link_directory "$TOOLKIT_ROOT/components/playbooks" "$target/playbooks" '*.md'
+  link_directory "$TOOLKIT_ROOT/components/principles" "$target/principles" '*.md'
   ensure_gitignore_entries .codex hooks.json
   configure_codex_hooks
 }
