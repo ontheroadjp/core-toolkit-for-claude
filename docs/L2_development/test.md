@@ -10,7 +10,7 @@ bash tests/run-ci.sh
 
 引数なしで実行すると `approval-hooks`・`installer-tests`・`workflow-tests`・`shellcheck`・`site-build` を実行する。`docker-integration` は起動中の Docker が必要なため含まれず、個別に指定する。グループ単体での実行は `bash tests/run-ci.sh <group>` を用いる。
 
-`/task` と `/patch` では、変更に関連するテストだけをローカルで実行し、全検証は CI に任せる。CI の成功は merge の条件である。CI がないリポジトリでは、merge 時に全検証をローカルで実行する（根拠: `components/commands/task.md:77-83`, `components/commands/patch-merge.md`）。
+`/task` では、変更に関連するテストだけをローカルで実行し、全検証は CI に任せる。CI の成功は merge の条件である。CI がないリポジトリでは、merge 時に全検証をローカルで実行する（根拠: `components/commands/task.md:78-84`, `components/commands/review-merge.md:222-230`）。
 
 根拠: `tests/run-ci.sh:1-77`, `.github/workflows/test.yml`, `.github/workflows/deploy.yml`
 
@@ -41,6 +41,7 @@ Markdown command 仕様の必須契約・禁止操作・境界を固定文字列
 bash tests/commands/test-workflow-contracts.sh
 bash tests/commands/test-work-multi.sh
 bash tests/commands/test-task-manager.sh
+bash tests/commands/test-playbooks-principles.sh
 
 # ローカル検証
 bash tests/commands/test-mtg.sh
@@ -49,7 +50,9 @@ bash tests/commands/test-close-issue.sh
 bash tests/commands/test-new-issue.sh
 ```
 
-根拠: `tests/commands/`, `tests/run-ci.sh:14-41`
+`test-playbooks-principles.sh` は、`components/principles/INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、`/task` からの参照を検証する。一覧やファイルを欠けさせた一時コピーで失敗することも確認する。
+
+根拠: `tests/commands/`, `tests/run-ci.sh:14-42`
 
 ## Installer contract tests
 
@@ -76,7 +79,6 @@ bash tests/scripts/test-check-delivery-snapshot.sh
 
 # CI 登録済み（workflow-tests グループ。偽の docker を使うため Docker は不要）
 bash tests/scripts/test-container-worker.sh
-bash tests/scripts/test-select-patch-merge-path.sh
 # 偽の gh を使うため GitHub の認証は不要
 bash tests/scripts/test-merge-pr.sh
 bash tests/scripts/test-require-pr-for-main.sh

@@ -9,7 +9,6 @@
 | `container-worker.sh` | `/work --container` の worker を、対象リポジトリに範囲を限定したコンテナ内で起動・再開する |
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
 | `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力、`--scope` で現在の承認範囲に対する記録の有無だけを確認） |
-| `select-patch-merge-path.sh` | `/patch` の変更を `/patch-merge`・`/review-merge`・`/task` のどれで扱うか判定する |
 | `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
 | `require-pr-for-main.sh` | 既定ブランチへの変更を PR だけに限定し、CI の `ci-gate` を必須にする GitHub の ruleset を作る（`install.sh` のリンク対象外） |
 | `verify-session-approved.sh` | 承認範囲ブロック（`approved-scope.txt`）を検証して `session-approved` を生成・照合し、検証マーカーと配送先スナップショットを固定する（`release` で Phase 1 ガード終了、`amend` で再承認後の再構築） |
@@ -34,11 +33,7 @@ bash .claude/scripts/verify-session-approved.sh
 
 承認範囲ブロックは `bash .claude/hooks/lib/session-paths.sh approved-scope` が返す session tmp 配下の `approved-scope.txt` に置く。hook はこのスクリプトが書く検証マーカー（`session-approved.verified`）が有効な間だけ `session-approved` を参照する。
 
-`select-patch-merge-path.sh` と `merge-pr.sh` は、通常は command が toolkit の `origin/main` から取り出して実行する（手順: `components/commands/patch-merge.md`）。現在のブランチの判定結果だけを手元で確認する例:
-
-```bash
-bash .claude/scripts/select-patch-merge-path.sh
-```
+`merge-pr.sh` は、command が toolkit の `origin/main` から取り出して実行する（手順: `components/commands/review-merge.md` の「共通の merge 手順」）。
 
 ## `main` を PR 必須にする
 

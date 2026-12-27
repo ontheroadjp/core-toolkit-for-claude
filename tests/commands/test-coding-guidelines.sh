@@ -30,7 +30,6 @@ GENERAL="$REPO_DIR/components/commands/coding-general.md"
 REACT="$REPO_DIR/components/commands/coding-react.md"
 NEXTJS="$REPO_DIR/components/commands/coding-nextjs.md"
 TASK="$REPO_DIR/components/commands/task.md"
-PATCH="$REPO_DIR/components/commands/patch.md"
 ROOT_SLASH='/'
 
 assert_contains "$REACT" '`coding-general`、`coding-js`、TypeScriptの場合は `coding-ts`' 'React composes language guidelines'
@@ -41,7 +40,7 @@ assert_contains "$NEXTJS" 'Client Componentにする' 'Next.js covers excessive 
 assert_contains "$NEXTJS" '同一applicationのRoute HandlerをHTTP経由で呼ばない' 'Next.js covers server-side self-fetching'
 assert_contains "$NEXTJS" '導入済みversionの公式ドキュメント' 'Next.js requires version-aware verification'
 assert_contains "$TASK" 'React + TypeScript (.tsx)' 'task routes TSX through React'
-assert_contains "$PATCH" 'Next.js（`next` dependencyまたはNext.js configで判定）' 'patch detects Next.js projects'
+assert_contains "$TASK" 'Next.js（`next` dependencyまたはNext.js configで判定）' 'task detects Next.js projects'
 assert_contains "$GENERAL" '非自明な判断の理由（Why）をコード近傍にコメントで残す' 'coding-general includes in-code Why comment guidance'
 assert_contains "$TASK" '該当コードの近傍に簡潔な Why コメントとして残す' 'task guides concise in-code Why comments instead of per-file L3 docs'
 

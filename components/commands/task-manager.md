@@ -37,22 +37,21 @@ work_request: <issue 番号のない1件の作業内容>   # container のとき
 
 ## コンテナ worker（`worker_runtime: container` のときだけ）
 
-worker をサブエージェントではなく、対象リポジトリだけが見えるコンテナ内の Claude Code として動かす。この節は `/task` と `/patch` に共通で、`/patch` 用の別手順は持たない。accepted issue は常に `/task`、`work_request` は worker がプランで返す `workflow: patch | task` に従う。直列実行、plan gate、レビュー・merge は以降の Phase と同じで、次の点だけが異なる。起動スクリプトは `<Command root>/../scripts/container-worker.sh` である。
+worker をサブエージェントではなく、対象リポジトリだけが見えるコンテナ内の Claude Code として動かす。直列実行、plan gate、レビュー・merge は以降の Phase と同じで、次の点だけが異なる。起動スクリプトは `<Command root>/../scripts/container-worker.sh` である。
 
 **起動と再開**
 
 1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、対象リポジトリで `container-worker.sh start <prompt-file>` を実行する。以降の質問への回答・修正指示・承認・レビュー指摘は、必ず `container-worker.sh resume <session_id> <prompt-file>` で同じ会話へ渡す。リポジトリは `start` と `resume` の既定で読み取り専用であり、書き込めるのは「plan 承認後」の手順を終えた `resume --approved <session_id> <prompt-file>` だけである。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。
-2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、Required 6 を `Run related tests only, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「`workflow: patch` なら `patch/<slug>`、`workflow: task` なら承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
+2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、Required 6 を `Run related tests only, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
 3. 出力は `worker_status`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
 
 **plan 承認後（親が行う）**
 
 `work_request` の場合は、1 の前に次を行う。
 
-- `workflow: task`: `commands/task.md` Step 2 の「issue が未作成の場合」に従って issue を作成し、番号を 4 で worker へ渡す。プランの承認が作成の承認を兼ねる。作成できなければ worker を再開せず停止して報告する。以降はこの issue を accepted issue と同じに扱う。
-- `workflow: patch`: `commands/patch.md` を完全に Read する。toolkit 自身を変更する場合、worker の再開後は作業ブランチの内容になるためである。
+`commands/task.md` Step 2 の「issue が未作成の場合」に従って issue を作成し、番号を 4 で worker へ渡す。プランの承認が作成の承認を兼ねる。作成できなければ worker を再開せず停止して報告する。以降はこの issue を accepted issue と同じに扱う。
 
-1. `${SESSION_TMP_DIR}/approved-scope.txt` に、承認された plan の承認範囲を `commands/task.md` Step 2（`workflow: patch` では `commands/patch.md` Step 2）の形式で Write する。
+1. `${SESSION_TMP_DIR}/approved-scope.txt` に、承認された plan の承認範囲を `commands/task.md` Step 2 の形式で Write する。
 2. `verify-session-approved.sh` を実行し、配送先スナップショットを固定する。同じ session に以前の作業の `session-approved` が既にある場合は、この作業の plan 承認に基づき `verify-session-approved.sh amend` を実行する。`OK` 以外なら worker を再開せず停止して報告する。
 3. `OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する。親は実装ファイルを編集しないため Phase 1 のガードは不要で、残すと自動承認が続く。配送先スナップショットは残る。失敗した場合は停止して報告する。
 4. 承認結果を `resume --approved` で worker へ渡す。スクリプトは、現在の承認範囲に対する承認記録を確認できなければ、コンテナを起動せず終了コード 2 で拒否する。
@@ -61,19 +60,9 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 **container handoff 後（親が行う）**
 
 1. 現在の branch・HEAD が handoff と一致し、`Base SHA` を祖先に含み、ローカル `main` が動いておらず、作業ツリーが clean であることを確認する。一致しなければ push せず停止する。
-2. PR を作成する。
-   - `workflow: task`: handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
-   - `workflow: patch`: `commands/patch.md` Phase 2 を実行する。PR タイトル・本文は handoff のものを使い、経路の判定結果だけを書き加える。ガードは終了済みなので、`release` は変更なしの `OK` を返す。判定が `task` なら push せず、下記「`/patch` から `/task` への切り替え」へ進む。
-3. push 後の remote head が handoff の `head_sha` と一致することを確認し、Phase 3 へ進む。`workflow: patch` では、このファイルの Phase 3 の代わりに `commands/patch.md` Phase 3〜4 を親として実行する。
+2. handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
+3. push 後の remote head が handoff の `head_sha` と一致することを確認し、Phase 3 へ進む。
 4. Phase 3 の修正は worker に `resume --approved` で行わせる。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
-
-**`/patch` から `/task` への切り替え（PR 作成前だけ）**
-
-承認後に `/patch` の前提が崩れた場合は、`commands/patch.md` の「エスカレーション（patch → task）」を次の分担で行う。
-
-1. worker が気づいた場合は、実施済みの変更を commit し、`workflow: task` の修正プランを付けて `state: needs_decision` で停止する。親の経路判定が `task` だった場合は、親が理由を渡して `--approved` なしで再開し、同じ形の修正プランを受け取る。
-2. 親は、修正プランの要約・切り替えの理由・issue のドラフト・作成先の repository を1回で提示し、再承認を得る。
-3. 再承認後、issue を作成してから、「plan 承認後」の 1〜4（2 は `amend`）を行い、issue 番号を渡して再開する。ブランチは `patch/<slug>` を再利用する。以降は `workflow: task` として扱う。
 
 **失敗と中断**
 
@@ -187,7 +176,7 @@ merge 成功時は `completed`、merge 失敗・3回未通過は `failed` へ遷
 
 ```text
 issue_states:
-workflow: <work_request の場合だけ: patch | task と、作成した issue>
+created_issue: <work_request の場合だけ: 作成した issue>
 reviewed_and_current_heads:
 review_results:
 ready_pr_urls:
@@ -196,8 +185,6 @@ validation_results:
 remaining_worktrees:
 manual_recovery:
 ```
-
-`workflow: patch` の場合は、`commands/patch.md` Phase 4 の報告項目を加える。
 
 parent workspace、stash、force cleanup を操作しない（Phase 3 は作業ツリーの状態を決めず、dirty を理由に停止しない。merge 後の main 取り込み失敗は想定外であり、停止せず「merge 済み・ローカル main 未同期」と実行コマンドを `/work` へ報告するだけで、当該 issue は `completed` のまま。batch は継続し、次 issue 起動前の fast-forward（Phase 1 手順1）が失敗した時点で既存の停止契約に従う）。完了済み merge は rollback しない。
 

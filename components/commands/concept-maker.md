@@ -2,8 +2,8 @@
 
 `docs/.ai/l0_candidates.md` に溜まった L0（`docs/L0_concept/concept.md`・`policy.md`）昇格候補を、ユーザーとの壁打ちを経て L0 へ追記する専用のスタンドアロン入口です。
 
-- `/work`・`/task`・`/patch`・`/docs-sync`・`/init-docs` とは独立したワークフローです
-- **L0 への書き込みは常にこのコマンド（または `/init-docs` の初回新規作成時）を経由します。それ以外の経路（`/task`・`/patch`・`/docs-sync`）は L0 に一切書き込みません**
+- `/work`・`/task`・`/docs-sync`・`/init-docs` とは独立したワークフローです
+- **L0 への書き込みは常にこのコマンド（または `/init-docs` の初回新規作成時）を経由します。それ以外の経路（`/task`・`/docs-sync`）は L0 に一切書き込みません**
 - 機械的な自動追記は行いません。候補ごとにドラフト提示 → ユーザーの修正 → 再提示のラウンドを経て、明示的な承認を得てから追記します
 - 追記は既存内容の書き換えではなく末尾への追加が基本です
 - 処理した候補はキューから削除します
@@ -72,7 +72,7 @@
     - キューから消えた行が、追記した候補と、削除が確定した見送り候補だけであること
 2. `origin` の fetch URL と push URL が同じ GitHub repository を指すことを確認し、以降の `gh` 操作をその repository に固定する。
 3. `SESSION_TMP_DIR` を解決し、英語の `pr-title.txt`（`docs: <description>`）と `pr-body.md`（追記・見送りの一覧、ユーザーが文言を承認済みであること）を書き出す。`/git-pr` を `caller: concept-maker` で実行する。
-4. `commands/patch-merge.md` の「main 版スクリプトの取り出し」と「共通の merge 手順」に従い、確認した差分の head SHA で merge する。経路の判定は行わない（L0 は `/patch` の経路では必ず AI レビュー対象になるが、ここではユーザーの文言承認がレビューに当たる）。CI がない場合は同ファイルの「CI がないリポジトリ」に従う。
+4. `commands/review-merge.md` の「共通の merge 手順」（「main 版スクリプトの取り出し」を含む）に従い、確認した差分の head SHA で merge する。AI レビューは行わない（ユーザーの文言承認がレビューに当たる）。CI がない場合は同ファイルの「CI がないリポジトリ」に従う。
 5. `ci_failed`・`stopped` の場合は、承認済みの文言を変えずに停止し、PR URL と理由を報告する。
 
 ### Step 5: 報告
@@ -95,4 +95,4 @@ L0 はプロジェクトの最も核となる意思決定の記録であり、�
 
 - L0 昇格候補の検知（`/docs-sync` が担う）
 - L0 の新規作成（リポジトリに L0 が存在しない場合。`/init-docs` が担う）
-- 実装・コード変更（`/work`・`/task`・`/patch` が担う）
+- 実装・コード変更（`/work`・`/task` が担う）

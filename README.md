@@ -1,6 +1,6 @@
 # core-toolkit-for-claude
 
-A structured AI-driven development workflow toolkit for Claude Code and Codex CLI. It packages slash-command specifications, Codex skills, Claude/Codex hook scripts, shared templates, and a VitePress documentation site.
+A structured AI-driven development workflow toolkit for Claude Code and Codex CLI. It packages slash-command specifications, Codex skills, Claude/Codex hook scripts, shared templates, playbooks and design principles, and a VitePress documentation site.
 
 It is not a collection of prompts alone. The toolkit normalizes heterogeneous repositories into a common Repository Model, uses agreed work contracts and implementation-ready Issues as durable units of development, fixes repeatable workflow boundaries, and leaves contextual problem solving to the agent.
 
@@ -56,18 +56,16 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 
 | Command | Purpose |
 |---|---|
-| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes single work to task/patch and accepted batches to task-manager, and owns final cleanup. With `--container`, `/task` and `/patch` workers run in a container that sees only the target repository, the toolkit, and shared Git hooks. |
+| `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes single work to `/task` and accepted batches to task-manager, and owns final cleanup. With `--container`, `/task` workers run in a container that sees only the target repository, the toolkit, and shared Git hooks. |
 | `/work-multi` | Explicit opt-in entry point that runs the exact same `/work` workflow inside a dedicated `EnterWorktree`-isolated worktree, for deliberate concurrent-session use. Records the original working tree and links only explicitly needed untracked/ignored paths; its self-created links are automatically excluded from status checks. |
 | `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals as short before/after summaries; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds including evidence-backed re-evaluations; classifies blocking findings as `fix`/`rebut`/`hold` and logs one-line dispositions to the PR), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue; implementation issues are created only when the user explicitly runs `/new-issue`. |
 | `/triage-issues` | Standalone entry point for reviewing and cleaning up open issues so they are ready for `/work #N`. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more GitHub issues; for multi-issue batches it can also set native `blocked_by` dependencies for technical ordering. |
-| `/review-merge` | Single source of truth for single-shot, read-only PR review, verdict validation, and `/close-issue` invocation; merges only approved PRs, through the procedure shared with `/patch-merge`. Uses Antigravity CLI (`agy` with `--model gemini-4-neon-medium` in a sandbox with writes and commands denied, via session temp files) as the primary reviewer and falls back to a fresh-context sub-agent when `agy` is unavailable/fails or the caller is already AGY, recording `reviewer_backend` in `review_result` and final reports. Initial reviews omit implementer rationale; optional `rebuttals` allows at most one primary-evidence-backed re-evaluation per blocking finding while keeping security/privacy unconditionally blocking and non-rebuttable. Works standalone (invoking it is the merge approval; reports blocking findings and exits unmerged on `changes_requested` without editing/committing/pushing) and as the review/merge engine called by Phase 3 of `/task`, `/task-manager`, and `/patch`. Not routed by `/work`. |
+| `/review-merge` | Single source of truth for single-shot, read-only PR review, verdict validation, and `/close-issue` invocation; merges only approved PRs. Also defines the CI wait, squash merge, local `main` sync, and merged-branch cleanup procedure shared with `/concept-maker`; the merge script runs from the toolkit's `origin/main`, so a change cannot rewrite the rules that merge it. Uses Antigravity CLI (`agy` with `--model gemini-4-neon-medium` in a sandbox with writes and commands denied, via session temp files) as the primary reviewer and falls back to a fresh-context sub-agent when `agy` is unavailable/fails or the caller is already AGY, recording `reviewer_backend` in `review_result` and final reports. Initial reviews omit implementer rationale; optional `rebuttals` allows at most one primary-evidence-backed re-evaluation per blocking finding while keeping security/privacy unconditionally blocking and non-rebuttable. Works standalone (invoking it is the merge approval; reports blocking findings and exits unmerged on `changes_requested` without editing/committing/pushing) and as the review/merge engine called by Phase 3 of `/task` and `/task-manager`. Not routed by `/work`. |
 | `/close-issue` | Closes an issue and, when every sub-issue of its parent is closed, the parent chain, decided only by GitHub sub-issue state. Called after the squash merge by `/review-merge` (in both standalone and `/task` / `/task-manager` caller modes; not routed by `/work`). Parent issue numbers are resolved by `review-merge.md` (read-only) and passed in; session-approved does not carry them and the hook is unchanged. |
-| `/patch` | Delegated by `/work` for lightweight fixes without docs changes. Plan approval is the only user approval: it commits, runs related tests, opens a PR, waits for CI, squash-merges, and syncs local main. |
-| `/patch-merge` | Merges a patch PR after CI without an AI review when it changes at most 3 files and 30 lines and touches no hooks, guard scripts, CI, tests, dependency or build definitions, agent settings, workflow definitions, or L0; anything else goes to `/review-merge`. Also defines the CI, squash merge, and local `main` sync procedure shared with `/review-merge` and `/concept-maker`. The selection and merge scripts run from the toolkit's `origin/main`, so a change cannot rewrite the rules that judge it. |
-| `/task` | Delegated by `/work` for implementation that requires docs changes. After the Ready PR, the parent agent runs a fresh sub-agent review (max 3 rounds including evidence-backed re-evaluations, with a non-rebuttable security/privacy check), classifies blocking findings (`fix`/`rebut`/`hold`), logs one-line dispositions to the PR, pushes fixes to the same PR, then squash-merges and pulls local main; delegated workers stop at the Ready PR handoff. |
-| `/docs-sync` | Syncs `docs/*` and README from `git diff`; on HARD STOP, automatically delegates comprehensive regeneration to `/init-docs` in documentation-only mode, then resumes and writes Docs Sync Result for `/git-pr`. |
+| `/task` | The only implementation flow, delegated by `/work` regardless of change size. Work without an issue gets one after plan approval. Phase 1 follows one playbook (feature, bug fix, refactoring, or general) and the principles that apply. After the Ready PR, the parent agent runs a fresh sub-agent review (max 3 rounds including evidence-backed re-evaluations, with a non-rebuttable security/privacy check), classifies blocking findings (`fix`/`rebut`/`hold`), logs one-line dispositions to the PR, pushes fixes to the same PR, then squash-merges and pulls local main; delegated workers stop at the Ready PR handoff. |
+| `/docs-sync` | Syncs `docs/*` and README from `git diff`; always called by `/task`, and exits without changes or a commit when no update is needed. On HARD STOP, automatically delegates comprehensive regeneration to `/init-docs` in documentation-only mode, then resumes and writes Docs Sync Result for `/git-pr`. |
 | `/git-commit` | Normalizes WIP commits when needed, checks staged changes, and creates a Conventional Commit. |
 | `/git-pr` | Reads PR title/body/docs-sync-result from session temp and creates a ready PR. This is the end of the `/work`/`/task` flow — the parent agent then reviews (fresh sub-agent, max 3 rounds), squash-merges, and refreshes local main. |
 | `/init-docs` | Re-observes the repository and reconstructs project design docs. In standalone mode, user approval covers Ready PR creation, squash merge, and fast-forwarding local main; explicit documentation-only mode preserves the current branch and skips commit, push, and PR creation. Creates L0 only when absent. |
@@ -91,7 +89,7 @@ Choose either or both independent installers:
 ./install_global.sh  # Install selected global components (currently status lines)
 ```
 
-Run `install.sh` from the root of the target Git repository (no agent selection). It installs both Claude Code and Codex CLI assets: it symlinks commands, hooks, project workflow scripts, skills, and templates from `components/` into that repository's `.claude/` and `.codex/` directory, registers project-local hooks when `jq` is available, and adds generated paths to `.gitignore`. It does not modify home-directory configuration.
+Run `install.sh` from the root of the target Git repository (no agent selection). It installs both Claude Code and Codex CLI assets: it symlinks commands, hooks, project workflow scripts, skills, templates, playbooks, and principles from `components/` into that repository's `.claude/` and `.codex/` directory, registers project-local hooks when `jq` is available, and adds generated paths to `.gitignore`. It does not modify home-directory configuration.
 
 The installer writes `components/AGENTS.md` as a managed block directly into the target `AGENTS.md` (shared by Claude Code v2.1.277+ via the default `claude-md-or-agents-md` fallback, Codex CLI, and Antigravity). Previous toolkit setups (`CLAUDE.md` with an `AGENTS.md -> CLAUDE.md` symlink, a dangling symlink, or a managed `CLAUDE.md` without `AGENTS.md`) are automatically migrated into a single regular `AGENTS.md`. If an independent `CLAUDE.md` remains without symlinking to `AGENTS.md` or importing `@AGENTS.md`, it is left untouched and an `ACTION REQUIRED:` warning is emitted on stderr because Claude Code prioritizes `CLAUDE.md` over `AGENTS.md` by default. Existing content and symlinks are preserved, and reinstalling replaces the block. If the BEGIN/END markers are inconsistent (missing END, multiple blocks, etc.), the file is left untouched with a warning; a legacy copy without markers is not detected and the block is appended again. At the end of the install, one line reports what happened to the file (created / appended / updated / unchanged on stdout; `ACTION REQUIRED:` on stderr when the markers are inconsistent, `components/AGENTS.md` is missing, or an unmigrated `CLAUDE.md` remains). The exit code is unchanged. Workflow references to `commands/*.md` resolve through each agent's project-local `.claude/commands/` or `.codex/commands/` directory.
 
@@ -110,9 +108,8 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
 /work #x [#y] [#z] (only implementation entry)
   all issues -> atomic read-only preflight -> project context loaded once
   agenda-labeled issue -> /mtg -> human-led discussion and decision making
-  one issue, docs not required -> patch flow: branch -> related tests -> commit -> PR -> CI -> squash merge + local main pull
-                       (larger or protected changes get an AI review first)
-  one issue, docs required     -> task flow: issue -> implement -> related tests -> /docs-sync -> ready PR
+  one issue or one task without an issue -> task flow: plan approval (creates the issue if missing)
+                       -> implement -> related tests -> /docs-sync (no-op if nothing to update) -> ready PR
                        HARD STOP -> /docs-sync runs /init-docs documentation-only -> resumes -> ready PR
                        -> parent agent: fresh sub-agent review (max 3 rounds; fixes pushed to same PR)
                        -> approve: squash merge + local main pull / 3 rounds failed: no merge, reason reported
@@ -120,8 +117,8 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
                        each worker branching from post-squash latest main (no per-issue worktree)
                        -> per-issue plan approval -> per-issue sub-agent review + merge (parent) -> work cleanup
 
-/work --container [#x] [#y] [#z] (opt-in, needs Docker; without an issue number, the worker chooses /patch or /task)
-  task-manager -> container worker: investigate -> plan (repository read-only) -> (approval) -> (/task without an issue: create the issue) -> implement, related tests, /docs-sync (/task only), commit
+/work --container [#x] [#y] [#z] (opt-in, needs Docker; without an issue number, one is created after plan approval)
+  task-manager -> container worker: investigate -> plan (repository read-only) -> (approval) -> (no issue: create it) -> implement, related tests, /docs-sync, commit
                -> host: push + ready PR -> review + merge; review fixes resume the same worker conversation
 
 /work-multi (opt-in, for deliberate concurrent sessions)
@@ -148,7 +145,7 @@ cd site && npm run docs:preview
 The deployment workflow installs dependencies in `site/` and calls `bash tests/run-ci.sh site-build` on push to `main` and on manual workflow dispatch.
 The CI workflow runs ShellCheck against every `*.sh` file, `tests/hooks/test-approval-hooks.sh`, the notification and status hook tests (`test-notify-slack.sh`, `test-tmux-agent-status.sh`, `test-workflow-status.sh`), and the session-state and workflow-contract suites (`test-session-paths.sh`, `test-verify-session-approved.sh`, `test-check-delivery-snapshot.sh`, `test-workflow-contracts.sh`) on push and pull request.
 
-The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, container worker, patch merge path, PR merge, and PR-only ruleset tests. A separate job tests the container worker's isolation with real Docker and a fake Claude CLI. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
+The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, playbook and principle, container worker, PR merge, and PR-only ruleset tests. A separate job tests the container worker's isolation with real Docker and a fake Claude CLI. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
 
 `components/scripts/require-pr-for-main.sh` creates a GitHub ruleset that accepts changes to the default branch only through PRs and requires `ci-gate` where PRs report it. See the [project-local scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
 
@@ -164,6 +161,7 @@ bash tests/commands/test-coding-guidelines.sh
 bash tests/commands/test-workflow-contracts.sh
 bash tests/commands/test-work-multi.sh
 bash tests/commands/test-task-manager.sh
+bash tests/commands/test-playbooks-principles.sh
 bash tests/install/test-install.sh
 bash tests/install/test-setup-statusline-for-codex.sh
 bash tests/scripts/test-link-worktree-untracked.sh
@@ -173,7 +171,6 @@ bash tests/scripts/test-verify-session-approved.sh
 bash tests/scripts/test-check-delivery-snapshot.sh
 bash tests/scripts/test-container-worker.sh
 bash tests/scripts/test-container-worker-docker.sh
-bash tests/scripts/test-select-patch-merge-path.sh
 bash tests/scripts/test-merge-pr.sh
 bash tests/scripts/test-require-pr-for-main.sh
 uv run --locked pytest tests/scripts/
@@ -220,6 +217,8 @@ components/                   installable toolkit assets
   commands/                   workflow specifications (source of truth)
   skills/                     Codex wrappers for the command specifications
   hooks/                      agent hooks and shared helpers
+  playbooks/                  how /task approaches each kind of work
+  principles/                 design principles and their index
   scripts/                    project workflow shell scripts
   templates/                  issue, PR, README, and AI log templates
 components_global/            global assets (currently status lines)

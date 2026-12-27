@@ -93,7 +93,7 @@ assert_contains "$WORK" '本文の未完了 task list' 'work.md supports existin
 assert_contains "$WORK" 'blockedBy' 'work.md reads native GitHub issue dependencies'
 assert_contains "$WORK" '全 issue が `CLOSED`' 'work.md only selects children whose blockers are closed'
 assert_contains "$WORK" '次は `/work #<子issue番号>` を実行してください' 'work.md reports the next child issue and exits'
-assert_contains "$WORK" '選んだ子 issue の実装、`/task`・`/patch` へのルーティング、ブランチ作成は行わない' 'work.md never implements a selected child automatically'
+assert_contains "$WORK" '選んだ子 issue の実装、`/task` への委譲、ブランチ作成は行わない' 'work.md never implements a selected child automatically'
 assert_contains "$WORK" '子 issue が 0 件の場合に限り、以下の label 判定へ進む' 'work.md skips label routing for parent issues'
 
 # --- scripts/link-worktree-untracked.sh exists and is executable ---

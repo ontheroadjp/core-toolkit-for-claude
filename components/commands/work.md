@@ -12,7 +12,7 @@
 
 ## ミス・停止ログへの自動追記（共有契約）
 
-`/work` 配下で動く全 command（`/task`・`/patch`・`/task-manager`・`/review-merge`）は、次の契約に従って AI 自身がログへ追記する。各 command は自分がこの節を参照していることと、自分に固有の発生ポイントだけを持ち、以下を再記述しない。
+`/work` 配下で動く全 command（`/task`・`/task-manager`・`/review-merge`）は、次の契約に従って AI 自身がログへ追記する。各 command は自分がこの節を参照していることと、自分に固有の発生ポイントだけを持ち、以下を再記述しない。
 
 1. **対象ファイル。** 実行中の repository の `logs/log_ai_mistakes.md`（AI のミス）と `logs/log_workflow_stops.md`（完了せず停止した場所と理由）。各 repository が自分のログを持つ。人間は読むだけで書かない。AI が `/work` の実行中に自動で追記する。
 2. **承認。** ログ追記は `/work` の常設規則であり、プラン項目として毎回提示しない。追記のたびの確認もしない。session-approved は Phase 1 Step 3 のガードだけを表すため、ログ追記先の 2 ファイルは含めない（作業リポジトリ内の編集は通常の権限判定で通る）。
@@ -36,7 +36,7 @@
 
 状態行はコードブロックや引用の外に、上記の形式で1行だけ書く。Slack に共有できる短い文で、作業対象と次に誰が何をするか、または確認した結果を記載する。秘密・コマンド出力・会話の引用は含めない。完了や待機を確認できない場合は状態行を省く。
 
-`/work` の親は Phase 3 の必要な処理がすべて成功した時点で完了を記載する。patch フローも、PR の merge とローカル `main` への取り込みが成功した時点で完了を記載する。Ready PR の引き渡し、子の応答終了、部分完了、失敗では完了を記載しない。
+`/work` の親は Phase 3 の必要な処理がすべて成功した時点で完了を記載する。Ready PR の引き渡し、子の応答終了、部分完了、失敗では完了を記載しない。
 
 ## Phase 0: atomic read-only preflight（必須）
 
@@ -82,7 +82,7 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 
 停止する場合は、issue ごとに blocker 番号と理由（集合外 / 順序矛盾 / 循環）を報告する。単一 issue の invocation では集合内に blocker を持てないため、open な blocker があれば従来どおり停止する。入力集合内で解決される blocker を持つ issue は、実行時に blocker が merge されるまで `/task-manager` が起動しない。
 
-単一の親 issue に runnable child がある場合も親を暗黙に置換しない。open child の `blockedBy.nodes` の全 issue が `CLOSED` の場合だけ runnable とする。各 child の state と未完了 blocker を報告し、入力順で最初の runnable child に対して「次は `/work #<子issue番号>` を実行してください」と案内して終了する。選んだ子 issue の実装、`/task`・`/patch` へのルーティング、ブランチ作成は行わない。子 issue が 0 件の場合に限り、以下の label 判定へ進む。
+単一の親 issue に runnable child がある場合も親を暗黙に置換しない。open child の `blockedBy.nodes` の全 issue が `CLOSED` の場合だけ runnable とする。各 child の state と未完了 blocker を報告し、入力順で最初の runnable child に対して「次は `/work #<子issue番号>` を実行してください」と案内して終了する。選んだ子 issue の実装、`/task` への委譲、ブランチ作成は行わない。子 issue が 0 件の場合に限り、以下の label 判定へ進む。
 
 単一 issue で label に `agenda` が完全一致で含まれる場合は、この Phase 0 で `commands/mtg.md` を Read してその workflow に委譲する。Phase 1 と implementation routing には進まない。
 
@@ -117,8 +117,7 @@ stash の有無と識別情報は `/work` が completion まで保持し、委�
 
 #### GitHub・push の確認結果（リモート書き込みの実行直前確認の契約）
 
-- **`/task`（および `/task-manager`）・`/patch`**: Step 2 のプラン項目にせず、また G-2 で `git remote` / `git config` / `git ls-remote` / `gh repo view` の手動シェル確認を二重実行しない。plan 承認後に `verify-session-approved.sh` が `check-delivery-snapshot.sh --emit` で対象 repository・base branch・解決後 fetch/push URL・push 関連設定・サブモジュール有無を配送先スナップショット（`session-paths.sh delivery-snapshot`、承認範囲ブロックの sha256 に束縛）として機械的に read-only 固定する。以降の各リモート書き込み直前に `check-delivery-snapshot.sh` が現在値と比較し、不一致・スナップショットなし・scope 不一致なら再承認を求めずキー名だけを示して停止・報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。スナップショットには URL 資格情報・設定元パスを保存しない。
-- **`/patch` から `/task` へのエスカレーション**: `gh issue create` を行う前に、対象 repository（`gh repo view --json url,nameWithOwner,defaultBranchRef`）を確認し、issue のドラフトと一緒に承認を得る。
+- **`/task`（および `/task-manager`）**: Step 2 のプラン項目にせず、また G-2 で `git remote` / `git config` / `git ls-remote` / `gh repo view` の手動シェル確認を二重実行しない。plan 承認後に `verify-session-approved.sh` が `check-delivery-snapshot.sh --emit` で対象 repository・base branch・解決後 fetch/push URL・push 関連設定・サブモジュール有無を配送先スナップショット（`session-paths.sh delivery-snapshot`、承認範囲ブロックの sha256 に束縛）として機械的に read-only 固定する。以降の各リモート書き込み直前に `check-delivery-snapshot.sh` が現在値と比較し、不一致・スナップショットなし・scope 不一致なら再承認を求めずキー名だけを示して停止・報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。スナップショットには URL 資格情報・設定元パスを保存しない。
 
 確認結果とその根拠はユーザーへのプラン提示と実行担当間の非公開引き継ぎのみに使い、issue 本文・コメント、PR 本文・コメント、コミット、永続ログには転記しない（ユーザー提示時も URL 資格情報・秘密情報・設定元のユーザー固有パスは伏せる）。GitHub 書き込み先は `--repo` または完全な PR URL で固定し、範囲逸脱や対象未確認時は操作前に停止する。
 
@@ -152,13 +151,14 @@ stash_state:
 
 `worker_runtime: container` の場合は、件数にかかわらず R-1 ではなく R-2 に従い、1〜3件の accepted issue を `worker_runtime: container` とともに `commands/task-manager.md` へ委譲する。
 
-issue token がない場合は、P-0 で確認した作業内容を `work_request` として1件だけ委譲する。`/task` と `/patch` のどちらで進めるかは、調査を行う worker が R-1 と同じ条件（docs 変更の要否）で選ぶ。issue が明示されている場合は R-1 と同じく常に `/task` とする。
+issue token がない場合は、P-0 で確認した作業内容を `work_request` として1件だけ委譲する。issue は R-1 と同じく plan 承認後に作成する。
 
 ### R-1: 単一 issue / 単一作業
 
-- issue が明示されている場合は `commands/task.md` を完全に Read し、通常モードの Phase 1 Step 0 から委譲する。
-- issue がなく、変更の結果 `docs/*` の追加・変更・削除が必要なら `commands/task.md` の通常モードへ委譲する。
-- issue がなく、docs 変更が不要なら `commands/patch.md` を完全に Read し、Phase 1 Step 1 から委譲する。
+実装経路は `/task` だけである。docs 変更の要否や変更の規模では分岐しない。
+
+- `commands/task.md` を完全に Read し、通常モードの Phase 1 Step 0 から委譲する。
+- issue がない場合は、同ファイルが plan 承認後に issue を作成する。
 
 非 main branch の再開は次で開始位置を決める。
 
@@ -172,7 +172,7 @@ issue token がない場合は、P-0 で確認した作業内容を `work_reques
 
 2〜3件の accepted issue は、入力順、Phase 0 の検証結果、Phase 1 の complete project-wide context、workspace/stash ownership を渡して `commands/task-manager.md` へ委譲する。
 
-- 全 issue を delegated `/task` worker として扱う。multi-issue `/patch` は対象外。
+- 全 issue を delegated `/task` worker として扱う。
 - `/task-manager` に preflight、project-wide investigation、parent workspace cleanup を再実行させない。
 - plan approval wait 中の user interaction は `/task-manager` から relay されるが、session owner は `/work` のままとする。
 - `/task-manager` が返した issue state、Ready PR、merge/delivery result、remaining worktree を受け取る。
@@ -186,4 +186,4 @@ issue token がない場合は、P-0 で確認した作業内容を `work_reques
 3. included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。
 4. `/task-manager` の途中停止や一部 merge を rollback しない。
 
-`/patch` は PR 作成後、変更の大きさと対象に応じて AI レビューの要否を機械的に判定し、CI 成功後に squash merge してローカル main へ取り込む。単一 issue の `/task` は Ready PR 作成後、`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー（最大3回）し、approve なら squash merge してローカル main へ取り込む。複数 issue は `/task-manager` が同じ Phase 3 を親として入力順に行う。コンテナ実行では、`/task`・`/patch` のどちらも `/task-manager` が親として merge まで行う。
+単一 issue の `/task` は Ready PR 作成後、`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー（最大3回）し、approve なら squash merge してローカル main へ取り込む。複数 issue は `/task-manager` が同じ Phase 3 を親として入力順に行う。コンテナ実行では、`/task-manager` が親として merge まで行う。

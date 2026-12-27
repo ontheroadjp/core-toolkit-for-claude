@@ -14,6 +14,8 @@ core-toolkit-for-claude/
 │   ├── commands/                    # Claude/Codex が読む Markdown command 仕様（workflow の正本）
 │   ├── container/                   # コンテナ worker のイメージ定義（Dockerfile）
 │   ├── hooks/                       # Claude Code / Codex hook scripts と共有 helper（lib/）
+│   ├── playbooks/                   # 作業の種類ごとの進め方（/task Phase 1 が使う）
+│   ├── principles/                  # 設計判断の基準と、その選び方の索引（INDEX.md）
 │   ├── scripts/                     # project-local 配布用 shell scripts
 │   ├── skills/                      # Claude Code / Codex skills（wrapper + skill-improvement）
 │   └── templates/                   # issue / PR / README / AI ログ templates
@@ -33,9 +35,9 @@ core-toolkit-for-claude/
 
 ### `components/commands/`
 
-Claude Code / Codex CLI が読む Markdown command 仕様の正本を置く。`work.md` が単一・複数 issue の統一実装入口、`task.md` が docs あり実装フロー、`task-manager.md` が 2〜3 issue の直列オーケストレーター、`review-merge.md` が単発 read-only PR レビューの正本、`patch-merge.md` が merge 経路の判定と共通の merge 手順の正本を担う。全量一覧は `docs/.ai/repo.profile.json:active_commands` を正本とする。
+Claude Code / Codex CLI が読む Markdown command 仕様の正本を置く。`work.md` が単一・複数 issue の統一実装入口、`task.md` が唯一の実装フロー、`task-manager.md` が 2〜3 issue の直列オーケストレーター、`review-merge.md` が単発 read-only PR レビューと共通の merge 手順の正本を担う。全量一覧は `docs/.ai/repo.profile.json:active_commands` を正本とする。
 
-根拠: `components/commands/work.md:1-189`, `components/commands/task.md:1-353`, `components/commands/task-manager.md:1-208`, `components/commands/review-merge.md:1-195`
+根拠: `components/commands/work.md:1-189`, `components/commands/task.md:1-353`, `components/commands/task-manager.md:1-195`, `components/commands/review-merge.md:1-244`
 
 ### `components/skills/`
 
@@ -53,13 +55,19 @@ Claude Code / Codex hook scripts と共有 helper（`components/hooks/lib/`）�
 
 対象リポジトリへ配布する workflow 補助 shell scripts を置く。`install.sh` が `.claude/scripts/` と `.codex/scripts/` へ symlink する。ただし `require-pr-for-main.sh` は symlink せず、toolkit から直接実行する。一覧と利用例は `docs/L2_development/scripts/guides/project_scripts.md` を参照する。
 
-根拠: `components/scripts/`, `install.sh:23-28`, `docs/L2_development/scripts/guides/project_scripts.md`
+根拠: `components/scripts/`, `install.sh:24-29`, `docs/L2_development/scripts/guides/project_scripts.md`
 
 ### `components/container/`
 
 `components/scripts/container-worker.sh` がビルドする worker イメージの Dockerfile を置く。対象リポジトリへは配布せず、スクリプトが toolkit 内の実体を参照する。
 
 根拠: `components/container/Dockerfile`, `components/scripts/container-worker.sh`
+
+### `components/playbooks/` と `components/principles/`
+
+`playbooks/` に作業の種類ごとの進め方、`principles/` に設計判断の基準（1原則1ファイル）と索引 `INDEX.md` を置く。`install.sh` が `.claude/` と `.codex/` の同名ディレクトリへ symlink する。`principles/LICENSE-pstack` は参考元の著作権表示とライセンス全文で、対象リポジトリへは配布しない。全量一覧は `docs/.ai/repo.profile.json` の `playbooks`・`principles` を正本とする。
+
+根拠: `components/principles/INDEX.md`, `install.sh`, `docs/.ai/repo.profile.json`
 
 ### `components/templates/`
 
@@ -81,7 +89,7 @@ issue、PR、README scaffold、AI 運用ログ（ミス・停止）のテンプ�
 - `docs/L0_concept/`: 100% 人間管理のコンセプト・ポリシー。既存時は `/init-docs`・`/docs-sync` が一切変更せず、追記は `docs/.ai/l0_candidates.md` 経由で `/concept-maker` が行う。
 - `docs/L1_project/` / `docs/L2_development/` / `docs/L3_implementation/`: それぞれ全体像・開発運用方針・ファイル横断の実装仕様（`specification_summary.md` およびトピック別 `intermediate-files.md`）を置く。ファイル単位の L3 doc は作成せず、ファイル局所の Why はソースコード内コメントへ残す。
 
-根拠: `components/commands/init-docs.md:54-74`, `components/commands/docs-sync.md:14-31`, `docs/.ai/repo.profile.json`
+根拠: `components/commands/init-docs.md:54-74`, `components/commands/docs-sync.md:15-34`, `docs/.ai/repo.profile.json`
 
 ### `logs/`
 
@@ -114,7 +122,7 @@ Shell 検証スクリプト群と Python pytest suite、および CI・ローカ
 
 | 対象 | source | target | 方法 | 根拠 |
 |---|---|---|---|---|
-| Claude / Codex project-local assets | `components/{commands,hooks,scripts,skills,templates}` | `<project>/{.claude,.codex}/` | `install.sh` による symlink と hook 登録 | `install.sh` |
+| Claude / Codex project-local assets | `components/{commands,hooks,playbooks,principles,scripts,skills,templates}` | `<project>/{.claude,.codex}/` | `install.sh` による symlink と hook 登録 | `install.sh` |
 | Agent instructions | `components/AGENTS.md` | `<project>/AGENTS.md` | `install.sh` による管理ブロック同期・旧 `CLAUDE.md` 自動移行・shadowing 警告 | `install.sh` |
 | Global statusline | `components_global/scripts/` | `~/.claude/statusline.sh`, `~/.codex/config.toml` | `install_global.sh` | `install_global.sh` |
 | 公開サイト | `site/.vitepress/dist` | GitHub Pages | `.github/workflows/deploy.yml` | `.github/workflows/deploy.yml` |

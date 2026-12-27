@@ -7,7 +7,6 @@ DOCS_SYNC="$REPO_DIR/components/commands/docs-sync.md"
 INIT_DOCS="$REPO_DIR/components/commands/init-docs.md"
 TASK="$REPO_DIR/components/commands/task.md"
 TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
-PATCH="$REPO_DIR/components/commands/patch.md"
 GIT_PR="$REPO_DIR/components/commands/git-pr.md"
 WORK="$REPO_DIR/components/commands/work.md"
 NEW_ISSUE="$REPO_DIR/components/commands/new-issue.md"
@@ -90,8 +89,6 @@ assert_contains "$TASK" 'bash .claude/scripts/rename-thread.sh "$branch_name" ||
 assert_contains "$TASK" '<type>(#<issue番号>): <英語 description>' 'task uses issue-scoped Conventional Commit PR titles'
 assert_contains "$TASK" 'primary implementation commit と同じ type' 'task aligns the PR type with the primary implementation commit'
 assert_contains "$TASK" 'commit が 1 件か複数かにかかわらず' 'task keeps the PR title format independent of commit count'
-assert_contains "$PATCH" '`/rename <作業ブランチ名>` と同じ結果になるよう更新する' 'patch renames the thread after switching to a work branch'
-assert_contains "$PATCH" 'bash .claude/scripts/rename-thread.sh "$branch_name" || true' 'patch invokes the project-local thread-renaming helper'
 assert_contains "$GIT_PR" 'gh pr create --title "<title>"' 'git-pr remains responsible for PR creation'
 
 assert_contains "$WORK" '単一 issue と複数 issue の両方に対する唯一の実装エントリポイント' 'work is the unified implementation entry point'
@@ -151,7 +148,7 @@ assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR templa
 assert_contains "$SHARED_AGENTS" '承認済みプランからの逸脱' 'shared AGENTS.md carries the deviation principle'
 
 # Plan approval shows a summary; the internal plan stays complete (issue #610).
-assert_contains "$TASK" '##### ユーザーへの提示（`/task`・`/patch`・`/task-manager` 共通の正本）' 'task owns the shared plan presentation rule'
+assert_contains "$TASK" '##### ユーザーへの提示（`/task`・`/task-manager` 共通の正本）' 'task owns the shared plan presentation rule'
 assert_contains "$TASK" '- 変更前と変更後: ' 'the approval request shows before and after'
 assert_contains "$TASK" '承認の質問を1つ: 承認後は merge まで続けて進めることを明記する' 'the approval request has one question that covers the merge'
 assert_contains "$TASK" '該当する場合は省略してはならない' 'applicable conditional lines are mandatory'
@@ -160,21 +157,17 @@ assert_contains "$TASK" '内部プランは保持し、求められたら全文�
 assert_contains "$TASK" '項目や深さを減らさない' 'the internal plan keeps its content and depth'
 assert_contains "$TASK" '要約への承認は内部プラン全体への承認とする' 'summary approval covers the internal plan'
 assert_contains "$TASK" '方法・範囲・完了条件を変える場合は、Step 3.0 に従って再承認を得る' 'plan changes still require approval again'
-assert_contains "$PATCH" '`commands/task.md` Step 2 の「ユーザーへの提示」の形式' 'patch uses the shared presentation rule'
-assert_contains "$PATCH" '要約への承認は内部プラン全体への承認とする' 'patch summary approval covers the internal plan'
 assert_contains "$TASK_MANAGER" '`commands/task.md` Step 2 の「ユーザーへの提示」の形式で要約だけをユーザーへ提示する' 'task-manager relays only the summary'
 assert_contains "$WORK" 'ログ追記は `/work` の常設規則であり、プラン項目として毎回提示しない' 'log entries are a standing rule'
-assert_not_contains "$PATCH" '最終項目として必ず提示する' 'patch no longer shows a fixed log item'
 for log_doc in "$LOG_MISTAKES_TEMPLATE" "$LOG_STOPS_TEMPLATE" "$REPO_DIR/logs/log_ai_mistakes.md" "$REPO_DIR/logs/log_workflow_stops.md"; do
   assert_contains "$log_doc" '常設規則に従って自動で追記する' "$log_doc describes the standing log rule"
 done
 
-# One test rule for /task and /patch: related tests locally, the full suite in CI (issue #609).
-assert_contains "$TASK" '## テスト実行の規則（`/task`・`/patch` 共通の正本）' 'task owns the shared test rule'
+# One test rule for every implementation: related tests locally, the full suite in CI (issue #609).
+assert_contains "$TASK" '## テスト実行の規則（正本）' 'task owns the shared test rule'
 assert_contains "$TASK" 'ローカルでは、変更に関連するテスト・lint だけを実行する。失敗したまま push しない' 'only related tests run locally and failures block the push'
 assert_contains "$TASK" '全検証は CI に任せ、計画中も push 前もローカルで実行しない' 'the full suite is left to CI'
-assert_contains "$TASK" 'merge 時に `commands/patch-merge.md` の「CI がないリポジトリ」に従って行う' 'a repository without CI follows the merge procedure'
-assert_contains "$PATCH" '`commands/task.md` の「テスト実行の規則」に従う' 'patch refers to the shared test rule'
+assert_contains "$TASK" 'merge 時に `commands/review-merge.md` の「CI がないリポジトリ」に従って行う' 'a repository without CI follows the merge procedure'
 assert_contains "$TASK" '環境構築・依存導入・公開のコマンドは含めない' 'local tests exclude setup and deployment'
 for command_file in "$REPO_DIR"/components/commands/*.md; do
   command_name=$(basename "$command_file")
@@ -183,17 +176,6 @@ for command_file in "$REPO_DIR"/components/commands/*.md; do
   [ "$command_name" = task.md ] || assert_not_contains "$command_file" '全検証' "$command_name does not restate the test rule"
 done
 
-# /patch -> /task escalation keeps the Phase 1 guard until the path is decided (issue #609).
-path_line=$(grep -nF '2. merge 経路を判定する。' "$PATCH" | cut -d: -f1)
-release_line=$(grep -nF 'verify-session-approved.sh release' "$PATCH" | cut -d: -f1)
-if [ "${path_line:-0}" -gt 0 ] && [ "${path_line:-0}" -lt "${release_line:-0}" ]; then
-  printf 'PASS: patch releases the guard only after the path is decided\n'
-else
-  printf 'FAIL: patch must release the guard only after the path is decided\n'
-  failures=$((failures + 1))
-fi
-assert_contains "$PATCH" '結果が `task`: ガードを終了せず、push もせず' 'escalation keeps the guard'
-assert_contains "$PATCH" '新しい承認範囲は `verify-session-approved.sh amend` で検証する' 'escalation verifies the task scope with amend'
 assert_contains "$TASK" '代わりに `verify-session-approved.sh amend` を実行する' 'task uses amend when a verified scope already exists'
 for group in approval-hooks installer-tests workflow-tests site-build shellcheck docker-integration; do
   assert_contains "$REPO_DIR/.github/workflows/test.yml" "run: bash tests/run-ci.sh $group" "CI uses the shared $group verification"
@@ -238,7 +220,6 @@ assert_not_contains "$TASK" '`/docs-sync` が更新しがちな索引' 'task pla
 assert_contains "$TASK" 'README.md・索引・一覧などの docs 更新は Phase 2 Step 2 の `/docs-sync` の責務であり、plan の変更対象に含めない' 'task keeps docs-sync targets out of the Phase 1 plan'
 assert_not_contains "$TASK" 'session-approved を再書き込み' 'task has no instruction to rewrite session-approved after verification'
 assert_not_contains "$TASK" '承認範囲ブロックと session-approved を書き直して再検証' 'task has no rewrite-and-reverify procedure for session-approved'
-assert_not_contains "$PATCH" '再書き込みすること' 'patch has no rewrite instruction for session-approved'
 assert_contains "$DOCS_SYNC" '参照も変更もしない' 'docs-sync neither reads nor changes the task session-approved scope'
 assert_contains "$DOCS_SYNC" 'docs-sync タスクリスト' 'docs-sync names its own task list distinctly from the approved plan'
 assert_contains "$TASK" 'session-approved は Phase 1 Step 3 のガードだけで、Phase 2 以降はその責務外である' 'task limits session-approved to the Phase 1 Step 3 guard'
@@ -246,8 +227,6 @@ assert_contains "$TASK" 'verify-session-approved.sh release' 'task releases the 
 assert_contains "$TASK" 'verify-session-approved.sh amend' 'task re-verifies a re-approved Phase 1 scope with amend'
 assert_contains "$TASK" '`amend` はユーザーの再承認後にだけ実行し、hook の自動承認対象ではない' 'task runs amend only after user re-approval and keeps it outside the hook allowlist'
 assert_not_contains "$TASK" 'verify-session-approved.sh <N>' 'task no longer passes an issue number to the verifier'
-assert_contains "$PATCH" 'verify-session-approved.sh`' 'patch runs the verifier so its session-approved is guarded'
-assert_contains "$PATCH" 'verify-session-approved.sh release' 'patch releases the Phase 1 guard before reporting'
 assert_contains "$NEW_ISSUE" 'session-approved を書き込まない・参照しない' 'new-issue neither writes nor reads session-approved'
 assert_not_contains "$NEW_ISSUE" 'tool:gh_issue_write:0' 'new-issue no longer writes the gh_issue_write placeholder entry'
 assert_not_contains "$CLOSE_ISSUE" '`verify-session-approved.sh` が' 'close-issue does not rely on the verifier for the parent chain'
@@ -288,7 +267,6 @@ assert_not_contains "$DOCS_SYNC" 'L3 per-file doc の変更履歴セクション
 
 assert_contains "$TASK" 'Phase 1 Step 3 は実装のみ（コード・テスト・コード内 Why コメント）を行い、`docs/*` および `README.md` は一切編集しない' 'task Phase 1 is implementation-only and edits no docs'
 assert_not_contains "$TASK" 'L3 per-file doc' 'task removes L3 per-file doc references'
-assert_not_contains "$PATCH" 'L3 per-file doc' 'patch removes L3 per-file doc references'
 assert_not_contains "$TASK_MANAGER" 'L3 doc root:' 'task-manager removes L3 doc root from worker payload'
 
 assert_contains "$REVIEW_MERGE" 'docs 同期・SSOT 所有境界・`docs/` 純度ルールを満たしているか' 'review-merge criterion 4 checks docs sync, SSOT boundaries, and docs purity'
@@ -298,9 +276,6 @@ assert_contains "$WORK" '`logs/log_ai_mistakes.md`' 'work places log_ai_mistakes
 assert_contains "$WORK" '`logs/log_workflow_stops.md`' 'work places log_workflow_stops.md under logs/'
 assert_not_contains "$WORK" 'docs/L2_development/log_ai_mistakes.md' 'work removes docs/L2_development log_ai_mistakes path'
 assert_not_contains "$WORK" 'docs/L2_development/log_workflow_stops.md' 'work removes docs/L2_development log_workflow_stops path'
-assert_contains "$PATCH" '`logs/log_ai_mistakes.md`' 'patch places log_ai_mistakes.md under logs/'
-assert_contains "$PATCH" '`logs/log_workflow_stops.md`' 'patch places log_workflow_stops.md under logs/'
-assert_not_contains "$PATCH" 'docs/L2_development/log_ai_mistakes.md' 'patch removes docs/L2_development log_ai_mistakes path'
 assert_contains "$TASK" '`logs/log_ai_mistakes.md` / `logs/log_workflow_stops.md`' 'task final report references logs/ paths'
 assert_contains "$LOG_MISTAKES_TEMPLATE" '`logs/log_ai_mistakes.md`' 'log_ai_mistakes template specifies logs/ placement'
 assert_contains "$LOG_STOPS_TEMPLATE" '`logs/log_workflow_stops.md`' 'log_workflow_stops template specifies logs/ placement'
@@ -313,7 +288,6 @@ assert_contains "$WORK" '委譲先で `gh issue view` を再実行しない' 'wo
 assert_contains "$WORK" '手動シェル確認を二重実行しない' 'work G-2 avoids duplicating manual git delivery checks for /task'
 assert_contains "$TASK" 'そのまま再利用し、`gh issue view` を再実行しない' 'task Step 0 reuses handed-off issue data'
 assert_contains "$TASK" '`session-approved` への手動二重書き込みは行わない' 'task avoids double-writing session-approved'
-assert_contains "$PATCH" '`session-approved` への手動二重書き込みは行わない' 'patch avoids double-writing session-approved'
 assert_not_contains "$TASK" '調査結果・作業プランを対象 issue にコメントする' 'task no longer posts automatic plan comments to GitHub Issues'
 assert_not_contains "$TASK" '作業内容を対象 issue のコメントとして投稿する' 'task no longer posts automatic Phase 1 completion comments to GitHub Issues'
 assert_contains "$TASK" '${SESSION_TMP_DIR}/docs-sync-handoff.md' 'task writes internal docs-sync handoff to a dedicated temp file'
@@ -324,7 +298,7 @@ assert_not_contains "$DOCS_SYNC" '「/docs-sync への引き継ぎ事項」' 'do
 assert_contains "$DOCS_SYNC" '呼び出し元（`/task`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'docs-sync reuses caller SESSION_TMP_DIR'
 assert_contains "$DOCS_SYNC" '既に読み込み済みの `docs/.ai/repo.profile.json`' 'docs-sync reuses already-loaded repo.profile.json'
 assert_contains "$GIT_PR" 'Step 5（`git push`）の直前に `bash .claude/scripts/check-delivery-snapshot.sh`' 'git-pr runs delivery snapshot check once before contiguous push and PR create'
-assert_contains "$GIT_PR" '呼び出し元（`/task`・`/patch`・`/concept-maker`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'git-pr reuses caller SESSION_TMP_DIR'
+assert_contains "$GIT_PR" '呼び出し元（`/task`・`/concept-maker`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'git-pr reuses caller SESSION_TMP_DIR'
 assert_contains "$GIT_PR" '内部引き継ぎファイルは公開 PR 本文に含めない' 'git-pr keeps internal handoff notes out of public PR bodies'
 assert_contains "$REVIEW_MERGE" 'Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`' 'review-merge reuses Step 1.2 gh pr view output for AGY'
 assert_contains "$REVIEW_MERGE" '親 chain の解決は重複走査しない' 'review-merge avoids triple-walking parent chain'
@@ -352,37 +326,48 @@ assert_contains "$REBUILD_DOCS" 'docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>' 'rebuild
 assert_contains "$INIT_DOCS" 'docs/init-docs-<YYYYMMDD>-<HHMMSS>' 'init-docs includes HHMMSS in work branch name'
 assert_contains "$CONCEPT_MAKER" 'concept/<YYYYMMDD>-<HHMMSS>' 'concept-maker includes HHMMSS in work branch name'
 
-# Issue #599: /patch and /concept-maker deliver through a PR; plan or wording approval is the only user approval.
-PATCH_MERGE="$REPO_DIR/components/commands/patch-merge.md"
-PATCH_MERGE_SKILL="$REPO_DIR/components/skills/patch-merge/SKILL.md"
+# Issue #599: every delivery goes through a PR; plan or wording approval is the only user approval.
 MERGE_SCRIPT="$REPO_DIR/components/scripts/merge-pr.sh"
 for command_file in "$REPO_DIR"/components/commands/*.md; do
   command_name=$(basename "$command_file")
   assert_not_contains "$command_file" 'git push origin main' "$command_name does not push to main"
   assert_not_contains "$command_file" 'git merge --ff' "$command_name does not merge into main locally"
 done
-assert_contains "$PATCH" 'プラン承認後にユーザー確認は挟まない' 'patch asks for no confirmation after plan approval'
-assert_contains "$PATCH" '承認後は merge まで、追加の確認なしで進めます' 'patch plan tells the user that approval covers delivery'
-assert_contains "$PATCH" 'show origin/main:components/commands/patch-merge.md' 'patch reads the merge path rules from origin/main'
-assert_contains "$PATCH" 'show origin/main:components/commands/review-merge.md' 'patch reads the review rules from origin/main'
-assert_contains "$PATCH" 'ユーザーに確認せず、下記「`review-merge` の場合」へ進む' 'patch moves to the AI review without asking'
-assert_contains "$PATCH" '一度この経路に入ったら `patch-merge` へは戻らない' 'patch never leaves the review path'
-assert_contains "$PATCH" 'push もせず、下記「エスカレーション（patch → task）」へ進む' 'patch escalates docs changes before a PR exists'
 assert_contains "$TASK" 'ユーザー確認なしに即座に Phase 2 へ進む' 'task continues to Phase 2 without confirmation'
-assert_contains "$PATCH_MERGE" '作業ツリー版で代用もしない' 'patch-merge never falls back to working tree scripts'
-assert_contains "$PATCH_MERGE" '終了コードが0以外、出力なし、上記以外の値は `review-merge` とみなす' 'an undecided path means an AI review'
-assert_contains "$PATCH_MERGE" 'なければ test コマンドを、対象の head を checkout した clean な状態で実行する' 'a repository without CI needs a local full run at the PR head'
-assert_contains "$PATCH_MERGE" '| `status=unconfirmed` | merge 済みの可能性がある' 'an unconfirmed merge is not treated as unmerged'
-assert_contains "$PATCH_MERGE" 'merge せず `status: review_required` を返す' 'patch-merge refuses PRs that nothing can validate'
-assert_contains "$PATCH_MERGE_SKILL" 'Never merge a PR whose selected path is not `patch-merge`' 'patch-merge skill guards the selected path'
-assert_contains "$REVIEW_MERGE" '「共通の merge 手順」' 'review-merge uses the shared merge procedure'
+assert_contains "$REVIEW_MERGE" '作業ツリー版で代用もしない' 'the shared merge never falls back to working tree scripts'
+assert_contains "$REVIEW_MERGE" 'なければ test コマンドを、対象の head を checkout した clean な状態で実行する' 'a repository without CI needs a local full run at the PR head'
+assert_contains "$REVIEW_MERGE" '| `status=unconfirmed` | merge 済みの可能性がある' 'an unconfirmed merge is not treated as unmerged'
+assert_contains "$REVIEW_MERGE" '## 共通の merge 手順' 'review-merge owns the shared merge procedure'
 assert_contains "$REVIEW_MERGE" '判定が `approve` で、blocking 指摘が残っていないことを確認する。満たさなければ `merge-pr.sh` を実行しない' 'review-merge still requires an approved review'
 assert_contains "$MERGE_SCRIPT" '--squash --match-head-commit "$head"' 'the shared merge is pinned to the approved head'
-assert_contains "$CONCEPT_MAKER" '「共通の merge 手順」' 'concept-maker uses the shared merge procedure'
+assert_contains "$CONCEPT_MAKER" '`commands/review-merge.md` の「共通の merge 手順」' 'concept-maker uses the shared merge procedure'
 assert_contains "$CONCEPT_MAKER" 'Step 2 で承認された文言と `根拠:` 行だけであること' 'concept-maker merges only the approved wording'
-assert_contains "$GIT_PR" '`/patch`・`/concept-maker` から呼ばれた場合: 常にスキップする' 'git-pr ignores stale docs-sync results for callers without docs-sync'
-assert_contains "$WORK" '**`/task`（および `/task-manager`）・`/patch`**' 'work applies the delivery snapshot to patch'
-assert_contains "$SHARED_AGENTS" '| `/patch-merge` (`patch-merge.md`) |' 'shared AGENTS.md lists /patch-merge'
+assert_contains "$GIT_PR" '`/concept-maker` から呼ばれた場合: 常にスキップする' 'git-pr ignores stale docs-sync results for callers without docs-sync'
+assert_contains "$WORK" '**`/task`（および `/task-manager`）**' 'work applies the delivery snapshot to task'
+
+# Issue #628: /task is the only implementation route; the retired assets must not come back.
+for retired in commands/patch.md commands/patch-merge.md scripts/select-patch-merge-path.sh skills/patch skills/patch-merge; do
+  check "retired asset is gone: $retired" [ ! -e "$REPO_DIR/components/$retired" ]
+done
+retired_references=$(grep -rnE '/patch([^a-z_]|$)|patch-merge|patch\.md|select-patch|workflow: patch' \
+  "$REPO_DIR/components" "$REPO_DIR/install.sh" "$REPO_DIR/AGENTS.md" || true)
+check "no active reference to a retired asset${retired_references:+: $retired_references}" [ -z "$retired_references" ]
+assert_contains "$WORK" '実装経路は `/task` だけである' 'work routes every implementation to task'
+assert_contains "$WORK" '同ファイルが plan 承認後に issue を作成する' 'work without an issue gets one after plan approval'
+assert_contains "$SHARED_AGENTS" '**実装経路は1つ**' 'shared AGENTS.md states the single route'
+assert_contains "$REVIEW_MERGE" '### main 版スクリプトの取り出し' 'review-merge owns the trusted script extraction'
+assert_contains "$REVIEW_MERGE" 'show origin/main:components/scripts/merge-pr.sh' 'review-merge runs the origin/main merge script'
+assert_contains "$REVIEW_MERGE" '--validation-unavailable' 'review-merge covers repositories without any validation'
+
+# Issue #628: /docs-sync always runs and ends as a no-op when nothing needs an update.
+assert_contains "$DOCS_SYNC" '#### Step 5. 更新不要時の fast path（no-op 終了）' 'docs-sync defines the no-op fast path'
+assert_contains "$DOCS_SYNC" 'HARD STOP の自動同期を、この fast path で省略してはならない' 'the fast path never skips HARD STOP recovery'
+assert_contains "$DOCS_SYNC" 'リポジトリのファイルを変更せず、コミットもしない' 'the fast path changes and commits nothing'
+assert_contains "$DOCS_SYNC" '`Updated files: none` と書く' 'the fast path replaces a stale result of the same session'
+assert_contains "$DOCS_SYNC" '判断できない場合は Phase 2 へ進む' 'an undecided change takes the normal docs-sync path'
+hard_stop_line=$(grep -nF '#### Step 4. 変更の分類と HARD STOP 判定' "$DOCS_SYNC" | cut -d: -f1)
+fast_path_line=$(grep -nF '#### Step 5. 更新不要時の fast path' "$DOCS_SYNC" | cut -d: -f1)
+check 'docs-sync judges HARD STOP before the fast path' [ "${hard_stop_line:-0}" -lt "${fast_path_line:-0}" ]
 
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")

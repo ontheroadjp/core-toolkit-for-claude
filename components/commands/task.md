@@ -1,6 +1,6 @@
 # /task
 
-このファイルは `commands/work.md` から Read されることを前提とした、docs 変更を伴う issue-specific implementation workflow です。通常の単一 issue と、`/task-manager` が起動する delegated worker は同じ実装契約を使います。ゲート確認・project-wide context・stash 管理は work.md が担います。
+このファイルは `commands/work.md` から Read されることを前提とした、すべての実装に使う issue-specific implementation workflow です。変更の規模や docs 変更の要否では分岐しません。通常の単一 issue と、`/task-manager` が起動する delegated worker は同じ実装契約を使います。ゲート確認・project-wide context・stash 管理は work.md が担います。
 
 - 想像・憶測は一切禁止
 - **Phase 1（Step 3 の実装）中の承認済みプランからの逸脱は事後報告ではなく、停止して再承認を得る**（Step 3.0）。Phase 2 以降とリポジトリ外操作の異常は「停止して報告」（「Phase 2 以降・リポジトリ外操作の異常時」節）
@@ -13,6 +13,11 @@
 template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 - Claude Code: `.claude/templates`
 - Codex CLI: `.codex/templates`
+
+Phase 1 で使う Playbook（進め方）と原則（設計判断の基準）も同じ方式で参照する。選び方と運用規則の正本は `principles/INDEX.md` であり、ここには複製しない:
+- Claude Code: `.claude/principles/INDEX.md`（Playbook は `.claude/playbooks/`）
+- Codex CLI: `.codex/principles/INDEX.md`（Playbook は `.codex/playbooks/`）
+- delegated / container worker: `<Command root>/../principles/INDEX.md`（Playbook は `<Command root>/../playbooks/`）
 
 ```
 Phase 1: 実装（コード変更を完結させる）
@@ -47,16 +52,12 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 `/task-manager` が `worker_runtime: container` で、コンテナ内に起動した worker として実行する（payload の `Role: container task-worker`）。delegated worker mode と同じ契約に従い、次の点だけが異なる。GitHub の認証情報はなく、`.git/config`・`.git/hooks`・`.claude/`・`.codex/` は読み取り専用である。plan が承認されるまで（Step 3.0 の再承認待ちを含む）は、リポジトリ全体が読み取り専用である。承認後の再開でも書き込めない場合は、回避せず `state: needs_decision` で報告する。
 
 - project-wide context は渡されない。`commands/work.md` G-2 の調査（`docs/.ai/repo.profile.json` と `primary_docs.investigation` の絞り込み読みなど）を自分で行う。`/work` の preflight と workspace/stash gate は行わない。
-- payload が `Issue: none` の場合は、`Work request` を作業の起点とし、調査後に `commands/work.md` R-1 の条件（docs 変更の要否）で `/patch` か `/task` を選ぶ。この節の規則はどちらにも適用する。
-    - plan に `workflow: patch | task` と選んだ理由を付ける。
-    - `task`: issue は親が plan 承認後に作成し、番号を渡す。提示用の要約に、承認後に issue を作成することを書く。渡された番号をブランチ名・commit・PR 文面に使う。番号がないまま承認が届いた場合は、実装せず `state: needs_decision` で返す。
-    - `patch`: `commands/patch.md` を Read し、Phase 1 を実行する。plan の項目・ブランチ名・commit の規則は同ファイルに従う。最後の commit の後、Phase 2 手順4 の PR タイトル・本文を用意して handoff を返す。経路の判定・ガードの終了・`/docs-sync`・`/git-pr` は行わない。
-    - `patch` の承認後に前提が崩れた場合は、`commands/patch.md` のエスカレーション手順1の commit だけを行い、`workflow: task` に改めた plan・要約・理由を `state: needs_decision` で返す。親が経路の判定結果を渡して再開した場合も同じ plan を返す（この再開は読み取り専用で、変更は commit 済み）。再承認後は同じブランチで Step 3 から続ける。
+- payload が `Issue: none` の場合は、`Work request` を作業の起点とする。issue は親が plan 承認後に作成し、番号を渡す。提示用の要約に、承認後に issue を作成することを書く。渡された番号をブランチ名・commit・PR 文面に使う。番号がないまま承認が届いた場合は、実装せず `state: needs_decision` で返す。
 - 各回答は1回の実行の最終出力として返す。質問や承認待ちでは、推測で進めずその時点で回答を終える。同じ会話が再開される。
 - plan には Step 2 の内部プランの全項目と提示用の要約を含め、`state: awaiting_plan_approval` を付ける。Step 3.0 の停止は `state: needs_decision` とし、理由と選択肢を返す。
 - `approved-scope.txt`・`verify-session-approved.sh`・配送先スナップショット・会話名の更新は行わない（承認範囲の固定は親が行う）。承認後は作業ブランチの作成から始める。編集は承認された plan のファイルに限り、Step 3.0 と `/docs-sync` の範囲規則は同じく適用する。
-- `/task` の Phase 2 は Step 1〜2（PR 文面の準備と `/docs-sync`）まで実行する。push・PR 作成・`gh` は実行しない。
-- 次の形式の短い handoff を返して終了する。ソース・差分・テスト出力の全文は含めず、失敗した検証だけ要点を書く。`/task` の `pr_body` には `pr-docs-sync-result.md` の内容も含める。
+- Phase 2 は Step 1〜2（PR 文面の準備と `/docs-sync`）まで実行する。push・PR 作成・`gh` は実行しない。
+- 次の形式の短い handoff を返して終了する。ソース・差分・テスト出力の全文は含めず、失敗した検証だけ要点を書く。`pr_body` には `pr-docs-sync-result.md` の内容も含める。
 
 ```text
 state: completed | failed
@@ -74,13 +75,13 @@ pr_body:
 
 - レビュー指摘や CI 失敗を渡されて再開した場合は、修正・関連テスト・commit を行い、更新した handoff（PR 文面は変更がある場合だけ）を返す。
 
-## テスト実行の規則（`/task`・`/patch` 共通の正本）
+## テスト実行の規則（正本）
 
 ホスト・コンテナのどちらでも、修正時も含めて同じ規則に従う。
 
 - ローカルでは、変更に関連するテスト・lint だけを実行する。失敗したまま push しない。環境構築・依存導入・公開のコマンドは含めない。
 - 全検証は CI に任せ、計画中も push 前もローカルで実行しない。CI の成功は merge の条件である。
-- CI がないリポジトリの全検証は、merge 時に `commands/patch-merge.md` の「CI がないリポジトリ」に従って行う。
+- CI がないリポジトリの全検証は、merge 時に `commands/review-merge.md` の「CI がないリポジトリ」に従って行う。
 
 ## ソースコード修正時の注意点
 ソースコードを修正する場合は、修正前に対象ファイルの言語に応じたコマンドを Read し、記載された原則を適用すること:
@@ -103,11 +104,6 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 
 #### Step 0: issue の確認（必須）
 
-- /patch からのエスカレーションの場合:
-    - patch.md 側で issue が作成済みのため、その issue 番号を引き継ぐ
-    - `gh issue view <番号> --json title,body` で内容を確認する
-    - Step 1 はスキップして Step 2 へ進む
-
 - ユーザーが issue 番号を伝えた場合（`/work #N` 形式・delegated worker mode を含む）:
     - `commands/new-issue.md` は Read しない
     - `/work` Phase 0 または delegated payload で既に取得済みの issue 内容（`title,body,parent` 等）をそのまま再利用し、`gh issue view` を再実行しない（未取得の場合のみ `gh issue view <番号> --json title,body` を実行する）
@@ -121,6 +117,9 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 
 #### Step 1: 現状調査の引き継ぎと補完
 
+- `principles/INDEX.md` を Read し、その規則に従って Playbook を1つと該当する原則を選び、全文 Read する。以降の調査・計画・実装・検証は、選んだ Playbook の該当する節に沿って進める
+    - `INDEX.md` がない場合は、対象リポジトリで `install.sh` の再実行が必要なことを内部プランと最終報告に書き、Playbook と原則なしで続ける
+    - Playbook と原則は Step 1〜3 の進め方だけを補う。承認ゲート、`approved-scope.txt`、ブランチ作成、Step 3.0、`/git-commit`、Phase 2 以降はこのファイルが所有する
 - work.md の現状調査結果を引き継ぐ
 - `docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md` は work フェーズで既に Read 済みのため、再度 Read しない
 - Step 2（プラン案策定）に必要な情報が不足している場合のみ、差分を調査・補完する
@@ -141,6 +140,7 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
 
 - 完了条件
 - ユーザー決定事項（ユーザーが対話の中で明示的に選んだ方法・方針・範囲。選択肢と選択結果をそのまま記録する。なければ `none`）
+- 選んだ Playbook と、適用した原則ごとに変えた判断（判断を変えなかった原則は書かない）
 - 変更前 / 変更後の状態（Before / After）
 - 変更対象（最小単位。Phase 1 で更新する実装・テストのみ。README.md・docs/* は一切含めない）
 - 想定される影響とリスク
@@ -154,7 +154,6 @@ AI が提示するのはプラン「案」であり、確定ではない。ユ�
 - 編集ファイル（絶対パス）— 同上
 - タスクリスト（以下を必ず含む）
     - 作業ブランチの作成（feat/change/fix/test/chore-<slug>）
-        - /patch からのエスカレーションの場合はブランチ再利用（新規作成しない）
     - 実行手順（順序付き）
     - テストケースの作成/更新
     - 関連テストの実行
@@ -163,7 +162,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 
 親がユーザーに承認を提示する応答には、`commands/work.md` の「Slack 通知に渡す状態」に従って承認待ちを記載する。delegated worker の plan と Ready PR は親へ引き渡し、worker の完了通知は記載しない。
 
-##### ユーザーへの提示（`/task`・`/patch`・`/task-manager` 共通の正本）
+##### ユーザーへの提示（`/task`・`/task-manager` 共通の正本）
 
 承認を求めるときは、ホスト・コンテナのどちらでも次だけを見せる。
 
@@ -193,7 +192,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - 承認範囲ブロックを書く: Write ツールで `${SESSION_TMP_DIR}/approved-scope.txt` に、plan でユーザーが承認した Phase 1 の entry だけを 1 行 1 エントリで書く。許可される entry は `file:<絶対パス>`（Phase 1 で新規作成・編集する実装・テストファイル）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない。**`session-approved` への手動二重書き込みは行わない**（検証スクリプトが未作成の `session-approved` を検証済み `approved-scope.txt` から原子的に生成する）。
     - 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。結果は 1 行で返る:
         - `OK`（exit 0）: 検証済み `approved-scope.txt` から `session-approved` を生成・検証し（`tool:git_write` がなければ追記）、検証マーカー（`session-approved.verified`）と配送先スナップショット（`session-paths.sh delivery-snapshot`、read-only・キー名要約を stderr 出力）を固定する。ユーザーへは Step 3 の開始前に、この要約（キー名と有無のみ。URL・設定元パスは含めない）をチャットで報告する
-        - 同じ session に検証済みの `session-approved` が既にある場合（`/patch` からのエスカレーションなど）は、このプラン承認に基づき、代わりに `verify-session-approved.sh amend` を実行する
+        - 同じ session に検証済みの `session-approved` が既にある場合（同じ session で先に別の作業を承認した場合など）は、このプラン承認に基づき、代わりに `verify-session-approved.sh amend` を実行する
         - `NG: ...`（exit 1）: 理由に従って修正し再実行する（最大 3 回、各回の結果を短く報告）
         - `STOP: ...`（exit 3）: 3 回連続 NG、承認範囲ブロック自体が不正、またはリポジトリ外のパスが必要な場合。作業を止めて報告し、plan の変更は Step 2 から再承認を得る
         - exit 2（環境・入力不備）: スキップせず報告する
@@ -219,9 +218,10 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
     - ログ追記: 実装中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、作業ブランチ上で該当ログへ追記する。merge 前の head は変えない。Phase 2 以降の異常は本規則ではなく「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
 
-3.1 作業プランに従って実装を行う。非自明な設計判断・不変条件（invariant）・制約および関連 issue 参照は、ファイル単位の L3 doc を作成せず、`commands/coding-general.md` の原則に従って該当コードの近傍に簡潔な Why コメントとして残す
+3.1 作業プランと、選んだ Playbook の「実装」に従って実装を行う。作業中に別の原則の発動条件に当てはまったら、その原則を全文 Read して適用する。原則に従うために承認済みの方法・範囲・完了条件を変える場合は 3.0 に従う。非自明な設計判断・不変条件（invariant）・制約および関連 issue 参照は、ファイル単位の L3 doc を作成せず、`commands/coding-general.md` の原則に従って該当コードの近傍に簡潔な Why コメントとして残す
 
 3.2 実装完了後:
+    - 選んだ Playbook の「検証」を行う。ローカルで実行する範囲は「テスト実行の規則」に従う。
     - 承認済みプランの関連テストを実行する。完了条件を1項目ずつ「達成 / 未達 / 代替」に分類し、各項目の根拠（実行したコマンドと結果、対応する diff 箇所など）を記録する。CI の結果を根拠とする項目は、CI の成功後に確定する。未達・代替があれば Step 3.0 に従い停止して再承認を得る。生成物を出力するスクリプトを変更した場合は、生成物が最新かも確認する。実行できないことが分かっている検証コマンドは、理由を記録して「未達」または「代替」として扱う。
     - 実装レビューの確認を待たずに以下を実行する（`docs/*` および `README.md` は一切更新しない）。追加修正が必要になった場合は同じ PR にコミットを追加する。
         - `/git-commit` を実行する

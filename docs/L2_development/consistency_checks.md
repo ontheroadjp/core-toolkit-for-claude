@@ -5,7 +5,7 @@
 ## 1. docs → 実体
 
 - **ファイルパス / ディレクトリパス**: `docs/` および `README.md` に記載されたすべてのパスが実在すること（大文字小文字を含む）。ファイル単位の L3 doc（`docs/L3_implementation/<source-path>.md`）や旧 `docs/L2_development/log_*` が残存していないこと。
-- **コマンド / スキル / フック / テンプレート**: `components/commands/*.md`、`components/skills/*/SKILL.md`、`components/hooks/*.sh`、`components/templates/*.md` の実体一覧が `docs/.ai/repo.profile.json` と一致すること。
+- **コマンド / スキル / フック / テンプレート / Playbook / 原則**: `components/commands/*.md`、`components/skills/*/SKILL.md`、`components/hooks/*.sh`、`components/templates/*.md`、`components/playbooks/*.md`、`components/principles/*.md` の実体一覧が `docs/.ai/repo.profile.json` と一致すること。
 - **ドキュメント配置方針**: `README.md` はリポジトリルートにのみ置き、詳細ドキュメントは `docs/` 配下に集約されていること（`tests/commands/test-workflow-contracts.sh` でも静的検査する）。
 
 根拠: `docs/.ai/repo.profile.json`, `AGENTS.md`, `tests/commands/test-workflow-contracts.sh`

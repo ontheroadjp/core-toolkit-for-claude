@@ -7,7 +7,6 @@ WORK="$REPO_DIR/components/commands/work.md"
 TASK="$REPO_DIR/components/commands/task.md"
 TASK_MANAGER="$REPO_DIR/components/commands/task-manager.md"
 WORK_SKILL="$REPO_DIR/components/skills/work/SKILL.md"
-PATCH="$REPO_DIR/components/commands/patch.md"
 TASK_SKILL="$REPO_DIR/components/skills/task/SKILL.md"
 TASK_MANAGER_SKILL="$REPO_DIR/components/skills/task-manager/SKILL.md"
 GIT_PR="$REPO_DIR/components/commands/git-pr.md"
@@ -44,7 +43,6 @@ assert_contains "$WORK" 'invocation 全体を終了' 'one invalid issue stops th
 assert_contains "$WORK" '全 issue が implementation-ready' 'all issues must pass before mutation'
 assert_contains "$WORK" 'project-wide context を一度だけ取得' 'project context is acquired once'
 assert_contains "$WORK" '2〜3件の accepted issue' 'multi-issue input routes to task-manager'
-assert_contains "$WORK" 'multi-issue `/patch` は対象外' 'mixed patch batches remain out of scope'
 assert_contains "$WORK" '#### blockedBy の判定' 'work defines the blockedBy judgement'
 assert_contains "$WORK" '入力に含まれ、blocked issue より前の位置にある' 'work allows blockers ordered earlier within the batch'
 assert_contains "$WORK" '順序の矛盾' 'work stops on blocker order contradictions'
@@ -189,11 +187,10 @@ assert_contains "$REVIEW_MERGE" '個人情報（氏名・メールアドレス�
 assert_contains "$REVIEW_MERGE" '**常に blocking**' 'review-merge treats personal/secret findings as always blocking'
 assert_contains "$REVIEW_MERGE" '3回連続で無効なら merge せず' 'review-merge caps invalid-verdict retries'
 # CI, merge and sync rules live in the shared procedure (issue #599); tests/scripts/test-merge-pr.sh covers their behavior.
-PATCH_MERGE="$REPO_DIR/components/commands/patch-merge.md"
-assert_contains "$PATCH_MERGE" '失敗・キャンセル・未完了の check があれば merge しない' 'the shared procedure blocks failed and unfinished CI'
-assert_contains "$PATCH_MERGE" '4回続けて `pending` なら `stopped` として扱う' 'the shared procedure bounds the CI wait'
-assert_contains "$PATCH_MERGE" 'ワークフローがあるのに check が0件のままなら merge しない' 'the shared procedure stops on zero checks with workflows'
-assert_contains "$PATCH_MERGE" 'ワークフローも check もない場合だけ、ローカル検証で代替できる' 'local tests substitute only when no CI exists'
+assert_contains "$REVIEW_MERGE" '失敗・キャンセル・未完了の check があれば merge しない' 'the shared procedure blocks failed and unfinished CI'
+assert_contains "$REVIEW_MERGE" '4回続けて `pending` なら `stopped` として扱う' 'the shared procedure bounds the CI wait'
+assert_contains "$REVIEW_MERGE" 'ワークフローがあるのに check が0件のままなら merge しない' 'the shared procedure stops on zero checks with workflows'
+assert_contains "$REVIEW_MERGE" 'ワークフローも check もない場合だけ、ローカル検証で代替できる' 'local tests substitute only when no CI exists'
 assert_contains "$REVIEW_MERGE" '--head <reviewed_head_sha>' 'review-merge binds the merge to the reviewed head'
 assert_absent "$REVIEW_MERGE" '--match-head-commit' 'review-merge does not duplicate the merge mechanics'
 assert_contains "$REVIEW_MERGE" 'CI が失敗した PR をローカルテスト成功で merge してはならない' 'review-merge forbids local tests overriding failing CI'
@@ -274,21 +271,15 @@ assert_contains "$TASK" 'push・PR 作成・`gh` は実行しない' 'container 
 assert_contains "$TASK_SKILL" 'In container worker mode' 'task skill covers container worker mode'
 assert_contains "$TASK_MANAGER_SKILL" 'worker_runtime: container' 'task-manager skill covers the container runtime'
 
-# Container work without an issue number, including /patch (issue #624).
+# Container work without an issue number (issues #624, #628).
 assert_contains "$WORK" 'issue token の有無や件数の規則は `host` と同じである' 'work accepts --container without an issue number'
 assert_absent "$WORK" '`container` は issue token を必須とし' 'work no longer requires an issue number for containers'
-assert_absent "$WORK" '`/patch` は対象外である' 'work no longer excludes patch from containers'
-assert_contains "$WORK" 'issue が明示されている場合は R-1 と同じく常に `/task` とする' 'an explicit issue still goes to task in a container'
 assert_contains "$TASK_MANAGER" 'work_request: <issue 番号のない1件の作業内容>' 'task-manager accepts one job without an issue number'
-assert_contains "$TASK_MANAGER" '`/patch` 用の別手順は持たない' 'patch shares the container procedure'
 assert_contains "$TASK_MANAGER" 'プランの承認が作成の承認を兼ねる' 'one plan approval covers the issue creation'
 assert_contains "$TASK_MANAGER" '作成できなければ worker を再開せず停止して報告する' 'a failed issue creation never resumes the worker'
-assert_contains "$TASK_MANAGER" 'このファイルの Phase 3 の代わりに `commands/patch.md` Phase 3〜4 を親として実行する' 'the host delivers a container patch through the patch workflow'
-assert_contains "$TASK_MANAGER" '親が理由を渡して `--approved` なしで再開し' 'a patch that becomes a task is replanned read-only'
-assert_contains "$TASK" '`commands/work.md` R-1 の条件（docs 変更の要否）で `/patch` か `/task` を選ぶ' 'the container worker uses the existing routing condition'
-assert_contains "$TASK" '経路の判定・ガードの終了・`/docs-sync`・`/git-pr` は行わない' 'the container patch worker stops before the merge path decision'
-assert_contains "$PATCH" '`/task-manager` が親として Phase 2 の経路の判定以降を続け' 'patch defines the container boundary'
-assert_absent "$PATCH" 'container-worker.sh' 'patch does not duplicate the container procedure'
+assert_contains "$TASK" '`Work request` を作業の起点とする。issue は親が plan 承認後に作成し' 'the container worker waits for the issue created after approval'
+assert_absent "$TASK" 'workflow: patch' 'the container worker has no route to choose'
+assert_absent "$TASK_MANAGER" 'workflow: patch' 'task-manager has no second workflow'
 
 # AGY primary reviewer with sub-agent fallback (issue #575).
 assert_contains "$REVIEW_MERGE" 'agy --model gemini-4-neon-medium --sandbox --disable-slash-commands' 'review-merge invokes agy with the pinned model in a sandbox'
