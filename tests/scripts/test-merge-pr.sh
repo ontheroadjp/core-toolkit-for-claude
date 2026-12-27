@@ -185,7 +185,7 @@ git checkout -q main; printf 'local\n' > local.txt; git add -A; git commit -q -m
 run; expect 0 'local_main=unsynced' yes 'a failed sync keeps the merged status'
 setup with .claude/worktrees/wt; checks "$PASSED"; run
 expect 0 'local_main=fetched' yes 'a worktree only fetches'
-if [ "$(git branch --show-current)" = patch/x ]; then pass 'a worktree keeps its branch'; else fail 'a worktree keeps its branch'; fi
+if [ "$(git branch --show-current)" != main ]; then pass 'a worktree never checks out main'; else fail 'a worktree never checks out main'; fi
 
 # Issue #668: linked worktree auto-syncs the main repository when it is on main and clean,
 # and resolves the target worktree from ${SESSION_TMP_DIR}/work-dir.txt when present.
@@ -300,6 +300,48 @@ refs "$ALL" 'a branch without an upstream is never forced'
 setup with; checks "$PASSED"; squash; git checkout -q main; git worktree add -q ../wt patch/x; run
 expect 0 'branch_cleanup=kept: git branch -d refused' yes 'use by another worktree keeps the merged status'
 refs "$ALL" 'a branch used by another worktree is kept'
+
+# Issue #688: a linked worktree releases the merged branch, so branch and worktree can both go without force.
+on_branch() { # <expected branch, empty when detached> <description>
+    local current
+    current="$(git -C "$LINKED_WT" branch --show-current)"
+    if [ "$current" = "$1" ]; then pass "$2"; else fail "$2 (on: ${current:-detached})"; fi
+}
+setup with; checks "$PASSED"; squash
+LINKED_MAIN="$FAKE_WORK"; LINKED_WT="${FAKE_WORK}-worktree-1"
+git checkout -q main
+# Same steps as /work-multi: detached worktree, then the worker's branch, then /git-pr's push.
+git worktree add -q --detach "$LINKED_WT" origin/main
+cd "$LINKED_WT"; FAKE_WORK="$LINKED_WT"
+git checkout -q -b patch/y; printf 'c\n' > a.txt; git commit -q -am change
+git push -q -u origin HEAD:refs/heads/patch/y
+FAKE_HEAD="$(git rev-parse HEAD)"; view '.headRefName = "patch/y"'
+run; expect 0 'branch_cleanup=deleted' yes 'a linked worktree merge deletes the branch'
+refs "$ALL" 'only the unrelated branch is left: no merged branch, no worktree-<N>'
+if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then pass 'the worktree is left at the merged origin/main'; else fail 'the worktree is left at the merged origin/main'; fi
+run; expect 0 'branch_cleanup=deleted' yes 'a rerun in the released worktree succeeds'
+printf 'x\n' > untracked.txt
+if git -C "$LINKED_MAIN" worktree remove "$LINKED_WT" 2>/dev/null; then fail 'a dirty worktree is not removed'; else pass 'a dirty worktree is not removed'; fi
+rm -f untracked.txt; cd "$LINKED_MAIN"
+if git worktree remove "$LINKED_WT" && [ ! -e "$LINKED_WT" ]; then pass 'the clean worktree is removed without force'; else fail 'the clean worktree is removed without force'; fi
+
+setup_linked; checks "$PASSED"; squash; ln -s "$LINKED_MAIN" .claude; run
+expect 0 'branch_cleanup=deleted' yes 'untracked toolkit links do not block the cleanup'
+
+setup_linked; checks "$PASSED"; squash; printf 'wip\n' > a.txt; run
+expect 0 'branch_cleanup=kept: the worktree has uncommitted changes' yes 'uncommitted changes keep the merged status'
+refs "$ALL" 'uncommitted changes keep every branch'
+on_branch patch/x 'uncommitted changes keep the branch checked out'
+if [ "$(cat a.txt)" = wip ]; then pass 'uncommitted changes survive'; else fail 'uncommitted changes survive'; fi
+
+setup_linked; checks "$PASSED"; squash; git commit -q --allow-empty -m unpushed; run
+expect 0 'branch_cleanup=kept: refs/heads/patch/x is not' yes 'an unpushed commit in a linked worktree is kept'
+refs "$ALL" 'an unpushed commit in a linked worktree keeps every branch'
+on_branch patch/x 'an unpushed commit keeps the branch checked out'
+
+setup_linked; checks "$PASSED"; squash; git branch -q --unset-upstream; run
+expect 0 'branch_cleanup=kept: git branch -d refused' yes 'a linked worktree branch without an upstream is kept'
+refs "$ALL" 'a linked worktree branch without an upstream is never forced'
 
 setup with; checks "$PASSED"; squash; git -C ../origin config receive.denyDeletes true; run
 expect 0 'branch_cleanup=kept: local branch deleted' yes 'a refused remote deletion keeps the merged status'

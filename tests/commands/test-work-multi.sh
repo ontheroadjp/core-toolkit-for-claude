@@ -54,7 +54,8 @@ assert_executable() {
 # --- commands/work-multi.md: parent-independent git worktree add + work-dir.txt + delegation ---
 assert_absent "$WORK_MULTI" 'EnterWorktree' 'work-multi does not depend on Claude-specific EnterWorktree'
 assert_absent "$WORK_MULTI" 'ExitWorktree' 'work-multi does not depend on Claude-specific ExitWorktree'
-assert_contains "$WORK_MULTI" 'git worktree add' 'work-multi creates worktrees via standard git worktree add'
+assert_contains "$WORK_MULTI" 'git worktree add --detach "<parent>/<repo>-worktree-<N>" origin/main' 'work-multi creates a detached worktree via standard git worktree add'
+assert_absent "$WORK_MULTI" 'git worktree add -b' 'work-multi creates no temporary worktree-<N> branch'
 assert_contains "$WORK_MULTI" '<parent>/<repo>-worktree-1' 'work-multi uses flat sibling worktree naming'
 assert_contains "$WORK_MULTI" '${SESSION_TMP_DIR}/work-dir.txt' 'work-multi records the worktree path in work-dir.txt'
 assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh link-toolkit' 'work-multi links .claude/.codex via link-worktree-untracked.sh link-toolkit'
@@ -97,6 +98,8 @@ assert_contains "$WORK" 'git worktree remove <worktree>' 'work.md Phase 3 auto-r
 assert_contains "$WORK" '未完了・未 merge または dirty な worktree は削除せず残し' 'work.md Phase 3 preserves dirty or incomplete worktrees'
 assert_contains "$WORK" 'git checkout main' 'work.md G-0 still performs the normal main checkout'
 assert_contains "$WORK" 'worktree-` で始まるブランチ' 'work.md branch classification checks the worktree- prefix only'
+assert_contains "$WORK" 'linked worktree の detached HEAD' 'work.md branch classification treats a detached linked worktree as new work'
+assert_contains "$WORK" '`branch_cleanup=kept`' 'work.md final report surfaces branches that were kept'
 assert_contains "$WORK" '未コミット変更がある' 'work.md preserves the uncommitted-changes resume check (B.1) for any other non-main branch'
 assert_contains "$WORK" '親 issue・label の事前ルーティング' 'work.md checks parent issues before label routing'
 assert_contains "$WORK" 'subIssues' 'work.md reads native GitHub sub-issues'

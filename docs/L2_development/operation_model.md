@@ -18,7 +18,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
   - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
   - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:59-209`, `components/commands/work-multi.md:1-103`
+根拠: `components/commands/work.md:59-209`, `components/commands/work-multi.md:1-116`
 
 ## 各ワークフローの役割
 

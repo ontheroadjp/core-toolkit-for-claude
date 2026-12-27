@@ -310,7 +310,7 @@ fi
 # branch unmerged for git, so `git branch -d` relies on its upstream origin/<branch>:
 # the local branch has to go before the remote one.
 cleanup_branch() {
-    local ref tip
+    local ref tip changes
     # A rerun on an already merged PR skips the fork and base checks above.
     if [ "$fork" != false ] || [ "$base_name" != main ] || [ "$branch" = main ]; then
         echo 'kept: not a work branch of this repository merged into main'; return
@@ -320,6 +320,17 @@ cleanup_branch() {
         tip="$(git rev-parse --quiet --verify "$ref")" || continue
         [ "$tip" = "$head" ] || { echo "kept: ${ref} is not at the merged head"; return; }
     done
+    # Git never deletes a checked-out branch, and a linked worktree cannot switch to main
+    # because the main repository holds it, so release the branch by detaching (issue #688).
+    if [ "$is_linked_worktree" = yes ] && [ "$(git branch --show-current)" = "$branch" ]; then
+        # Untracked files are left out: the toolkit's own .claude/.codex links are untracked,
+        # and git refuses the checkout by itself if it would overwrite one.
+        changes="$(git status --porcelain --untracked-files=no 2>/dev/null)" \
+            || { echo 'kept: cannot read the worktree status'; return; }
+        [ -z "$changes" ] || { echo 'kept: the worktree has uncommitted changes'; return; }
+        git checkout --quiet --detach origin/main >/dev/null 2>&1 \
+            || { echo 'kept: the worktree could not be detached from the branch'; return; }
+    fi
     if git show-ref --quiet --verify "refs/heads/${branch}"; then
         # Git's own message can hold a worktree path, so it is not repeated here.
         git branch -d -- "$branch" >/dev/null 2>&1 \

@@ -26,13 +26,15 @@ git rev-parse --show-toplevel
 
 ### 0.2 標準 `git worktree add` で兄弟 worktree を作成する
 
-元リポジトリの親ディレクトリ `<parent>`（`dirname "<ORIGINAL_WORKDIR>"`）とリポジトリ名 `<repo>`（`basename "<ORIGINAL_WORKDIR>"`）から、フラットな兄弟ディレクトリ `<parent>/<repo>-worktree-1`, `<parent>/<repo>-worktree-2`, ... のうち、ディレクトリもブランチ `worktree-<N>` も未使用である最小の連番 `N` を選ぶ。
+元リポジトリの親ディレクトリ `<parent>`（`dirname "<ORIGINAL_WORKDIR>"`）とリポジトリ名 `<repo>`（`basename "<ORIGINAL_WORKDIR>"`）から、フラットな兄弟ディレクトリ `<parent>/<repo>-worktree-1`, `<parent>/<repo>-worktree-2`, ... のうち、ディレクトリが存在せず、`git worktree list` にも登録されていない最小の連番 `N` を選ぶ。
 
 `git fetch --quiet origin main`（`origin/main` がない場合は `HEAD` を起点とする）を実行したうえで、標準の `git worktree add` で新規 worktree を作成する（既存 worktree への再入場はスコープ外）:
 
 ```bash
-git worktree add -b "worktree-<N>" "<parent>/<repo>-worktree-<N>" origin/main
+git worktree add --detach "<parent>/<repo>-worktree-<N>" origin/main
 ```
+
+`--detach` を付け、worktree 用の一時ブランチは作らない。作業ブランチは plan 承認後に `/task` が作るため不要であり、作ると削除されずに残るためである（issue #688）。
 
 以降の Git 操作・現状調査・ファイル操作はすべて作成した worktree を対象とする（シェル呼び出しごとに CWD がリセットされる親エージェントでは `git -C "<worktree>"` や worktree の絶対パスを使用する）。共有 checkout（`ORIGINAL_WORKDIR`）側でブランチ切り替えや編集を行ってはならない。
 
@@ -111,4 +113,4 @@ Codex CLI / `agy` では `.codex/scripts/` を使う。`venv` サブコマンド
 
 ## 完了時の扱い
 
-`/work` の Phase 3 最終 cleanup が、全作業が merge 済みかつクリーンな owned worktree を通常の `git worktree remove`（`--force` なし）で自動削除する。未完了・未 merge または dirty な worktree は削除せず残し、その worktree のパスをユーザーへ報告する。
+`/work` の Phase 3 最終 cleanup が、全作業が merge 済みかつクリーンな owned worktree を通常の `git worktree remove`（`--force` なし）で自動削除する。作業ブランチは、それより前の merge 時に `merge-pr.sh` がローカル・リモートとも削除する。未完了・未 merge または dirty な worktree は削除せず残し、その worktree のパスをユーザーへ報告する。

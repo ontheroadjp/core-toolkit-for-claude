@@ -143,6 +143,7 @@ assert_contains "$TASK_MANAGER" '`#(k+1)` の worker は `#k` が `origin/main` 
 assert_contains "$TASK_MANAGER" 'per-issue worktree を作らない' 'task-manager creates no per-issue worktree'
 assert_contains "$TASK_MANAGER" '共有 working tree 上で作業ブランチ' 'the delegated worker branches in the shared working tree'
 assert_contains "$TASK_MANAGER" 'latest `origin/main` へ fast-forward する' 'the shared tree is fast-forwarded to latest origin/main before each worker'
+assert_contains "$TASK_MANAGER" 'git checkout --detach origin/main' 'a linked worktree starts each worker from a detached latest origin/main'
 assert_contains "$TASK_MANAGER" 'Base SHA: <full latest origin/main SHA at this worker' "worker payload's Base SHA is the launch-time latest origin/main"
 assert_absent "$TASK_MANAGER" 'Predecessor approved head' 'no predecessor-approved-head payload field remains'
 assert_absent "$TASK_MANAGER" 'chain' 'no approved-head chain framing remains'
