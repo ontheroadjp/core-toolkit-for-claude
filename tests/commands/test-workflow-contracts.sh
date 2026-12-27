@@ -147,12 +147,16 @@ assert_contains "$TASK_MANAGER" '`commands/review-merge.md` を完全に Read' '
 assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR template has a deviations section'
 assert_contains "$SHARED_AGENTS" '承認済みプランからの逸脱' 'shared AGENTS.md carries the deviation principle'
 
-# Plan approval shows a summary; the internal plan stays complete (issue #610).
+# Plan approval shows a summary; the internal plan stays complete (issue #610, #638).
 assert_contains "$TASK" '##### ユーザーへの提示（`/task`・`/task-manager` 共通の正本）' 'task owns the shared plan presentation rule'
 assert_contains "$TASK" '- 変更前と変更後: ' 'the approval request shows before and after'
+assert_contains "$TASK" '- 使用する Playbook: ' 'the approval request shows the selected playbook'
+assert_contains "$TASK" '- 参照予定の原則: ' 'the approval request shows the planned principles'
+assert_contains "$TASK" '- タスクリスト: ' 'the approval request shows the task list'
 assert_contains "$TASK" '承認の質問を1つ: 承認後は merge まで続けて進めることを明記する' 'the approval request has one question that covers the merge'
 assert_contains "$TASK" '該当する場合は省略してはならない' 'applicable conditional lines are mandatory'
-assert_contains "$TASK" 'ファイル一覧・検証方法・タスク一覧・利用ツール・ログ追記の説明は、ユーザーが求めない限り見せない' 'plan details are hidden unless requested'
+assert_contains "$TASK" 'ファイル一覧・検証方法・利用ツール・ログ追記の説明は、ユーザーが求めない限り見せない' 'plan details other than the task list are hidden unless requested'
+assert_not_contains "$TASK" 'タスク一覧' 'the task list is no longer hidden from the plan presentation'
 assert_contains "$TASK" '内部プランは保持し、求められたら全文を表示する' 'the full plan stays available on request'
 assert_contains "$TASK" '項目や深さを減らさない' 'the internal plan keeps its content and depth'
 assert_contains "$TASK" '要約への承認は内部プラン全体への承認とする' 'summary approval covers the internal plan'
