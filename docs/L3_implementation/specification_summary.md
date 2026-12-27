@@ -81,14 +81,14 @@ Codex の JSONL は、全行が JSON オブジェクトで、`thread.started` �
 
 見えるホストのパスは次に限る（ホストと同じ絶対パスを使うのは、導入済みの symlink が絶対パスのため）。
 
-- 対象リポジトリ（既定は全体が読み取り専用。承認後の `resume --approved` だけ書き込み可で、その場合も `.git/config`・`.git/hooks`・`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/` は、worker の CLI にかかわらず、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用。`.agents/` とその別名は `agy` がフック・MCP・スキル・ルールを読み込む場所で、`.gemini/config.json` は読み込み先を別のディレクトリへ変えられる。`.git/config` 以外がなければ、実行中だけ空のディレクトリを置いて保護する）
-- toolkit と、`core.hooksPath` の共有 Git フックを含むリポジトリ（読み取り専用。対象リポジトリ自身なら追加しない）。そのリポジトリがホームディレクトリ自体、またはホーム・対象リポジトリ・toolkit の上位にある場合は、フックのディレクトリだけを渡す。フックのディレクトリ自体が該当すれば起動を拒否する
+- 対象リポジトリ（既定は全体が読み取り専用。承認後の `resume --approved` だけ書き込み可で、その場合も `$COMMON_GIT_DIR/config`・`$COMMON_GIT_DIR/hooks`・`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/` は、worker の CLI にかかわらず、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用。`.agents/` とその別名は `agy` がフック・MCP・スキル・ルールを読み込む場所で、`.gemini/config.json` は読み込み先を別のディレクトリへ変えられる。`$COMMON_GIT_DIR/config` 以外がなければ、実行中だけ空のディレクトリを置いて保護する）。linked Git worktree（`git rev-parse --git-dir` と `--git-common-dir` が異なる場合）では、worktree に加えて共通 Git ディレクトリ（`$COMMON_GIT_DIR`、既定は読み取り専用・`--approved` で書き込み可、うち `config` と `hooks` は読み取り専用）とメインリポジトリ（読み取り専用。worktree からメインリポジトリの未追跡パスへの symlink を解決するため）もマウントし、worktree の `.git` ポインタファイルも読み取り専用にする
+- toolkit と、`core.hooksPath` の共有 Git フックを含むリポジトリ（読み取り専用。対象リポジトリやメインリポジトリと重複するマウントは排除する）。そのリポジトリがホームディレクトリ自体、またはホーム・対象リポジトリ・メインリポジトリ・toolkit の上位にある場合は、フックのディレクトリだけを渡す。フックのディレクトリ自体が該当すれば起動を拒否する
 
 plan の作成・修正と再承認待ちの間は、worker への指示ではなくマウントで書き込みを防ぐ。`start` と `--approved` なしの `resume` は、承認記録の有無にかかわらず読み取り専用である。`--approved` は `check-delivery-snapshot.sh --scope` で、同じセッションに現在の `approved-scope.txt` と一致する承認記録があることを確認し、確認できなければコンテナを起動せず終了コード 2 で拒否する。承認記録は会話ではなくセッションとリポジトリに結び付くため、作業ごとに承認後だけ `--approved` を付けることは `/task-manager` が担う（issue #619）。
 
-コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`worker_agent`・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。linked worktree は対象外である。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
+コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。対象ディレクトリは `${SESSION_TMP_DIR}/work-dir.txt` があればそのパスを使い（非存在時はカレントディレクトリ、不正値は終了コード 2 で拒否）、正規化後の対象リポジトリルートが `$TOOLKIT_ROOT` と一致する場合は `start`・`resume` とも終了コード 2 で拒否する（自己ホスト隔離ガード）。submodule 等の非 worktree な別 Git ディレクトリは引き続き拒否する。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`worker_agent`・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
 
-根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659, issue #667
 
 ### `/mtg` (`components/commands/mtg.md`)
 
@@ -416,7 +416,7 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/commands/test-task-manager.sh:1-347`
 
-`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。
+`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。
 
 根拠: `tests/scripts/test-container-worker.sh`
 
