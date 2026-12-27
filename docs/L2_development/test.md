@@ -12,7 +12,7 @@ bash tests/run-ci.sh
 
 `/task` では変更に関係するテストをローカルで実行し、全検証は CI に任せる。merge には対象 head の `ci-gate` 成功が必須である。
 
-根拠: `tests/run-ci.sh:1-77`, `.github/workflows/test.yml`, `.github/workflows/deploy.yml`
+根拠: `tests/run-ci.sh:1-78`, `.github/workflows/test.yml`, `.github/workflows/deploy.yml`
 
 ## Hook safety / status / session-path tests（CI `approval-hooks` グループ）
 
@@ -83,6 +83,7 @@ bash tests/scripts/test-check-delivery-snapshot.sh
 bash tests/scripts/test-container-worker.sh
 # 偽の gh を使うため GitHub の認証は不要
 bash tests/scripts/test-merge-pr.sh
+bash tests/scripts/test-list-backlog.sh
 bash tests/scripts/test-require-pr-for-main.sh
 
 # CI 登録済み（docker-integration グループ。Linux・非 root・起動中の Docker が必要）
@@ -119,4 +120,4 @@ bash tests/run-ci.sh site-build
 
 CI は全 `*.sh` に対する `shellcheck -x` と、Node.js 24 + `site/package-lock.json` での `npm run docs:build` を検証する。カバレッジ計測・閾値は定義されていない。
 
-根拠: `tests/run-ci.sh:48-56`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
+根拠: `tests/run-ci.sh:49-57`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`

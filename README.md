@@ -58,6 +58,7 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 |---|---|
 | `/work` | Unified implementation entry point for one to three issues. Atomically validates all input before mutation, acquires project context once, routes work to `/task` or task-manager, and owns final cleanup. By default, `/task` workers run in a container that sees only the target repository, the toolkit, and shared Git hooks; for a non-trivial task, two agents other than the parent plan independently and the one with the adopted plan implements it. Pass `--agent claude`, `--agent codex`, or `--agent agy` to choose the implementing agent, or `--no-container` to run on the host. |
 | `/work-multi` | Parent-independent opt-in entry point that creates a detached sibling linked worktree (`<parent>/<repo>-worktree-N`, no temporary branch) via standard `git worktree add --detach`, records it in `${SESSION_TMP_DIR}/work-dir.txt`, links installed toolkit dirs and lazily links needed untracked/ignored paths, and runs `/work` with container workers enabled. Clean merged worktrees are removed automatically in `/work` final cleanup. |
+| `/work-backlog` | Selects the open issues that are ready, orders them by priority (security and bug fixes first) and `blocked by`, and hands them to `/work-multi` in batches of up to three until none are left. `pending`, `agenda`, and parent issues are left out. Each plan still needs approval. Use `--no-worktree` to run through `/work` instead. |
 | `/task-manager` | Internal multi-issue orchestrator delegated by `/work`. Processes the two or three accepted issues strictly one at a time in input order: worker `#(k+1)` starts only after `#k` is squash-merged, and each worker branches from the current `origin/main` (which already contains `#(k-1)`) in the shared working tree — no per-issue worktree. Relays independent per-issue plan approvals as short before/after summaries; as the parent it reviews each Ready PR with a fresh sub-agent (max 3 rounds including evidence-backed re-evaluations; classifies blocking findings as `fix`/`rebut`/`hold` and logs one-line dispositions to the PR), squash-merges it, and refreshes local main in fixed input order. Not a speed optimization — a batch costs no more than the same issues run as sequential `/work`, and a 3-issue batch's wall time is ~3× one issue. |
 | `/mtg` | Facilitates a human-led, non-linear discussion for an agenda-labeled issue. The agent reads L0 and the applicable principles, and weighs risks and alternatives before giving an opinion; implementation issues are created only when the user explicitly runs `/new-issue`. |
 | `/how` | Standalone read-only investigation that explains how something works, or where code should live, from the current code. Uses one read-only sub-agent when available. |
@@ -134,6 +135,10 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
 /work-multi (parent-independent opt-in, for concurrent sessions and self-hosting container runs)
   git worktree add --detach (<parent>/<repo>-worktree-N) -> write work-dir.txt -> link .claude/.codex + prepare lazy linker -> runs /work (container worker enabled) -> auto-syncs clean main repo on merge -> deletes the merged work branch -> removes clean merged worktree
 
+/work-backlog (open issues in recommended order)
+  list-backlog.sh classifies open issues -> readiness check -> order by priority and blocked by -> /work-multi with up to three issues -> repeat
+  stopped before any work -> removes the clean worktree and continues; error -> deletes nothing, stops, and reports
+
 /task-manager (internal; invoked by /work for two or three accepted issues)
   /work handoff -> one delegated /task worker per issue, launched serially one at a time
   each worker branches from the current origin/main (already contains #(k-1)) in the shared tree
@@ -155,7 +160,7 @@ cd site && npm run docs:preview
 The deployment workflow installs dependencies in `site/` and calls `bash tests/run-ci.sh site-build` on push to `main` and on manual workflow dispatch.
 The CI workflow runs ShellCheck against every `*.sh` file, `tests/hooks/test-approval-hooks.sh`, the notification and status hook tests (`test-notify-slack.sh`, `test-tmux-agent-status.sh`, `test-workflow-status.sh`), and the session-state and workflow-contract suites (`test-session-paths.sh`, `test-verify-session-approved.sh`, `test-check-delivery-snapshot.sh`, `test-workflow-contracts.sh`) on push and pull request.
 
-The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, playbook and principle, container worker, PR merge, and PR-only ruleset tests. A separate job tests the container worker's isolation with real Docker and fake agent CLIs. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
+The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, playbook and principle, container worker, PR merge, backlog listing, and PR-only ruleset tests. A separate job tests the container worker's isolation with real Docker and fake agent CLIs. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
 
 `components/scripts/require-pr-for-main.sh` creates a GitHub ruleset that accepts changes to the default branch only through PRs and requires `ci-gate` where PRs report it. See the [project-local scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
 
@@ -182,6 +187,7 @@ bash tests/scripts/test-check-delivery-snapshot.sh
 bash tests/scripts/test-container-worker.sh
 bash tests/scripts/test-container-worker-docker.sh
 bash tests/scripts/test-merge-pr.sh
+bash tests/scripts/test-list-backlog.sh
 bash tests/scripts/test-require-pr-for-main.sh
 uv run --locked pytest tests/scripts/
 shellcheck -x $(find . -not -path "./node_modules/*" -not -path "./site/node_modules/*" -not -path "./.git/*" -iname "*.sh")
