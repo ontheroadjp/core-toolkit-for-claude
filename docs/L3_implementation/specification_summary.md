@@ -55,16 +55,32 @@ GitHub・push の確認は plan 項目ではなく実行直前の確認契約で
 
 issue 番号がない場合は、親がプランの承認後に issue を作成し、番号を渡して worker を再開する。コンテナの手順は `task-manager.md` の1か所にある。
 
-`container-worker.sh` は `start` / `resume` ごとに使い捨てのコンテナを1つ動かす。会話はログインと同じ named volume に残るため、コンテナを消しても同じ `session_id` で再開できる。`session_id` は起動前に決めるので、中断した初回の会話も再開できる。見えるホストのパスは次に限る（ホストと同じ絶対パスを使うのは、導入済みの symlink が絶対パスのため）。
+`container-worker.sh` は `start` / `resume` ごとに使い捨てのコンテナを1つ動かす。会話はログインと同じ named volume に残るため、コンテナを消しても同じ `session_id` で再開できる。
 
-- 対象リポジトリ（既定は全体が読み取り専用。承認後の `resume --approved` だけ書き込み可で、その場合も `.git/config`・`.git/hooks`・`.claude/`・`.codex/` は、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用。`.git/hooks` と `.codex/` がなければ、実行中だけ空のディレクトリを置いて保護する）
+動かす CLI は `build` / `login` / `start` / `resume` の `--agent claude|codex`（既定 `claude`）で選ぶ。CLI ごとの差はスクリプト内の agent adapter（設定ディレクトリ、volume、login・実行コマンド、結果の解析）に閉じ込め、マウント・承認確認・時間制限・後片付けは共通である。会話は開始した agent でだけ再開できる。
+
+| | Claude Code | Codex CLI |
+|---|---|---|
+| Dockerfile の target とイメージ | `claude`、`claude-code-kit-worker-claude:<hash>` | `codex`、`claude-code-kit-worker-codex:<hash>` |
+| volume | `claude-code-kit-worker-config` | `claude-code-kit-worker-config-codex` |
+| login | `claude auth login` | `codex login --device-auth` |
+| `session_id` | 起動前に決める | Codex が最初に出力する `thread_id`。timeout・中断時も出力済みなら返し、未出力なら `unknown` |
+| 導入の確認 | `.claude/commands/task.md` | `.codex/commands/task.md` |
+
+共通ツールは Dockerfile の `base` stage にあり、マウントする volume は選んだ agent のものだけである。認証はサブスクリプションのログインに限り、ホストの API キー環境変数は渡さない。
+
+Codex の JSONL は、全行が JSON オブジェクトで、`thread.started` が期待する ID の1件だけであり、最後のターンが空でない `agent_message` とともに `turn.completed` で終わり、`turn.failed` がなく、終了コードが 0 の場合だけ `ok` とする。それ以外は `failed` とする。Codex は再試行で回復した `error` と致命的な `error` を JSONL 上で区別しないため、後に `turn.completed` が続き終了コードが 0 なら回復したとみなす。
+
+見えるホストのパスは次に限る（ホストと同じ絶対パスを使うのは、導入済みの symlink が絶対パスのため）。
+
+- 対象リポジトリ（既定は全体が読み取り専用。承認後の `resume --approved` だけ書き込み可で、その場合も `.git/config`・`.git/hooks`・`.claude/`・`.codex/` は、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用。`.git/hooks`・`.claude/`・`.codex/` がなければ、実行中だけ空のディレクトリを置いて保護する）
 - toolkit と、`core.hooksPath` の共有 Git フックを含むリポジトリ（読み取り専用。対象リポジトリ自身なら追加しない）。そのリポジトリがホームディレクトリ自体、またはホーム・対象リポジトリ・toolkit の上位にある場合は、フックのディレクトリだけを渡す。フックのディレクトリ自体が該当すれば起動を拒否する
 
 plan の作成・修正と再承認待ちの間は、worker への指示ではなくマウントで書き込みを防ぐ。`start` と `--approved` なしの `resume` は、承認記録の有無にかかわらず読み取り専用である。`--approved` は `check-delivery-snapshot.sh --scope` で、同じセッションに現在の `approved-scope.txt` と一致する承認記録があることを確認し、確認できなければコンテナを起動せず終了コード 2 で拒否する。承認記録は会話ではなくセッションとリポジトリに結び付くため、作業ごとに承認後だけ `--approved` を付けることは `/task-manager` が担う（issue #619）。
 
-コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。linked worktree は対象外である。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
+コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`worker_agent`・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリのコンテナが既にあれば起動を拒否し、`stop` で除去する。linked worktree は対象外である。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
 
-根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, issue #601, issue #624, issue #628
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, issue #601, issue #624, issue #628, issue #657
 
 ### `/mtg` (`components/commands/mtg.md`)
 
@@ -392,13 +408,13 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/commands/test-task-manager.sh:1-329`
 
-`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。
+`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、linked worktree の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。
 
 根拠: `tests/scripts/test-container-worker.sh`
 
-`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。イメージの build と Claude Code の起動、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。worker の応答は偽の Claude CLI が返す。
+`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code と Codex CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。2つのイメージが `base` を共有することも確認する。worker の応答は偽の CLI が返す。
 
-根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/fake-claude.sh`, issue #621
+根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/`, issue #621, issue #657
 
 `tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、ゲート初回導入と不正な成功の拒否、head のずれなどの停止条件、merge の SHA 固定、merge 後の確認失敗、同期失敗と worktree の扱い、merge 済みブランチの削除と、未 push・リモート不一致・upstream なし・worktree 使用中・リモート削除の拒否・fork での保持を検証する。
 

@@ -39,8 +39,11 @@ case "$1 ${2:-}" in
   'container inspect') [ -e "$FAKE_STATE/container" ] ;;
   'ps '*) [ ! -e "$FAKE_STATE/container" ] || echo cid ;;
   'rm -f') [ "${FAKE_MODE:-ok}" = stuck ] || rm -f "${FAKE_STATE:?}/container" ;;
+  'build '*) printf '%s\n' "$@" >"$FAKE_STATE/args" ;;
   'run '*)
     printf '%s\n' "$@" >"$FAKE_STATE/args"
+    # Only login runs without a cidfile.
+    [[ " $* " == *' --cidfile '* ]] || exit 0
     while [ "$1" != --cidfile ]; do shift; done
     if [ "${FAKE_MODE:-ok}" = conflict ]; then
       touch "$FAKE_STATE/container"
@@ -55,6 +58,14 @@ case "$1 ${2:-}" in
       is_error) printf '{"is_error":true,"subtype":"success","result":"Not logged in"}\n' ;;
       crash) echo 'boom' >&2; exit 1 ;;
       timeout) exit 124 ;;
+      # Prints a prepared Codex event stream, then ends with FAKE_EXIT or waits for a signal.
+      events) cat "$FAKE_EVENTS"; exit "${FAKE_EXIT:-0}" ;;
+      events_hang)
+        trap 'exit 143' TERM
+        cat "$FAKE_EVENTS"
+        touch "$FAKE_STATE/running"
+        while :; do sleep 0.1; done
+        ;;
       killed) sleep 1.2; exit 137 ;;
       down) touch "$FAKE_STATE/down"; printf '{"is_error":false,"result":"PLAN"}\n' ;;
       hang)
@@ -66,7 +77,10 @@ case "$1 ${2:-}" in
     ;;
 esac
 FAKE
-chmod +x "$TMP_DIR/bin/docker"
+# The installed CLIs, which decide the version that `build` puts into the image.
+printf '#!/bin/sh\necho "2.3.4 (Claude Code)"\n' >"$TMP_DIR/bin/claude"
+printf '#!/bin/sh\necho "codex-cli 5.6.7"\n' >"$TMP_DIR/bin/codex"
+chmod +x "$TMP_DIR/bin/docker" "$TMP_DIR/bin/claude" "$TMP_DIR/bin/codex"
 export PATH="$TMP_DIR/bin:$PATH"
 
 SHARED="$TMP_DIR/shared"
@@ -111,6 +125,8 @@ run() {
 run ok start "$TMP_DIR/prompt"
 check 'start succeeds' [ "$code" -eq 0 ]
 check 'start reports ok' has 'worker_status: ok' "$OUT"
+check 'the default agent is Claude Code' has 'worker_agent: claude' "$OUT"
+check 'Claude Code keeps the original login volume' has 'type=volume,src=claude-code-kit-worker-config,dst=/opt/worker/.claude' "$FAKE_STATE/args"
 check 'start prints the worker answer' has 'PLAN' "$OUT"
 check 'the prompt reaches the worker' has 'do it' "$FAKE_STATE/prompt"
 check 'the container is removed after success' no_container
@@ -244,6 +260,138 @@ run ok start "$TMP_DIR/absent"
 check 'a missing prompt file is refused' [ "$code" -eq 2 ]
 run ok unknown
 check 'an unknown subcommand is refused' [ "$code" -eq 2 ]
+
+# --- Codex CLI (issue #657) ---
+thread=0199a213-81c0-7800-8aa1-bbab2a035a53
+other=0199a213-81c0-7800-8aa1-bbab2a035a54
+export FAKE_EVENTS="$TMP_DIR/events"
+events() { printf '%s\n' "$@" >"$FAKE_EVENTS"; }
+started="{\"type\":\"thread.started\",\"thread_id\":\"$thread\"}"
+turn='{"type":"turn.started"}'
+answer='{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"CODEX PLAN"}}'
+completed='{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
+retry='{"type":"error","message":"Reconnecting... 1/5"}'
+turn_failed='{"type":"turn.failed","error":{"message":"usage limit reached"}}'
+
+run ok start --agent codex "$TMP_DIR/prompt"
+check 'codex needs its own toolkit installation' [ "$code" -eq 2 ]
+check 'nothing runs without the toolkit' never_ran
+mkdir -p "$TARGET/.codex/commands"
+touch "$TARGET/.codex/commands/task.md"
+
+events "$started" "$turn" \
+  '{"type":"item.completed","item":{"id":"i0","type":"agent_message","text":"PROGRESS"}}' "$answer" "$completed"
+OPENAI_API_KEY=host-secret CODEX_API_KEY=host-secret ANTHROPIC_API_KEY=host-secret \
+  run events start --agent codex "$TMP_DIR/prompt"
+check 'codex start succeeds' [ "$code" -eq 0 ]
+check 'codex start reports ok' has 'worker_status: ok' "$OUT"
+check 'codex start reports the agent' has 'worker_agent: codex' "$OUT"
+check 'codex start reports the thread id' has "session_id: $thread" "$OUT"
+check 'codex start prints the final message' [ "$(sed '1,/^---$/d' "$OUT")" = 'CODEX PLAN' ]
+check 'the prompt reaches codex' has 'do it' "$FAKE_STATE/prompt"
+check 'codex start runs codex exec' [ "$(tail -n 5 "$FAKE_STATE/args" | xargs)" = 'codex exec --json --dangerously-bypass-approvals-and-sandbox -' ]
+check 'codex start has no writable bind mount' only_readonly_binds
+check 'codex mounts only its own login volume' [ "$(grep '^type=volume' "$FAKE_STATE/args")" = 'type=volume,src=claude-code-kit-worker-config-codex,dst=/opt/worker/.codex' ]
+check 'host API keys are not passed on' lacks 'API_KEY' "$FAKE_STATE/args"
+check 'host API key values are not passed on' lacks 'host-secret' "$FAKE_STATE/args"
+
+run events resume --agent codex "$thread" "$TMP_DIR/prompt"
+check 'codex resume succeeds' [ "$code" -eq 0 ]
+check 'codex resume continues the thread' [ "$(tail -n 7 "$FAKE_STATE/args" | xargs)" = "codex exec resume --json --dangerously-bypass-approvals-and-sandbox $thread -" ]
+check 'codex resume without --approved has no writable bind mount' only_readonly_binds
+run events resume --agent codex "$other" "$TMP_DIR/prompt"
+check 'an answer from another thread is a failure' has 'worker_status: failed' "$OUT"
+check 'a failed resume keeps the requested id' has "session_id: $other" "$OUT"
+
+approve
+mv "$TARGET/.claude" "$TMP_DIR/claude-aside"
+run events resume --approved --agent codex "$thread" "$TMP_DIR/prompt"
+check 'an approved codex resume succeeds' [ "$code" -eq 0 ]
+check 'an approved codex resume makes the repository writable' mounts "$TARGET"
+for path in .git/config .git/hooks .claude .codex; do
+  check "codex: read-only mount: $path" mounts "$TARGET/$path" readonly
+done
+check 'an absent .claude is removed again' [ ! -e "$TARGET/.claude" ]
+mv "$TMP_DIR/claude-aside" "$TARGET/.claude"
+rm -f "$SNAPSHOT_FILE"
+run events resume --agent codex --approved "$thread" "$TMP_DIR/prompt"
+check 'codex: a missing approval record is refused' [ "$code" -eq 2 ]
+check 'codex: a missing approval record starts no container' never_ran
+
+# codex_case <description> <expected status> <exit code of codex> <event>...
+codex_case() {
+  local description=$1 expected=$2 exit_code=$3
+  shift 3
+  events "$@"
+  FAKE_EXIT=$exit_code run events start --agent codex "$TMP_DIR/prompt"
+  check "codex: $description" has "worker_status: $expected" "$OUT"
+}
+codex_case 'a recovered retry is a success' ok 0 "$started" "$turn" "$retry" "$answer" "$completed"
+codex_case 'a later turn decides the result' ok 0 "$started" "$turn" "$completed" "$turn" "$answer" "$completed"
+codex_case 'a completed run with a non-zero exit is a failure' failed 1 "$started" "$turn" "$answer" "$completed"
+codex_case 'a failed turn is a failure' failed 0 "$started" "$turn" "$answer" "$turn_failed"
+check 'codex: a failed turn shows its error' has 'usage limit reached' "$OUT"
+codex_case 'a failed turn is not hidden by a later one' failed 0 "$started" "$turn" "$turn_failed" "$turn" "$answer" "$completed"
+codex_case 'an error after the completion is a failure' failed 0 "$started" "$turn" "$answer" "$completed" "$retry"
+check 'codex: a final error is shown' has 'Reconnecting' "$OUT"
+codex_case 'an unfinished turn is a failure' failed 0 "$started" "$turn" "$answer"
+codex_case 'an unfinished later turn is a failure' failed 0 "$started" "$turn" "$answer" "$completed" "$turn"
+codex_case 'a last turn without a message is a failure' failed 0 "$started" "$turn" "$answer" "$completed" "$turn" "$completed"
+codex_case 'an empty message is a failure' failed 0 "$started" "$turn" "${answer/CODEX PLAN/}" "$completed"
+codex_case 'a line that is not JSON is a failure' failed 0 "$started" 'warning: text' "$turn" "$answer" "$completed"
+codex_case 'a line that is not an object is a failure' failed 0 "$started" '1' "$turn" "$answer" "$completed"
+codex_case 'a second thread is a failure' failed 0 "$started" "${started/$thread/$other}" "$turn" "$answer" "$completed"
+codex_case 'a missing thread id is a failure' failed 0 "$turn" "$answer" "$completed"
+check 'codex: a missing thread id is reported as unknown' has 'session_id: unknown' "$OUT"
+codex_case 'an empty thread id is a failure' failed 0 "${started/$thread/}" "$turn" "$answer" "$completed"
+check 'codex: an empty thread id exits 1' [ "$code" -eq 1 ]
+check 'codex: an empty thread id is reported as unknown' has 'session_id: unknown' "$OUT"
+codex_case 'an invalid thread id is a failure' failed 0 "${started/$thread/--last}" "$turn" "$answer" "$completed"
+check 'codex: an invalid thread id is not reported' has 'session_id: unknown' "$OUT"
+run crash start --agent codex "$TMP_DIR/prompt"
+check 'codex: a crash without events is a failure' has 'worker_status: failed' "$OUT"
+check 'codex: a crash shows stderr' has 'boom' "$OUT"
+
+codex_case 'a timeout is reported' timeout 124 "$started" "$turn"
+check 'codex: a timeout keeps the thread id' has "session_id: $thread" "$OUT"
+# The interrupted stream ends in the middle of an event.
+printf '%s\n%s\n{"type":"item.comp' "$started" "$turn" >"$FAKE_EVENTS"
+new_state
+FAKE_MODE=events_hang bash "$SCRIPT" start --agent codex "$TMP_DIR/prompt" >"$OUT" 2>&1 &
+pid=$!
+for _ in $(seq 100); do [ ! -e "$FAKE_STATE/running" ] || break; sleep 0.1; done
+kill -TERM "$pid"
+code=0
+wait "$pid" || code=$?
+check 'codex: an interruption exits 130' [ "$code" -eq 130 ]
+check 'codex: an interruption is reported' has 'worker_status: interrupted' "$OUT"
+check 'codex: an interruption keeps the thread id' has "session_id: $thread" "$OUT"
+check 'codex: an interruption leaves no container' no_container
+
+run ok build --agent codex
+check 'build uses the target of the agent' [ "$(grep -xA1 -- --target "$FAKE_STATE/args" | tail -n 1)" = codex ]
+check 'build installs the version of the host CLI' has 'AGENT_VERSION=5.6.7' "$FAKE_STATE/args"
+check 'the image name contains the agent' grep -qE '^claude-code-kit-worker-codex:[0-9a-f]+$' "$FAKE_STATE/args"
+run ok build
+check 'build defaults to Claude Code' [ "$(grep -xA1 -- --target "$FAKE_STATE/args" | tail -n 1)" = claude ]
+check 'build installs the version of Claude Code' has 'AGENT_VERSION=2.3.4' "$FAKE_STATE/args"
+
+# login insists on a terminal, which script(1) provides.
+login_with() {
+  new_state
+  script -qec "bash '$SCRIPT' login $*" /dev/null >"$OUT" 2>&1 </dev/null
+}
+login_with --agent codex
+check 'codex login uses the device flow' [ "$(tail -n 3 "$FAKE_STATE/args" | xargs)" = 'codex login --device-auth' ]
+check 'codex login writes to its own volume' [ "$(grep '^type=' "$FAKE_STATE/args")" = 'type=volume,src=claude-code-kit-worker-config-codex,dst=/opt/worker/.codex' ]
+login_with
+check 'login defaults to Claude Code' [ "$(tail -n 3 "$FAKE_STATE/args" | xargs)" = 'claude auth login' ]
+
+for arguments in "start --agent other $TMP_DIR/prompt" 'build --agent' 'stop --agent codex' "start --approved $TMP_DIR/prompt"; do
+  # shellcheck disable=SC2086 # split into arguments on purpose
+  run ok $arguments
+  check "refused: ${arguments%% /*}" [ "$code" -eq 2 ]
+done
 
 git commit -q --allow-empty -m init
 git worktree add -q "$TMP_DIR/linked"

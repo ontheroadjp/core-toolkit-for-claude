@@ -141,7 +141,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
   not a speedup: a 3-issue batch's wall time is ~3x one issue
 ```
 
-Prepare container workers once with `container-worker.sh build` and `container-worker.sh login`; see the [project scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
+Prepare container workers once with `container-worker.sh build` and `container-worker.sh login` (add `--agent codex` to prepare Codex CLI instead of Claude Code); see the [project scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
 
 Site commands are under `site/`:
 
@@ -154,7 +154,7 @@ cd site && npm run docs:preview
 The deployment workflow installs dependencies in `site/` and calls `bash tests/run-ci.sh site-build` on push to `main` and on manual workflow dispatch.
 The CI workflow runs ShellCheck against every `*.sh` file, `tests/hooks/test-approval-hooks.sh`, the notification and status hook tests (`test-notify-slack.sh`, `test-tmux-agent-status.sh`, `test-workflow-status.sh`), and the session-state and workflow-contract suites (`test-session-paths.sh`, `test-verify-session-approved.sh`, `test-check-delivery-snapshot.sh`, `test-workflow-contracts.sh`) on push and pull request.
 
-The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, playbook and principle, container worker, PR merge, and PR-only ruleset tests. A separate job tests the container worker's isolation with real Docker and a fake Claude CLI. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
+The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, playbook and principle, container worker, PR merge, and PR-only ruleset tests. A separate job tests the container worker's isolation with real Docker and fake agent CLIs. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
 
 `components/scripts/require-pr-for-main.sh` creates a GitHub ruleset that accepts changes to the default branch only through PRs and requires `ci-gate` where PRs report it. See the [project-local scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
 

@@ -104,8 +104,15 @@ bash .claude/scripts/container-worker.sh build
 bash .claude/scripts/container-worker.sh login
 ```
 
-- `build` はホストと同じ版の Claude Code を入れる。Dockerfile を変更した場合や、Claude Code を更新する場合は再実行する。
+- `build` はホストと同じ版の CLI を入れる（ホストになければ最新版）。Dockerfile を変更した場合や、CLI を更新する場合は再実行する。
 - ログインと会話履歴は named volume `claude-code-kit-worker-config` に保存され、ホストの `~/.claude` とは独立している。
+
+`build`・`login`・`start`・`resume` は `--agent claude|codex` を受け取り、省略時は `claude` を使う。Codex CLI のイメージとログインは次で準備する。ChatGPT のサブスクリプションでログインし、API キーは使わない。保存先は別の named volume `claude-code-kit-worker-config-codex` である。
+
+```bash
+bash .claude/scripts/container-worker.sh build --agent codex
+bash .claude/scripts/container-worker.sh login --agent codex
+```
 
 以降は `/work #N`、または issue 番号なしの `/work` で使う（ホストで実行する場合は `--no-container` を指定する）。`start` と `resume` は `/task-manager` が実行する。対象リポジトリは既定で読み取り専用であり、plan 承認後の `resume --approved` だけが書き込める。承認記録を確認できない場合、`--approved` は終了コード 2 で拒否される。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで除去する。Docker に確認できない間、`stop` はエラーで終わる。
 
