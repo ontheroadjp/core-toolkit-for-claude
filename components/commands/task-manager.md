@@ -45,7 +45,7 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 
 親は `task.md` を全文で読み直さない。見出しを検索し、その時点で必要な次の節だけを読む。足りない場合は、必要な未読の範囲を加える。
 
-- plan の提示: Step 2 の「ユーザーへの提示」
+- plan の提示: Step 2 の「ユーザーへの提示」（worker が中断を勧めている場合は「上流の見直しを勧める場合」も）
 - 承認後: Step 2 の「ユーザーから OK が出た場合」（issue の作成、`approved-scope.txt` の形式、検証結果の扱い）
 - レビュー指摘や CI 失敗の修正: Phase 3 の「修正時の原則」
 
@@ -138,7 +138,7 @@ worker message を到着順に処理する。batch は1 issue ずつ直列に進
 approval relay は issue ごとに完全独立で行う。次を禁止する。
 
 - ready な plan / PR handoff を、他 issue の handoff と足並みを揃える目的で保留すること。到着した時点で、他 issue の状態に関係なくその issue 単独で提示する。
-- 複数 issue の plan gate を1つのプロンプトに束ねて提示すること。gate は常に「issue #N をこの内容で進めてよいですか？承認後は merge まで続けて進めます」という単一 issue の問いにする。
+- 複数 issue の plan gate を1つのプロンプトに束ねて提示すること。gate は常に「issue #N をこの内容で進めてよいですか？承認後は merge まで続けて進めます」という単一 issue の問いにする。例外は、下記「plan gate」の中断の推奨だけで、この場合も単一 issue の問いにする。
 - 複数 issue をまとめて承認・却下させること。承認・却下・修正指示は1 issue ずつ受け、対象 issue だけに適用する。
 - 「両方揃ってから」「まとめて最終承認」「整合性をまとめて確認」を判断根拠にすること。batch は常に1 issue in flight で、`#k` は `#(k-1)` が squash 済みの main から分岐しているため、独立 PR 間の整合を「まとめて確認」する必要はない。
 
@@ -151,6 +151,11 @@ worker message の待機中は、状態遷移のない進捗ナレーション�
 delegated `/task` が返した内部プラン全文を保持し、到着後すぐ `commands/task.md` Step 2 の「ユーザーへの提示」の形式で要約だけをユーザーへ提示する。ホスト・コンテナとも同じである。内部プランは承認範囲の固定・範囲確認・レビューに使い、ユーザーが求めたら全文を表示する。要約への承認は、その issue の内部プラン全体への承認とする。提示・承認は常に1 issue ずつ行い、修正・拒否・approval reset は対象 issue だけに適用する。
 
 要約に条件付きの行（ユーザーの判断・ユーザーの作業・取り消せない影響や副作用）が必要なのに欠けている場合は、内部プランに基づいて補う。GitHub・push の確認結果は plan 項目ではなく `/work` G-2 の実行直前確認の契約であり、worker または親のリモート書き込みが verifier の固定した配送先スナップショットから外れる場合（`check-delivery-snapshot.sh` が `OK` 以外）は書き込み前に停止して対象 issue の状況を報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。
+
+worker が中断を勧めている場合は、`commands/task.md` Step 2 の「上流の見直しを勧める場合（中断の推奨）」に従い、その3点と「中断して上流を先に直すか、範囲内の案で進めるか」の質問を提示する。handoff は `awaiting_plan_approval` のまま扱い、`needs_decision` にしない。
+
+- 範囲内の案が選ばれたら、通常の plan 承認として扱い、選択をユーザー決定事項として worker へ渡す。
+- 中断が選ばれたら、worker を再開せず、リポジトリも GitHub も変更しないまま `/work` へ返す。issue の状態は `awaiting_plan_approval` のままとし、中断の決定と上流の理想形を添える。`completed` にならないため、後続の issue は起動しない。
 
 - plan 承認で即 `implementing` に進め、同じ worker に approval を返す。worker は承認済み plan の base（`Base SHA` = latest `origin/main`）から作業ブランチを作成して実装する。
 

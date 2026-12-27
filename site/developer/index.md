@@ -39,6 +39,7 @@ The principles are listed below by the kind of decision they guide.
 
 | Principle | What it asks for |
 |---|---|
+| `foundational-thinking` | Decide the shape of the data and the groundwork before writing logic, and fix a poor shape at its source. |
 | `model-the-domain` | Gather knowledge scattered across conditionals into one data structure that fits the domain. |
 | `boundary-discipline` | Validate external input once at the system boundary, convert it to internal types, and trust those types inside. |
 | `type-system-discipline` | Use types to make invalid states impossible to write. |

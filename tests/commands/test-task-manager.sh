@@ -121,6 +121,12 @@ assert_contains "$TASK_MANAGER" 'parent workspace、stash、force cleanup を操
 assert_absent "$TASK_MANAGER" 'gh pr create --draft' 'task-manager no longer duplicates PR creation'
 assert_absent "$TASK_MANAGER" 'README の Features・Design Principles・Usage' 'task-manager no longer duplicates project investigation'
 
+# The plan gate relays a pause recommendation and stops cleanly (issue #681).
+assert_contains "$TASK_MANAGER" '中断して上流を先に直すか、範囲内の案で進めるか' 'the plan gate can ask whether to pause'
+assert_contains "$TASK_MANAGER" 'handoff は `awaiting_plan_approval` のまま扱い、`needs_decision` にしない' 'a pause recommendation keeps the plan approval state'
+assert_contains "$TASK_MANAGER" '中断が選ばれたら、worker を再開せず' 'a chosen pause never resumes the worker'
+assert_contains "$TASK_MANAGER" 'リポジトリも GitHub も変更しないまま `/work` へ返す' 'a chosen pause returns to work without mutation'
+
 # Skill adapters preserve the unified ownership boundaries.
 assert_contains "$WORK_SKILL" 'single and multiple issue input' 'work skill exposes unified entry'
 assert_contains "$WORK_SKILL" 'workspace cleanup and stash restoration' 'work skill preserves cleanup ownership'

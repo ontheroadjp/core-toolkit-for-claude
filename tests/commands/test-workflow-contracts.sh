@@ -158,7 +158,8 @@ assert_contains "$SHARED_AGENTS" '承認済みプランからの逸脱' 'shared 
 assert_contains "$TASK" '##### ユーザーへの提示（`/task`・`/task-manager` 共通の正本）' 'task owns the shared plan presentation rule'
 assert_contains "$TASK" '- 変更前と変更後: ' 'the approval request shows before and after'
 assert_contains "$TASK" '- 使用する Playbook: ' 'the approval request shows the selected playbook'
-assert_contains "$TASK" '- 参照予定の原則: ' 'the approval request shows the planned principles'
+assert_contains "$TASK" '- 適用した原則と変えた判断: ' 'the approval request shows the decision each principle changed'
+assert_not_contains "$TASK" '参照予定の原則' 'the approval request does not list bare principle names'
 assert_contains "$TASK" '- タスクリスト: ' 'the approval request shows the task list'
 assert_contains "$TASK" '承認の質問を1つ: 承認後は merge まで続けて進めることを明記する' 'the approval request has one question that covers the merge'
 assert_contains "$TASK" '該当する場合は省略してはならない' 'applicable conditional lines are mandatory'
@@ -173,6 +174,16 @@ assert_contains "$WORK" 'ログ追記は `/work` の常設規則であり、プ�
 for log_doc in "$LOG_MISTAKES_TEMPLATE" "$LOG_STOPS_TEMPLATE" "$REPO_DIR/logs/log_ai_mistakes.md" "$REPO_DIR/logs/log_workflow_stops.md"; do
   assert_contains "$log_doc" '常設規則に従って自動で追記する' "$log_doc describes the standing log rule"
 done
+
+# A plan that could only work around an upstream constraint recommends a pause (issue #681).
+assert_contains "$TASK" '##### 上流の見直しを勧める場合（中断の推奨）' 'task defines the upstream-redesign exit'
+for item in '1. 上流の理想形' '2. 範囲内の案と、それを推奨しない理由' '3. 中断して上流を先に直す推奨'; do
+  assert_contains "$TASK" "$item" "the pause recommendation presents: $item"
+done
+assert_contains "$TASK" '理想形との差があるだけなら、通常の提示を使う' 'a mere gap from the ideal does not trigger the pause exit'
+assert_contains "$TASK" '通常の承認の質問の代わりに' 'the pause question replaces the approve-to-merge question'
+assert_contains "$TASK" '範囲内の案を選んだ場合は、内部プラン全体と merge までの承認とみなし' 'choosing the in-scope option approves the plan'
+assert_contains "$TASK" 'ブランチ・issue・`approved-scope.txt` を作らず' 'choosing the pause changes nothing'
 
 # One test rule for every implementation: related tests locally, the full suite in CI (issue #609).
 assert_contains "$TASK" '## テスト実行の規則（正本）' 'task owns the shared test rule'
