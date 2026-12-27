@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
-# Run a delegated /task worker (Claude Code) in a container that sees only the current
-# repository, the toolkit, the shared Git hooks and its own login (issue #601).
+# Run a delegated /task worker (Claude Code or Codex CLI) in a container that sees only the current
+# repository, the toolkit, the shared Git hooks and its own login (issues #601, #657).
 #
 # Usage (from the target repository):
-#   container-worker.sh build                              build the image
-#   container-worker.sh login                              log in once (needs a terminal)
-#   container-worker.sh start <prompt-file>                start a new worker conversation
-#   container-worker.sh resume [--approved] <session-id> <prompt-file>
+#   container-worker.sh build [--agent <agent>]            build the agent's image
+#   container-worker.sh login [--agent <agent>]            log in once (needs a terminal)
+#   container-worker.sh start [--agent <agent>] <prompt-file>
+#                                                          start a new worker conversation
+#   container-worker.sh resume [--agent <agent>] [--approved] <session-id> <prompt-file>
 #                                                          continue the same conversation
 #   container-worker.sh stop                               remove a leftover worker container
+#
+# <agent> is claude (default) or codex. A conversation can only be resumed with its own agent.
+# Logins use a subscription; API keys from the host environment are never passed on.
 #
 # The repository is read-only unless --approved is given. --approved is refused (exit 2) when this
 # session has no verified approval for the current scope (issue #619).
 #
 # start / resume print a fixed header, a `---` line and the worker's answer (or the error):
 #   worker_status: ok | failed | timeout | interrupted
-#   session_id: <uuid>
+#   worker_agent: claude | codex
+#   session_id: <uuid> | unknown                           unknown: Codex ended before reporting it
 #   container: removed | LEFT BEHIND (<name>) | UNKNOWN (<name>)   UNKNOWN: Docker did not answer
 # Exit codes: 0 ok, 1 failed or timeout, 2 usage or environment error, 130 interrupted.
 #
@@ -23,11 +28,11 @@
 set -euo pipefail
 
 readonly CONFIG_VOLUME=claude-code-kit-worker-config
-readonly CONTAINER_CONFIG_DIR=/opt/worker/.claude
+readonly UUID_PATTERN='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 readonly DEFAULT_TIMEOUT_SECONDS=7200
 readonly TIMEOUT_EXIT_CODE=124
 readonly KILLED_EXIT_CODE=137
-readonly USAGE='usage: container-worker.sh build | login | start <prompt-file> | resume [--approved] <session-id> <prompt-file> | stop'
+readonly USAGE='usage: container-worker.sh build [--agent claude|codex] | login [--agent claude|codex] | start [--agent claude|codex] <prompt-file> | resume [--agent claude|codex] [--approved] <session-id> <prompt-file> | stop'
 
 die() {
     printf 'container-worker.sh: %s\n' "$*" >&2
@@ -40,16 +45,108 @@ CONTAINER_CONTEXT="$TOOLKIT_ROOT/components/container"
 # shellcheck source=components/hooks/lib/session-id.sh
 . "$TOOLKIT_ROOT/components/hooks/lib/session-id.sh"
 
+# --- Agent adapters: everything that differs between the CLIs is in this section. ---
+#
+# select_agent sets the constants of one agent. Each agent <a> also provides:
+#   <a>_start, <a>_resume <session-id>   set AGENT_COMMAND; the prompt arrives on stdin
+#   <a>_answer <output> <session-id>     print the answer or the reported error; succeed only when
+#                                        the output proves that the run completed
+#   <a>_session_id <output>              only if <a>_start cannot choose SESSION_ID in advance
+AGENT_COMMAND=()
+SESSION_ID=""
+
+select_agent() {
+    AGENT=$1
+    case "$AGENT" in
+        claude)
+            AGENT_VOLUME=$CONFIG_VOLUME
+            AGENT_DIR=.claude
+            AGENT_LOGIN=(claude auth login)
+            ;;
+        codex)
+            AGENT_VOLUME="$CONFIG_VOLUME-codex"
+            AGENT_DIR=.codex
+            AGENT_LOGIN=(codex login --device-auth)
+            ;;
+        *) die "unknown agent: $AGENT (use claude or codex)" ;;
+    esac
+}
+
+CLAUDE_RUN=(claude -p --output-format json --dangerously-skip-permissions)
+
+# The ID is chosen here, not by Claude Code, so that an interrupted first run can still be resumed.
+claude_start() {
+    SESSION_ID="$(cat /proc/sys/kernel/random/uuid)"
+    AGENT_COMMAND=("${CLAUDE_RUN[@]}" --session-id "$SESSION_ID")
+}
+
+claude_resume() {
+    AGENT_COMMAND=("${CLAUDE_RUN[@]}" --resume "$1")
+}
+
+# Claude Code can report a failure (login, rate limit) with is_error and subtype "success".
+claude_answer() {
+    jq -r '.result // empty' "$1" 2>/dev/null || true
+    jq -e '.is_error == false' "$1" >/dev/null 2>&1
+}
+
+CODEX_RUN_OPTIONS=(--json --dangerously-bypass-approvals-and-sandbox)
+
+codex_start() {
+    AGENT_COMMAND=(codex exec "${CODEX_RUN_OPTIONS[@]}" -)
+}
+
+codex_resume() {
+    AGENT_COMMAND=(codex exec resume "${CODEX_RUN_OPTIONS[@]}" "$1" -)
+}
+
+# Codex chooses the ID and reports it first. The output of an interrupted run can end in the middle
+# of a line, so unreadable lines are skipped here; codex_answer rejects them.
+codex_session_id() {
+    jq -Rnr --arg uuid "$UUID_PATTERN" 'first(
+        inputs | fromjson? | objects | select(.type == "thread.started")
+        | .thread_id | strings | select(test($uuid)))' "$1" 2>/dev/null || true
+}
+
+# The JSONL is accepted only if every line is an event, it belongs to this one conversation, and its
+# last turn completed with a message. An `error` before that completion was a retry that recovered:
+# the JSONL does not mark it as such, but after a fatal one Codex also exits with 1.
+codex_answer() {
+    local verdict
+    verdict="$(jq -Rn --arg id "$2" '
+        [inputs | (fromjson? // null) | if type == "object" then . else {type: "invalid"} end] as $events
+        | [$events[] | select(.type | IN("turn.started", "turn.completed", "turn.failed", "error"))] as $states
+        | (reduce $events[] as $event (null;
+            if $event.type == "turn.started" then null
+            elif $event.type == "item.completed" and $event.item.type? == "agent_message"
+            then $event.item.text
+            else . end)) as $message
+        | ([$events[] | select(.type == "turn.failed")] | last) as $failure
+        | if $failure then {ok: false, text: $failure.error.message?}
+          elif $states[-1].type == "error" then {ok: false, text: $states[-1].message}
+          elif all($events[]; .type != "invalid")
+            and [$events[] | select(.type == "thread.started") | .thread_id] == [$id]
+            and $states[-1].type == "turn.completed"
+            and ($message | type == "string" and test("\\S"))
+          then {ok: true, text: $message}
+          else {ok: false, text: null} end' "$1" 2>/dev/null)" || return 1
+    jq -r '.text // empty' <<<"$verdict"
+    [ "$(jq .ok <<<"$verdict")" = true ]
+}
+
+# --- End of the agent adapters. ---
+
 # The tag follows the Dockerfile content, so an outdated image is never used silently.
 image_name() {
-    printf 'claude-code-kit-worker:%s' "$(session_id_hash_key "$(cat "$CONTAINER_CONTEXT/Dockerfile")")"
+    printf 'claude-code-kit-worker-%s:%s' "$AGENT" "$(session_id_hash_key "$(cat "$CONTAINER_CONTEXT/Dockerfile")")"
 }
 
 build_image() {
     local version
-    version="$(claude --version 2>/dev/null | cut -d' ' -f1 || true)"
-    docker build \
-        --build-arg "CLAUDE_CODE_VERSION=${version:-latest}" \
+    # Both CLIs print more than the version: "2.1.0 (Claude Code)", "codex-cli 0.180.0".
+    version="$("$AGENT" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+[^ ]*' | head -n 1 || true)"
+    docker build --target "$AGENT" \
+        --build-arg "AGENT_VERSION=${version:-latest}" \
         --build-arg "WORKER_UID=$(id -u)" \
         --build-arg "WORKER_GID=$(id -g)" \
         -t "$(image_name)" "$CONTAINER_CONTEXT"
@@ -57,15 +154,15 @@ build_image() {
 
 require_image() {
     docker image inspect "$(image_name)" >/dev/null 2>&1 \
-        || die 'worker image not found (or Docker is unavailable); run: container-worker.sh build'
+        || die "worker image not found (or Docker is unavailable); run: container-worker.sh build --agent $AGENT"
 }
 
 login() {
     [ -t 0 ] || die 'login needs an interactive terminal'
     require_image
     docker run --rm -it --init \
-        --mount "type=volume,src=$CONFIG_VOLUME,dst=$CONTAINER_CONFIG_DIR" \
-        "$(image_name)" claude auth login
+        --mount "type=volume,src=$AGENT_VOLUME,dst=/opt/worker/$AGENT_DIR" \
+        "$(image_name)" "${AGENT_LOGIN[@]}"
 }
 
 resolve_repository() {
@@ -125,7 +222,7 @@ mount_writable_repository() {
     local path
     # An absent path cannot be mounted read-only, and the worker could create it. Empty
     # directories hold its place during the run; cleanup removes them again.
-    for path in .git/hooks .codex; do
+    for path in .git/hooks .claude .codex; do
         [ ! -e "$REPO_ROOT/$path" ] || continue
         mkdir "$REPO_ROOT/$path" || die "cannot protect $path"
         CREATED_DIRS+=("$REPO_ROOT/$path")
@@ -206,15 +303,14 @@ remove_container() {
 }
 
 run_worker() {
-    local access=$1 prompt_file=$2 session_id=$3 exit_code=0 status removal started_at elapsed
-    shift 3
+    local access=$1 prompt_file=$2 exit_code=0 status removal started_at elapsed answer completed=no
     local timeout_seconds="${CLAUDE_CODE_KIT_WORKER_TIMEOUT:-$DEFAULT_TIMEOUT_SECONDS}"
 
     [ -f "$prompt_file" ] || die "prompt file not found: $prompt_file"
     [[ "$timeout_seconds" =~ ^[1-9][0-9]*$ ]] || die 'CLAUDE_CODE_KIT_WORKER_TIMEOUT must be a positive integer'
     resolve_repository
     [ -d "$REPO_ROOT/.git" ] || die 'linked worktrees and submodules are not supported; use a normal checkout'
-    [ -e "$REPO_ROOT/.claude/commands/task.md" ] || die 'the toolkit is not installed in this repository; run install.sh'
+    [ -e "$REPO_ROOT/$AGENT_DIR/commands/task.md" ] || die "the toolkit is not installed in this repository ($AGENT_DIR); run install.sh"
     [ "$access" != writable ] || require_approval
     require_image
     case "$(container_state "name=^/${CONTAINER_NAME}\$")" in
@@ -236,19 +332,18 @@ run_worker() {
         [ -z "$WORKER_GIT_HOOKS" ] || git config --global core.hooksPath "$WORKER_GIT_HOOKS"
         unset WORKER_GIT_NAME WORKER_GIT_EMAIL WORKER_GIT_HOOKS
         limit=$1; shift
-        exec timeout --kill-after=30 "$limit" claude "$@"'
+        exec timeout --kill-after=30 "$limit" "$@"'
 
     started_at=$SECONDS
     # Run in the background: bash handles a trap during `wait`, but not during a foreground command.
     docker run --rm -i --init --cidfile "$WORK_DIR/cid" --name "$CONTAINER_NAME" \
         --cap-drop ALL --security-opt no-new-privileges \
-        --mount "type=volume,src=$CONFIG_VOLUME,dst=$CONTAINER_CONFIG_DIR" \
+        --mount "type=volume,src=$AGENT_VOLUME,dst=/opt/worker/$AGENT_DIR" \
         "${MOUNTS[@]}" --workdir "$REPO_ROOT" \
         --env "WORKER_GIT_NAME=$(git config user.name || true)" \
         --env "WORKER_GIT_EMAIL=$(git config user.email || true)" \
         --env "WORKER_GIT_HOOKS=$(git config --global --type=path core.hooksPath || true)" \
-        "$(image_name)" bash -c "$entry" worker "$timeout_seconds" \
-        -p --output-format json --dangerously-skip-permissions "$@" \
+        "$(image_name)" bash -c "$entry" worker "$timeout_seconds" "${AGENT_COMMAND[@]}" \
         <"$prompt_file" >"$WORK_DIR/out" 2>"$WORK_DIR/err" &
     DOCKER_PID=$!
     [ "$INTERRUPTED" = no ] || on_signal # a signal that arrived before the PID was known
@@ -261,7 +356,8 @@ run_worker() {
     elapsed=$((SECONDS - started_at))
     removal="$(remove_container)"
 
-    # Claude Code can report a failure (login, rate limit) with is_error and subtype "success".
+    [ -n "$SESSION_ID" ] || SESSION_ID="$("${AGENT}_session_id" "$WORK_DIR/out")"
+    if answer="$("${AGENT}_answer" "$WORK_DIR/out" "$SESSION_ID")"; then completed=yes; fi
     if [ "$INTERRUPTED" = yes ]; then
         status=interrupted
     elif [ "$exit_code" -eq "$TIMEOUT_EXIT_CODE" ]; then
@@ -269,16 +365,20 @@ run_worker() {
     elif [ "$exit_code" -eq "$KILLED_EXIT_CODE" ] && [ "$elapsed" -ge "$timeout_seconds" ]; then
         # `timeout --kill-after` ends this way; before the limit it is another kill, such as OOM.
         status=timeout
-    elif [ "$exit_code" -eq 0 ] && jq -e '.is_error == false' "$WORK_DIR/out" >/dev/null 2>&1; then
+    elif [ "$exit_code" -eq 0 ] && [ "$completed" = yes ]; then
         status=ok
     else
         status=failed
     fi
 
-    printf 'worker_status: %s\nsession_id: %s\ncontainer: %s\n---\n' "$status" "$session_id" "$removal"
-    if ! jq -er '.result // empty' "$WORK_DIR/out" 2>/dev/null; then
+    printf 'worker_status: %s\nworker_agent: %s\nsession_id: %s\ncontainer: %s\n---\n' \
+        "$status" "$AGENT" "${SESSION_ID:-unknown}" "$removal"
+    if [ -n "$answer" ]; then
+        printf '%s\n' "$answer"
+    else
         printf 'no worker result (exit code %s)\n' "$exit_code"
-        tail -n 20 "$WORK_DIR/out" "$WORK_DIR/err"
+        # One Codex event can hold the whole output of a command.
+        tail -n 20 "$WORK_DIR/out" "$WORK_DIR/err" | cut -c1-500
     fi
     case "$status" in
         ok) return 0 ;;
@@ -290,24 +390,39 @@ run_worker() {
 command -v docker >/dev/null 2>&1 || die 'docker not found'
 command -v jq >/dev/null 2>&1 || die 'jq not found'
 
-case "${1:-}:$#" in
-    build:1) build_image ;;
-    login:1) login ;;
-    stop:1) stop_worker ;;
-    start:2)
-        # Chosen here, not by Claude Code, so that an interrupted first run can still be resumed.
-        session_id="$(cat /proc/sys/kernel/random/uuid)"
-        run_worker readonly "$2" "$session_id" --session-id "$session_id"
-        ;;
-    resume:3|resume:4)
-        access='readonly'
-        if [ $# -eq 4 ]; then
-            [ "$2" = --approved ] || die "$USAGE"
+subcommand="${1:-}"
+[ $# -eq 0 ] || shift
+agent=claude
+access='readonly'
+while [[ "${1:-}" == --* ]]; do
+    case "$subcommand:$1" in
+        build:--agent|login:--agent|start:--agent|resume:--agent)
+            [ $# -ge 2 ] || die "$USAGE"
+            agent=$2
+            shift 2
+            ;;
+        resume:--approved)
             access=writable
             shift
-        fi
-        [[ "$2" =~ ^[0-9a-f-]{36}$ ]] || die 'resume needs the session_id printed by start'
-        run_worker "$access" "$3" "$2" --resume "$2"
+            ;;
+        *) die "$USAGE" ;;
+    esac
+done
+select_agent "$agent"
+
+case "$subcommand:$#" in
+    build:0) build_image ;;
+    login:0) login ;;
+    stop:0) stop_worker ;;
+    start:1)
+        "${AGENT}_start"
+        run_worker readonly "$1"
+        ;;
+    resume:2)
+        [[ "$1" =~ $UUID_PATTERN ]] || die 'resume needs the session_id printed by start'
+        SESSION_ID=$1
+        "${AGENT}_resume" "$SESSION_ID"
+        run_worker "$access" "$2"
         ;;
     *) die "$USAGE" ;;
 esac
