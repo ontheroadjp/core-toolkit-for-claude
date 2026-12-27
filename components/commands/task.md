@@ -83,6 +83,14 @@ pr_body:
 - 全検証は CI に任せ、計画中も push 前もローカルで実行しない。CI の成功は merge の条件である。
 - merge には対象 head の `ci-gate` 成功が必須。未導入時は PR 用のゲートを先に整備する。
 
+## ファイルの読み方（正本）
+
+どの実行モードでも、仕様（`commands/*.md`）・Playbook・原則・docs を読むときに従う。シェルの出力は途中で切れることがあり、切れた分の読み直しが重なるためである。
+
+- 専用のファイル読み取りツールを使い、シェルの `cat`・`sed`・`head` では読まない。専用ツールがない環境では、出力の上限に収まる範囲に分け、重複なく読む。
+- 同じ会話で読んだ内容は、Phase 1 から Phase 3 まで再利用し、読み直さない。`task.md`、`INDEX.md`、選んだ Playbook と原則、`docs/.ai/repo.profile.json`、`specification_summary.md` の既読の範囲を含む。
+- 再読してよいのは、読んだ後に変更された場合、内容が会話に残っていない場合、未読の範囲が必要な場合だけである。必要な範囲だけを読む。
+
 ## ソースコード修正時の注意点
 ソースコードを修正する場合は、修正前に対象ファイルの言語に応じたコマンドを Read し、記載された原則を適用すること:
 - Python (.py): `commands/coding-py.md`
@@ -121,7 +129,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
     - `INDEX.md` がない場合は、対象リポジトリで `install.sh` の再実行が必要なことを内部プランと最終報告に書き、Playbook と原則なしで続ける
     - Playbook と原則は、Phase 1 では Step 1〜3 の進め方だけを補う（Phase 3 の修正での原則の使い方は「修正時の原則」に従う）。承認ゲート、`approved-scope.txt`、ブランチ作成、Step 3.0、`/git-commit`、Phase 2 以降はこのファイルが所有する
 - work.md の現状調査結果を引き継ぐ
-- `docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md` は work フェーズで既に Read 済みのため、再度 Read しない
+- `docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md` は、`/work` または自分の調査（container worker mode）で読んだ範囲を再利用する（「ファイルの読み方」）
 - Step 2（プラン案策定）に必要な情報が不足している場合のみ、差分を調査・補完する
 - 未確認事項が残る場合はユーザーに報告し、確定するまで Step 2 に進まない
 - delegated worker mode では project-wide handoff を引き継ぎ、issue-specific な不足だけを補完する。再読理由と supplemental evidence を plan に記録する
@@ -299,7 +307,7 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
 
 `changes_requested` の `fix` と修正可能な `ci_failed` の両方に適用する。通常モードの親にも、再開された worker にも適用する。
 
-- 修正前に `principles/INDEX.md` を Read し直し、指摘・失敗と修正内容に当てはまる原則（特に「不具合と検証」）を選んで全文 Read する。Phase 1 の選択をそのまま流用しない。内容を覚えている原則は再読しなくてよい。
+- 修正前に `principles/INDEX.md` の発動条件から、指摘・失敗と修正内容に当てはまる原則（特に「不具合と検証」）を選び直す。Phase 1 の選択をそのまま流用しない。`INDEX.md` と選んだ原則は、内容が会話に残っていれば再読せず、残っていなければ全文 Read する。
 - 原因を特定してから直す。検査を緩める、例外を握りつぶすなど、指摘や失敗の表示だけを消す回避策で済ませない。
 - 原則に従うために承認済みの方法・範囲・完了条件を変える必要がある場合は、修正も push もせず `hold` として停止し、人間へエスカレーションする。`ci_failed` でも同じである。worker は変更せず、理由を親へ返す。
 - `INDEX.md` がない場合は、原則なしで続け、未導入を最終報告に書く。

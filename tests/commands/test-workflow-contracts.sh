@@ -319,6 +319,15 @@ assert_contains "$TRIAGE" 'link-duplicate: N 件' 'triage-issues Step 6 report a
 assert_not_contains "$SHARED_AGENTS" 'Stop hook が削除' 'shared AGENTS.md no longer falsely claims Stop hook deletes /tmp'
 assert_contains "$SHARED_AGENTS" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared AGENTS.md /tmp cleanup matches cleanup-session.sh'
 
+# Issue #649: files already read are reused across phases, and reviewers skip the Phase 1 playbooks.
+assert_contains "$TASK" '同じ会話で読んだ内容は、Phase 1 から Phase 3 まで再利用し、読み直さない' 'task reuses files across phases'
+assert_contains "$TASK" '読んだ後に変更された場合、内容が会話に残っていない場合、未読の範囲が必要な場合だけ' 'task still allows rereading stale or missing content'
+assert_contains "$DOCS_SYNC" 'container worker を含む `/task` の同じ会話での既読' 'docs-sync reuses the profile read earlier by the same worker'
+assert_contains "$DOCS_SYNC" '`/task` と同じ会話で既に読んだ範囲は再利用し' 'docs-sync reuses specification_summary.md ranges'
+assert_contains "$REVIEW_MERGE" '`playbooks/` は Phase 1 の実装者専用なので読まない' 'reviewers do not read playbooks'
+assert_contains "$REVIEW_MERGE" '同じレビュー内で読んだファイル（`pr-diff.patch`・`pr-view.json`・選んだ原則・仕様など）は読み直さず' 'reviewers do not reread files within a review'
+check 'both reviewer inputs carry the reading scope' [ "$(grep -cF '下記の「レビュアーの読み取り範囲」' "$REVIEW_MERGE")" -eq 2 ]
+
 # Issue #592: standalone /rebuild-docs command and skill contracts.
 REBUILD_DOCS="$REPO_DIR/components/commands/rebuild-docs.md"
 REBUILD_DOCS_SKILL="$REPO_DIR/components/skills/rebuild-docs/SKILL.md"

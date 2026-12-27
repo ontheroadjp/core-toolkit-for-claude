@@ -100,7 +100,7 @@ Project-wide context: <complete /work handoff>
 Command root: <absolute project-local commands dir for the executing agent: .claude/commands or .codex/commands>
 
 Required:
-1. Read <Command root>/task.md completely. Its coding-*.md siblings are in the same directory.
+1. Read <Command root>/task.md completely with the dedicated file-reading tool, not shell cat/sed/head (task.md "ファイルの読み方" applies to every spec, playbook, principle and doc). Its coding-*.md siblings are in the same directory.
 2. Execute delegated worker mode without re-running /work gates.
 3. Return the full internal plan and its user-facing summary before editing.
 4. After the plan is approved, create the work branch from the current shared working tree HEAD (latest origin/main = Base SHA), then implement.
@@ -109,6 +109,7 @@ Required:
 
 Forbidden:
 - routine reread of handed-off evidence
+- rereading files already read in this conversation, except as task.md "ファイルの読み方" allows
 - edit before issue-specific plan approval
 - invoking /work or duplicating /task
 - filesystem-searching for task.md or coding-*.md instead of using the payload paths
