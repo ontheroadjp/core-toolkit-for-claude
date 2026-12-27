@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""Measure how playbooks and principles perform, from merged PRs and the AI logs (issue #651).
+
+Reads the "Playbook and principles" section of PR bodies (format: components/templates/pr.md)
+through the GitHub CLI, plus logs/log_ai_mistakes.md and logs/log_workflow_stops.md, and prints
+JSON. Nothing is stored: PR history is the durable record, so every run recomputes from it.
+
+- changed_decisions: number of PRs whose record says the principle changed a decision.
+- rework: a PR with at least one commit made after the PR was opened (review or CI fixes).
+- mistakes / stops: log entries whose issue_pr resolves to exactly one PR in the period.
+
+The numbers are correlations over few PRs; they do not prove that a playbook or principle works.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from lib.analyze_common import emit_json, repo_root  # noqa: E402
+
+DEFAULT_PR_LIMIT = 1000
+NONE = "none"
+SECTION_HEADING = "## Playbook and principles"
+PRINCIPLES_LABEL = "Principles that changed a decision:"
+PLAYBOOK_LINE = re.compile(r"Playbook: `([a-z0-9-]+)`")
+PRINCIPLE_LINE = re.compile(r"- `([a-z0-9-]+)`: (\S.*)")
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+TITLE_ISSUE = re.compile(r"[a-z]+\(#(\d+)\)!?:")
+LOG_ENTRIES_HEADING = "## エントリ"
+LOG_ENTRY_HEADING = re.compile(r"(\d{4}-\d{2}-\d{2})-\d+ .+")
+
+
+class AnalysisError(Exception):
+    """The input is unavailable or incomplete, so no trustworthy numbers can be printed."""
+
+
+@dataclass(frozen=True)
+class Record:
+    playbook: str
+    changes: dict[str, str]  # principle name -> the decision it changed
+
+
+@dataclass(frozen=True)
+class InvalidRecord:
+    reason: str
+
+
+@dataclass(frozen=True)
+class PullRequest:
+    number: int
+    issue: int | None
+    created_at: datetime
+    merged_on: date
+    record: Record | InvalidRecord | None  # None = no section, which differs from "none"
+
+
+@dataclass(frozen=True)
+class LogEntry:
+    heading: str
+    day: date
+    kind: str
+    status: str
+    issue_pr: str
+
+
+@dataclass(frozen=True)
+class Log:
+    entries: list[LogEntry]
+    malformed: list[str]
+
+
+def parse_record(body: str) -> Record | InvalidRecord | None:
+    sections: list[list[str]] = []
+    inside = False
+    for line in HTML_COMMENT.sub("", body).splitlines():
+        if line.startswith("## "):
+            inside = line.rstrip() == SECTION_HEADING
+            if inside:
+                sections.append([])
+        elif inside and line.strip():
+            sections[-1].append(line.rstrip())
+    if not sections:
+        return None
+    if len(sections) > 1:
+        return InvalidRecord("the section appears more than once")
+    lines = sections[0]
+    playbook = PLAYBOOK_LINE.fullmatch(lines[0]) if lines else None
+    if playbook is None:
+        return InvalidRecord("the Playbook line is missing or malformed")
+    if lines[1:2] != [PRINCIPLES_LABEL]:
+        return InvalidRecord("the principles label is missing or malformed")
+    items = lines[2:]
+    if items == [f"- {NONE}"]:
+        return Record(playbook[1], {})
+    if not items:
+        return InvalidRecord("no principle line and no '- none'")
+    changes: dict[str, str] = {}
+    for item in items:
+        match = PRINCIPLE_LINE.fullmatch(item)
+        if match is None or match[1] == NONE:
+            return InvalidRecord("a principle line is malformed")
+        if match[1] in changes:
+            return InvalidRecord("a principle appears more than once")
+        changes[match[1]] = match[2]
+    return Record(playbook[1], changes)
+
+
+def parse_timestamp(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def run_gh(*args: str) -> str:
+    try:
+        result = subprocess.run(["gh", *args], cwd=repo_root(), capture_output=True, text=True, check=False)
+    except FileNotFoundError as exc:
+        raise AnalysisError("the GitHub CLI (gh) is not installed") from exc
+    if result.returncode != 0:
+        raise AnalysisError(f"gh {' '.join(args[:2])} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def fetch_pull_requests(limit: int) -> list[PullRequest]:
+    # `commits` is fetched per PR instead: requesting it for a whole list can exceed GitHub's query size limit.
+    fields = "number,title,body,createdAt,mergedAt"
+    output = run_gh("pr", "list", "--state", "merged", "--base", "main", "--limit", str(limit), "--json", fields)
+    try:
+        rows = json.loads(output)
+        prs = []
+        for row in rows:
+            issue = TITLE_ISSUE.match(row["title"])
+            prs.append(
+                PullRequest(
+                    number=row["number"],
+                    issue=int(issue[1]) if issue else None,
+                    created_at=parse_timestamp(row["createdAt"]),
+                    merged_on=parse_timestamp(row["mergedAt"]).date(),
+                    record=parse_record(row["body"]),
+                )
+            )
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise AnalysisError(f"unexpected output from gh pr list: {exc!r}") from exc
+    if len(prs) >= limit:
+        raise AnalysisError(f"the PR list reached --limit {limit}; raise it, or the counts would be incomplete")
+    return prs
+
+
+def has_rework(pr: PullRequest) -> bool:
+    output = run_gh("pr", "view", str(pr.number), "--json", "commits")
+    try:
+        dates = [parse_timestamp(commit["committedDate"]) for commit in json.loads(output)["commits"]]
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise AnalysisError(f"unexpected output from gh pr view {pr.number}: {exc!r}") from exc
+    return any(committed > pr.created_at for committed in dates)
+
+
+def read_log(path: Path, kind_key: str) -> Log:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise AnalysisError(f"cannot read {path.name}: {exc.strerror}") from exc
+    # The text before this heading documents the format and contains a sample entry.
+    _, found, body = text.partition(f"\n{LOG_ENTRIES_HEADING}\n")
+    if not found:
+        raise AnalysisError(f"{path.name} has no '{LOG_ENTRIES_HEADING}' heading")
+    entries: list[LogEntry] = []
+    malformed: list[str] = []
+    for block in re.split(r"^### ", body, flags=re.MULTILINE)[1:]:
+        heading, *lines = block.splitlines()
+        fields = {key: value.strip() for key, sep, value in (line.partition(":") for line in lines) if sep}
+        match = LOG_ENTRY_HEADING.fullmatch(heading)
+        try:
+            if match is None:
+                raise ValueError("unexpected heading")
+            entry = LogEntry(
+                heading, date.fromisoformat(match[1]), fields[kind_key], fields["status"], fields["issue_pr"]
+            )
+        except (ValueError, KeyError):
+            malformed.append(heading)
+            continue
+        entries.append(entry)
+    return Log(entries, malformed)
+
+
+def find_pull_request(issue_pr: str, prs: list[PullRequest]) -> PullRequest | None:
+    numbers = {int(n) for n in re.findall(r"PR #(\d+)", issue_pr)}
+    if numbers:
+        found = [pr for pr in prs if pr.number in numbers]
+    else:
+        issues = {int(n) for n in re.findall(r"#(\d+)", issue_pr)}
+        found = [pr for pr in prs if pr.issue in issues]
+    # One issue can have several PRs; guessing between them would credit the wrong playbook.
+    return found[0] if len(found) == 1 else None
+
+
+def summarize_log(log: Log, prs: list[PullRequest]) -> tuple[dict[str, object], dict[str, int]]:
+    by_playbook: dict[str, int] = defaultdict(int)
+    by_kind: dict[str, list[dict[str, str]]] = defaultdict(list)
+    unlinked = without_record = 0
+    for entry in log.entries:
+        by_kind[entry.kind].append({"entry": entry.heading, "status": entry.status})
+        pr = find_pull_request(entry.issue_pr, prs)
+        if pr is None:
+            unlinked += 1
+        elif isinstance(pr.record, Record):
+            by_playbook[pr.record.playbook] += 1
+        else:
+            without_record += 1
+    summary: dict[str, object] = {
+        "entries": len(log.entries),
+        "malformed": log.malformed,
+        "unlinked": unlinked,
+        "linked_to_pr_without_valid_record": without_record,
+        "by_kind": {
+            kind: {"count": len(items), "entries": items}
+            for kind, items in sorted(by_kind.items(), key=lambda pair: (-len(pair[1]), pair[0]))
+        },
+    }
+    return summary, by_playbook
+
+
+def summarize(
+    prs: list[PullRequest],
+    rework: set[int],
+    mistakes: Log,
+    stops: Log,
+    playbook_names: set[str],
+    principle_names: set[str],
+) -> dict[str, object]:
+    recorded = [(pr.number, pr.record) for pr in prs if isinstance(pr.record, Record)]
+    mistake_summary, mistake_counts = summarize_log(mistakes, prs)
+    stop_summary, stop_counts = summarize_log(stops, prs)
+
+    principles = []
+    for name in principle_names:
+        changes = [
+            {"pr": number, "decision": record.changes[name]} for number, record in recorded if name in record.changes
+        ]
+        principles.append({"name": name, "changed_decisions": len(changes), "changes": changes})
+    principles.sort(key=lambda row: (-len(row["changes"]), row["name"]))
+
+    playbooks = []
+    for name in sorted(playbook_names | {record.playbook for _, record in recorded}):
+        numbers = [number for number, record in recorded if record.playbook == name]
+        reworked = [number for number in numbers if number in rework]
+        playbooks.append(
+            {
+                "name": name,
+                "prs": len(numbers),
+                "rework_prs": reworked,
+                "rework_rate": round(len(reworked) / len(numbers), 3) if numbers else None,
+                "mistakes": mistake_counts.get(name, 0),
+                "stops": stop_counts.get(name, 0),
+            }
+        )
+
+    # Removing or renaming an asset must not invalidate old records, so unknown names are listed, not rejected.
+    unknown = [
+        {"pr": number, "name": name}
+        for number, record in recorded
+        for name in [
+            *({record.playbook} - playbook_names - {NONE}),
+            *(name for name in record.changes if name not in principle_names),
+        ]
+    ]
+    return {
+        "prs": {
+            "merged": len(prs),
+            "recorded": len(recorded),
+            "without_record": sum(pr.record is None for pr in prs),
+            "invalid_records": [
+                {"pr": pr.number, "reason": pr.record.reason} for pr in prs if isinstance(pr.record, InvalidRecord)
+            ],
+            "unknown_names": unknown,
+        },
+        "principles": principles,
+        "playbooks": playbooks,
+        "mistakes": mistake_summary,
+        "stops": stop_summary,
+    }
+
+
+def asset_names(directory: Path) -> set[str]:
+    names = {path.stem for path in directory.glob("*.md")} - {"INDEX"}
+    if not names:
+        raise AnalysisError(f"no files found in {directory.name}/")
+    return names
+
+
+def since_date(log: Log, since: date | None) -> Log:
+    return Log([entry for entry in log.entries if since is None or entry.day >= since], log.malformed)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--since", type=date.fromisoformat, metavar="YYYY-MM-DD", help="only PRs merged and entries logged from this day"
+    )
+    parser.add_argument("--limit", type=int, default=DEFAULT_PR_LIMIT, help="maximum number of PRs to read")
+    parser.add_argument("--logs-dir", type=Path, default=repo_root() / "logs")
+    return parser
+
+
+def run(args: argparse.Namespace) -> dict[str, object]:
+    components = repo_root() / "components"
+    mistakes = read_log(args.logs_dir / "log_ai_mistakes.md", "category")
+    stops = read_log(args.logs_dir / "log_workflow_stops.md", "stop_type")
+    prs = [pr for pr in fetch_pull_requests(args.limit) if args.since is None or pr.merged_on >= args.since]
+    rework = {pr.number for pr in prs if isinstance(pr.record, Record) and has_rework(pr)}
+    report = summarize(
+        prs,
+        rework,
+        since_date(mistakes, args.since),
+        since_date(stops, args.since),
+        asset_names(components / "playbooks"),
+        asset_names(components / "principles"),
+    )
+    return {"since": args.since.isoformat() if args.since else None, **report}
+
+
+def main() -> int:
+    try:
+        report = run(build_parser().parse_args())
+    except AnalysisError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    emit_json(report)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

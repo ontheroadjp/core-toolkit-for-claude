@@ -150,6 +150,14 @@ has "$TASK" '承認済みの方法・範囲・完了条件を変える必要が�
 has "$TASK" '`trivial.md` を選んだ場合だけ、各項目を1行で書いてよく' 'only trivial.md allows a concise internal plan'
 has "$TASK" '完了条件・変更対象・検証方法・利用ツール・ファイル一覧・タスクリストは `N/A` にしない' 'a concise plan still fixes the approved scope'
 has "$TASK" '短くしてよいのは記載だけで、ユーザーへの提示と承認' 'a concise plan still needs approval and the later gates'
+# The PR body is the durable record that scripts/analyze_playbook_principles.py aggregates (issue #651).
+PR_TEMPLATE="$REPO_DIR/components/templates/pr.md"
+for line in '## Playbook and principles' 'Playbook: `[playbook name]`' 'Principles that changed a decision:' '- `[principle name]`: [the decision it changed, in one line]'; do
+  check "the PR template has the record line: $line" grep -qxF -- "$line" "$PR_TEMPLATE"
+done
+has "$INDEX" 'PR テンプレートの「Playbook and principles」の形式で残す' 'the index sends the record to the PR body'
+has "$INDEX" '読んだだけの原則や、判断を変えなかった原則は書かない' 'the index keeps unused principles out of the record'
+has "$TASK" '判断を変えた原則だけを、テンプレートの固定形式のまま書く' 'task Phase 2 fills in the record'
 copied=''
 while IFS= read -r name; do
   if grep -qF -- "$name" "$TASK"; then copied+=" $name"; fi

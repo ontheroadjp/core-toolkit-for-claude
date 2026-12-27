@@ -50,7 +50,7 @@ bash tests/commands/test-close-issue.sh
 bash tests/commands/test-new-issue.sh
 ```
 
-`test-playbooks-principles.sh` は、`components/principles/INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、サイト3言語の原則一覧を検証する。一覧やファイルを欠けさせた一時コピーで失敗することも確認する。
+`test-playbooks-principles.sh` は、`components/principles/INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、サイト3言語の原則一覧、PR テンプレートの記録形式を検証する。一覧やファイルを欠けさせた一時コピーで失敗することも確認する。
 
 根拠: `tests/commands/`, `tests/run-ci.sh:14-42`
 
@@ -98,14 +98,14 @@ bash tests/scripts/test-rename-thread.sh
 
 ## Python script tests（ローカル検証）
 
-`pyproject.toml` と `uv.lock` で開発用 pytest 依存を固定している。`tests/scripts/test_aggregate_native_logs.py` が合成ログ fixture で `scripts/aggregate_native_logs.py` のパース・集計・CLI 契約を検証する。
+`pyproject.toml` と `uv.lock` で開発用 pytest 依存を固定している。`tests/scripts/test_aggregate_native_logs.py` が合成ログ fixture で `scripts/aggregate_native_logs.py` のパース・集計・CLI 契約を検証する。`tests/scripts/test_analyze_playbook_principles.py` は偽の `gh` を使い、`scripts/analyze_playbook_principles.py` の記録の解析、集計、ログの紐付け、失敗時の終了コードを検証する。
 
 ```bash
 uv sync --locked
 uv run --locked pytest tests/scripts/
 ```
 
-根拠: `pyproject.toml`, `uv.lock`, `tests/scripts/test_aggregate_native_logs.py`, `tests/scripts/conftest.py`
+根拠: `pyproject.toml`, `uv.lock`, `tests/scripts/test_aggregate_native_logs.py`, `tests/scripts/test_analyze_playbook_principles.py`, `tests/scripts/conftest.py`
 
 ## ShellCheck と VitePress site ビルド
 

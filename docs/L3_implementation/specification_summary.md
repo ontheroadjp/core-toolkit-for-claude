@@ -92,7 +92,7 @@ Phase 3 の修正（`changes_requested` の `fix` と修正可能な `ci_failed`
 
 仕様・Playbook・原則・docs は、シェルの `cat` などではなく専用のファイル読み取りツールで読み、同じ会話で読んだ内容を Phase 1 から Phase 3 まで再利用する。シェルの出力が途中で切れ、読み直しが重なるのを防ぐためである。変更された場合や内容が会話に残っていない場合などは、必要な範囲だけ再読できる。正本は `task.md` の「ファイルの読み方」で、`/task-manager` は `task.md` を読む前から効くよう worker への payload にも書く（issue #649）。
 
-根拠: `components/commands/task.md:1-374`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649
+根拠: `components/commands/task.md:1-375`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
@@ -168,8 +168,8 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 観点 5 では、レビュアーが `principles/INDEX.md` を読み、PR の差分と変更対象に当てはまる原則だけを自分で選んで評価する（issue #640）。
 
-- **独立性**: `approved_plan` は完了条件・範囲・承認済みの方法・ユーザー決定事項だけとし、実装者が選んだ Playbook・原則とその理由は渡さない。実装者の選択に引きずられず、見落とした原則にも気付けるようにするためである。
-- **AGY への受け渡し**: インストール済みの原則は toolkit への symlink で、参照先が AGY の読める範囲の外になり得る。そのため、実体を `<SESSION_TMP_DIR>/principles/` に写し、その `INDEX.md` のパスをプロンプトで渡す。サブエージェントはインストール先を読む。
+- **独立性**: `approved_plan` は完了条件・範囲・承認済みの方法・ユーザー決定事項だけとし、実装者が選んだ Playbook・原則とその理由は渡さない。実装者の選択に引きずられず、見落とした原則にも気付けるようにするためである。同じ理由で、PR 本文の `Playbook and principles` の節は、`<SESSION_TMP_DIR>/review/` に置く `pr-view.json` から除く。AGY に読ませる一時領域はこのディレクトリだけで、サブエージェントも本文は同じファイルから読む。除いた節の個人情報・秘密情報は親が確認する（issue #651）。
+- **AGY への受け渡し**: インストール済みの原則は toolkit への symlink で、参照先が AGY の読める範囲の外になり得る。そのため、実体を `<SESSION_TMP_DIR>/review/principles/` に写し、その `INDEX.md` のパスをプロンプトで渡す。サブエージェントはインストール先を読む。
 - **判定の境界**: 承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking、範囲を超える再設計の提案は non-blocking とする。記録済みのユーザー決定事項に従った箇所は違反としない。
 - **読み取り範囲**: レビュアーは、Phase 1 の実装者専用である `playbooks/` を読まない（差分に含まれる場合の確認は除く）。同じレビュー内で読んだファイルも読み直さない。AGY とサブエージェントの両方に伝える（issue #649）。
 - **未導入の場合**: 原則なしで残りを評価し、その旨を判定行に書く。未導入だけを理由に `ng` や停止にはしない。
@@ -188,7 +188,7 @@ open issue が溜まったタイミングで実行するスタンドアロンの
 
 `install.sh` は PR ワークフローがない場合に登録0件のゲートを作る。既存の PR ワークフローがある場合はゲートと全ジョブの登録を検証する。ローカル検証による代替はできない。
 
-根拠: `components/commands/review-merge.md:1-239`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649
+根拠: `components/commands/review-merge.md:1-253`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649
 
 ### `/close-issue` (`components/commands/close-issue.md`)
 
@@ -237,6 +237,10 @@ Step 2 は個別の内容確認を求めず、Step 4 で決定した形態とそ
 `skill-improvement` はスキル名を受け取る直接呼び出し型のスキル。Claude Code と Codex の実行ログから改善案を提示し、ユーザーが承認した範囲と基準値を保存して、同じ会話で `work` を開始する。改善不要なら記録と分析位置を更新せずに終了する。
 
 根拠: `components/skills/skill-improvement/SKILL.md`
+
+`principle-improvement` も直接呼び出し型のスキルで、`scripts/analyze_playbook_principles.py` を実行し、Playbook と原則ごとに「残す・磨く・削る・仕組み化・データ不足」の判断と根拠を表示する。read-only で、選ばれた案の実装は `/work` に分ける。使用回数が0というだけでは「削る」としない。発動する場面がなかった可能性があるためである。原則と集計スクリプトの実体がこのリポジトリにしかないため、他のリポジトリでは理由を示して終了する。
+
+根拠: `components/skills/principle-improvement/SKILL.md`, issue #651
 
 ## Hooks
 
@@ -321,7 +325,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `components/templates/issue.md` は issue draft、`components/templates/pr.md` は公開用 PR body、`components/templates/readme.md` は README scaffold の template である。実体は repository の `components/templates/` に保持し、`install.sh` が各ファイルを `.claude/templates/` と `.codex/templates/` へ symlink する。template を使う commands は実行 agent に応じた installed path を参照する。`/docs-sync` 向けの内部引き継ぎ（`Specific docs sections to update` の `file:line-range` citation 等）は公開 PR 本文から分離され、`/task` が `${SESSION_TMP_DIR}/docs-sync-handoff.md` へ書き出して `/docs-sync` が再利用する（issue #307, #583）。
 
-根拠: `components/templates/issue.md:1-16`, `components/templates/pr.md:1-28`, `install.sh:13-29,264-291`, `components/commands/task.md:13-15`, issue #307, issue #583
+根拠: `components/templates/issue.md:1-16`, `components/templates/pr.md:1-34`, `install.sh:13-29,264-291`, `components/commands/task.md:13-15`, issue #307, issue #583
 
 ## Playbooks と Principles
 
@@ -332,11 +336,11 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **優先順位**: 確認済みのユーザー指示、必ず守る制約（L0・セキュリティ・`coding-*.md`）、原則、曖昧な issue の実装メモ・暗黙の慣習の順である。曖昧な記述や慣習が原則を黙って上書きするのを防ぐ。承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されない。
 - **指示との衝突**: 指示や issue の記述が原則とぶつかる場合は、懸念と代案を示し、ユーザーが明示的に確認した場合だけ指示を優先して、ユーザー決定事項として記録する。
 - **範囲**: 原則は承認範囲を広げる理由にならない。方法・範囲・完了条件を変える場合、Phase 1 では Step 3.0 の再承認を得て、Phase 3 では `hold` で停止する。
-- **記録**: Phase 1 の内部プランには、選んだ Playbook と、判断を変えた原則だけを書く。
+- **記録**: Phase 1 の内部プランと PR 本文には、選んだ Playbook と、判断を変えた原則だけを書く。PR 本文は `components/templates/pr.md` の `Playbook and principles` の固定形式に従い、`scripts/analyze_playbook_principles.py` が集計する。効果を後から確かめて見直すためである（issue #651）。
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:126-139`, `components/commands/task.md:306-313`, `components/commands/review-merge.md:127-139`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:126-139`, `components/commands/task.md:307-314`, `components/commands/review-merge.md:142-153`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649
 
 ## Tests
 
@@ -354,13 +358,13 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/concept-maker` が承認後に PR 経由で merge まで進むこと、merge のスクリプトを `origin/main` から取り出すこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、テスト規則の正本が1か所であることも固定する（issue #609, #610）。廃止した `/patch`・`/patch-merge` への参照が残っていないこと、`/docs-sync` の更新不要時の終了条件も検査する（issue #628）。`/how`・`/why` の実体、read-only の明記、出典、特定の agent に固有の起動ツール名がないこと、両 `AGENTS.md` とサイト3言語への掲載も検査する（issue #634）。レビュアーによる原則の独立選択、AGY への索引の受け渡し、`approved_plan` の限定、原則違反の blocking の境界も検査する（issue #640）。
 
-既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。
+既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。
 
-根拠: `tests/commands/test-workflow-contracts.sh:1-426`
+根拠: `tests/commands/test-workflow-contracts.sh:1-445`
 
-`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していることを検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
+`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式を検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
 
-根拠: `tests/commands/test-playbooks-principles.sh:1-163`, issue #628, issue #630, issue #640, issue #649
+根拠: `tests/commands/test-playbooks-principles.sh:1-171`, issue #628, issue #630, issue #640, issue #649
 
 `tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` 直接管理・旧 `CLAUDE.md` 構成からの自動移行・shadowing 警告・冪等性に加え、Playbook と原則の両 agent への導入、廃止した資産の symlink の除去、ユーザー所有ファイルの保持を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 
@@ -413,6 +417,16 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 `scripts/aggregate_native_logs.py` は Claude Code の transcript（`~/.claude/projects`）と Codex のセッション（`~/.codex/sessions`）を読み取り専用で ISO 週（UTC）ごとに集計し、`(week, agent, model, repo)` 単位の行を `logs/native-weekly/summary.jsonl` へ追記専用で保存する。同じキーは再実行しても追記されず、`--check` は欠週を表示して終了コード1、`--backfill` は native log の保持期間内の欠週を追記する。model・cwd・turn が解決できないセッションは行にせず理由つきで報告する。`duplicate_reads` / `steps_to_first_read` は Claude Code のみで、Codex は構造化された read イベントが無いため `null`。
 
 根拠: `scripts/aggregate_native_logs.py:1-475`
+
+`scripts/analyze_playbook_principles.py` は、`gh` で取得した `main` への merge 済み PR と `logs/` の2つのログから、原則ごとの判断を変えた回数と、Playbook ごとの PR 数・手戻り率・ミス件数・停止件数を JSON で出力する（issue #651）。
+
+- **保存しない**: PR 履歴が長期の記録なので、集計結果を保存せず毎回計算し直す。
+- **手戻り**: PR の作成より後の commit がある PR とする。レビュー指摘と CI 失敗のどちらの修正も含めるためである。
+- **記録の状態**: 記録なし・形式不正・有効を区別し、記録のない PR を「該当なし」に数えない。現在のファイルにない名前は、記録を無効にせず別に報告する。Playbook や原則を削除しても、過去の記録を失わないためである。
+- **ログの紐付け**: `issue_pr` の PR 番号、なければ PR タイトルの issue 番号で探し、1件に定まらない場合は推測せず「紐付け不能」に数える。
+- **失敗**: `gh` の失敗や取得件数の上限到達では、部分的な数字を出さず終了コード1で終える。
+
+根拠: `scripts/analyze_playbook_principles.py:1-341`, `tests/scripts/test_analyze_playbook_principles.py`
 
 `components/scripts/verify-session-approved.sh [verify|release|amend]` は `/task` が承認後に呼ぶ Phase 1 ガード用 verifier である（issue #516, #550, #583）。承認範囲ブロック（`approved-scope.txt`）を検証し（未知カテゴリ・相対パス・glob・`..`・`.git`・リポジトリ外・余剰/欠落を拒否）、初回 `verify` で `session-approved` が未作成なら検証済み `approved-scope.txt` から原子的に生成する（既存時は照合し改ざんを拒否）。通過時に `tool:git_write` が無ければ追記し、`approved_sha256` と `scope_sha256` を束縛した検証マーカーを書く。NG は `NG:`（exit 1）、STOP は `STOP:`（exit 3、3回連続 NG・承認範囲ブロック不正・`release` 後の再 verify）、環境不備は exit 2。通過時には配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL（資格情報除去）・push 関連設定・サブモジュールの有無。push はタグを送らず、`main` の取得でタグが増え得るため、タグは含めない）も `session-approved.verified.delivery-snapshot` に read-only で固定する（承認範囲ブロックの sha256 に束縛、mode 0600、未解決項目は `unresolved`、issue #517）。`release` はマーカーのみ外して `.released` を残し（スナップショット維持）、`amend` はユーザー再承認後に `approved-scope.txt` から再生成・再検証し `.amend-log` に記録する。`components/scripts/check-delivery-snapshot.sh` は `/git-pr` の push 直前（連続する push・PR 作成をまとめて検証）と Phase 3 の修正 push 直前に現在値と比較し、不一致・スナップショットなし・scope 不一致・未解決なら再承認を求めずキー名だけを出して停止（exit 3）する。`install.sh` は他の workflow scripts と同様に `.claude/scripts/`・`.codex/scripts/` へ symlink する。
 

@@ -17,7 +17,7 @@ core-toolkit-for-claude/
 │   ├── playbooks/                   # 作業の種類ごとの進め方（/task Phase 1 が使う）
 │   ├── principles/                  # 設計判断の基準と、その選び方の索引（INDEX.md）
 │   ├── scripts/                     # project-local 配布用 shell scripts
-│   ├── skills/                      # Claude Code / Codex skills（wrapper + skill-improvement）
+│   ├── skills/                      # Claude Code / Codex skills（wrapper + skill-improvement / principle-improvement）
 │   └── templates/                   # issue / PR / README / AI ログ templates
 ├── components_global/               # ユーザー環境全体へ導入する status line 資産
 ├── .github/workflows/               # CI/CD 定義（deploy.yml, test.yml）
@@ -37,13 +37,13 @@ core-toolkit-for-claude/
 
 Claude Code / Codex CLI が読む Markdown command 仕様の正本を置く。`work.md` が単一・複数 issue の統一実装入口、`task.md` が唯一の実装フロー、`task-manager.md` が 2〜3 issue の直列オーケストレーター、`review-merge.md` が単発 read-only PR レビューと共通の merge 手順の正本を担う。全量一覧は `docs/.ai/repo.profile.json:active_commands` を正本とする。
 
-根拠: `components/commands/work.md:1-189`, `components/commands/task.md:1-374`, `components/commands/task-manager.md:1-197`, `components/commands/review-merge.md:1-239`
+根拠: `components/commands/work.md:1-189`, `components/commands/task.md:1-375`, `components/commands/task-manager.md:1-197`, `components/commands/review-merge.md:1-253`
 
 ### `components/skills/`
 
-Claude Code と Codex のスキルを置く。コマンド用の wrapper は対応する `components/commands/*.md` を正本として読み、`skill-improvement` は直接呼び出し型スキルとして自身の `SKILL.md` に手順を持つ。全量一覧は `docs/.ai/repo.profile.json:skills` を正本とする。
+Claude Code と Codex のスキルを置く。コマンド用の wrapper は対応する `components/commands/*.md` を正本として読み、`skill-improvement` と `principle-improvement` は直接呼び出し型スキルとして自身の `SKILL.md` に手順を持つ。全量一覧は `docs/.ai/repo.profile.json:skills` を正本とする。
 
-根拠: `components/skills/work/SKILL.md`, `components/skills/skill-improvement/SKILL.md`, `docs/.ai/repo.profile.json:skills`
+根拠: `components/skills/work/SKILL.md`, `components/skills/skill-improvement/SKILL.md`, `components/skills/principle-improvement/SKILL.md`, `docs/.ai/repo.profile.json:skills`
 
 ### `components/hooks/`
 
@@ -104,7 +104,7 @@ issue、PR、README scaffold、AI 運用ログ（ミス・停止）のテンプ�
 
 このリポジトリで使用する Python スクリプトを置く（一覧・実行方法は `docs/L2_development/scripts/guides/python_scripts.md` を参照）。
 
-根拠: `scripts/aggregate_native_logs.py`, `scripts/lib/analyze_common.py`, `docs/L2_development/scripts/guides/python_scripts.md`
+根拠: `scripts/aggregate_native_logs.py`, `scripts/analyze_playbook_principles.py`, `scripts/lib/analyze_common.py`, `docs/L2_development/scripts/guides/python_scripts.md`
 
 ### `site/`
 

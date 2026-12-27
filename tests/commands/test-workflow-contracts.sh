@@ -131,7 +131,7 @@ assert_contains "$REVIEW_MERGE" '評価を誘導し得る情報' 'review-merge f
 assert_contains "$REVIEW_MERGE" '未達や代替がないこと' 'review criterion 2 detects unmet or substituted plan items'
 # Independent principle review and fixes (issue #640).
 assert_contains "$REVIEW_MERGE" 'PR の差分と変更対象が発動条件に当てはまる原則だけを自分で選び' 'the reviewer selects principles from the diff'
-assert_contains "$REVIEW_MERGE" '`<SESSION_TMP_DIR>/principles/INDEX.md`' 'the AGY prompt receives a readable principles index path'
+assert_contains "$REVIEW_MERGE" '`<REVIEW_DIR>/principles/INDEX.md`' 'the AGY prompt receives a readable principles index path'
 assert_contains "$REVIEW_MERGE" '実装者が選んだ Playbook・原則とその理由は含めない' 'approved_plan excludes the implementer principle rationale'
 assert_contains "$REVIEW_MERGE" '承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking' 'clear in-scope principle violations are blocking'
 assert_contains "$REVIEW_MERGE" '承認範囲を超える再設計の提案は non-blocking' 'out-of-scope redesign suggestions are non-blocking'
@@ -407,6 +407,25 @@ for name in how why; do
     assert_contains "$REPO_DIR/$page" "| \`/$name\` |" "$page lists /$name"
   done
 done
+
+# Issue #651: the PR records the playbook and principles, but the reviewer must not see the implementer's choice.
+assert_contains "$REVIEW_MERGE" '--add-dir <REVIEW_DIR>' 'the AGY reviewer gets only the review directory'
+assert_not_contains "$REVIEW_MERGE" '--add-dir <SESSION_TMP_DIR>' 'the AGY reviewer does not get the unfiltered PR body'
+assert_contains "$REVIEW_MERGE" '`gh pr view` で本文を取得しない' 'the sub-agent reviewer reads the filtered PR body'
+assert_contains "$REVIEW_MERGE" '除いた節に個人情報・秘密情報がないことは、レビュアーが見られないため親が確認する' 'the parent checks the hidden section for private data'
+# Run the documented filter itself, so a broken command cannot pass as text.
+record_filter=$(sed -n "/^    jq '/,/' \"<SESSION_TMP_DIR>/p" "$REVIEW_MERGE" | sed "1s/^    jq '//; \$s/' \"<SESSION_TMP_DIR>.*//")
+filtered() { jq -n --arg body "$1" '{number: 1, body: $body}' | jq -c "$record_filter"; }
+check 'the filter removes only the record section' [ "$(filtered $'Closes #1\n\n## Playbook and principles\r\nPlaybook: `feature`\n- `x`: y\n\n## Summary\nkept')" = '{"number":1,"body":"Closes #1\n\n## Summary\nkept"}' ]
+check 'the filter removes a record at the end' [ "$(filtered $'## Summary\nkept\n## Playbook and principles\nsecret')" = '{"number":1,"body":"## Summary\nkept"}' ]
+check 'the filter keeps a body without a record' [ "$(filtered $'## Summary\nkept\n')" = '{"number":1,"body":"## Summary\nkept\n"}' ]
+
+PRINCIPLE_SKILL="$REPO_DIR/components/skills/principle-improvement/SKILL.md"
+assert_contains "$PRINCIPLE_SKILL" 'Stay read-only: do not change files, Git state, or GitHub' 'principle-improvement is read-only'
+assert_contains "$PRINCIPLE_SKILL" 'python3 scripts/analyze_playbook_principles.py' 'principle-improvement runs the aggregation script'
+check 'the aggregation script exists' [ -f "$REPO_DIR/scripts/analyze_playbook_principles.py" ]
+assert_contains "$PRINCIPLE_SKILL" 'A count of zero alone never justifies Remove' 'an unused principle is not removed by count alone'
+assert_contains "$PRINCIPLE_SKILL" 'Do not start it from this skill' 'principle-improvement leaves implementation to /work'
 
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")

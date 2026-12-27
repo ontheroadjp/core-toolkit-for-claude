@@ -50,7 +50,9 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 | `pr-body.md` | 同上 | `/git-pr` |
 | `docs-sync-handoff.md` | `/task` Phase 2 Step 1 | `/docs-sync` |
 | `pr-docs-sync-result.md` | `/docs-sync` Phase 3 | `/git-pr`（`/concept-maker` からの呼び出しでは参照しない） |
-| `principles/` | `/review-merge` Step 2（AGY でレビューする場合。インストール済みの原則の実体コピー） | AGY レビュアー |
+| `pr-view.full.json` | `/review-merge` Step 2 | `/review-merge`（`review/pr-view.json` の作成元） |
+| `review/` | `/review-merge` Step 2（原則の記録を除いた `pr-view.json`、AGY 用の差分・CI 結果） | AGY・サブエージェントのレビュアー |
+| `review/principles/` | `/review-merge` Step 2（AGY でレビューする場合。インストール済みの原則の実体コピー） | AGY レビュアー |
 | `merge-pr.sh` | `/review-merge` の「main 版スクリプトの取り出し」 | `/review-merge`・`/concept-maker` |
 | `worktree-untracked-symlinks.txt` | `link-worktree-untracked.sh` | `worktree-status.sh` |
 

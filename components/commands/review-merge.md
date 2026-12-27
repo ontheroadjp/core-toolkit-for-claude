@@ -84,21 +84,35 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 
 ## Step 2: 単発レビューの実行と判定検証
 
+### レビュアーに渡す PR 本文（共通）
+
+PR 本文の `Playbook and principles` には実装者が選んだ原則が書かれている。レビュアーが原則を独立に選べるよう、AGY・サブエージェントのどちらにも、この節を除いた本文だけを渡す。
+
+1. `<REVIEW_DIR>` を `<SESSION_TMP_DIR>/review`（`SESSION_TMP_DIR` の解決は次節と同じ）とし、`mkdir -p` する。`SESSION_TMP_DIR` 直下には `pr-body.md` など節を含むファイルがあるため、レビュアーにはこのディレクトリだけを渡す。
+2. Step 1.2 の出力を `<SESSION_TMP_DIR>/pr-view.full.json` に書き、節を除いて `<REVIEW_DIR>/pr-view.json` を作る。失敗した場合は、除く前の本文で代用せず `status: stopped` とする。
+    ```bash
+    jq '.body |= ([foreach split("\n")[] as $line (false;
+      if $line | startswith("## ") then $line | test("^## Playbook and principles\\s*$") else . end;
+      if . then empty else $line end)] | join("\n"))' "<SESSION_TMP_DIR>/pr-view.full.json" > "<REVIEW_DIR>/pr-view.json"
+    ```
+3. 節があった場合、レビュアーには「集計用の節を1つ除いた」とだけ伝える。
+4. 除いた節に個人情報・秘密情報がないことは、レビュアーが見られないため親が確認する。見つかった場合は、レビュアーの判定にかかわらず観点 6 の blocking 指摘として `status: changes_requested` を返す。
+
 ### レビュアーの選定と起動（AGY プライマリ + サブエージェントフォールバック）
 
 #### プライマリレビュアー（Antigravity CLI: `agy`）
 
-- `agy --sandbox` 内ではネットワーク通信が制限されるため、親は起動前にセッション一時ディレクトリ（`/tmp/claude-code-kit/$SESSION_ID/` 配下。呼び出し元から `session_tmp_dir` を引き継いでいる場合はそのまま再利用し、未指定時のみ `hooks/lib/session-paths.sh session-tmp-dir` で解決して resolve-then-embed で `mkdir -p` する）へ次を書き出す:
-  - Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`。`gh pr view` を再実行しない）
+- `agy --sandbox` 内ではネットワーク通信が制限されるため、親は起動前にセッション一時ディレクトリ（`/tmp/claude-code-kit/$SESSION_ID/` 配下。呼び出し元から `session_tmp_dir` を引き継いでいる場合はそのまま再利用し、未指定時のみ `hooks/lib/session-paths.sh session-tmp-dir` で解決して resolve-then-embed で `mkdir -p` する）の `<REVIEW_DIR>` へ次を書き出す:
+  - Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`。上記のとおり節を除いたもの。`gh pr view` を再実行しない）
   - `gh pr diff` の出力（例: `pr-diff.patch`）
   - `gh pr checks` の出力（例: `pr-checks.txt`）
-  - 原則の実体コピー（`<SESSION_TMP_DIR>/principles/`）。インストール済みの原則は toolkit への symlink で、参照先が AGY の読める範囲の外になり得るため、`mkdir -p` の後に `cp -RL ".claude/principles/." "<SESSION_TMP_DIR>/principles/"`（Codex CLI は `.codex/principles/.`）で実体を写す。選ばずに全体を写し、どれが該当するかは伝えない
-  - レビュープロンプト（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、下記の「レビュアーの読み取り範囲」、上記一時ファイルのパス、原則の索引のパス `<SESSION_TMP_DIR>/principles/INDEX.md`（未導入ならその旨）。誘導注記や個人情報・秘密情報は含めない）
+  - 原則の実体コピー（`<REVIEW_DIR>/principles/`）。インストール済みの原則は toolkit への symlink で、参照先が AGY の読める範囲の外になり得るため、`mkdir -p` の後に `cp -RL ".claude/principles/." "<REVIEW_DIR>/principles/"`（Codex CLI は `.codex/principles/.`）で実体を写す。選ばずに全体を写し、どれが該当するかは伝えない
+  - レビュープロンプト（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、下記の「レビュアーの読み取り範囲」、上記一時ファイルのパス、原則の索引のパス `<REVIEW_DIR>/principles/INDEX.md`（未導入ならその旨）。誘導注記や個人情報・秘密情報は含めない）
 - 起動コマンドはモデルを `--model gemini-4-neon-medium` に固定し、`--effort` は指定しない（モデル ID に思考レベルが含まれるため）。`-p` は直後のトークンをプロンプト文字列として解釈するため他フラグの後に配置する:
   ```bash
   agy --model gemini-4-neon-medium --sandbox --disable-slash-commands \
     --settings '{"agentMode":"","permissions":{"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]}}' \
-    --print-timeout <limit> --add-dir <SESSION_TMP_DIR> -p "<プロンプト>"
+    --print-timeout <limit> --add-dir <REVIEW_DIR> -p "<プロンプト>"
   ```
   （`<limit>` はタイムアウト上限、例: `10m`）
 - read-only は `--settings` の deny 規則で保つ（`--sandbox` だけではプロジェクトへ書き込め、モード未指定では編集が自動承認され得るため）。プロンプトには「ファイル読み取りツールだけを使い、コマンドを実行しない。読めないものがあっても、最後に必ず判定フォーマットを出力する」と明記する。
@@ -121,7 +135,7 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
   - 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・範囲・承認済みの方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、下記の「レビュアーの読み取り範囲」、`principles/INDEX.md` のパス（AGY は上記のコピー、サブエージェントはインストール先。未導入ならその旨）、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
   - 承認済みプランに、実装者が選んだ Playbook・原則とその理由は含めない。レビュアーが原則を独立に選べるようにするためである。
   - 親は上記以外の評価を誘導し得る情報（「既知の逸脱」「問題ない」「意図的」等の注記、結論や期待する判定の示唆）をレビュアーの入力に加えない。逸脱がある場合は PR 本文の `Deviations from the approved plan` に事実として書き、レビュアーは PR 本文と diff から自分で確認する。
-  - レビュアーは read-only とする。AGY は親が `/tmp/claude-code-kit/$SESSION_ID/` に書き出した一時ファイル（原則のコピーを含む）と repo の docs/コードの Read のみ、サブエージェントは `gh pr diff`・`gh pr view`・`gh pr checks` と repo の docs/コード・インストール済みの原則の Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
+  - レビュアーは read-only とする。AGY は親が `<REVIEW_DIR>` に書き出した一時ファイル（原則のコピーを含む）と repo の docs/コードの Read のみ、サブエージェントは `<REVIEW_DIR>/pr-view.json`（`gh pr view` で本文を取得しない）と `gh pr diff`・`gh pr checks`、repo の docs/コード・インストール済みの原則の Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
   - **レビュアーの読み取り範囲**: `playbooks/` は Phase 1 の実装者専用なので読まない（差分に含まれる場合に、変更対象として確認するのは除く）。同じレビュー内で読んだファイル（`pr-diff.patch`・`pr-view.json`・選んだ原則・仕様など）は読み直さず、未読の範囲だけを追加で読む。
   - レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
 
