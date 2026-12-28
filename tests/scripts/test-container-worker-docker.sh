@@ -423,6 +423,36 @@ test_review() {
   restore_dockerfile
 }
 
+# The weekly aggregation reads the transcripts from the login volumes (issue #690). Uses the claude
+# image and volume that test_agent left. The codex volume name does not exist.
+test_log_aggregation() {
+  local transcript state_before summary="$TMP_DIR/summary.jsonl" missing="$VOLUME-missing" line
+  AGENT=claude
+  printf '\n==> aggregation of worker logs\n'
+  transcript=/opt/worker/.claude/projects/proj/worker.jsonl
+  line='{"type":"assistant","timestamp":"2026-12-02T10:00:00Z","cwd":"/work/repo-a","message":{"id":"m1","model":"claude-test","content":[],"usage":{"input_tokens":10,"output_tokens":5}}}'
+  run start < <(printf 'mkdir -p %q\nprintf "%%s\\n" %q >%q\n' "$(dirname "$transcript")" "$line" "$transcript")
+  check 'the transcript is written by a worker' [ "$code" -eq 0 ]
+  volume_state() {
+    docker run --rm --network none --mount "type=volume,src=$VOLUME,dst=/volume,readonly" --entrypoint sh \
+      "claude-code-kit-worker-claude:$IMAGE_TAG" -c 'cd /volume && find . -type f -exec sha256sum {} + | sort'
+  }
+  state_before=$(volume_state)
+
+  code=0
+  python3 "$REPO_DIR/scripts/aggregate_native_logs.py" --week 2026-W49 --summary "$summary" \
+    --claude-dir "$TMP_DIR/no-logs" --codex-dir "$TMP_DIR/no-logs" \
+    --claude-volume "$VOLUME" --codex-volume "$missing" >"$OUT" || code=$?
+  cat "$OUT"
+  check 'the aggregation succeeds' [ "$code" -eq 0 ]
+  check 'the volume statuses are reported' \
+    [ "$(jq -c .container_logs "$OUT")" = '{"claude":"ok","codex":"volume_missing"}' ]
+  check 'the worker transcript becomes a container row' \
+    [ "$(jq -c '[.source, .agent, .repo, .input_tokens]' "$summary")" = '["container","claude","repo-a",10]' ]
+  check 'the volume is unchanged' [ "$(volume_state)" = "$state_before" ]
+  check 'a missing volume is not created' [ -z "$(docker volume ls -q --filter "name=$missing")" ]
+}
+
 # Prints the mounts below TMP_DIR as the kernel sees them; a duplicate mount would be an extra line.
 mounts_probe() {
   # shellcheck disable=SC2016 # awk program for the shell inside the container
@@ -555,6 +585,7 @@ test_agent agy .codex .claude "$VOLUME-agy" .gemini/antigravity-cli
 test_parallel_readers
 test_start_builds_image
 test_review
+test_log_aggregation
 base_layers() {
   docker image inspect --format '{{json .RootFS.Layers}}' "claude-code-kit-worker-$1:$IMAGE_TAG-base"
 }

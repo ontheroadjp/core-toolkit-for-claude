@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -92,6 +95,7 @@ def make_args(tmp_path: Path, **overrides: object) -> argparse.Namespace:
         "check": False,
         "claude_dir": tmp_path / "claude",
         "codex_dir": tmp_path / "codex",
+        "container_logs": False,
         "summary": tmp_path / "out" / "summary.jsonl",
     }
     values.update(overrides)
@@ -206,6 +210,193 @@ def test_gap_without_native_data_is_reported(tmp_path: Path) -> None:
 def test_rejects_incomplete_week(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         agg.run(make_args(tmp_path, week="2026-W50"), NOW)
+
+
+CLAUDE_VOLUME = "claude-code-kit-worker-config"
+CODEX_VOLUME = "claude-code-kit-worker-config-codex"
+
+# Stands in for the Docker CLI: a volume is a directory below $FAKE_DOCKER/volumes, a local image is
+# a line in $FAKE_DOCKER/images. `run` executes the given shell script on the volume directory.
+FAKE_DOCKER = r"""#!/usr/bin/env bash
+set -eu
+[ ! -e "$FAKE_DOCKER/down" ] || { echo 'Cannot connect to the Docker daemon' >&2; exit 1; }
+case "$1 $2" in
+  'volume ls') ls "$FAKE_DOCKER/volumes" ;;
+  'image ls') grep "^${*: -1}:" "$FAKE_DOCKER/images" || true ;;
+  'run --rm')
+    [ ! -e "$FAKE_DOCKER/broken" ] || { echo partial; exit 125; }
+    while [ "$1" != --mount ]; do shift; done
+    volume=${2#*src=}; volume=${volume%%,*}
+    [[ ",$2," == *,readonly,* ]] || { echo 'volume is writable' >&2; exit 125; }
+    while [ "$1" != -c ]; do shift; done
+    script=${2//\/volume/"$FAKE_DOCKER/volumes/$volume"}
+    shift 2
+    exec sh -c "$script" "$@" ;;
+  *) echo "unexpected: $*" >&2; exit 64 ;;
+esac
+"""
+
+
+@pytest.fixture
+def docker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A working Docker with both worker images and no volume."""
+    root = tmp_path / "docker"
+    (root / "volumes").mkdir(parents=True)
+    (root / "images").write_text("claude-code-kit-worker-claude:1\nclaude-code-kit-worker-codex:1\n", encoding="utf-8")
+    executable = tmp_path / "bin" / "docker"
+    executable.parent.mkdir()
+    executable.write_text(FAKE_DOCKER, encoding="utf-8")
+    executable.chmod(0o755)
+    monkeypatch.setenv("FAKE_DOCKER", str(root))
+    monkeypatch.setenv("PATH", f"{executable.parent}{os.pathsep}{os.environ['PATH']}")
+    return root
+
+
+def add_claude_volume(docker: Path, *lines: dict[str, object]) -> Path:
+    volume = docker / "volumes" / CLAUDE_VOLUME
+    write_jsonl(volume / "projects" / "proj" / "worker.jsonl", list(lines or (claude_line("c1", W49),)))
+    (volume / ".credentials.json").write_text("secret", encoding="utf-8")
+    return volume
+
+
+def add_codex_volume(docker: Path) -> Path:
+    volume = docker / "volumes" / CODEX_VOLUME
+    codex_session(volume / "sessions" / "2026" / "12" / "02" / "rollout-w.jsonl", W49)
+    (volume / "auth.json").write_text("secret", encoding="utf-8")
+    return volume
+
+
+def cli_args(tmp_path: Path, *arguments: str) -> argparse.Namespace:
+    """Parse real arguments, so that the defaults for the worker volumes are covered."""
+    paths = ["--claude-dir", str(tmp_path / "claude"), "--codex-dir", str(tmp_path / "codex")]
+    summary = ["--summary", str(tmp_path / "out" / "summary.jsonl")]
+    return agg.build_parser().parse_args([*paths, *summary, *arguments])
+
+
+def summary_rows(tmp_path: Path) -> list[dict[str, object]]:
+    return read_rows(tmp_path / "out" / "summary.jsonl")
+
+
+def test_container_logs_are_added_beside_host_logs(tmp_path: Path, docker: Path) -> None:
+    write_jsonl(tmp_path / "claude" / "proj" / "s1.jsonl", [claude_line("m1", W49)])
+    add_claude_volume(docker, claude_line("c1", W49), claude_line("c2", W49))
+    add_codex_volume(docker)
+    report, code = agg.run(cli_args(tmp_path), NOW)
+    assert code == 0
+    assert report["container_logs"] == {"claude": "ok", "codex": "ok"}
+    # The host and the worker share agent, model and repo, but keep separate rows.
+    assert [(r["source"], r["agent"], r["repo"], r["turns"]) for r in summary_rows(tmp_path)] == [
+        ("container", "claude", "repo-a", 2),
+        ("container", "codex", "repo-b", 2),
+        ("host", "claude", "repo-a", 1),
+    ]
+
+    before = (tmp_path / "out" / "summary.jsonl").read_text(encoding="utf-8")
+    report, _ = agg.run(cli_args(tmp_path), NOW)
+    assert (report["rows_appended"], report["rows_already_present"]) == (0, 3)
+    assert (tmp_path / "out" / "summary.jsonl").read_text(encoding="utf-8") == before
+
+
+def test_backfill_adds_container_rows_to_weeks_recorded_without_source(tmp_path: Path, docker: Path) -> None:
+    write_jsonl(tmp_path / "claude" / "proj" / "s1.jsonl", [claude_line("m1", W49)])
+    old_row = {"schema": 1, "week": "2026-W49", "agent": "claude", "model": "claude-test", "repo": "repo-a"}
+    write_jsonl(tmp_path / "out" / "summary.jsonl", [old_row])
+    report, code = agg.run(cli_args(tmp_path, "--check"), NOW)
+    assert (code, report["missing_weeks"]) == (0, [])
+
+    add_claude_volume(docker)
+    report, code = agg.run(cli_args(tmp_path, "--check"), NOW)
+    assert (code, report["missing_weeks"]) == (1, ["2026-W49"])
+    agg.run(cli_args(tmp_path, "--backfill"), NOW)
+    rows = summary_rows(tmp_path)
+    assert rows[0] == old_row
+    assert [r["source"] for r in rows[1:]] == ["container"]
+    assert agg.run(cli_args(tmp_path, "--check"), NOW)[1] == 0
+
+
+def test_backfill_recovers_a_volume_that_was_unreadable_before(tmp_path: Path, docker: Path) -> None:
+    add_claude_volume(docker)
+    report, _ = agg.run(cli_args(tmp_path), NOW)
+    assert report["container_logs"] == {"claude": "ok", "codex": "volume_missing"}
+    add_codex_volume(docker)
+    report, code = agg.run(cli_args(tmp_path, "--check"), NOW)
+    assert (code, report["missing_weeks"]) == (1, ["2026-W49"])
+    agg.run(cli_args(tmp_path, "--backfill"), NOW)
+    assert [r["agent"] for r in summary_rows(tmp_path)] == ["claude", "codex"]
+
+
+@pytest.mark.parametrize(
+    ("failure", "status"),
+    [
+        ("no docker", "docker_unavailable"),
+        ("daemon down", "docker_unavailable"),
+        ("no volume", "volume_missing"),
+        ("no image", "image_missing"),
+        ("no logs directory", "no_transcripts"),
+        ("empty logs directory", "no_transcripts"),
+        ("read error", "read_failed"),
+    ],
+)
+def test_unreadable_volume_does_not_stop_host_aggregation(
+    tmp_path: Path, docker: Path, monkeypatch: pytest.MonkeyPatch, failure: str, status: str
+) -> None:
+    write_jsonl(tmp_path / "claude" / "proj" / "s1.jsonl", [claude_line("m1", W49)])
+    volume = add_claude_volume(docker)
+    if failure == "no docker":
+        monkeypatch.setenv("PATH", str(tmp_path / "nowhere"))
+    elif failure == "daemon down":
+        (docker / "down").touch()
+    elif failure == "no volume":
+        shutil.rmtree(volume)
+    elif failure == "no image":
+        (docker / "images").write_text("other:1\nclaude-code-kit-worker-claude:<none>\n", encoding="utf-8")
+    elif failure == "no logs directory":
+        shutil.rmtree(volume / "projects")
+    elif failure == "empty logs directory":
+        shutil.rmtree(volume / "projects" / "proj")
+    else:
+        (docker / "broken").touch()
+    report, code = agg.run(cli_args(tmp_path), NOW)
+    assert code == 0
+    assert report["container_logs"]["claude"] == status  # type: ignore[index]
+    assert [r["source"] for r in summary_rows(tmp_path)] == ["host"]
+
+
+def test_no_container_logs_reads_only_the_host(tmp_path: Path, docker: Path) -> None:
+    write_jsonl(tmp_path / "claude" / "proj" / "s1.jsonl", [claude_line("m1", W49)])
+    add_claude_volume(docker)
+    report, _ = agg.run(cli_args(tmp_path, "--no-container-logs"), NOW)
+    assert report["container_logs"] is None
+    assert [r["source"] for r in summary_rows(tmp_path)] == ["host"]
+
+
+def test_copies_of_a_session_count_each_turn_once(tmp_path: Path) -> None:
+    later = "2026-12-02T11:00:00Z"
+    write_jsonl(tmp_path / "claude" / "a" / "s1.jsonl", [claude_line("m1", W49)])
+    write_jsonl(tmp_path / "claude" / "b" / "s1.jsonl", [claude_line("m1", W49), claude_line("m2", later)])
+    agg.run(make_args(tmp_path), NOW)
+    (row,) = summary_rows(tmp_path)
+    assert (row["sessions"], row["turns"], row["input_tokens"]) == (1, 2, 20)
+
+
+def test_export_copies_only_transcripts(
+    tmp_path: Path, docker: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    add_claude_volume(docker)
+    add_codex_volume(docker)
+    target = tmp_path / "export"
+    summary = tmp_path / "out" / "summary.jsonl"
+    arguments = ["aggregate_native_logs.py", "--export-container-logs", str(target), "--summary", str(summary)]
+    monkeypatch.setattr(sys, "argv", arguments)
+    assert agg.main() == 0
+    assert json.loads(capsys.readouterr().out) == {"container_logs": {"claude": "ok", "codex": "ok"}}
+    assert sorted(str(p.relative_to(target)) for p in target.rglob("*") if p.is_file()) == [
+        "claude/projects/proj/worker.jsonl",
+        "codex/sessions/2026/12/02/rollout-w.jsonl",
+    ]
+    assert not summary.exists()
+    with pytest.raises(SystemExit):  # a second export must not mix with the first
+        agg.main()
 
 
 def test_week_helpers() -> None:
