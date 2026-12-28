@@ -8,7 +8,7 @@
 |---|---|
 | `aggregate_native_logs.py` | ホストとコンテナ worker の Claude Code / Codex の native log を ISO 週で集計し `logs/native-weekly/summary.jsonl` に追記する |
 | `analyze_playbook_principles.py` | PR 本文の記録と AI のログから、Playbook と原則の効果を集計し、短期間に続いた修正 PR を監査候補として示す |
-| `analyze_worker_friction.py` | Claude Code / Codex CLI / Antigravity CLI の native log から、コンテナ worker の失敗と `--no-container` の実行を数える |
+| `analyze_worker_friction.py` | コンテナ worker の実行ログから結果と所要時間を、親 agent の native log から `--no-container` の依頼を集計する |
 | `lib/analyze_common.py` | 上の3つのスクリプトが使う repo root 解決と JSON 出力の共通処理 |
 | `lib/container_logs.py` | `aggregate_native_logs.py` が使う、コンテナ worker の Docker volume からのログの書き出し |
 
@@ -53,31 +53,44 @@ volume 名は `--claude-volume`・`--codex-volume` で変えられる。volume �
 | `no_transcripts` | volume にログがない |
 | `read_failed` | 読み取りまたは展開に失敗した |
 
-## コンテナ worker の失敗の集計
+## コンテナ worker の実行の集計
 
 ```bash
-python3 scripts/analyze_worker_friction.py
+python3 scripts/analyze_worker_friction.py                     # 全期間
+python3 scripts/analyze_worker_friction.py --since 2026-12-27  # この日（UTC）以降の実行と依頼だけ
 ```
 
-`/work` や `/review-merge` を動かした親 agent のログがあるホストで実行する。読み取り専用で、結果は JSON で標準出力に出る。プロンプト・コマンド・出力の本文は含めない。ログの場所は `--claude-dir`・`--codex-dir`・`--agy-dir` で変えられる（既定は `~/.claude/projects`、`~/.codex/sessions`、`~/.gemini/antigravity-cli/brain`）。
+`/work` や `/review-merge` を動かしたホストで実行する。読み取り専用で、結果は JSON で標準出力に出る。プロンプト・コマンド・出力の本文は含めない。
 
-| 項目（agent ごと） | 意味 |
+worker の結果は、`container-worker.sh` が `start`・`resume`・`review` の終了ごとに追記する実行ログから読む。場所は `${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/container-worker/runs.jsonl` で、`--worker-log` または環境変数 `CLAUDE_CODE_KIT_WORKER_LOG` で変えられる。親 agent のログの場所は `--claude-dir`・`--codex-dir`・`--agy-dir` で変えられる（既定は `~/.claude/projects`、`~/.codex/sessions`、`~/.gemini/antigravity-cli/brain`）。
+
+| 項目 | 意味 |
 |---|---|
-| `sessions` | 読んだログの数。0 ならログが見つかっていない |
-| `worker_runs` | 実行された `container-worker.sh start`・`resume`・`review` の数 |
-| `worker_failures` | `ok` 以外で終わった実行の数（`unknown` を除く） |
-| `worker_status` | 結果の内訳。`environment_error` は worker の起動前の終了（終了コード2）、`unknown` はログに結果がないもの |
-| `environment_errors` | 起動前の終了の理由。`image`（イメージがない、build の失敗）、`docker_unavailable`、`other` |
-| `no_container_runs` | ユーザーが `--no-container` を付けて実行した回数（`total`）と、そのうち同じセッションで worker が失敗した後の回数（`after_worker_failure`） |
-| `unparsed_commands`・`bad_lines`・`unreadable_files` | 解析できなかったコマンド・行・ファイルの数 |
+| `worker_log` | 実行ログの状態（`ok`・`missing`・`unreadable`）、最初の記録の時刻、壊れた行の数、形式の合わない記録の数 |
+| `worker_runs` | 全体（`total`）と、worker agent・リポジトリ・サブコマンドごとの集計 |
+| `failures` | `ok` 以外で終わった実行ごとの時刻・リポジトリ・agent・結果・理由・所要秒数 |
+| `no_container` | 親 agent ごとの、`--no-container` の依頼の数（`total`）と、そのうち同じセッションで worker が失敗した後の数（`after_worker_failure`） |
 
-`failures` には、失敗した実行ごとの agent・セッション・時刻・リポジトリ・結果・理由を出す。
+`worker_runs` の各集計は、実行数（`runs`）、`ok` 以外の数（`failures`）、結果の内訳（`status`）、理由の内訳（`error_reasons`）、所要秒数の中央値と最大値（`duration_sec`。起動前の終了を除き、自動 build の時間を含む）を持つ。agent やリポジトリが決まる前に終わった実行は `(unresolved)` に入る。
+
+| 理由 | 意味 |
+|---|---|
+| `image` | worker イメージの build に失敗した |
+| `docker_unavailable` | Docker がない、または応答しない |
+| `approval` | `--approved` の承認記録を確認できない |
+| `conflict` | 同時に動かせない worker のコンテナがある |
+| `other` | そのほかの起動前の終了（引数の誤りなど） |
+| `container_start` | Docker がコンテナを起動できなかった |
+| `agent_error` | agent がエラーを報告した |
+| `no_result` | agent が回答もエラーも返さずに終わった |
 
 読むときの注意:
 
-- 失敗の後に別のセッションで `--no-container` を実行した場合は、`total` にだけ入る。
-- 複製したセッションのログは、元のセッションと重複して数えることがある。
-- Antigravity CLI はコマンド結果の記録形式を公開していないため、結果は内容だけで実行と対応付ける。
+- 実行ログの導入前の実行と、強制終了（SIGKILL）された実行は含まれない。`worker_log.status` が `missing` なら、失敗が0件なのではなく、測定できていない。
+- 別の場所にある同名のリポジトリは、合算される。
+- 失敗の後に別のセッションで `--no-container` を実行した場合は、`total` にだけ入る。Antigravity CLI はセッションを照合できないため、`after_worker_failure` は常に `null` である。
+- 複製したセッションのログは、`no_container` で元のセッションと重複して数えることがある。`sessions` が0なら、ログが見つかっていない。
+- 時刻のない依頼は、`--since` の指定時には `total` ではなく `undated` に入る。
 
 ## Playbook と原則の効果の集計
 

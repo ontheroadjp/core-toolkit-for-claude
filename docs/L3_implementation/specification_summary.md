@@ -102,7 +102,15 @@ plan の作成・修正と再承認待ちの間は、worker への指示では�
 
 worker の一時ファイルは、コンテナ内の `/tmp/claude-code-kit/container-worker/<repo-key>/` に集める。`container-worker.sh` は、すべての agent の `start` と `resume` に、このパスの `TMPDIR` と `CLAUDE_CODE_KIT_SESSION_ID=container-worker` を渡し、CLI の起動前にディレクトリを作る（作れなければ失敗する）。そのため、保存先を指定しない `mktemp` と `session-paths.sh session-tmp-dir` は同じ場所を使う。コンテナの `/tmp` は実行ごとに独立しているので、固定の ID でも衝突しない。`CLAUDE_CODE_KIT_CONTAINER_WORKER=1` は、hook にこの範囲外の `/tmp` への書き込みを止めさせる目印である（`approval-safety.sh` の節を参照）。`agy` のコンテナには hook の設定がないため、`TMPDIR` だけが働く（issue #675）。
 
-根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659, issue #664, issue #667, issue #675, issue #676
+`start`・`resume`・`review` は、終了時に結果を1行の JSON としてホストの実行ログに追記する（issue #709）。
+
+- **保存先**: `${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/container-worker/runs.jsonl`。`CLAUDE_CODE_KIT_WORKER_LOG` で変えられる。本人だけが読める権限で作る。
+- **項目**: 開始時刻、所要秒数、リポジトリ名（linked worktree ではメインリポジトリの名前）、ブランチ、サブコマンド、agent、`--approved` の有無、結果、理由、スクリプトとコンテナの終了コード、コンテナの状態、自動 build の有無、親のセッション ID。
+- **結果と理由**: `worker_status` の4種類に、起動前の終了を表す `environment_error` を加える。理由は決まった名前だけで、起動前は `image`・`docker_unavailable`・`approval`・`conflict`・`other`、`failed` は `container_start`・`agent_error`・`no_result` である。プロンプト・回答・エラー本文は記録しない。
+- **記録の時点**: EXIT trap で記録するため、引数の誤りや、イメージの build 中の中断も残る。SIGKILL による終了と、`jq` がない場合は残らない。
+- **失敗時**: 追記できなくても、標準エラーに警告を出すだけで、出力と終了コードは変わらない。
+
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659, issue #664, issue #667, issue #675, issue #676, issue #709
 
 ### プランの比較（`components/skills/second-opinion/SKILL.md`）
 
@@ -542,15 +550,16 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `scripts/analyze_playbook_principles.py:1-504`, `tests/scripts/test_analyze_playbook_principles.py`
 
-`scripts/analyze_worker_friction.py` は、Claude Code・Codex CLI・Antigravity CLI の native log から、コンテナ worker の失敗と `--no-container` の実行を agent ごとに数え、JSON で出力する（issue #678）。読み取り専用で、結果を保存しない。
+`scripts/analyze_worker_friction.py` は、`container-worker.sh` の実行ログからコンテナ worker の結果と所要時間を、Claude Code・Codex CLI・Antigravity CLI の native log から `--no-container` の依頼を数え、JSON で出力する（issue #678, #709）。読み取り専用で、結果を保存しない。
 
-- **共通イベント**: ログ形式の違いは agent ごとの読み込み処理だけが扱い、ユーザー入力・コマンド・出力の3種類に変換する。集計処理は1つである。
-- **実行の判定**: `container-worker.sh start|resume|review` がコマンドの位置にあるものだけを数える。仕様やソースの閲覧、検索にも同じ文字列が現れるため、文字列の一致では数えない。
-- **結果の対応付け**: 固定ヘッダーを、agent と会話 ID が合う未完了の実行に1回だけ対応付ける。バックグラウンド実行の結果は別のツール呼び出しに現れるためである。同じ結果の再読は数えない。結果がなければ `unknown` とする。
-- **起動前の終了**: 終了コード2のメッセージを、イメージ・Docker 利用不可・その他に分ける。イメージの自動 build の通知は失敗に数えない。
+- **worker の実行**: 実行ログだけを数える。親 agent の会話ログにある実行は数えないため、二重に計上されない。実行ログの導入前の実行は対象外である。
+- **境界での検証**: 1行ごとに形式を検証する。形式の合わない記録は、結果を推測せず `invalid_records` に数える。ログがない場合は、0件と区別するため `worker_log.status` を `missing` にする。
+- **集計の軸**: 全体・worker agent・リポジトリ・サブコマンドに同じ集計を適用する。worker を速く見せないよう、所要時間から起動前の終了を除く。
+- **失敗後の `--no-container`**: 実行ログの `parent_session` と、会話ログのセッション ID を照合する。Codex CLI は thread ID のハッシュを使う。Antigravity CLI は会話ログから toolkit のセッション ID が分からないため、`null` とする。
+- **期間**: `--since` は UTC の日付で、worker の実行と `--no-container` の依頼の両方に効く。時刻のない依頼は `undated` に数える。
 - **本文の非出力**: プロンプト・コマンド・出力の本文は、秘密情報を含みうるため出力しない。
 
-根拠: `scripts/analyze_worker_friction.py:1-444`, `tests/scripts/test_analyze_worker_friction.py`
+根拠: `scripts/analyze_worker_friction.py`, `tests/scripts/test_analyze_worker_friction.py`
 
 `components/scripts/verify-session-approved.sh [verify|release|amend]` は `/task` が承認後に呼ぶ Phase 1 ガード用 verifier である（issue #516, #550, #583, #668）。`${SESSION_TMP_DIR}/work-dir.txt` が存在する場合はその対象ディレクトリを `REPO_ROOT` として検証する（セッション状態自体は呼び出し元のセッション領域に保持し、不正な `work-dir.txt` は exit 2）。承認範囲ブロック（`approved-scope.txt`）を検証し（未知カテゴリ・相対パス・glob・`..`・`.git`・リポジトリ外・余剰/欠落を拒否）、初回 `verify` で `session-approved` が未作成なら検証済み `approved-scope.txt` から原子的に生成する（既存時は照合し改ざんを拒否）。通過時に `tool:git_write` が無ければ追記し、`approved_sha256` と `scope_sha256` を束縛した検証マーカーを書く。NG は `NG:`（exit 1）、STOP は `STOP:`（exit 3、3回連続 NG・承認範囲ブロック不正・`release` 後の再 verify）、環境不備は exit 2。通過時には配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL（資格情報除去）・push 関連設定・サブモジュールの有無。push はタグを送らず、`main` の取得でタグが増え得るため、タグは含めない）も `session-approved.verified.delivery-snapshot` に read-only で固定する（承認範囲ブロックの sha256 に束縛、mode 0600、未解決項目は `unresolved`、issue #517）。`release` はマーカーのみ外して `.released` を残し（スナップショット維持）、`amend` はユーザー再承認後に `approved-scope.txt` から再生成・再検証し `.amend-log` に記録する。`components/scripts/check-delivery-snapshot.sh` は `--emit` および検証時に `${SESSION_TMP_DIR}/work-dir.txt` を解決して対象 worktree の状態と `working_branch` を比較し、`/git-pr` の push 直前（連続する push・PR 作成をまとめて検証）と Phase 3 の修正 push 直前に現在値と不一致・スナップショットなし・scope 不一致・未解決なら再承認を求めずキー名だけを出して停止（exit 3）する。`install.sh` は他の workflow scripts と同様に `.claude/scripts/`・`.codex/scripts/` へ symlink する。
 

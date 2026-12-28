@@ -27,6 +27,13 @@ ${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/<repo-ke
 
 **目的:** `auto-approve-readonly.sh` は `session-approved.verified` が有効な間だけ `session-approved` を参照して Phase 1 Step 3 の承認済みスコープ内操作を自動許可する。`check-delivery-snapshot.sh` は `delivery-snapshot` を用いてリモート書き込み直前に配送先変更を検出する。`container-worker.sh resume --approved` も、`--scope` を通じて承認記録の確認に使う。
 
+### コンテナ worker の実行ログ
+
+**パス:** `${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/container-worker/runs.jsonl`（`CLAUDE_CODE_KIT_WORKER_LOG` で変更できる）
+**作成:** `container-worker.sh` の `start`・`resume`・`review` の終了時に1行ずつ追記する。
+**削除:** 自動では削除しない。セッションをまたいで集計するため、Stop hook の削除対象（`sessions/` 配下）の外に置く。
+**目的:** `scripts/analyze_worker_friction.py` が、結果と所要時間の集計に使う。
+
 ---
 
 ## SESSION_TMP_DIR（AI agent セッション I/O 領域）
