@@ -21,4 +21,9 @@ if destructive_reason=$(approval_safety_destructive_reason "$command"); then
     exit 0
 fi
 
+if approval_safety_is_container_worker && tmp_target=$(approval_safety_forbidden_tmp_target "$command"); then
+    approval_safety_emit_tmp_block "$tmp_target"
+    exit 0
+fi
+
 exit 0

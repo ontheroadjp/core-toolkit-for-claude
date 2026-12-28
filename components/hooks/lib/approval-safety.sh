@@ -124,3 +124,193 @@ approval_safety_emit_block() {
     printf 'Blocked potentially destructive Bash command before auto-approval: %s' "$reason" \
         | jq -Rs '{"decision": "block", "reason": .}'
 }
+
+# --- Temporary files of container workers (issue #675) ---
+# container-worker.sh sets the marker. Host sessions are not checked: their harness has temp
+# directories of its own below /tmp.
+approval_safety_is_container_worker() {
+    [ "${CLAUDE_CODE_KIT_CONTAINER_WORKER:-}" = "1" ]
+}
+
+approval_safety_is_forbidden_tmp_path() {
+    local path="$1"
+    case "$path" in /*) ;; *) return 1 ;; esac
+    path=$(realpath -ms -- "$path") || return 1
+    case "$path/" in
+        "${CLAUDE_CODE_KIT_TMP_ROOT:-/tmp/claude-code-kit}"/*) return 1 ;;
+        /tmp/*) return 0 ;;
+    esac
+    return 1
+}
+
+# Print the first forbidden path that $1 writes to; return 1 if there is none.
+approval_safety_forbidden_tmp_target() {
+    local command="$1" target
+    case "$command" in */tmp*) ;; *) return 1 ;; esac
+    while IFS= read -r target; do
+        if approval_safety_is_forbidden_tmp_path "$target"; then
+            printf '%s\n' "$target"
+            return 0
+        fi
+    done < <(printf '%s\n' "$command" | _approval_safety_write_targets)
+    return 1
+}
+
+# Print the write targets (redirections and operands of common file-creating commands) of the shell
+# command on stdin, one per line. Quoted text, comments and heredoc bodies are data, so a command that
+# merely mentions a path is not reported. This catches ordinary mistakes and is not a sandbox: paths
+# built at run time, `bash -c` strings and writes inside other programs are not seen.
+#
+# Each $(...), (...) and `...` is a frame of its own (index sp): argv, the current word, the pending
+# redirection and whether the frame is inside "...".
+_approval_safety_write_targets() {
+    awk '
+    function report(path) { gsub(/\n/, " ", path); print path }
+    function push(close_char) {
+        sp++; closer[sp] = close_char
+        argc[sp] = 0; word[sp] = ""; in_word[sp] = 0; pending[sp] = ""; dquote[sp] = 0
+    }
+    function add(text) { word[sp] = word[sp] text; in_word[sp] = 1 }
+    function end_word() {
+        if (!in_word[sp]) return
+        if (pending[sp] == "write") report(word[sp])
+        else if (pending[sp] == "heredoc") { delimiter[++heredocs] = word[sp]; strip_tabs[heredocs] = dash }
+        else if (pending[sp] == "") argv[sp, argc[sp]++] = word[sp]
+        pending[sp] = ""; word[sp] = ""; in_word[sp] = 0
+    }
+    function end_command() { end_word(); pending[sp] = ""; check_command(); argc[sp] = 0 }
+    function pop() { end_command(); sp-- }
+
+    function check_command(    i, n, name, arg, operands, last, all, has_target, options_end) {
+        n = argc[sp]
+        for (i = 0; i < n; i++)
+            if (argv[sp, i] !~ /^([A-Za-z_][A-Za-z0-9_]*=.*|sudo|env|command|exec|nohup|time|if|then|elif|else|do|while|until|!|\{)$/) break
+        if (i >= n) return
+        name = argv[sp, i]; sub(/^.*\//, "", name)
+        if (name !~ /^(tee|touch|mkdir|mktemp|cp|mv|ln|install)$/) return
+        all = name ~ /^(tee|touch|mkdir|mktemp)$/
+        for (i++; i < n; i++) {
+            arg = argv[sp, i]
+            if (options_end || arg !~ /^-./) {
+                operands++; last = arg; operand[operands] = arg
+            } else if (arg == "--") options_end = 1
+            else if (name == "mktemp") {
+                if (arg ~ /^-[a-z]*p$/) report(argv[sp, ++i])
+                else if (arg ~ /^(-[a-z]*p|--tmpdir=)\//) { sub(/^[^\/]*/, "", arg); report(arg) }
+            } else if (name == "touch") {
+                if (arg ~ /^-[a-z]*r$/ || arg == "--reference") i++ # only read
+            } else if (!all) {
+                if (arg ~ /^-[A-Za-z]*t$/ || arg == "--target-directory") { report(argv[sp, ++i]); has_target = 1 }
+                else if (arg ~ /^(-[A-Za-z]*t|--target-directory=)\//) { sub(/^[^\/]*/, "", arg); report(arg); has_target = 1 }
+                else if (name == "install" && (arg ~ /^-[A-Za-z]*d/ || arg == "--directory")) all = 1
+            }
+        }
+        if (all) for (i = 1; i <= operands; i++) report(operand[i])
+        else if (!has_target && operands > 1) report(last)
+    }
+
+    # Return the index of the newline that ends the last pending heredoc.
+    function skip_heredocs(i,    h, line, len) {
+        for (h = 1; h <= heredocs; h++) {
+            while (i < n_chars) {
+                len = index(substr(text, i + 1), "\n")
+                if (!len) { i = n_chars; break }
+                line = substr(text, i + 1, len - 1); i += len
+                if (strip_tabs[h]) sub(/^\t+/, "", line)
+                if (line == delimiter[h]) break
+            }
+        }
+        heredocs = 0
+        return i
+    }
+    # $1 is the index of the first of two opening parentheses; return that of the last closing one.
+    function skip_arithmetic(i,    depth, ch) {
+        for (; i <= n_chars; i++) {
+            ch = substr(text, i, 1)
+            if (ch == "(") depth++
+            else if (ch == ")" && --depth == 0) break
+        }
+        return i
+    }
+
+    { text = text $0 "\n" }
+    END {
+        SQ = "\047"
+        n_chars = length(text); push("")
+        for (i = 1; i <= n_chars; i++) {
+            c = substr(text, i, 1); two = substr(text, i, 2)
+            if (c == "\\") {
+                i++
+                if (substr(text, i, 1) != "\n") add((dquote[sp] ? "\\" : "") substr(text, i, 1))
+                continue
+            }
+            if (two == "$(") {
+                in_word[sp] = 1
+                if (substr(text, i, 3) == "$((") i = skip_arithmetic(i + 1)
+                else { add("$()"); push(")"); i++ }
+                continue
+            }
+            if (c == "`") {
+                if (closer[sp] == "`" && !dquote[sp]) pop()
+                else { add("``"); push("`") }
+                continue
+            }
+            if (dquote[sp]) {
+                if (c == "\"") dquote[sp] = 0
+                else add(c)
+                continue
+            }
+            if (c == "\"") { dquote[sp] = 1; in_word[sp] = 1; continue }
+            if (c == SQ) {
+                len = index(substr(text, i + 1), SQ)
+                if (!len) break
+                add(substr(text, i + 1, len - 1)); i += len
+                continue
+            }
+            if (c == "#" && !in_word[sp]) {
+                i += index(substr(text, i), "\n") - 2
+                continue
+            }
+            if (c == "\n") {
+                end_command()
+                if (heredocs) i = skip_heredocs(i)
+                continue
+            }
+            if (c == " " || c == "\t") { end_word(); continue }
+            if (c == ">" || two == "&>" || two == "<>") {
+                # A number directly before the operator is a file descriptor, not an argument.
+                if (word[sp] ~ /^[0-9]+$/) { word[sp] = ""; in_word[sp] = 0 }
+                end_word(); pending[sp] = "write"
+                if (c != ">") i++
+                if (substr(text, i + 1, 1) ~ /[>|&]/) i++
+                continue
+            }
+            if (c == "<") {
+                end_word()
+                if (substr(text, i, 3) == "<<<") { pending[sp] = "read"; i += 2 }
+                else if (two == "<<") {
+                    pending[sp] = "heredoc"; i++
+                    dash = substr(text, i + 1, 1) == "-"
+                    if (dash) i++
+                } else pending[sp] = "read"
+                continue
+            }
+            if (c == ";" || c == "|" || c == "&") { end_command(); continue }
+            if (two == "((" && !in_word[sp]) { i = skip_arithmetic(i); continue }
+            if (c == "(") { end_command(); push(")"); continue }
+            if (c == ")") {
+                if (closer[sp] == ")") pop()
+                else end_command()
+                continue
+            }
+            add(c)
+        }
+        while (sp > 0) pop()
+    }'
+}
+
+approval_safety_emit_tmp_block() {
+    # shellcheck disable=SC2016 # $TMPDIR is shown to the agent literally
+    printf 'Blocked a write outside the session temp directory: %s. Put temporary files under $TMPDIR (the output of session-paths.sh session-tmp-dir); mktemp without a directory already does.' "$1" \
+        | jq -Rs '{"decision": "block", "reason": .}'
+}

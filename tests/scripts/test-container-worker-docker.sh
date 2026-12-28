@@ -150,6 +150,20 @@ readonly_repository_probes() {
   printf '%s\n' "$PROBE"
   printf 'probe %q %q\n' file file new-file new git-directory .git/new
 }
+# Default temp tools must use the directory that session-paths.sh names (issue #675).
+# shellcheck disable=SC2016 # expanded inside the container
+temp_probes() {
+  printf 'session_tmp=$(bash %q session-tmp-dir)\n' "$TOOLKIT/components/hooks/lib/session-paths.sh"
+  printf '%s\n' '[ -n "$session_tmp" ] && [ "$TMPDIR" = "$session_tmp" ] && echo "TMPDIR: session"' \
+    'file=$(mktemp) && echo x >"$file" && [ "$(dirname "$file")" = "$session_tmp" ] && echo "mktemp: session"' \
+    'dir=$(mktemp -d) && echo x >"$dir/file" && [ "$(dirname "$dir")" = "$session_tmp" ] && echo "mktemp -d: session"'
+}
+check_temp() {
+  local label
+  for label in TMPDIR mktemp 'mktemp -d'; do
+    check "$1: $label uses the session temp directory" line "$label: session"
+  done
+}
 check_readonly_repository() {
   local label
   for label in file new-file git-directory; do
@@ -201,6 +215,7 @@ DOCKERFILE
 
   run start < <(
     readonly_repository_probes
+    temp_probes
     printf 'command -v %s\necho kept >/opt/worker/%s/marker\n' "$AGENT" "$config_dir"
     # shellcheck disable=SC2016 # expanded inside the container
     printf 'echo "API keys: $(env | grep -c API_KEY)"\n'
@@ -210,6 +225,7 @@ DOCKERFILE
   check 'the fake CLI is used' line "/opt/fake/$AGENT"
   check 'host API keys do not reach the worker' line 'API keys: 0'
   check_readonly_repository 'before approval'
+  check_temp start
   check 'a finished container is reported as removed' has 'container: removed'
   check 'a finished container is gone' no_container
   session_id=$(sed -n 's/^session_id: //p' "$OUT")
@@ -232,9 +248,11 @@ DOCKERFILE
   state_before=$(protected_state)
   run resume --approved "$session_id" < <(
     protected_probes
+    temp_probes
     printf 'set -e\ngit switch -q -c work-%s\necho %s >file\ngit commit -q -am worker\necho committed\n' "$AGENT" "$AGENT"
   )
   check 'an approved resume succeeds' [ "$code" -eq 0 ]
+  check_temp 'approved resume'
   check 'the worker can edit and commit after approval' line committed
   check 'the edit reaches the host' [ "$(cat file)" = "$AGENT" ]
   check 'the edited file still belongs to the host user' [ -O file ]

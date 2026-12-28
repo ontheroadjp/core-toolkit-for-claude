@@ -59,6 +59,12 @@ case "$1 ${2:-}" in
     printf '%s' "$2" >"$cidfile"
     touch "$FAKE_STATE/containers/$2"
     cat >"$FAKE_STATE/prompt"
+    # Prove what the container's shell does before the agent starts, with this run's environment.
+    if [ -n "${FAKE_ENTRY:-}" ]; then
+      settings=()
+      while [ "$1" != bash ]; do [ "$1" != --env ] || settings+=("$2"); shift; done
+      exec env "${settings[@]}" "TMPDIR=$FAKE_ENTRY" "${@:1:5}" sh -c 'mktemp >"$FAKE_STATE/made"'
+    fi
     case "${FAKE_MODE:-ok}" in
       ok|stuck) printf '{"is_error":false,"result":"PLAN"}\n' ;;
       is_error) printf '{"is_error":true,"subtype":"success","result":"Not logged in"}\n' ;;
@@ -145,6 +151,22 @@ check 'start has no writable bind mount' only_readonly_binds
 check 'start mounts nothing else' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 4 ]
 check 'a read-only run creates no placeholder directory' [ ! -e "$TARGET/.codex" ]
 
+# Default temp tools and session-paths.sh use one directory in every worker (issue #675).
+worker_tmp=/tmp/claude-code-kit/container-worker/$(env -u CLAUDE_CODE_KIT_TMP_ROOT CLAUDE_CODE_KIT_SESSION_ID=container-worker \
+  bash "$REPO_DIR/components/hooks/lib/session-paths.sh" session-tmp-dir | sed 's|.*/||')
+temp_settings() {
+  grep -qxF "TMPDIR=$worker_tmp" "$FAKE_STATE/args" \
+    && grep -qxF 'CLAUDE_CODE_KIT_SESSION_ID=container-worker' "$FAKE_STATE/args" \
+    && grep -qxF 'CLAUDE_CODE_KIT_CONTAINER_WORKER=1' "$FAKE_STATE/args"
+}
+check 'start sets the session temp directory' temp_settings
+FAKE_ENTRY="$TMP_DIR/entry/tmp" run ok start "$TMP_DIR/prompt"
+check 'the temp directory exists before the agent starts' [ "$(dirname "$(cat "$FAKE_STATE/made")")" = "$TMP_DIR/entry/tmp" ]
+touch "$TMP_DIR/not-a-directory"
+FAKE_ENTRY="$TMP_DIR/not-a-directory/tmp" run ok start "$TMP_DIR/prompt"
+check 'a temp directory that cannot be created fails the run' has 'worker_status: failed' "$OUT"
+check 'the agent does not start without its temp directory' [ ! -e "$FAKE_STATE/made" ]
+
 # An earlier approval in the session must not open the default modes.
 approve
 run ok start "$TMP_DIR/prompt"
@@ -157,6 +179,7 @@ run ok resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'an approved resume succeeds' [ "$code" -eq 0 ]
 check 'an approved resume continues the same session' grep -qxF -- "$session_id" "$FAKE_STATE/args"
 check 'an approved resume makes the repository writable' mounts "$TARGET"
+check 'resume sets the same session temp directory' temp_settings
 for path in "$TARGET"/{.git/config,.git/hooks,.claude,.codex,.agents,.agent,_agents,_agent,.gemini} "$REPO_DIR" "$SHARED"; do
   check "read-only mount: ${path##*/}" grep -qxF "type=bind,src=$path,dst=$path,readonly" "$FAKE_STATE/args"
 done
@@ -345,6 +368,7 @@ check 'codex start prints the final message' [ "$(sed '1,/^---$/d' "$OUT")" = 'C
 check 'the prompt reaches codex' has 'do it' "$FAKE_STATE/prompt"
 check 'codex start runs codex exec' [ "$(tail -n 5 "$FAKE_STATE/args" | xargs)" = 'codex exec --json --dangerously-bypass-approvals-and-sandbox -' ]
 check 'codex start has no writable bind mount' only_readonly_binds
+check 'codex start sets the session temp directory' temp_settings
 check 'codex mounts only its own login volume' [ "$(grep '^type=volume' "$FAKE_STATE/args")" = 'type=volume,src=claude-code-kit-worker-config-codex,dst=/opt/worker/.codex' ]
 check 'host API keys are not passed on' lacks 'API_KEY' "$FAKE_STATE/args"
 check 'host API key values are not passed on' lacks 'host-secret' "$FAKE_STATE/args"
@@ -448,6 +472,7 @@ check 'the prompt reaches agy as one line' [ "$(wc -l <"$FAKE_STATE/prompt")" -e
 check 'the prompt reaches agy as a user event' [ "$(jq -r .event "$FAKE_STATE/prompt")" = user ]
 check 'the prompt reaches agy unchanged' cmp -s "$TMP_DIR/agy-prompt" <(jq -j .message.content "$FAKE_STATE/prompt")
 check 'agy start has no writable bind mount' only_readonly_binds
+check 'agy start sets the session temp directory' temp_settings
 check 'agy mounts only its own login volume' [ "$(grep '^type=volume' "$FAKE_STATE/args")" = 'type=volume,src=claude-code-kit-worker-config-agy,dst=/opt/worker/.gemini/antigravity-cli' ]
 check 'agy: host API keys are not passed on' lacks 'API_KEY' "$FAKE_STATE/args"
 check 'agy: host API key values are not passed on' lacks 'host-secret' "$FAKE_STATE/args"

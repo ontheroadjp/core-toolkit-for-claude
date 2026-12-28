@@ -277,7 +277,7 @@ root_cause: 仕様に従わなかった
 impact: 実行後にセッション用の一時ディレクトリへ移動した。リポジトリの内容への影響はない。
 preventable_by: hook
 improvement: 一時ファイルを作る前に `session-paths.sh session-tmp-dir` で保存先を解決する。
-status: open
+status: addressed(#675)
 
 ### 2026-12-26-05 環境変数を伏せずに表示し、秘密の URL を会話記録に残した
 date: 2026-12-26
@@ -307,7 +307,7 @@ root_cause: 仕様に従わなかった
 impact: セッション用の一時ディレクトリへ移動した。リポジトリの内容への影響はない。同日の 04 と同じ種類のミスである。
 preventable_by: hook
 improvement: 一時ディレクトリは `session-paths.sh session-tmp-dir` の出力の下に作る。
-status: open
+status: addressed(#675)
 
 ### 2026-12-26-07 挙動確認用の一時リポジトリとテスト出力を /tmp 直下に作成した
 date: 2026-12-26
@@ -322,7 +322,7 @@ root_cause: 仕様に従わなかった
 impact: リポジトリの内容への影響はない。同日の 04・06 と同じ種類のミスである。
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
-status: open
+status: addressed(#675)
 
 ### 2026-12-26-08 ローカルの Git の挙動だけを前提に、残る参照の一覧をテストで比較した
 date: 2026-12-26
@@ -367,7 +367,7 @@ root_cause: 仕様に従わなかった
 impact: リポジトリの内容への影響はない。同日の 07 などと同じ種類のミスである。
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
-status: open
+status: addressed(#675)
 
 ### 2026-12-27-01 検証用の一時ファイルを `/tmp` 直下に作成した
 date: 2026-12-27
@@ -382,7 +382,7 @@ root_cause: 仕様に従わなかった
 impact: リポジトリの内容への影響はない。2026-12-26-10 などと同じ種類のミスである。
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
-status: open
+status: addressed(#675)
 
 ### 2026-12-27-02 `/git-commit` の `wip:` commit の統合を省略した
 date: 2026-12-27
@@ -412,7 +412,7 @@ root_cause: 仕様に従わなかった
 impact: リポジトリの内容への影響はない。2026-12-27-01 と同じ種類のミスである。
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
-status: open
+status: addressed(#675)
 
 ### 2026-12-27-04 空の `thread_id` を持つ Codex の出力を成功と判定した
 date: 2026-12-27
@@ -442,7 +442,7 @@ root_cause: 仕様に従わなかった
 impact: リポジトリの内容への影響はない。2026-12-27-01 と同じ種類のミスである。
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
-status: open
+status: addressed(#675)
 
 ### 2026-12-27-06 テスト出力を `/tmp` 直下に作成した
 date: 2026-12-27
@@ -457,7 +457,7 @@ root_cause: 仕様に従わなかった
 impact: リポジトリの内容への影響はない。2026-12-27-05 と同じ種類のミスである。
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
-status: open
+status: addressed(#675)
 
 ### 2026-12-27-07 編集用スクリプトを `/tmp` 直下に作成した
 date: 2026-12-27
@@ -472,7 +472,7 @@ root_cause: 仕様に従わなかった
 impact: リポジトリの内容への影響はない。2026-12-27-06 と同じ種類のミスである。
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
-status: open
+status: addressed(#675)
 
 ### 2026-12-27-08 再現用のディレクトリを `/tmp` 直下に作成した
 date: 2026-12-27
@@ -487,7 +487,7 @@ root_cause: 仕様に従わなかった
 impact: リポジトリの内容への影響はない。2026-12-27-07 と同じ種類のミスである。
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
-status: open
+status: addressed(#675)
 
 ### 2026-12-27-09 テストの準備処理にブランチの強制削除を書いた
 date: 2026-12-27

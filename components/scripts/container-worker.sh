@@ -36,6 +36,10 @@ readonly UUID_PATTERN='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 readonly DEFAULT_TIMEOUT_SECONDS=7200
 readonly TIMEOUT_EXIT_CODE=124
 readonly KILLED_EXIT_CODE=137
+# The container has its own /tmp, so one fixed session ID is enough. It stays the same for every agent
+# and across resumes, and session-paths.sh in the container resolves to the same directory (issue #675).
+readonly WORKER_KIT_SESSION_ID=container-worker
+readonly WORKER_TMP_ROOT=/tmp/claude-code-kit
 readonly USAGE='usage: container-worker.sh build [--agent claude|codex|agy] | login [--agent claude|codex|agy] | start [--agent claude|codex|agy] <prompt-file> | resume [--agent claude|codex|agy] [--approved] <session-id> <prompt-file> | stop'
 
 die() {
@@ -253,6 +257,7 @@ resolve_target_dir() {
 }
 
 REPO_ROOT=""
+REPO_KEY=""
 WRITER_NAME=""
 CONTAINER_NAME=""
 GIT_DIR=""
@@ -278,7 +283,8 @@ resolve_repository() {
             MAIN_REPO_ROOT="$(cd "$COMMON_GIT_DIR/.." && pwd -P)"
         fi
     fi
-    WRITER_NAME="claude-code-kit-worker-$(repo_key_resolve "$REPO_ROOT")"
+    REPO_KEY="$(repo_key_resolve "$REPO_ROOT")"
+    WRITER_NAME="claude-code-kit-worker-$REPO_KEY"
 }
 
 # The names carry the rule "one writer or several readers": Docker itself refuses a second writer and
@@ -497,6 +503,7 @@ run_worker() {
     # identities that a repository's own tests set up.
     # shellcheck disable=SC2016 # expanded by the shell inside the container
     local entry='
+        mkdir -p "$TMPDIR" || exit 1
         [ -z "$WORKER_GIT_NAME" ] || git config --global user.name "$WORKER_GIT_NAME"
         [ -z "$WORKER_GIT_EMAIL" ] || git config --global user.email "$WORKER_GIT_EMAIL"
         [ -z "$WORKER_GIT_HOOKS" ] || git config --global core.hooksPath "$WORKER_GIT_HOOKS"
@@ -513,6 +520,9 @@ run_worker() {
         --env "WORKER_GIT_NAME=$(git -C "$REPO_ROOT" config user.name || true)" \
         --env "WORKER_GIT_EMAIL=$(git -C "$REPO_ROOT" config user.email || true)" \
         --env "WORKER_GIT_HOOKS=$(git config --global --type=path core.hooksPath || true)" \
+        --env CLAUDE_CODE_KIT_CONTAINER_WORKER=1 \
+        --env "CLAUDE_CODE_KIT_SESSION_ID=$WORKER_KIT_SESSION_ID" \
+        --env "TMPDIR=$WORKER_TMP_ROOT/$WORKER_KIT_SESSION_ID/$REPO_KEY" \
         "$(image_name)" bash -c "$entry" worker "$timeout_seconds" "${AGENT_COMMAND[@]}" \
         <"$WORK_DIR/in" >"$WORK_DIR/out" 2>"$WORK_DIR/err" &
     DOCKER_PID=$!
