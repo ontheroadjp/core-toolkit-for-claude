@@ -117,7 +117,7 @@ bash .claude/scripts/container-worker.sh login
 - イメージがない場合（toolkit の更新で Dockerfile が変わった場合を含む）は、`login`・`start`・`resume`・`review` が自動で build してから続行するため、`build` の再実行は不要である。その回はダウンロードと build の分だけ時間がかかる。古いイメージは自動では削除しない。build に失敗した場合は理由を表示して停止するので、解消してから `build` で再試行する。`Docker is unavailable` と表示された場合は、Docker を使えるようにする。
 - ログインと会話履歴は named volume `claude-code-kit-worker-config` に保存され、ホストの `~/.claude` とは独立している。
 
-`build`・`login`・`start`・`resume` は `--agent claude|codex|agy` を受け取り、省略時は `claude` を使う。Codex CLI のイメージとログインは次で準備する。ChatGPT のサブスクリプションでログインし、API キーは使わない。保存先は別の named volume `claude-code-kit-worker-config-codex` である。
+`build`・`login`・`start`・`resume`・`review` は `--agent claude|codex|agy` を受け取り、省略時は `claude`（`review` だけは `agy`）を使う。Codex CLI のイメージとログインは次で準備する。ChatGPT のサブスクリプションでログインし、API キーは使わない。保存先は別の named volume `claude-code-kit-worker-config-codex` である。
 
 ```bash
 bash .claude/scripts/container-worker.sh build --agent codex
@@ -133,9 +133,11 @@ bash .claude/scripts/container-worker.sh login --agent agy
 
 公式インストーラーは版を指定できないため、`agy` のイメージにはホストの版にかかわらず build 時点の最新版が入る。ホストの版も Dockerfile も変わっていなければ、再度 `build` しても Docker のキャッシュが使われ、版は変わらない。
 
-`/review-merge` は、worker の agent にかかわらず、レビューに `agy` のイメージとログインを使う。`/work` の最後にもレビューがあるため、上の `agy` のログインを済ませておく。ログインがないとレビューは停止し、PR は merge されずに残る。準備の後に `/review-merge <PR>` で再開できる。`agy` のコンテナを使えない環境では `/review-merge --no-container <PR>` を使う。
+自明でない作業では、`/work` を動かす agent 以外の2つがプランを作り、一方が実装し、もう一方が PR をレビューする。両方の `login` を済ませておく。使えない agent がある場合、プランの作成は別の agent で代替して続ける。
 
-自明でない作業では、`/work` を動かす agent 以外の2つがプランを作る。両方の `login` を済ませておく。使えない agent がある場合は、別の agent で代替して続ける。
+直接呼び出した `/review-merge` と、プランを比較しなかった作業のレビューは `agy` が行うため、`agy` のログインも済ませておく。レビュアーのログインがないとレビューは停止し、PR は merge されずに残る。別の agent への切り替えはしない。表示された準備をした後に `/review-merge <PR>` で再開できる（この場合のレビュアーは `agy`）。コンテナを使えない環境では `/review-merge --no-container <PR>` を使う。
+
+Codex CLI のレビュアーは、ファイルを読むためにコンテナ内でコマンドを実行できる。リポジトリには書き込めないが、差分に悪意のある指示が含まれる場合、Codex のログイン情報を読まれる危険が残る。信頼できない PR は `/review-merge`（`agy`）でレビューする。
 
 以降は `/work #N`、または issue 番号なしの `/work` で使う（ホストで実行する場合は `--no-container` を指定する）。Codex CLI の worker を使う場合は `/work --agent codex #N`、Antigravity CLI の worker を使う場合は `/work --agent agy #N` とする。`--agent` と `--no-container` は同時に指定できない。`--agent` を指定すると、その agent が必ずプランを作り、実装も行う。`start` と `resume` は `/task-manager`、`review` は `/review-merge` が実行する。同じリポジトリで並行できるのは、agent の異なる読み取り専用の実行だけである。対象リポジトリは既定で読み取り専用であり、plan 承認後の `resume --approved` だけが書き込める。その場合も、Git のフックと設定、および agent の設定ディレクトリ（`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/`）は変更できない。承認記録を確認できない場合、`--approved` は終了コード 2 で拒否される。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで次を実行する。`stop` は、このリポジトリの worker を実行中のものも含めてすべて除去する。Docker に確認できない間、`stop` はエラーで終わる。
 

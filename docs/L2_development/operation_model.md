@@ -24,14 +24,14 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 - **mtg flow** (`components/commands/mtg.md`): `agenda` issue を起点に、方向性・フェーズ・スコープ・保留を非線形に検討する。AI は L0 と該当する原則を読み、リスクと代替案を比べてから見解を示す。決定・issue 起案・close は人間が明示的に行う。
 - **task flow** (`components/commands/task.md`): ordinary/delegated 共通の唯一の実装 workflow。Phase 1 は、作業の種類に合う Playbook と該当する原則（`components/principles/INDEX.md`）に沿って実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行 → `/git-pr` による Ready PR 作成を行う。通常モードでは親（トップレベル agent）が Phase 3 で `commands/review-merge.md`（`caller_mode: task`）を最大 3 回呼び出し、指摘や CI 失敗の修正にも該当する原則を適用し、approve 時に squash merge・ローカル `main` 同期・`/close-issue` まで完了する。
-- **task-manager flow** (`components/commands/task-manager.md`): `/work` が検証した 2〜3 issue を入力順に完全直列で 1 件ずつ処理する internal orchestrator（`MAX_TASK_WORKERS = 1`）。コンテナ実行では、プランを作る読み取り専用の worker だけを2つまで並行させ、親が `second-opinion` スキルに従って比較・統合する。各 worker は `origin/main` から共有 working tree 上で作業ブランチを作成し、Ready PR handoff を返す。親の `/task-manager` が `commands/review-merge.md`（`caller_mode: task-manager`）でレビュー・merge を行い、`#k` の merge 完了後に `#(k+1)` を起動する。
+- **task-manager flow** (`components/commands/task-manager.md`): `/work` が検証した 2〜3 issue を入力順に完全直列で 1 件ずつ処理する internal orchestrator（`MAX_TASK_WORKERS = 1`）。コンテナ実行では、プランを作る読み取り専用の worker だけを2つまで並行させ、親が `second-opinion` スキルに従って比較・統合する。実装を担当しなかった方の agent が、新しいコンテナと新しい会話で PR をレビューする。各 worker は `origin/main` から共有 working tree 上で作業ブランチを作成し、Ready PR handoff を返す。親の `/task-manager` が `commands/review-merge.md`（`caller_mode: task-manager`）でレビュー・merge を行い、`#k` の merge 完了後に `#(k+1)` を起動する。
 - **docs-sync flow** (`components/commands/docs-sync.md`): 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新・孤立 doc 整理・`docs/.ai/l0_candidates.md` の整理を行う。`/task` から常に呼ばれ、更新不要と判断した場合は変更も commit もせず終了する。HARD STOP 時は `/init-docs` documentation-only mode を自動実行する。`docs/L0_concept/` には書き込まない。
 - **init-docs flow** (`components/commands/init-docs.md`): repo 再観測・local tooling 観測・repo profile 生成・L1〜L3 docs 再構築・整合性検証・README 検証・`AGENTS.md` 更新を行う。既存 `docs/L0_concept/` は変更しない。standalone mode はユーザー確認後に commit・Ready PR・squash merge・ローカル `main` 取り込みまで実施し、documentation-only mode は Phase 6 で制御を返す。
 - **concept-maker flow** (`components/commands/concept-maker.md`): `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの対話・明示承認を経て `docs/L0_concept/` へ追記する唯一の経路（初回作成を除く）。文言の承認後は、差分を機械的に確認して PR 経由で merge する。
 - **how / why** (`components/commands/how.md`, `components/commands/why.md`): `/how` は仕組みと置き場所を実コードから解説し、`/why` は設計の理由を commit・PR などの記録から答える。どちらも read-only で、変更が必要になれば `/work` を案内する。
 - **triage-issues flow** (`components/commands/triage-issues.md`): open issue を現在のコードと docs に照合し、着手できるものを優先度と `blocked_by` の順に最大5件示す。不要と判断した issue は、根拠を付けて別枠のクローズ候補として示し、「OK」または番号で承認されたものだけをクローズする。単体実行では実装しない。
 - **work-multi-auto flow** (`components/commands/work-multi-auto.md`): `/triage-issues` を呼び、提示された候補からユーザーが選んだ1〜3件を `/work-multi`（`--no-worktree` では `/work`）へ渡して終了する。プランの承認は、これとは別に issue ごとに行う。着手前に止まったバッチは片付けて選択済みの残りを続け、エラーでは何も削除せず全体を止める。
-- **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`agy` を既定では読み取り専用のコンテナで動かし、使えなければ対処を案内して停止する。`--no-container` ではホストで動かし、使えなければサブエージェントが担当する。該当する原則はレビュアーが差分から独立に選ぶ）、CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチ削除の共通手順、`/close-issue` 呼び出しの正本。merge のスクリプトは toolkit の `origin/main` から取り出して実行する。`/concept-maker` も同じ手順を使う。
+- **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（プランを作り実装を担当しなかった agent、なければ `agy` を、既定では読み取り専用のコンテナで動かし、使えなければ対処を案内して停止する。`--no-container` ではホストで `agy` を動かし、使えなければサブエージェントが担当する。該当する原則はレビュアーが差分から独立に選ぶ）、CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチ削除の共通手順、`/close-issue` 呼び出しの正本。merge のスクリプトは toolkit の `origin/main` から取り出して実行する。`/concept-maker` も同じ手順を使う。
 
 根拠: `components/commands/*.md`, `docs/L3_implementation/specification_summary.md`
 
@@ -49,7 +49,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:165-210`, `components/commands/task-manager.md:224-228`
+根拠: `components/commands/work.md:165-210`, `components/commands/task-manager.md:225-229`
 
 ## インストール・ローカル開発コマンド
 
