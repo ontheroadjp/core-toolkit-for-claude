@@ -219,23 +219,25 @@ Phase 2 では生成先を根拠から確認できる場合、repo profile の�
 
 ### `/triage-issues` (`components/commands/triage-issues.md`)
 
-open issue が溜まったタイミングで実行するスタンドアロンのトリアージ入口。`gh issue list` で全 open issue を取得（`body` は untrusted data として扱う）し、`docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md`（全文 Read せず AGENTS.md の絞り込み読み原則に従う）と照合して stale / inconsistent / duplicated / unclear / ready の 5 カテゴリに分類する。分類結果をユーザーに提示し、issue ごとに推奨アクション（close / comment / edit-title / edit-body / label / link-duplicate / skip）を「理由 + 推奨アクション」付きで提示してユーザー承認後のみ実行し、Step 6 で全アクション別件数を報告する。`/work`・`/task`・`/new-issue` とは独立しており、既存コマンドの振る舞いは変更しない。
+open issue を現状と照合し、着手できるものを実装順に最大5件示し、不要なものを承認付きでクローズする入口。単体で実行できるほか、`/work-multi-auto` が同じ会話で `caller_mode: work-multi-auto` として呼ぶ。issue への書き込みは、承認されたクローズ候補への理由コメントとクローズだけである。
 
-根拠: `components/commands/triage-issues.md:1-179`, issue #583
+- **分類**: 読み取り専用の `components/scripts/list-backlog.sh` が、GitHub の `blockedBy` と `subIssues` から `runnable`・`waiting`・`held`・`excluded` に分ける。`pending`・`agenda` ラベル、sub-issue を持つ issue、本文に未完了の子 issue の task list を持つ issue は除外する。循環と、対象外・別リポジトリの blocker は `held` とし、理由を区別する。blocker は、別リポジトリの同じ番号と取り違えないよう URL で照合する。取得の失敗や件数上限では、推測せず終了コード 2 で止まる。
+- **現状との照合**: スクリプトの出力は本文を含まないため、`runnable` と `waiting` の issue を `gh issue view` で読み、コード・docs・Git 履歴と照合する。現状に合わないものは `--exclude` で外し、次の順位から補う。不要であることをファイル・commit・PR で示せるものだけをクローズ候補とし、確信がないものは「見直しが必要」に分ける。古さだけでは判断しない。
+- **順序**: セキュリティ、バグ、摩擦・再発ミスの除去、既存トラックの完了、計測基盤、その他の順とする。blocker は、それを待つ `waiting` の issue の優先度まで引き上げる。`held` の issue は実装できないため、引き上げに使わない。blocker を必ず先に置くため、先頭5件の中で依存関係が閉じる。
+- **クローズ**: クローズ候補は5件の上限に含めず、別枠で全件を示す。「OK」は全件の承認、番号の指定は一部の承認とし、拒否やあいまいな返答では何も書き込まない。直前に読み直し、確認時から更新された issue はクローズしない。
+
+根拠: `components/commands/triage-issues.md:1-151`, `components/scripts/list-backlog.sh:1-119`, `components/skills/triage-issues/SKILL.md`, issue #693, issue #700
 
 ### `/work-multi-auto` (`components/commands/work-multi-auto.md`)
 
-open issue から着手できるものを選び、実行前に1回だけ確認を得て、おすすめ順に最大3件ずつ `/work-multi`（`--no-worktree` では `/work`）へ渡し続ける入口。選定、順序、実行前の確認、バッチの組み立て、着手前に止まったバッチの片付けだけを持ち、検証・プラン承認・実装・merge は委譲先の契約をそのまま使う。ready の判定基準は `triage-issues.md` を参照し、issue は操作しない。
+`/triage-issues` の実装候補からユーザーが選んだ1〜3件を、`/work-multi`（`--no-worktree` では `/work`）へ渡して実装し、終了する入口。選択、引き渡し、着手前に止まったバッチの片付けだけを持つ。選定・順序・クローズは `/triage-issues`、検証・プラン承認・実装・merge は委譲先の契約をそのまま使う。
 
-- **分類**: 読み取り専用の `components/scripts/list-backlog.sh` が、GitHub の `blockedBy` と `subIssues` から `runnable`・`waiting`・`held`・`excluded` に分ける。`pending`・`agenda` ラベル、sub-issue を持つ issue、本文に未完了の子 issue の task list を持つ issue は除外する。循環と、対象外・別リポジトリの blocker は `held` とし、理由を区別する。blocker は、別リポジトリの同じ番号と取り違えないよう URL で照合する。取得の失敗や件数上限では、推測せず終了コード 2 で止まる。
-- **順序**: セキュリティ、バグ、摩擦・再発ミスの除去、既存トラックの完了、計測基盤、その他の順とする。blocker は、それを待つ `waiting` の issue の優先度まで引き上げる。`held` の issue は実装できないため、引き上げに使わない。blocker を先に置いた全体の順序を実行前に確定し、各バッチはその先頭から取るため、承認された順序と実際の順序が一致し、`/work` の `blockedBy` の判定も満たす。
-- **実行前の確認**: 全体の順序と issue ごとの実装概要を示し、1回だけ承認を得る。承認までは委譲先を呼ばず、worktree もブランチも作らない。拒否では何も変えずに終了し、除外・順序変更・追加の依頼では一覧を作り直して承認を得る。issue ごとの実装可否は聞かないが、`/work` のプラン承認は省かない。
-- **承認の範囲**: 承認された issue だけを実行する。後から増えた issue、着手できるようになった `held` の issue、内容が提示した概要と大きく変わった issue は、実行せずに報告する。
-- **再開**: 進み具合を保存しない。バッチごとに GitHub の状態を読み直すため、中断後も再実行すれば、改めて確認したうえで残りから進む。1つのバッチで完了も除外もなければ止め、無限に繰り返さない。
-- **着手前の停止**（見送り、上流の見直し、Phase 0 の検証）: clean な worktree を、リンクを外してから通常の `git worktree remove` で削除する。原因が特定の issue なら、それを除外して続ける。`git branch -d` は push 済みで未 merge のブランチも削除するため、merge 済みと確かめたブランチだけに使う。
+- **選択**: 実装とクローズを1つの質問で尋ねる。選択は実行の承認を兼ねるが、`/work` のプラン承認は省かない。「OK」だけの返答では、クローズ候補をすべてクローズし、実装候補が3件以下なら全件を実装する。4〜5件なら `/work` の上限を超えるため、番号を尋ねる。選択されるまでは委譲先を呼ばず、worktree もブランチも作らない。
+- **実行の範囲**: 選ばれた issue だけを、提示した順に1つのバッチで渡す。渡す直前に分類し直し、内容が提示した概要と大きく変わった issue は保留する。次の順位の issue で補わず、選択分が終われば終了する。進み具合は保存しない。
+- **着手前の停止**（見送り、上流の見直し、Phase 0 の検証）: clean な worktree を、リンクを外してから通常の `git worktree remove` で削除する。原因が特定の issue なら、それを除いて選択済みの残りを続ける。`git branch -d` は push 済みで未 merge のブランチも削除するため、merge 済みと確かめたブランチだけに使う。
 - **エラーでの停止**: 調査と再開のため、clean でも worktree とブランチを削除せず、全体を止めて報告する。強制削除はどの場合も行わない。
 
-根拠: `components/commands/work-multi-auto.md:1-158`, `components/scripts/list-backlog.sh:1-119`, `components/skills/work-multi-auto/SKILL.md`, issue #693, issue #695
+根拠: `components/commands/work-multi-auto.md:1-129`, `components/skills/work-multi-auto/SKILL.md`, issue #693, issue #695, issue #700
 
 ### `/review-merge` (`components/commands/review-merge.md`)
 

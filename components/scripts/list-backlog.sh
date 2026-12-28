@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Classify the open issues of the current repository for /work-multi-auto (issue #693). Read-only.
+# Classify the open issues of the current repository for /triage-issues and /work-multi-auto (issues #693, #700). Read-only.
 #
 # Usage: list-backlog.sh [--exclude <issue number>]...
 #   --exclude   treat an issue as out of scope (not ready, skipped); its dependents become held

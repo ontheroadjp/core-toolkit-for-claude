@@ -26,10 +26,10 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 |---|---|
 | `/work` (`work.md`) | 1〜3 issue の唯一の実装入口。atomic preflight・context 取得・routing・最終 cleanup を所有。既定で worker をコンテナで動かし、`--no-container` 指定時だけホストで動かす（issue 番号は省略可） |
 | `/work-multi` (`work-multi.md`) | 並行セッション用の隔離 worktree 入口（全並行セッションで使用）。中身は `/work` と同一 |
-| `/work-multi-auto` (`work-multi-auto.md`) | open issue から着手できるものを選び、優先度と `blocked_by` の順と実装概要を実行前に1回だけ確認し、最大3件ずつ `/work-multi` へ渡し続ける入口（`--no-worktree` 指定時は `/work`）。issue は編集しない |
+| `/work-multi-auto` (`work-multi-auto.md`) | `/triage-issues` が提示した上位5件からユーザーが選んだ1〜3件を、`/work-multi`（`--no-worktree` 指定時は `/work`）で実装して終了する入口 |
 | `/mtg` (`mtg.md`) | `agenda` issue の人間主導の対話・議事録。`/new-issue` や close は人間の明示指示のみ |
 | `/new-issue` (`new-issue.md`) | 任意の pre-`/work` 入口。アイデアから整形済み issue を作成（実装は行わない） |
-| `/triage-issues` (`triage-issues.md`) | open issue を現状 docs と照合・分類するスタンドアロン入口（操作は承認後のみ） |
+| `/triage-issues` (`triage-issues.md`) | open issue を現状と照合し、着手できる上位5件を実装順に、不要な issue を別枠のクローズ候補として提示する入口（クローズは承認後のみ。実装は行わない） |
 | `/how` (`how.md`) | 仕組み・実行フロー・置き場所を実コードから解説する read-only 調査（`/work` 非経由） |
 | `/why` (`why.md`) | 設計理由・経緯を commit・PR などの記録から答える read-only 調査（`/work` 非経由） |
 | `/task-manager` (`task-manager.md`) | `/work` から accepted issue（既定のコンテナ実行では1〜3件または issue 番号のない1件の作業、`--no-container` では2〜3件）を受ける internal orchestrator（直接起動しない） |

@@ -326,7 +326,6 @@ assert_contains "$REVIEW_MERGE" 'Step 1.2 で取得済みの `gh pr view` JSON �
 assert_contains "$REVIEW_MERGE" '親 chain の解決は重複走査しない' 'review-merge avoids triple-walking parent chain'
 assert_contains "$CLOSE_ISSUE" 'parent_chain=${2:-}' 'close-issue-plan accepts pre-resolved parent chain argument'
 assert_contains "$TRIAGE" '全文 Read せず、AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従って' 'triage-issues uses narrowed read for specification_summary.md'
-assert_contains "$TRIAGE" 'link-duplicate: N 件' 'triage-issues Step 6 report aligns with Step 5 actions'
 assert_not_contains "$SHARED_AGENTS" 'Stop hook が削除' 'shared AGENTS.md no longer falsely claims Stop hook deletes /tmp'
 assert_contains "$SHARED_AGENTS" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared AGENTS.md /tmp cleanup matches cleanup-session.sh'
 
@@ -419,19 +418,44 @@ for name in how why; do
   done
 done
 
-# Issues #693 and #695: /work-multi-auto selects and orders issues, and leaves every implementation rule to /work.
+# Issues #693, #695 and #700: /triage-issues selects, orders and closes issues; /work-multi-auto runs what the user
+# selected and leaves every implementation rule to /work.
+assert_contains "$TRIAGE" 'gh issue view <number> --repo <owner>/<repo> --json number,title,state,body' 'triage-issues reads the body that list-backlog.sh leaves out'
+assert_contains "$TRIAGE" '先頭から最大5件を実装候補とする' 'triage-issues presents up to five issues'
+assert_contains "$TRIAGE" '次の順位から補う' 'triage-issues replaces an issue that no longer fits'
+assert_contains "$TRIAGE" '古いことだけを理由に、候補から外したり、不要と判断したりしない' 'triage-issues does not judge by age alone'
+assert_contains "$TRIAGE" '実装候補とは別枠で全件を示し、5件の上限に含めない' 'triage-issues lists close candidates outside the limit of five'
+assert_contains "$TRIAGE" '| 「OK」などの全体への承認 | 提示したクローズ候補をすべてクローズする |' 'OK approves every presented close candidate'
+assert_contains "$TRIAGE" '承認された候補だけをクローズする' 'triage-issues closes the approved numbers only'
+assert_contains "$TRIAGE" '| 拒否 | 何も変更せずに' 'triage-issues changes nothing after a refusal'
+assert_contains "$TRIAGE" '| 質問・あいまいな返答 | 答えて、承認を待ち続ける。承認とみなさない |' 'an unclear answer does not approve a close'
+assert_contains "$TRIAGE" '明示的に承認されるまで、クローズもコメントもしない' 'triage-issues writes nothing before the approval'
+assert_contains "$TRIAGE" '`updatedAt` が確認時から変わっていれば、クローズせずに報告する' 'triage-issues rereads an issue before it closes it'
+assert_contains "$TRIAGE" '実装済みなら `completed`、それ以外は `not planned`' 'triage-issues records why an issue was closed'
+assert_contains "$TRIAGE" '実装も委譲もせずに、報告して終了する' 'a standalone triage-issues run implements nothing'
+assert_not_contains "$TRIAGE" 'gh issue edit' 'triage-issues no longer edits issues'
+for retired in inconsistent link-duplicate edit-body; do
+  assert_not_contains "$TRIAGE" "$retired" "triage-issues dropped the old workflow: $retired"
+done
+
 WORK_MULTI_AUTO="$REPO_DIR/components/commands/work-multi-auto.md"
-assert_contains "$WORK_MULTI_AUTO" '最大3件ずつ `/work-multi` へ渡し' 'work-multi-auto hands over up to three issues to /work-multi'
-assert_contains "$WORK_MULTI_AUTO" '確認は、実行を始める前の1回だけとする' 'work-multi-auto confirms once before it starts'
-assert_contains "$WORK_MULTI_AUTO" '「この順序・内容で実行してよいか」を1つの質問で確認する' 'work-multi-auto asks about the order and the contents'
-assert_contains "$WORK_MULTI_AUTO" '明示的に承認されるまで、委譲先を呼ばず、worktree もブランチも作らない' 'work-multi-auto starts nothing before the approval'
+assert_contains "$WORK_MULTI_AUTO" '`caller_mode: work-multi-auto` として Step 1〜4 を実行する' 'work-multi-auto gets its candidates from triage-issues'
+assert_contains "$TRIAGE" '`caller_mode: work-multi-auto` として実行する' 'triage-issues defines the call from work-multi-auto'
+assert_not_contains "$WORK_MULTI_AUTO" '実効優先度' 'work-multi-auto does not duplicate the ordering rules'
+assert_not_contains "$WORK_MULTI_AUTO" 'gh issue close' 'work-multi-auto does not duplicate the close procedure'
+assert_contains "$WORK_MULTI_AUTO" '1〜3件が選ばれるまで、委譲先を呼ばず、worktree もブランチも作らない' 'work-multi-auto starts nothing before the selection'
+assert_contains "$WORK_MULTI_AUTO" '| 「OK」だけ（実装候補が3件以下） | 提示したクローズ候補をすべてクローズし、実装候補の全件を選択とみなして' 'OK closes the candidates and selects up to three issues'
+assert_contains "$WORK_MULTI_AUTO" '| 「OK」だけ（実装候補が4〜5件） | 提示したクローズ候補をすべてクローズし、実装する1〜3件の番号を尋ねる |' 'OK closes the candidates but never selects four or five issues'
+assert_contains "$WORK_MULTI_AUTO" '| 実装する番号だけ | クローズせずに' 'a selection alone does not approve a close'
+assert_contains "$WORK_MULTI_AUTO" '| 無効な選択 | クローズも実装もせず' 'work-multi-auto runs nothing after an invalid selection'
 assert_contains "$WORK_MULTI_AUTO" '| 拒否 | 何も変更せずに終了し' 'work-multi-auto changes nothing after a refusal'
-assert_contains "$WORK_MULTI_AUTO" '再提示した一覧にも承認を得る' 'work-multi-auto needs approval of a revised list'
-assert_contains "$WORK_MULTI_AUTO" '承認された issue だけを実行する' 'work-multi-auto runs approved issues only'
-assert_contains "$WORK_MULTI_AUTO" '大きく異なる状態へ変わった issue は、無断で実行しない' 'work-multi-auto holds an issue that changed after the approval'
-assert_not_contains "$WORK_MULTI_AUTO" '返答を待たずに' 'work-multi-auto never starts without an answer'
+assert_contains "$WORK_MULTI_AUTO" '選択ともクローズの承認ともみなさない' 'an unclear answer neither selects nor closes'
+assert_contains "$WORK_MULTI_AUTO" '選ばれた issue だけを、提示した順に1つのバッチにする' 'work-multi-auto runs the selected issues in the presented order'
+assert_contains "$WORK_MULTI_AUTO" '内容が提示した概要と大きく異なる issue' 'work-multi-auto holds an issue that changed after the selection'
+assert_contains "$WORK_MULTI_AUTO" '選ばれなかった候補や次の順位の issue で補わない' 'work-multi-auto adds no issue that was not selected'
+assert_contains "$WORK_MULTI_AUTO" '報告したら終了し、次の候補へは進まない' 'work-multi-auto stops after the selection'
 assert_contains "$WORK_MULTI_AUTO" 'issue ごとのプラン確認は `/work` の契約どおり必ず行う' 'work-multi-auto keeps the plan approval'
-assert_contains "$WORK_MULTI_AUTO" '`blockers` がすべてこのバッチの前の位置に入った `waiting` の issue' 'work-multi-auto places blockers first in a batch'
+assert_contains "$WORK_MULTI_AUTO" '`blockers` がすべてこのバッチの前の位置に入った `waiting`' 'work-multi-auto places blockers first in a batch'
 assert_contains "$WORK_MULTI_AUTO" '完了も除外も1件もなければ止める' 'work-multi-auto cannot repeat the same batch forever'
 assert_contains "$WORK_MULTI_AUTO" 'worktree もブランチも、clean かどうかにかかわらず何も削除しない' 'work-multi-auto deletes nothing after an error'
 assert_contains "$WORK_MULTI_AUTO" '次のどちらかで merge 済みと確認できた場合だけ、`git branch -d' 'work-multi-auto proves the merge before deleting a branch'
@@ -439,8 +463,7 @@ assert_contains "$WORK_MULTI_AUTO" '`git worktree remove --force`、`git branch 
 unlink_line=$(grep -nF '1. `link-worktree-untracked.sh unlink`' "$WORK_MULTI_AUTO" | cut -d: -f1)
 remove_line=$(grep -nF '2. `git worktree remove "' "$WORK_MULTI_AUTO" | cut -d: -f1)
 check 'work-multi-auto unlinks before it removes the worktree' [ "${unlink_line:-0}" -lt "${remove_line:-0}" ]
-assert_contains "$WORK" '`/work-multi-auto` が担う' 'work points to work-multi-auto for issue selection'
-assert_contains "$TRIAGE" '`/work-multi-auto` が担う' 'triage-issues points to work-multi-auto for the ordered run'
+assert_contains "$WORK" 'open issue の選定は `/triage-issues`、選ばれた issue の引き渡しは `/work-multi-auto` が担う' 'work points to the owners of issue selection and handover'
 check '/work-multi-auto has a skill' [ -f "$REPO_DIR/components/skills/work-multi-auto/SKILL.md" ]
 for retired in commands/work-backlog.md skills/work-backlog; do
   check "retired asset is gone: $retired" [ ! -e "$REPO_DIR/components/$retired" ]
