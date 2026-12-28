@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.analyze_common import emit_json, repo_root  # noqa: E402
 
 DEFAULT_PR_LIMIT = 1000
+MIN_OPEN_MISTAKES = 2
 NONE = "none"
 SECTION_HEADING = "## Playbook and principles"
 PRINCIPLES_LABEL = "Principles that changed a decision:"
@@ -57,11 +58,16 @@ class InvalidRecord:
 
 @dataclass(frozen=True)
 class PullRequest:
+    repo: str | None
     number: int
     issue: int | None
     created_at: datetime
     merged_on: date
     record: Record | InvalidRecord | None  # None = no section, which differs from "none"
+
+    @property
+    def ref(self) -> str | int:
+        return f"{self.repo}#{self.number}" if self.repo else self.number
 
 
 @dataclass(frozen=True)
@@ -116,7 +122,10 @@ def parse_record(body: str) -> Record | InvalidRecord | None:
 
 
 def parse_timestamp(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if timestamp.tzinfo is None:
+        raise ValueError("expected a timestamp with timezone")
+    return timestamp
 
 
 def run_gh(*args: str) -> str:
@@ -129,17 +138,23 @@ def run_gh(*args: str) -> str:
     return result.stdout
 
 
-def fetch_pull_requests(limit: int) -> list[PullRequest]:
+def fetch_pull_requests(limit: int, repo: str | None) -> list[PullRequest]:
     # `commits` is fetched per PR instead: requesting it for a whole list can exceed GitHub's query size limit.
     fields = "number,title,body,createdAt,mergedAt"
-    output = run_gh("pr", "list", "--state", "merged", "--base", "main", "--limit", str(limit), "--json", fields)
+    target = ["--repo", repo] if repo else []
+    output = run_gh("pr", "list", "--state", "merged", "--base", "main", "--limit", str(limit), "--json", fields, *target)
     try:
         rows = json.loads(output)
+        if not isinstance(rows, list):
+            raise ValueError("expected a PR array")
         prs = []
         for row in rows:
+            if type(row["number"]) is not int or row["number"] <= 0:
+                raise ValueError("expected a positive PR number")
             issue = TITLE_ISSUE.match(row["title"])
             prs.append(
                 PullRequest(
+                    repo=repo,
                     number=row["number"],
                     issue=int(issue[1]) if issue else None,
                     created_at=parse_timestamp(row["createdAt"]),
@@ -155,9 +170,13 @@ def fetch_pull_requests(limit: int) -> list[PullRequest]:
 
 
 def has_rework(pr: PullRequest) -> bool:
-    output = run_gh("pr", "view", str(pr.number), "--json", "commits")
+    target = ["--repo", pr.repo] if pr.repo else []
+    output = run_gh("pr", "view", str(pr.number), "--json", "commits", *target)
     try:
-        dates = [parse_timestamp(commit["committedDate"]) for commit in json.loads(output)["commits"]]
+        commits = json.loads(output)["commits"]
+        if not isinstance(commits, list):
+            raise ValueError("expected a commit array")
+        dates = [parse_timestamp(commit["committedDate"]) for commit in commits]
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise AnalysisError(f"unexpected output from gh pr view {pr.number}: {exc!r}") from exc
     return any(committed > pr.created_at for committed in dates)
@@ -228,17 +247,27 @@ def summarize_log(log: Log, prs: list[PullRequest]) -> tuple[dict[str, object], 
     return summary, by_playbook
 
 
+def mechanize_candidates(mistakes: Log) -> list[dict[str, object]]:
+    groups: dict[str, list[str]] = defaultdict(list)
+    for entry in mistakes.entries:
+        if entry.status == "open":
+            groups[entry.kind].append(entry.heading)
+    return [
+        {"category": category, "count": len(entries), "entries": entries}
+        for category, entries in sorted(groups.items(), key=lambda pair: (-len(pair[1]), pair[0]))
+        if len(entries) >= MIN_OPEN_MISTAKES
+    ]
+
+
 def summarize(
     prs: list[PullRequest],
-    rework: set[int],
-    mistakes: Log,
-    stops: Log,
+    rework: set[str | int],
     playbook_names: set[str],
     principle_names: set[str],
+    mistake_counts: dict[str, int] | None = None,
+    stop_counts: dict[str, int] | None = None,
 ) -> dict[str, object]:
-    recorded = [(pr.number, pr.record) for pr in prs if isinstance(pr.record, Record)]
-    mistake_summary, mistake_counts = summarize_log(mistakes, prs)
-    stop_summary, stop_counts = summarize_log(stops, prs)
+    recorded = [(pr.ref, pr.record) for pr in prs if isinstance(pr.record, Record)]
 
     principles = []
     for name in principle_names:
@@ -258,8 +287,8 @@ def summarize(
                 "prs": len(numbers),
                 "rework_prs": reworked,
                 "rework_rate": round(len(reworked) / len(numbers), 3) if numbers else None,
-                "mistakes": mistake_counts.get(name, 0),
-                "stops": stop_counts.get(name, 0),
+                **({"mistakes": mistake_counts.get(name, 0)} if mistake_counts is not None else {}),
+                **({"stops": stop_counts.get(name, 0)} if stop_counts is not None else {}),
             }
         )
 
@@ -278,14 +307,12 @@ def summarize(
             "recorded": len(recorded),
             "without_record": sum(pr.record is None for pr in prs),
             "invalid_records": [
-                {"pr": pr.number, "reason": pr.record.reason} for pr in prs if isinstance(pr.record, InvalidRecord)
+                {"pr": pr.ref, "reason": pr.record.reason} for pr in prs if isinstance(pr.record, InvalidRecord)
             ],
             "unknown_names": unknown,
         },
         "principles": principles,
         "playbooks": playbooks,
-        "mistakes": mistake_summary,
-        "stops": stop_summary,
     }
 
 
@@ -300,36 +327,72 @@ def since_date(log: Log, since: date | None) -> Log:
     return Log([entry for entry in log.entries if since is None or entry.day >= since], log.malformed)
 
 
+def repositories(values: list[str]) -> list[str]:
+    unique: dict[str, str] = {}
+    for value in values:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+", value):
+            raise AnalysisError(f"invalid --repo {value!r}: expected owner/name")
+        unique.setdefault(value.lower(), value)
+    return list(unique.values())
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, exit_on_error=False
+    )
     parser.add_argument(
         "--since", type=date.fromisoformat, metavar="YYYY-MM-DD", help="only PRs merged and entries logged from this day"
     )
-    parser.add_argument("--limit", type=int, default=DEFAULT_PR_LIMIT, help="maximum number of PRs to read")
+    parser.add_argument("--repo", action="append", default=[], metavar="OWNER/NAME", help="repeat for multiple repositories")
+    parser.add_argument("--limit", type=int, default=DEFAULT_PR_LIMIT, help="maximum number of PRs per repository")
     parser.add_argument("--logs-dir", type=Path, default=repo_root() / "logs")
     return parser
 
 
 def run(args: argparse.Namespace) -> dict[str, object]:
+    repos = repositories(args.repo)
     components = repo_root() / "components"
     mistakes = read_log(args.logs_dir / "log_ai_mistakes.md", "category")
     stops = read_log(args.logs_dir / "log_workflow_stops.md", "stop_type")
-    prs = [pr for pr in fetch_pull_requests(args.limit) if args.since is None or pr.merged_on >= args.since]
-    rework = {pr.number for pr in prs if isinstance(pr.record, Record) and has_rework(pr)}
-    report = summarize(
-        prs,
-        rework,
-        since_date(mistakes, args.since),
-        since_date(stops, args.since),
-        asset_names(components / "playbooks"),
-        asset_names(components / "principles"),
-    )
-    return {"since": args.since.isoformat() if args.since else None, **report}
+    playbooks = asset_names(components / "playbooks")
+    principles = asset_names(components / "principles")
+    prs: list[PullRequest] = []
+    rework: set[str | int] = set()
+    by_repo = {}
+    for repo in repos or [None]:
+        try:
+            rows = fetch_pull_requests(args.limit, repo)
+            selected = [pr for pr in rows if args.since is None or pr.merged_on >= args.since]
+            rework.update(pr.ref for pr in selected if isinstance(pr.record, Record) and has_rework(pr))
+        except (AnalysisError, OSError, UnicodeError) as exc:
+            raise AnalysisError(f"{repo or 'current repository'}: {exc}") from exc
+        prs.extend(selected)
+        if repo:
+            by_repo[repo] = summarize(selected, rework, playbooks, principles)
+
+    # Local log numbers carry no repository identity, even if only one fetched PR matches (#677).
+    linkable = prs if len(repos) <= 1 else []
+    mistakes = since_date(mistakes, args.since)
+    mistake_summary, mistake_counts = summarize_log(mistakes, linkable)
+    stop_summary, stop_counts = summarize_log(since_date(stops, args.since), linkable)
+    return {
+        "since": args.since.isoformat() if args.since else None,
+        **summarize(prs, rework, playbooks, principles, mistake_counts, stop_counts),
+        **({"by_repo": by_repo} if repos else {}),
+        "mistakes": mistake_summary,
+        "stops": stop_summary,
+        "mechanize_candidates": mechanize_candidates(mistakes),
+    }
 
 
 def main() -> int:
     try:
         report = run(build_parser().parse_args())
+    except argparse.ArgumentError as exc:
+        if exc.argument_name == "--repo":
+            print(f"error: {exc}; expected owner/name", file=sys.stderr)
+            return 1
+        build_parser().error(str(exc))
     except AnalysisError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
