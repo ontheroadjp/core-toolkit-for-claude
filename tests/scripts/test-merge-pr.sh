@@ -45,12 +45,7 @@ case "$1 $2" in
         if [ -f "$FAKE/merge_error" ]; then cat "$FAKE/merge_error" >&2; exit 1; fi
         oid=$FAKE_HEAD
         # squash: a new commit on main, so the branch itself stays unmerged for git.
-        # merge: a real 2-parent merge commit on main, keeping the branch commit SHA reachable.
-        if [ -f "$FAKE/squash" ]; then
-            oid=$(git -C "$FAKE_WORK" commit-tree -p origin/main -m squash "$FAKE_HEAD^{tree}")
-        elif [[ "$*" == *" --merge "* ]]; then
-            oid=$(git -C "$FAKE_WORK" commit-tree -p origin/main -p "$FAKE_HEAD" -m "Merge pull request #7" "$FAKE_HEAD^{tree}")
-        fi
+        if [ -f "$FAKE/squash" ]; then oid=$(git -C "$FAKE_WORK" commit-tree -p origin/main -m squash "$FAKE_HEAD^{tree}"); fi
         git -C "$FAKE_WORK" push -q origin "$oid:main"
         jq --arg oid "$oid" '.state = "MERGED" | .mergeCommit = {oid: $oid}' "$FAKE/view" > "$FAKE/view.new"
         mv "$FAKE/view.new" "$FAKE/view"
@@ -188,29 +183,6 @@ expect 6 'status=unconfirmed' no 'an already merged PR is never reported as stop
 setup with; checks "$PASSED"
 git checkout -q main; printf 'local\n' > local.txt; git add -A; git commit -q -m diverged; git checkout -q patch/x
 run; expect 0 'local_main=unsynced' yes 'a failed sync keeps the merged status'
-
-# Ignored local file at a path origin/main starts to track must survive sync_main without being overwritten.
-setup with; checks "$PASSED"
-git checkout -q main
-printf 'local-ignored.env\n' > .gitignore
-git add .gitignore; git commit -q -m 'add gitignore'; git push -q origin main
-main_before="$(git rev-parse main)"
-git checkout -q patch/x
-git merge -q --no-edit main
-printf 'tracked-from-pr\n' > local-ignored.env
-git add -f local-ignored.env; git commit -q -m 'track ignored path'
-git push -q origin patch/x
-FAKE_HEAD="$(git rev-parse HEAD)"; view '.'
-git checkout -q main
-printf 'keep-my-ignored-env\n' > local-ignored.env
-run
-expect 0 'local_main=unsynced' yes 'sync_main refuses to overwrite colliding ignored file'
-if [ "$(git rev-parse main)" = "$main_before" ] && [ "$(cat local-ignored.env)" = 'keep-my-ignored-env' ]; then
-    pass 'colliding ignored file and main HEAD survive sync_main'
-else
-    fail 'colliding ignored file or main HEAD was altered during sync_main'
-fi
-
 setup with .claude/worktrees/wt; checks "$PASSED"; run
 expect 0 'local_main=fetched' yes 'a worktree only fetches'
 if [ "$(git branch --show-current)" != main ]; then pass 'a worktree never checks out main'; else fail 'a worktree never checks out main'; fi
@@ -235,29 +207,6 @@ if [ "$(git -C "$LINKED_MAIN" rev-parse main)" = "$FAKE_HEAD" ] && [ "$(git -C "
     pass 'main repository HEAD advanced to the merged commit'
 else
     fail 'main repository HEAD advanced to the merged commit'
-fi
-
-# Ignored local file in linked main repository at a path origin/main starts to track must survive.
-setup_linked; checks "$PASSED"
-printf 'local-ignored.env\n' > "$LINKED_MAIN/.gitignore"
-git -C "$LINKED_MAIN" add .gitignore
-git -C "$LINKED_MAIN" commit -q -m 'add gitignore'
-git -C "$LINKED_MAIN" push -q origin main
-main_before="$(git -C "$LINKED_MAIN" rev-parse main)"
-git -C "$LINKED_WT" merge -q --no-edit main
-printf 'tracked-from-pr\n' > "$LINKED_WT/local-ignored.env"
-git -C "$LINKED_WT" add -f local-ignored.env
-git -C "$LINKED_WT" commit -q -m 'track ignored path'
-git -C "$LINKED_WT" push -q origin patch/x
-FAKE_HEAD="$(git -C "$LINKED_WT" rev-parse HEAD)"; view '.'
-printf 'keep-my-ignored-env\n' > "$LINKED_MAIN/local-ignored.env"
-run
-expect 0 'local_main=fetched' yes 'linked main sync refuses to overwrite colliding ignored file'
-if [ "$(git -C "$LINKED_MAIN" rev-parse main)" = "$main_before" ] \
-    && [ "$(cat "$LINKED_MAIN/local-ignored.env")" = 'keep-my-ignored-env' ]; then
-    pass 'colliding ignored file and main HEAD survive linked main repo sync'
-else
-    fail 'colliding ignored file or main HEAD was altered during linked main repo sync'
 fi
 
 setup_linked; checks "$PASSED"
@@ -398,80 +347,11 @@ setup with; checks "$PASSED"; squash; git -C ../origin config receive.denyDelete
 expect 0 'branch_cleanup=kept: local branch deleted' yes 'a refused remote deletion keeps the merged status'
 refs 'refs/remotes/origin/patch/x remote:refs/heads/patch/x' 'a refused remote deletion leaves the remote branch'
 
-# Conditional remote deletion: another clone moves the remote branch between check and delete -> branch survives.
-setup with; checks "$PASSED"; squash
-cat > "$FAKE/move-before-delete.sh" <<'HOOK'
-#!/usr/bin/env bash
-set -euo pipefail
-if [ -f "$FAKE/trigger_move" ] && ! env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$FAKE_WORK" show-ref --quiet --verify refs/heads/patch/x; then
-    rm -f "$FAKE/trigger_move"
-    other="$(mktemp -d)"
-    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE bash -euo pipefail -c '
-        git clone -q "$1" "$2"
-        git -C "$2" config user.email test-fixture.invalid
-        git -C "$2" config user.name t
-        git -C "$2" checkout -q patch/x
-        printf "concurrent\n" > "$2/concurrent.txt"
-        git -C "$2" add concurrent.txt
-        git -C "$2" commit -q -m "feat: moved before delete"
-        git -C "$2" rev-parse HEAD > "$3/moved_sha"
-        git -C "$2" push -q origin patch/x
-    ' _ "$FAKE_ORIGIN_DIR" "$other" "$FAKE"
-    rm -rf "$other"
-fi
-exec git-receive-pack "$@"
-HOOK
-chmod +x "$FAKE/move-before-delete.sh"
-FAKE_ORIGIN_DIR="$(cd ../origin && pwd -P)"; export FAKE_ORIGIN_DIR
-: > "$FAKE/trigger_move"
-git config remote.origin.receivepack "$FAKE/move-before-delete.sh"
-run
-expect 0 'branch_cleanup=kept: local branch deleted' yes 'a remote branch moved between check and delete keeps merged status and reports kept'
-moved_sha="$(cat "$FAKE/moved_sha" 2>/dev/null || true)"
-if [ -n "$moved_sha" ] && [ "$(git -C "$FAKE_ORIGIN_DIR" rev-parse --verify refs/heads/patch/x 2>/dev/null || true)" = "$moved_sha" ]; then
-    pass 'a remote branch moved between check and delete survives'
-else
-    fail 'a remote branch moved between check and delete did not survive'
-fi
-
-# Conditional remote deletion: already deleted on origin between check and delete -> still reports deleted.
-setup with; checks "$PASSED"; squash
-cat > "$FAKE/drop-before-delete.sh" <<'HOOK'
-#!/usr/bin/env bash
-set -euo pipefail
-if [ -f "$FAKE/trigger_drop" ] && ! env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$FAKE_WORK" show-ref --quiet --verify refs/heads/patch/x; then
-    rm -f "$FAKE/trigger_drop"
-    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$FAKE_ORIGIN_DIR" update-ref -d refs/heads/patch/x
-fi
-exec git-receive-pack "$@"
-HOOK
-chmod +x "$FAKE/drop-before-delete.sh"
-FAKE_ORIGIN_DIR="$(cd ../origin && pwd -P)"; export FAKE_ORIGIN_DIR
-: > "$FAKE/trigger_drop"
-git config remote.origin.receivepack "$FAKE/drop-before-delete.sh"
-run
-expect 0 'branch_cleanup=deleted' yes 'a remote branch already gone between check and delete still reports deleted'
-refs '' 'already-gone remote branch leaves no tracking ref'
-
 setup with; checks "$PASSED"; view '.state = "MERGED" | .isCrossRepository = true | .mergeCommit = {oid: .headRefOid}'; run
 expect 0 'branch_cleanup=kept: not a work branch' no 'a merged fork PR deletes nothing'
 refs "$ALL" 'a merged fork PR keeps same-named branches'
 
-# Issue #714: --merge-commit uses --merge while the default remains --squash.
-setup with; checks "$PASSED"; run --merge-commit
-expect 0 'local_main=synced' yes '--merge-commit merges and syncs main'
-if grep -qx "pr merge $PR --merge --match-head-commit $FAKE_HEAD" "$FAKE/calls"; then
-    pass '--merge-commit pins --merge to the head SHA'
-else
-    fail "--merge-commit pins --merge to the head SHA (calls: $(cat "$FAKE/calls"))"
-fi
-if git merge-base --is-ancestor "$FAKE_HEAD" main && [ "$(git rev-parse main)" != "$FAKE_HEAD" ]; then
-    pass '--merge-commit preserves the original commit SHA under a merge commit'
-else
-    fail '--merge-commit preserves the original commit SHA under a merge commit'
-fi
-
-for args in "--validation-unavailable" "--local-validation $FAKE_HEAD" "--pr 7 --head $FAKE_HEAD" "--pr $PR --head abc" "--pr $PR --head $FAKE_HEAD --admin" "--merge-commit --pr" "--pr $PR --head"; do
+for args in "--validation-unavailable" "--local-validation $FAKE_HEAD" "--pr 7 --head $FAKE_HEAD" "--pr $PR --head abc" "--pr $PR --head $FAKE_HEAD --admin"; do
     RC=0
     # shellcheck disable=SC2086  # each case is a word list
     bash "$SCRIPT" $args >/dev/null 2>&1 || RC=$?

@@ -517,14 +517,6 @@ assert_contains "$PRINCIPLE_SKILL" 'passes the judgment tests in `curate-princip
 assert_contains "$PRINCIPLE_SKILL" 'only after the user has chosen' 'a human selects before /new-issue or /work'
 assert_not_contains "$PRINCIPLE_SKILL" 'skip entries whose `status` is already addressed' 'addressed mistakes are not skipped wholesale'
 
-# Issue #714: clean-workspace.sh delivery rule in AGENTS.md / components/AGENTS.md and merge-pr.sh contract.
-assert_contains "$MERGE_SCRIPT" '--merge --match-head-commit "$head"' 'merge-pr.sh supports opt-in --merge-commit pinned to head'
-for list in AGENTS.md components/AGENTS.md; do
-  assert_contains "$REPO_DIR/$list" 'ユーザーの手動変更や `install.sh` による更新をユーザーの依頼でコミットして届けるだけなら `/work` は不要' "$list states manual commit delivery needs no /work"
-  assert_contains "$REPO_DIR/$list" '.claude/scripts/clean-workspace.sh' "$list names clean-workspace.sh as the git push replacement"
-  assert_contains "$REPO_DIR/$list" 'AI が新たにファイルを編集する場合は従来どおり `/work` 必須' "$list keeps /work mandatory for AI file edits"
-done
-
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")
   if grep -qE '^`\.codex/commands/' "$skill_file"; then

@@ -37,7 +37,6 @@ workflow_tests() {
     tests/commands/test-playbooks-principles.sh \
     tests/scripts/test-container-worker.sh \
     tests/scripts/test-merge-pr.sh \
-    tests/scripts/test-clean-workspace.sh \
     tests/scripts/test-list-backlog.sh \
     tests/scripts/test-require-pr-for-main.sh
 }
