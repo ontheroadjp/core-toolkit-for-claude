@@ -10,7 +10,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 ## 通常作業フローとルーティング
 
-`/mtg` は `agenda` label 付き issue の対話専用である。実装は単一・複数（1〜3 件）とも `/work` から開始する（並行セッション向け隔離 worktree 入口は `/work-multi`、open issue をおすすめ順に続けて実装する入口は `/work-multi-auto`）。`/work` は入力全体を mutation 前に atomic read-only preflight で検証し、project-wide context を一度だけ取得する。
+`/mtg` は `agenda` label 付き issue の対話専用である。実装は単一・複数（1〜3 件）とも `/work` から開始する（並行セッション向け隔離 worktree 入口は `/work-multi`、open issue の候補から選んで実装する入口は `/work-multi-auto`）。`/work` は入力全体を mutation 前に atomic read-only preflight で検証し、project-wide context を一度だけ取得する。
 
 - `agenda` label の単一 issue: Phase 0 で `components/commands/mtg.md` へ委譲し、人間主導の対話を進める。`/new-issue` や close はユーザー明示指示でのみ実行する。
 - 全 issue が implementation-ready の場合:
@@ -29,8 +29,8 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 - **init-docs flow** (`components/commands/init-docs.md`): repo 再観測・local tooling 観測・repo profile 生成・L1〜L3 docs 再構築・整合性検証・README 検証・`AGENTS.md` 更新を行う。既存 `docs/L0_concept/` は変更しない。standalone mode はユーザー確認後に commit・Ready PR・squash merge・ローカル `main` 取り込みまで実施し、documentation-only mode は Phase 6 で制御を返す。
 - **concept-maker flow** (`components/commands/concept-maker.md`): `docs/.ai/l0_candidates.md` の L0 昇格候補をユーザーとの対話・明示承認を経て `docs/L0_concept/` へ追記する唯一の経路（初回作成を除く）。文言の承認後は、差分を機械的に確認して PR 経由で merge する。
 - **how / why** (`components/commands/how.md`, `components/commands/why.md`): `/how` は仕組みと置き場所を実コードから解説し、`/why` は設計の理由を commit・PR などの記録から答える。どちらも read-only で、変更が必要になれば `/work` を案内する。
-- **triage-issues flow** (`components/commands/triage-issues.md`): open issue を `repo.profile.json` と `specification_summary.md` に照合して分類し、ユーザー承認後のみ操作を実行する。
-- **work-multi-auto flow** (`components/commands/work-multi-auto.md`): 着手できる open issue を選び、優先度と `blocked_by` の順に並べる。処理順と issue ごとの実装概要を示し、実行前に1回だけ承認を得てから、最大3件ずつ `/work-multi`（`--no-worktree` では `/work`）へ渡す。プランの承認は、これとは別に issue ごとに行う。着手前に止まったバッチは片付けて続け、エラーでは何も削除せず全体を止める。
+- **triage-issues flow** (`components/commands/triage-issues.md`): open issue を現在のコードと docs に照合し、着手できるものを優先度と `blocked_by` の順に最大5件示す。不要と判断した issue は、根拠を付けて別枠のクローズ候補として示し、「OK」または番号で承認されたものだけをクローズする。単体実行では実装しない。
+- **work-multi-auto flow** (`components/commands/work-multi-auto.md`): `/triage-issues` を呼び、提示された候補からユーザーが選んだ1〜3件を `/work-multi`（`--no-worktree` では `/work`）へ渡して終了する。プランの承認は、これとは別に issue ごとに行う。着手前に止まったバッチは片付けて選択済みの残りを続け、エラーでは何も削除せず全体を止める。
 - **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`agy` を既定では読み取り専用のコンテナで動かし、使えなければ対処を案内して停止する。`--no-container` ではホストで動かし、使えなければサブエージェントが担当する。該当する原則はレビュアーが差分から独立に選ぶ）、CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチ削除の共通手順、`/close-issue` 呼び出しの正本。merge のスクリプトは toolkit の `origin/main` から取り出して実行する。`/concept-maker` も同じ手順を使う。
 
 根拠: `components/commands/*.md`, `docs/L3_implementation/specification_summary.md`
