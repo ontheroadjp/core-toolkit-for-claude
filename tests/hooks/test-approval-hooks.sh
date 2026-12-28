@@ -2192,4 +2192,102 @@ for tool in Write Edit; do
     assert_no_output "$output"
 done
 
+# Environment dumps (issue #692): both hooks block them and never approve them.
+env_dump_commands=(
+    'env'
+    '/usr/bin/env'
+    'env -0'
+    'env -u HOME'
+    'env LC_ALL=C'
+    'env env'
+    'printenv'
+    'printenv -0'
+    'export'
+    'export -p'
+    'declare'
+    'declare -x'
+    'declare -px'
+    'typeset -x'
+    'set'
+    'env | sort'
+    'env | grep -i claude'
+    'env > "$TMPDIR/env.txt"'
+    'printenv 2>/dev/null | head -5'
+    'cd site && env'
+    'if true; then env; fi'
+    '(LC_ALL=C env)'
+    'command env'
+    'echo "$(env)"'
+    'values=`printenv`'
+    $'# comment\nenv'
+    $'case "$1" in\n    a) env ;;\nesac'
+    'cat /proc/self/environ'
+    "tr '\\0' '\\n' < /proc/self/environ"
+    'cat "/proc/$$/environ"'
+)
+for command in "${env_dump_commands[@]}"; do
+    for hook in run_guard run_auto; do
+        output=$(DUMP_CANARY=canary-value-692 "$hook" "$command")
+        [ -n "$output" ] || { printf '%s did not block: %s\n' "$hook" "$command" >&2; exit 1; }
+        assert_json_decision "$output" "block"
+        for hint in 'printenv <NAME>' 'session-paths.sh'; do
+            assert_contains "$(jq -r .reason <<<"$output")" "$hint"
+        done
+        [[ "$output" != *canary-value-692* ]] || { printf 'Block reason shows a value: %s\n' "$command" >&2; exit 1; }
+    done
+done
+run_auto 'env | sort' >/dev/null
+assert_log_matches 'blocked.*env \| sort'
+assert_contains "$(run_auto_explain 'env | sort')" 'verdict: block'
+
+# Not dumps; the guard stays silent.
+env_safe_commands=(
+    'printenv CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID CLAUDE_CODE_KIT_SESSION_ID'
+    'printenv -0 HOME'
+    'env LC_ALL=C sort README.md'
+    'env -u CODEX_CI bash tests/run.sh'
+    'env -i'
+    'env -i PATH=/usr/bin'
+    'env --version'
+    'env -S "bash -e" script.sh'
+    'export LC_ALL=C'
+    'export -n LC_ALL'
+    'export -f helper'
+    'declare -p HOME'
+    'declare -x LC_ALL=C'
+    'declare -f'
+    'declare -F'
+    'declare -A map'
+    'set -euo pipefail'
+    'set -- a b'
+    'set +x'
+    'command -v env'
+    'command -v printenv'
+    'type env'
+    'echo env'
+    'echo "run env; printenv"'
+    "grep -rn 'env | sort' docs"
+    'git config set user.name x'
+    'true # env'
+    $'cat > "$TMPDIR/x" <<\'EOF\'\nenv\nprintenv\nEOF'
+    $'case "$1" in\n    env) echo a ;;\n    set) echo b ;;\nesac'
+    "awk 'BEGIN { for (name in ENVIRON) print name }'"
+    'bash .claude/hooks/lib/session-paths.sh session-tmp-dir'
+    'CLAUDE_CODE_KIT_SESSION_ID=agy-1 bash .codex/hooks/lib/session-paths.sh session-tmp-dir'
+)
+for command in "${env_safe_commands[@]}"; do
+    output=$(run_guard "$command")
+    [ -z "$output" ] || { printf 'Guard blocked a safe command: %s\nOutput: %s\n' "$command" "$output" >&2; exit 1; }
+done
+
+# Targeted lookups keep their auto-approval; wrappers that would run a bare dump do not get one.
+run_parallel_group "approve" \
+    'printenv HOME' \
+    'printenv CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID CLAUDE_CODE_KIT_SESSION_ID' \
+    "awk 'BEGIN { for (name in ENVIRON) print name }'"
+run_parallel_group "NO_OUTPUT" \
+    'find . -maxdepth 0 -exec printenv \;' \
+    'find . -maxdepth 0 -exec env \;' \
+    'echo x | xargs env'
+
 printf 'approval hook tests passed\n'

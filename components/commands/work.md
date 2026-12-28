@@ -53,6 +53,7 @@
 承認記録と一時ファイルはセッション ID ごとに置かれる。親がどの agent でも、同じセッションの全コマンドが同じ ID を使う。
 
 - シェルに `CLAUDE_CODE_SESSION_ID`（Claude Code）、`CODEX_THREAD_ID`（Codex CLI）、`CLAUDE_CODE_KIT_SESSION_ID` のいずれかがあれば、何もしない。
+- 有無は `printenv CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID CLAUDE_CODE_KIT_SESSION_ID` か、`session-paths.sh session-tmp-dir` の成否で確認する。`env`・`printenv`（変数名なし）・`export -p`・`set` などで環境変数を一覧表示しない。`grep` で絞り込んでも、秘密の値が会話記録に残りうる。
 - どれもない場合（Antigravity CLI `agy` など）は、`/work` の開始時に `agy-<UUID>` 形式の値を1つだけ決める。以降、toolkit のスクリプト（`hooks/lib/session-paths.sh` と `scripts/*.sh`）を実行するときは、毎回コマンドの先頭に `CLAUDE_CODE_KIT_SESSION_ID=<決めた値>` をリテラルで付ける。途中で値を変えたり、作り直したりしない。
 - `session-paths.sh` が `no stable session id` で失敗した場合は、この指定が漏れている。指定を付けて実行し直し、承認の確認を省略しない。
 
