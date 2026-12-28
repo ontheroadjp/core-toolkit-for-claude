@@ -31,7 +31,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 - **how / why** (`components/commands/how.md`, `components/commands/why.md`): `/how` は仕組みと置き場所を実コードから解説し、`/why` は設計の理由を commit・PR などの記録から答える。どちらも read-only で、変更が必要になれば `/work` を案内する。
 - **triage-issues flow** (`components/commands/triage-issues.md`): open issue を `repo.profile.json` と `specification_summary.md` に照合して分類し、ユーザー承認後のみ操作を実行する。
 - **work-multi-auto flow** (`components/commands/work-multi-auto.md`): 着手できる open issue を選び、優先度と `blocked_by` の順に並べる。処理順と issue ごとの実装概要を示し、実行前に1回だけ承認を得てから、最大3件ずつ `/work-multi`（`--no-worktree` では `/work`）へ渡す。プランの承認は、これとは別に issue ごとに行う。着手前に止まったバッチは片付けて続け、エラーでは何も削除せず全体を止める。
-- **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`agy` プライマリ + サブエージェントフォールバック。該当する原則はレビュアーが差分から独立に選ぶ）、CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチ削除の共通手順、`/close-issue` 呼び出しの正本。merge のスクリプトは toolkit の `origin/main` から取り出して実行する。`/concept-maker` も同じ手順を使う。
+- **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`agy` を既定では読み取り専用のコンテナで動かし、使えなければ対処を案内して停止する。`--no-container` ではホストで動かし、使えなければサブエージェントが担当する。該当する原則はレビュアーが差分から独立に選ぶ）、CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチ削除の共通手順、`/close-issue` 呼び出しの正本。merge のスクリプトは toolkit の `origin/main` から取り出して実行する。`/concept-maker` も同じ手順を使う。
 
 根拠: `components/commands/*.md`, `docs/L3_implementation/specification_summary.md`
 

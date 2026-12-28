@@ -6,7 +6,7 @@
 |---|---|
 | `link-worktree-untracked.sh` | `/work-multi` の worktree に必要な untracked・ignored path の symlink や per-worktree venv を準備する |
 | `worktree-status.sh` | 現在セッションが記録したリンク・venv を除外して status を取得する |
-| `container-worker.sh` | `/work`（既定のコンテナ実行）の worker を、対象リポジトリに範囲を限定したコンテナ内で起動・再開する |
+| `container-worker.sh` | `/work`（既定のコンテナ実行）の worker を、対象リポジトリに範囲を限定したコンテナ内で起動・再開する。`/review-merge` のレビュアーも `review` で読み取り専用に動かす |
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
 | `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力、`--scope` で現在の承認範囲に対する記録の有無だけを確認） |
 | `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
@@ -132,9 +132,11 @@ bash .claude/scripts/container-worker.sh login --agent agy
 
 公式インストーラーは版を指定できないため、`agy` のイメージにはホストの版にかかわらず build 時点の最新版が入る。ホストの版も Dockerfile も変わっていなければ、再度 `build` しても Docker のキャッシュが使われ、版は変わらない。
 
+`/review-merge` は、worker の agent にかかわらず、レビューに `agy` のイメージとログインを使う。`/work` の最後にもレビューがあるため、上の `agy` の準備を済ませておく。準備がないとレビューは停止し、PR は merge されずに残る。準備の後に `/review-merge <PR>` で再開できる。`agy` のコンテナを使えない環境では `/review-merge --no-container <PR>` を使う。
+
 自明でない作業では、`/work` を動かす agent 以外の2つがプランを作る。両方の `build` と `login` を済ませておく。使えない agent がある場合は、別の agent で代替して続ける。
 
-以降は `/work #N`、または issue 番号なしの `/work` で使う（ホストで実行する場合は `--no-container` を指定する）。Codex CLI の worker を使う場合は `/work --agent codex #N`、Antigravity CLI の worker を使う場合は `/work --agent agy #N` とする。`--agent` と `--no-container` は同時に指定できない。`--agent` を指定すると、その agent が必ずプランを作り、実装も行う。`start` と `resume` は `/task-manager` が実行する。同じリポジトリで並行できるのは、agent の異なる読み取り専用の実行だけである。対象リポジトリは既定で読み取り専用であり、plan 承認後の `resume --approved` だけが書き込める。その場合も、Git のフックと設定、および agent の設定ディレクトリ（`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/`）は変更できない。承認記録を確認できない場合、`--approved` は終了コード 2 で拒否される。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで次を実行する。`stop` は、このリポジトリの worker を実行中のものも含めてすべて除去する。Docker に確認できない間、`stop` はエラーで終わる。
+以降は `/work #N`、または issue 番号なしの `/work` で使う（ホストで実行する場合は `--no-container` を指定する）。Codex CLI の worker を使う場合は `/work --agent codex #N`、Antigravity CLI の worker を使う場合は `/work --agent agy #N` とする。`--agent` と `--no-container` は同時に指定できない。`--agent` を指定すると、その agent が必ずプランを作り、実装も行う。`start` と `resume` は `/task-manager`、`review` は `/review-merge` が実行する。同じリポジトリで並行できるのは、agent の異なる読み取り専用の実行だけである。対象リポジトリは既定で読み取り専用であり、plan 承認後の `resume --approved` だけが書き込める。その場合も、Git のフックと設定、および agent の設定ディレクトリ（`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/`）は変更できない。承認記録を確認できない場合、`--approved` は終了コード 2 で拒否される。コンテナの状態が `LEFT BEHIND` または `UNKNOWN` と報告された場合や、強制終了した場合は、対象リポジトリで次を実行する。`stop` は、このリポジトリの worker を実行中のものも含めてすべて除去する。Docker に確認できない間、`stop` はエラーで終わる。
 
 ```bash
 bash .claude/scripts/container-worker.sh stop

@@ -92,9 +92,17 @@ plan の作成・修正と再承認待ちの間は、worker への指示では�
 
 コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。対象ディレクトリは `${SESSION_TMP_DIR}/work-dir.txt` があればそのパスを使い（非存在時はカレントディレクトリ、不正値は終了コード 2 で拒否）、正規化後の対象リポジトリルートが `$TOOLKIT_ROOT` と一致する場合は `start`・`resume` とも終了コード 2 で拒否する（自己ホスト隔離ガード）。submodule 等の非 worktree な別 Git ディレクトリは引き続き拒否する。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`worker_agent`・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリで動かせるのは、書き込みできる実行1つか、agent の異なる読み取り専用の実行（複数可）のどちらかである。名前は書き込みが `claude-code-kit-worker-<repo-key>`、読み取り専用がそれに `-<agent>` を付けたもので、この規則に反する起動は終了コード 2 で拒否する。書き込み同士と、同じ agent の読み取り専用同士は、名前の重複として Docker も拒否する。読み取り専用と書き込みがほぼ同時に起動した場合だけは両方が通りうるが、書き込む側は1つなので作業ツリーは壊れない（issue #684）。`stop` は、このリポジトリのコンテナをすべて除去する。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
 
+`review` は `/review-merge` のレビュアーを1回だけ動かす（issue #664）。agent は `agy` 固定で、`--agent` と `--approved` は受け付けない。読み取り専用の実行として上記の同時実行・後片付け・結果の形式に従い、次の点だけが `start` と異なる。
+
+- レビュー用ディレクトリを、同じ絶対パスに読み取り専用でマウントする。ホーム・対象リポジトリ・メインリポジトリ・toolkit を含むディレクトリは拒否する。commit しないため、共有 Git フックはマウントしない。
+- `--dangerously-skip-permissions` を付けず、書き込み・コマンド・MCP・URL 実行を拒否する。ログイン用 volume は書き込めるので、差分に埋め込まれた指示から守るためである。モデルと拒否規則は `review-merge.md` のホスト用コマンドと同じ値で、契約テストが一致を確認する。
+- `TMPDIR` は `/tmp` とする。Docker はマウント先の親ディレクトリを root 所有で作るため、レビュー用ディレクトリと同じ `/tmp/claude-code-kit/` の下には worker 用のディレクトリを作れない。
+- 何も書き込めないため、自己ホスト隔離ガードと導入の確認は行わない。toolkit 自身の PR も、Claude Code だけを使うリポジトリの PR もレビューできる。
+- 既定の制限時間は1800秒である。
+
 worker の一時ファイルは、コンテナ内の `/tmp/claude-code-kit/container-worker/<repo-key>/` に集める。`container-worker.sh` は、すべての agent の `start` と `resume` に、このパスの `TMPDIR` と `CLAUDE_CODE_KIT_SESSION_ID=container-worker` を渡し、CLI の起動前にディレクトリを作る（作れなければ失敗する）。そのため、保存先を指定しない `mktemp` と `session-paths.sh session-tmp-dir` は同じ場所を使う。コンテナの `/tmp` は実行ごとに独立しているので、固定の ID でも衝突しない。`CLAUDE_CODE_KIT_CONTAINER_WORKER=1` は、hook にこの範囲外の `/tmp` への書き込みを止めさせる目印である（`approval-safety.sh` の節を参照）。`agy` のコンテナには hook の設定がないため、`TMPDIR` だけが働く（issue #675）。
 
-根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659, issue #667, issue #675
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659, issue #664, issue #667, issue #675
 
 ### プランの比較（`components/skills/second-opinion/SKILL.md`）
 
@@ -145,7 +153,7 @@ Phase 3 の修正（`changes_requested` の `fix` と修正可能な `ci_failed`
 
 仕様・Playbook・原則・docs は、シェルの `cat` などではなく専用のファイル読み取りツールで読み、同じ会話で読んだ内容を Phase 1 から Phase 3 まで再利用する。シェルの出力が途中で切れ、読み直しが重なるのを防ぐためである。変更された場合や内容が会話に残っていない場合などは、必要な範囲だけ再読できる。正本は `task.md` の「ファイルの読み方」で、`/task-manager` は `task.md` を読む前から効くよう worker への payload にも書く（issue #649）。
 
-根拠: `components/commands/task.md:1-393`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649, issue #681
+根拠: `components/commands/task.md:1-394`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649, issue #681
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
@@ -231,7 +239,13 @@ open issue から着手できるものを選び、実行前に1回だけ確認�
 
 ### `/review-merge` (`components/commands/review-merge.md`)
 
-単発（single-shot）の read-only PR レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの唯一の正本（issue #573）。standalone 入口（明示呼び出し自体が merge 承認）と、`task.md` / `task-manager.md` Phase 3 からの呼び出し（`caller_mode`: `standalone | task | task-manager`, `pr`, `issue`, `approved_plan`, `rebuttals`, 任意の `session_tmp_dir`・`parent_issue` -> `status`: `merged | changes_requested | ci_failed | stopped`, `pr_url`, `reviewed_head_sha`, `review_result`（`reviewer_backend` を含む）, `merge_result`, `close_issue_result`, `stop_reason`, `log_events`）の両方を担う。プライマリレビュアーとして Antigravity CLI（`agy --model gemini-4-neon-medium --sandbox --disable-slash-commands`、`--effort` 指定なし）を、`--settings` でファイル書き込み・コマンド・MCP・ブラウザ操作を拒否して起動し（`--sandbox` だけではプロジェクトへ書き込めるため）、起動前後の Git 状態が変わっていれば停止する（issue #609）。Step 1.2 で取得済みの `gh pr view` JSON を再利用して `pr-view.json`・`gh pr diff`・`gh pr checks` とレビュープロンプトを `/tmp/claude-code-kit/$SESSION_ID/` 配下（caller の `session_tmp_dir` 再利用可）経由で渡す（issue #575, #583）。親自身が AGY である場合、`agy` 未導入、または認証エラー・モデル利用不可・sandbox 制約・非ゼロ終了・タイムアウト・空出力・`verdict:` 行のない出力等の起動/実行失敗時は新規コンテキストの read-only サブエージェントへフォールバックする（正常な `changes_requested` や判定フォーマット不正ではフォールバックしない）。使用したバックエンドは `review_result.reviewer_backend`（`AGY` または `sub-agent (fallback: <理由>)`）と最終報告に記録する。初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠を一切渡さず独立レビューさせ、再評価時に `rebuttals` が渡された場合は一次証拠（承認済み仕様・呼び出し元・テスト・実コード/diff）を直接 Read して各 blocking 指摘につき最大1回まで検証する（issue #574）。6観点（観点 6 のセキュリティ/個人情報・秘密情報は常に blocking かつ反証不可）と必須6行 `criteria` の判定フォーマット、無効判定再試行上限（連続2回）、approve 後だけ実行する共通の merge 手順（`merge-pr.sh`。CI 判定・`--match-head-commit` squash merge・ローカル `main` 取り込み・merge 済みブランチの削除を担う、issue #599）、解決済み親 chain を渡した `commands/close-issue.md` 呼び出し（`/parent` の重複走査を防止）を定義する。全モード（standalone を含む）でソースコード編集・commit・push・リトライループを明示的に禁止し、`changes_requested` や `ci_failed` 時は報告・構造化出力を返して未 merge で終了する。`/work` のルーティングには組み込まない。
+単発（single-shot）の read-only PR レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの唯一の正本（issue #573）。standalone 入口（明示呼び出し自体が merge 承認）と、`task.md` / `task-manager.md` Phase 3 からの呼び出し（`caller_mode`: `standalone | task | task-manager`, `pr`, `issue`, `approved_plan`, `rebuttals`, 任意の `session_tmp_dir`・`parent_issue`・`worker_runtime` -> `status`: `merged | changes_requested | ci_failed | stopped`, `pr_url`, `reviewed_head_sha`, `review_result`（`reviewer_backend` を含む）, `merge_result`, `close_issue_result`, `stop_reason`, `log_events`）の両方を担う。プライマリレビュアーの Antigravity CLI（`agy`、`gemini-4-neon-medium` 固定、`--effort` 指定なし）は、既定では読み取り専用のコンテナで動かす（下記「レビュアーの実行場所」）。Step 1.2 で取得済みの `gh pr view` JSON を再利用して `pr-view.json`・`gh pr diff`・`gh pr checks` とレビュープロンプトを `/tmp/claude-code-kit/$SESSION_ID/` 配下（caller の `session_tmp_dir` 再利用可）経由で渡す（issue #575, #583）。親自身が AGY である場合と、ホスト実行での `agy` 未導入、または認証エラー・モデル利用不可・sandbox 制約・非ゼロ終了・タイムアウト・空出力・`verdict:` 行のない出力等の起動/実行失敗時だけ、新規コンテキストの read-only サブエージェントへフォールバックする（正常な `changes_requested` や判定フォーマット不正ではフォールバックしない）。使用したバックエンドは `review_result.reviewer_backend`（`AGY` または `sub-agent (fallback: <理由>)`）と最終報告に記録する。初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠を一切渡さず独立レビューさせ、再評価時に `rebuttals` が渡された場合は一次証拠（承認済み仕様・呼び出し元・テスト・実コード/diff）を直接 Read して各 blocking 指摘につき最大1回まで検証する（issue #574）。6観点（観点 6 のセキュリティ/個人情報・秘密情報は常に blocking かつ反証不可）と必須6行 `criteria` の判定フォーマット、無効判定再試行上限（連続2回）、approve 後だけ実行する共通の merge 手順（`merge-pr.sh`。CI 判定・`--match-head-commit` squash merge・ローカル `main` 取り込み・merge 済みブランチの削除を担う、issue #599）、解決済み親 chain を渡した `commands/close-issue.md` 呼び出し（`/parent` の重複走査を防止）を定義する。全モード（standalone を含む）でソースコード編集・commit・push・リトライループを明示的に禁止し、`changes_requested` や `ci_failed` 時は報告・構造化出力を返して未 merge で終了する。`/work` のルーティングには組み込まない。
+
+レビュアーの実行場所は `worker_runtime` で決まる（issue #664）。PR の本文と差分は信頼できない入力なので、既定では CLI の設定だけに頼らず、マウントで書き込みを防ぐ。
+
+- **`container`（既定）**: `container-worker.sh review <review-dir> <prompt-file>` で起動する。Docker やイメージがない、未ログイン、実行の失敗・timeout では、ホストにもサブエージェントにも切り替えず、build・login・`--no-container` を案内して `stopped` とする。
+- **`host`**: standalone の `--no-container`、または `/work --no-container` から `/task`・`/task-manager` を通じて渡された場合だけ使う。`agy --sandbox` を、`--settings` でファイル書き込み・コマンド・MCP・URL 実行を拒否して起動し、起動前後の Git 状態が変わっていれば停止する（issue #609）。上記のフォールバックはこの場合に働く。
+- 呼び出し元は、再評価を含む全ラウンドで同じ値を渡す。親が AGY の場合は、値によらずサブエージェントがレビューする。
 
 観点 5 では、レビュアーが `principles/INDEX.md` を読み、PR の差分と変更対象に当てはまる原則だけを自分で選んで評価する（issue #640）。
 
@@ -255,7 +269,7 @@ open issue から着手できるものを選び、実行前に1回だけ確認�
 
 `install.sh` は PR ワークフローがない場合に登録0件のゲートを作る。既存の PR ワークフローがある場合はゲートと全ジョブの登録を検証する。ローカル検証による代替はできない。
 
-根拠: `components/commands/review-merge.md:1-253`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649, issue #688
+根拠: `components/commands/review-merge.md:1-277`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649, issue #664, issue #688
 
 ### `/close-issue` (`components/commands/close-issue.md`)
 
@@ -418,7 +432,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:127-140`, `components/commands/task.md:325-332`, `components/commands/review-merge.md:142-153`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661, issue #681
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:127-140`, `components/commands/task.md:325-332`, `components/commands/review-merge.md:166-177`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661, issue #681
 
 ## Tests
 
@@ -438,7 +452,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。
 
-根拠: `tests/commands/test-workflow-contracts.sh:1-492`
+根拠: `tests/commands/test-workflow-contracts.sh:1-493`
 
 `tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
 
@@ -458,17 +472,17 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、削除済みコマンド参照の不在）、コンテナ worker の契約（承認前の読み取り専用、issue 番号なしの作業）を検証する。
 
-worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。中断の推奨を中継し、worker を再開せずに停止する契約も検査する（issue #681）。プランの比較の候補・独立性・代替・省略・4基準、親による原則の参照、最終プランと記録の受け渡し、PR テンプレートの記録形式も検査する（issue #684）。
+worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。中断の推奨を中継し、worker を再開せずに停止する契約も検査する（issue #681）。プランの比較の候補・独立性・代替・省略・4基準、親による原則の参照、最終プランと記録の受け渡し、PR テンプレートの記録形式も検査する（issue #684）。レビュアーの既定のコンテナ実行、停止時の案内、`worker_runtime` の引き継ぎ、ホスト用コマンドと `container-worker.sh` のモデル・拒否規則の一致も検査する（issue #664）。
 
-根拠: `tests/commands/test-task-manager.sh:1-382`
+根拠: `tests/commands/test-task-manager.sh:1-403`
 
-`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。
+`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。`review` では、起動引数、マウントの完全一致、承認記録があっても読み取り専用であること、広すぎるディレクトリと不正な option の拒否、イメージ・Docker・ログインがない場合の失敗を検証する。
 
 根拠: `tests/scripts/test-container-worker.sh`
 
-`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、`mktemp` と `session-paths.sh` が同じ session temp ディレクトリを使うこと、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。異なる agent の読み取り専用の実行が並行でき、その間は書き込みできる実行が拒否されることも確認する（issue #684）。3つのイメージが `base` を共有することも確認する。さらに Claude Code のイメージで、toolkit 自身を linked worktree で変更する構成（メインリポジトリと `$TOOLKIT_ROOT` が同じ）を検証する。対象は、`$TOOLKIT_ROOT` での実行拒否、`work-dir.txt` を使う `start` と `resume --approved`、承認前後の読み取り専用、コンテナ内の実マウント一覧の完全一致（重複なし）、`link-toolkit` から `worktree-status.sh`・`unlink`・`--force` なしの `git worktree remove` までの流れである。worker の応答は偽の CLI が返す。
+`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、`mktemp` と `session-paths.sh` が同じ session temp ディレクトリを使うこと、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。異なる agent の読み取り専用の実行が並行でき、その間は書き込みできる実行が拒否されることも確認する（issue #684）。`review` では、`/tmp/claude-code-kit/` 配下の実パスを使い、レビュー用データを読めること、リポジトリとともに書き込めないこと、実マウントの一覧、一時ディレクトリが使えること、イメージがない場合の終了コードを確認する（issue #664）。3つのイメージが `base` を共有することも確認する。さらに Claude Code のイメージで、toolkit 自身を linked worktree で変更する構成（メインリポジトリと `$TOOLKIT_ROOT` が同じ）を検証する。対象は、`$TOOLKIT_ROOT` での実行拒否、`work-dir.txt` を使う `start` と `resume --approved`、承認前後の読み取り専用、コンテナ内の実マウント一覧の完全一致（重複なし）、`link-toolkit` から `worktree-status.sh`・`unlink`・`--force` なしの `git worktree remove` までの流れである。worker の応答は偽の CLI が返す。
 
-根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/`, issue #621, issue #657, issue #659, issue #671
+根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/`, issue #621, issue #657, issue #659, issue #664, issue #671
 
 `tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、ゲート初回導入と不正な成功の拒否、head のずれなどの停止条件、merge の SHA 固定、merge 後の確認失敗、同期失敗と linked worktree のメインリポジトリ自動 `main` 同期（clean/dirty/非 main/diverged）および `work-dir.txt` 解決・不正値拒否、merge 済みブランチの削除と、未 push・リモート不一致・upstream なし・worktree 使用中・リモート削除の拒否・fork での保持を検証する。linked worktree については、本物の Git で、detached worktree の作成から merge、ブランチ削除、強制なしの worktree 削除までを通し、未コミットの変更がある場合の保持も確かめる。
 
