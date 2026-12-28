@@ -151,7 +151,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
   not a speedup: a 3-issue batch's wall time is ~3x one issue
 ```
 
-Prepare container workers once with `container-worker.sh build` and `container-worker.sh login` (add `--agent codex` or `--agent agy` to prepare Codex CLI or Antigravity CLI; plan comparison uses the two agents other than the one running `/work`, and `/review-merge` always needs the `agy` image and login unless run with `--no-container`); see the [project scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
+Prepare container workers once with `container-worker.sh build` and `container-worker.sh login` (add `--agent codex` or `--agent agy` to prepare Codex CLI or Antigravity CLI; plan comparison uses the two agents other than the one running `/work`, and `/review-merge` always needs the `agy` image and login unless run with `--no-container`). A missing image, for example after a toolkit update, is built automatically on the next run; the login stays a manual step. See the [project scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
 
 Site commands are under `site/`:
 

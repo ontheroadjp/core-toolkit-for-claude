@@ -125,7 +125,7 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
 2. `worker_status: ok` なら、`---` 以降をレビュー結果とし、`review_result.reviewer_backend` に `AGY` を記録する。`verdict:` 行がない出力も含め、形式の不備は「判定の検証規則」の形式不正として扱う。
 3. `worker_status` が `ok` 以外、または終了コード 2 の場合は、ホストでの `agy` 実行にもサブエージェントにも切り替えず、`status: stopped` とする。`stop_reason` に理由と、当てはまる対処を書く。
     - Docker がない、応答しない: Docker を使えるようにして再実行する
-    - イメージがない: `container-worker.sh build --agent agy`
+    - イメージの build に失敗した（イメージがなければ自動で build される）: 表示された理由を解消し、`container-worker.sh build --agent agy` で再試行する
     - 未ログイン・認証エラー: 別の端末で `container-worker.sh login --agent agy`
     - コンテナを使えない環境: `--no-container` を指定して再実行する（`/review-merge --no-container <PR>`）
 4. `container: LEFT BEHIND`・`UNKNOWN` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。
