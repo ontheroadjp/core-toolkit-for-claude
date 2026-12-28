@@ -89,7 +89,7 @@ WORK_DIR=''
 IN_COMMIT_LOOP=no
 RESTORE_TREE=''
 
-# shellcheck disable=SC2317  # invoked via trap on EXIT/INT/TERM/HUP
+# shellcheck disable=SC2317,SC2329  # invoked indirectly via trap on EXIT/INT/TERM/HUP
 cleanup() {
     if [ "$IN_COMMIT_LOOP" = yes ] && [ -n "$RESTORE_TREE" ]; then
         git read-tree "$RESTORE_TREE" 2>/dev/null || true
@@ -243,7 +243,7 @@ commit_staged_changes() {
     prompt_file="${review_dir}/prompt.txt"
     cat > "$prompt_file" <<EOF
 You are planning logical Git commits for already-staged changes in this repository.
-You are read-only; do NOT attempt to edit files or run commands.
+You are read-only. Use only file-reading/searching tools, or shell commands that only read or search files when no file-reading tool is available. Do NOT edit or write files, access the network, or run tests or other commands.
 
 Input files in ${review_dir}:
 - ${review_dir}/staged-paths.json : JSON array of exact staged file paths (every path must appear once).
@@ -261,6 +261,7 @@ Tasks:
    - absolute file paths starting from an OS root
    - secrets, credentials, API keys, or tokens
    List any findings in "warnings" (empty array [] if none).
+   Use "warnings" ONLY for findings in the staged content — never for failures to read input files or tool/environment errors.
 2. Group ALL paths from staged-paths.json into logical commit units (one unit per coherent change).
    - Every path in staged-paths.json must appear in "files" across "commits" EXACTLY ONCE.
    - Do not omit any path, duplicate any path, or invent paths not in staged-paths.json.

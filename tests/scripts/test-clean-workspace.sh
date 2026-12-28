@@ -50,9 +50,11 @@ printf '%s\n' "$(pwd -P)" > "$FAKE/worker_cwd"
 # Record the review directory contents passed by clean-workspace.sh.
 # Args: review --agent <agent> <review-dir> <prompt-file>
 review_dir="$4"
+prompt_file="$5"
 cp "$review_dir/staged-paths.json" "$FAKE/last-staged-paths.json"
 cp "$review_dir/staged.diff" "$FAKE/last-staged.diff"
 cp "$review_dir/recent-commits.txt" "$FAKE/last-recent-commits.txt"
+cp "$prompt_file" "$FAKE/last-prompt.txt"
 
 if [ -f "$FAKE/worker_hook" ]; then
     bash "$FAKE/worker_hook"
@@ -417,7 +419,9 @@ else
     fail 'AI unavailable did not forward agent or preserve state'
 fi
 
-# 3d. Default agent is claude, --agent agy is forwarded
+# 3d. Default agent is claude, --agent agy and --agent codex are forwarded,
+#     and the prompt allows read/search commands while forbidding writes, network, and tests,
+#     and limits "warnings" to findings in the staged content.
 setup
 printf 'a\n' > a.txt; git add a.txt
 worker_plan '{"commits":[],"warnings":["check"]}'
@@ -433,6 +437,25 @@ if grep -Fq 'review --agent agy' "$FAKE/worker_calls"; then
     pass '--agent agy is forwarded'
 else
     fail '--agent agy not forwarded'
+fi
+: > "$FAKE/worker_calls"
+run --agent codex
+if grep -Fq 'review --agent codex' "$FAKE/worker_calls"; then
+    pass '--agent codex is forwarded'
+else
+    fail '--agent codex not forwarded'
+fi
+if ! grep -qiE 'do not (attempt to )?(edit files or )?run commands|never run commands' "$FAKE/last-prompt.txt" \
+    && grep -Fq 'shell commands that only read or search files' "$FAKE/last-prompt.txt" \
+    && grep -Fq 'Do NOT edit or write files, access the network, or run tests' "$FAKE/last-prompt.txt"; then
+    pass 'planning prompt allows read/search commands for codex while forbidding writes, network, and tests'
+else
+    fail "planning prompt command rules mismatch: $(head -n 5 "$FAKE/last-prompt.txt")"
+fi
+if grep -Fq 'Use "warnings" ONLY for findings in the staged content' "$FAKE/last-prompt.txt"; then
+    pass 'planning prompt restricts warnings strictly to staged content findings'
+else
+    fail 'planning prompt missing warnings scope restriction'
 fi
 
 # 3e. Index or HEAD changed while AI was running -> stop without committing
