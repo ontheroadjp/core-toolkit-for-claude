@@ -39,7 +39,7 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 /tmp/claude-code-kit/<session-id>/<repo-key>/
 ```
 
-パス解決は `components/hooks/lib/session-paths.sh session-tmp-dir` が担う（内部で `components/hooks/lib/session-id.sh` の `session_id_resolve` と `repo_key_resolve` を再利用）。親のシェルにセッション ID がない場合は、`/work` が決めた `CLAUDE_CODE_KIT_SESSION_ID` を使う。それもなければ失敗する。
+パス解決は `components/hooks/lib/session-paths.sh session-tmp-dir` が担う（内部で `components/hooks/lib/session-id.sh` の `session_id_resolve` と `repo_key_resolve` を再利用）。親のシェルにセッション ID がない場合は、`/work` が決めた `CLAUDE_CODE_KIT_SESSION_ID` を使う。それもなければ失敗する。コンテナ worker の `<session-id>` は常に `container-worker` で、`TMPDIR` も同じパスを指す。このディレクトリはコンテナ内にあり、実行の終了とともに消える。
 
 ### 主な中間ファイル
 

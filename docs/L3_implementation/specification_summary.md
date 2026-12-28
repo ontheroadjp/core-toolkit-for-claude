@@ -92,7 +92,9 @@ plan の作成・修正と再承認待ちの間は、worker への指示では�
 
 コンテナ内は非 root で、権限確認を省略して動く。外向きの通信は制限しない。対象ディレクトリは `${SESSION_TMP_DIR}/work-dir.txt` があればそのパスを使い（非存在時はカレントディレクトリ、不正値は終了コード 2 で拒否）、正規化後の対象リポジトリルートが `$TOOLKIT_ROOT` と一致する場合は `start`・`resume` とも終了コード 2 で拒否する（自己ホスト隔離ガード）。submodule 等の非 worktree な別 Git ディレクトリは引き続き拒否する。結果は `worker_status`（`ok` / `failed` / `timeout` / `interrupted`）・`worker_agent`・`session_id`・コンテナの状態（`removed` / `LEFT BEHIND` / `UNKNOWN`）のヘッダー付きで返す。`removed` はコンテナを作成しなかった場合と、存在しないことを Docker に確認できた場合だけで、確認できなければ `UNKNOWN` とする。INT / TERM / HUP ではコンテナを停止して報告し、1回の実行時間は `CLAUDE_CODE_KIT_WORKER_TIMEOUT`（既定7200秒）で制限する。上限到達後の強制終了も `timeout` として報告する。同じリポジトリで動かせるのは、書き込みできる実行1つか、agent の異なる読み取り専用の実行（複数可）のどちらかである。名前は書き込みが `claude-code-kit-worker-<repo-key>`、読み取り専用がそれに `-<agent>` を付けたもので、この規則に反する起動は終了コード 2 で拒否する。書き込み同士と、同じ agent の読み取り専用同士は、名前の重複として Docker も拒否する。読み取り専用と書き込みがほぼ同時に起動した場合だけは両方が通りうるが、書き込む側は1つなので作業ツリーは壊れない（issue #684）。`stop` は、このリポジトリのコンテナをすべて除去する。イメージの tag は Dockerfile の内容から決まり、変更後は `build` するまで起動しない。
 
-根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659, issue #667
+worker の一時ファイルは、コンテナ内の `/tmp/claude-code-kit/container-worker/<repo-key>/` に集める。`container-worker.sh` は、すべての agent の `start` と `resume` に、このパスの `TMPDIR` と `CLAUDE_CODE_KIT_SESSION_ID=container-worker` を渡し、CLI の起動前にディレクトリを作る（作れなければ失敗する）。そのため、保存先を指定しない `mktemp` と `session-paths.sh session-tmp-dir` は同じ場所を使う。コンテナの `/tmp` は実行ごとに独立しているので、固定の ID でも衝突しない。`CLAUDE_CODE_KIT_CONTAINER_WORKER=1` は、hook にこの範囲外の `/tmp` への書き込みを止めさせる目印である（`approval-safety.sh` の節を参照）。`agy` のコンテナには hook の設定がないため、`TMPDIR` だけが働く（issue #675）。
+
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659, issue #667, issue #675
 
 ### プランの比較（`components/skills/second-opinion/SKILL.md`）
 
@@ -331,13 +333,15 @@ session-approved は検証マーカー（`session-approved.verified`）が存在
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2754`, `components/hooks/lib/approval-safety.sh:1-126`, `components/hooks/lib/session-id.sh:1-84`, `AGENTS.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2765`, `components/hooks/lib/approval-safety.sh:1-316`, `components/hooks/lib/session-id.sh:1-84`, `AGENTS.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 
 PreToolUse hook で共有する Bash safety helper。system directory 破壊、block device 操作、fork bomb、history rewrite、force push、hard reset、checkout/restore dot、clean、forced branch deletion、stash drop/clear を破壊的操作として検出し、JSON block decision を生成する。Git force predicate は session-approved fast path と destructive guard で共有し、branch deletion は同一 shell segment 内の delete / force option だけを組み合わせる。
 
-根拠: `components/hooks/lib/approval-safety.sh:1-126`
+コンテナ worker（`CLAUDE_CODE_KIT_CONTAINER_WORKER=1`）では、`/tmp` のうち `/tmp/claude-code-kit/` の外への書き込みも判定する。`guard-destructive-cmd.sh` が Bash コマンドを、`auto-approve-readonly.sh` が Write / Edit のパスを検査し、該当すれば正しい保存先を示して block する。コマンドからは、リダイレクトの書き込み先と、`tee`・`touch`・`mkdir`・`mktemp`・`cp`・`mv`・`ln`・`install` の書き込み先を読み取る。引用符の中の文字列、コメント、heredoc の本文はデータとして扱い、`/tmp` の読み取りと `rm` は止めない。よくあるミスを止める検査であり、隔離ではない。変数で組み立てたパス、`cd` 後の相対パス、`bash -c` の文字列、他のプログラム内部での書き込み、Codex の `apply_patch` は検出しない。ホストの動作は変わらない（issue #675）。
+
+根拠: `components/hooks/lib/approval-safety.sh:1-316`
 
 ### `components/hooks/lib/session-id.sh`
 
@@ -359,9 +363,9 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 ### `components/hooks/guard-destructive-cmd.sh`
 
-PreToolUse Bash guard の互換 wrapper。Bash 以外は何も出力せず終了する。Bash の場合は `components/hooks/lib/approval-safety.sh` を読み込み、破壊的操作に該当する場合のみ JSON block decision を返す。平文 stdout は出力しない。
+PreToolUse Bash guard の互換 wrapper。Bash 以外は何も出力せず終了する。Bash の場合は `components/hooks/lib/approval-safety.sh` を読み込み、破壊的操作に該当する場合と、コンテナ worker で session temp の外の `/tmp` へ書き込む場合だけ JSON block decision を返す。平文 stdout は出力しない。
 
-根拠: `components/hooks/guard-destructive-cmd.sh:1-24`, `components/hooks/lib/approval-safety.sh:1-126`
+根拠: `components/hooks/guard-destructive-cmd.sh:1-29`, `components/hooks/lib/approval-safety.sh:1-316`
 
 ### `components/hooks/cleanup-session.sh`
 
@@ -414,9 +418,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Tests
 
-`tests/hooks/test-approval-hooks.sh` は PreToolUse hook の shell verification である。破壊的 Bash block、session-approved があっても破壊的操作を block すること、read-only approval、session-approved approval、session temp boundary、working repo dynamic defense、quoted heredoc と nested subshell の走査、`guard-destructive-cmd.sh` の JSON block output を検証する。`rm [-f] <literal-path>` は repo 内 path を positive case、repo root・`.git`・変数・glob・session-approved 自身を negative case として固定する。さらに issue #261 の回帰防止として、absent な session-approved への初回実承認 write は通り、exists-empty から実内容への拡張は block される Write-handler state transition を固定する。
+`tests/hooks/test-approval-hooks.sh` は PreToolUse hook の shell verification である。破壊的 Bash block、session-approved があっても破壊的操作を block すること、read-only approval、session-approved approval、session temp boundary、working repo dynamic defense、quoted heredoc と nested subshell の走査、`guard-destructive-cmd.sh` の JSON block output、コンテナ worker だけで働く `/tmp` への書き込みの block/allow 境界を検証する。`rm [-f] <literal-path>` は repo 内 path を positive case、repo root・`.git`・変数・glob・session-approved 自身を negative case として固定する。さらに issue #261 の回帰防止として、absent な session-approved への初回実承認 write は通り、exists-empty から実内容への拡張は block される Write-handler state transition を固定する。
 
-根拠: `tests/hooks/test-approval-hooks.sh:1-2093`
+根拠: `tests/hooks/test-approval-hooks.sh:1-2195`
 
 `tests/commands/test-mtg.sh` は exact `agenda` label による単独委譲とバッチ全体の停止、非線形の検討、明示指示だけでの `/new-issue`、ユーザー主導の close、command/skill contract を静的検証する。提案前の検討と L0・原則の参照、ファイルの読み方、番号確定までの待機、時刻の取得、事実どおりの議事録も検査する（issue #661）。
 
@@ -454,11 +458,11 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/commands/test-task-manager.sh:1-382`
 
-`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。
+`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。
 
 根拠: `tests/scripts/test-container-worker.sh`
 
-`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。異なる agent の読み取り専用の実行が並行でき、その間は書き込みできる実行が拒否されることも確認する（issue #684）。3つのイメージが `base` を共有することも確認する。さらに Claude Code のイメージで、toolkit 自身を linked worktree で変更する構成（メインリポジトリと `$TOOLKIT_ROOT` が同じ）を検証する。対象は、`$TOOLKIT_ROOT` での実行拒否、`work-dir.txt` を使う `start` と `resume --approved`、承認前後の読み取り専用、コンテナ内の実マウント一覧の完全一致（重複なし）、`link-toolkit` から `worktree-status.sh`・`unlink`・`--force` なしの `git worktree remove` までの流れである。worker の応答は偽の CLI が返す。
+`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、`mktemp` と `session-paths.sh` が同じ session temp ディレクトリを使うこと、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。異なる agent の読み取り専用の実行が並行でき、その間は書き込みできる実行が拒否されることも確認する（issue #684）。3つのイメージが `base` を共有することも確認する。さらに Claude Code のイメージで、toolkit 自身を linked worktree で変更する構成（メインリポジトリと `$TOOLKIT_ROOT` が同じ）を検証する。対象は、`$TOOLKIT_ROOT` での実行拒否、`work-dir.txt` を使う `start` と `resume --approved`、承認前後の読み取り専用、コンテナ内の実マウント一覧の完全一致（重複なし）、`link-toolkit` から `worktree-status.sh`・`unlink`・`--force` なしの `git worktree remove` までの流れである。worker の応答は偽の CLI が返す。
 
 根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/`, issue #621, issue #657, issue #659, issue #671
 
