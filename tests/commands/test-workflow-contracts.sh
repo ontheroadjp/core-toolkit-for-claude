@@ -496,7 +496,21 @@ assert_contains "$PRINCIPLE_SKILL" 'Stay read-only: do not change files, Git sta
 assert_contains "$PRINCIPLE_SKILL" 'python3 scripts/analyze_playbook_principles.py' 'principle-improvement runs the aggregation script'
 check 'the aggregation script exists' [ -f "$REPO_DIR/scripts/analyze_playbook_principles.py" ]
 assert_contains "$PRINCIPLE_SKILL" 'A count of zero alone never justifies Remove' 'an unused principle is not removed by count alone'
-assert_contains "$PRINCIPLE_SKILL" 'Do not start it from this skill' 'principle-improvement leaves implementation to /work'
+assert_contains "$PRINCIPLE_SKILL" 'Do not start either from this skill' 'principle-improvement leaves issues and implementation to the user'
+# Issue #679: the periodic audit steps, and a cap that keeps repeated runs from inflating the rules.
+assert_contains "$PRINCIPLE_SKILL" 'python3 scripts/analyze_worker_friction.py' 'principle-improvement runs the worker friction script'
+check 'the worker friction script exists' [ -f "$REPO_DIR/scripts/analyze_worker_friction.py" ]
+for input in '--repo OWNER/NAME' '`by_repo`' '`mechanize_candidates`' '`followup_candidates`'; do
+  assert_contains "$PRINCIPLE_SKILL" "$input" "principle-improvement uses $input"
+done
+assert_contains "$PRINCIPLE_SKILL" 'Pick two or three recent merged PRs' 'the spot-check covers two or three PRs'
+assert_contains "$PRINCIPLE_SKILL" 'over their whole history, ignoring `--since`' 'the recurrence check is not cut off by --since'
+assert_contains "$PRINCIPLE_SKILL" 'never substitute the date of the original mistake' 'an unknown fix date stays undetermined'
+assert_contains "$PRINCIPLE_SKILL" 'Propose at most three changes' 'principle-improvement caps its proposals'
+assert_contains "$PRINCIPLE_SKILL" 'Mechanize (hook, lint, or test) > Refine an existing asset > Remove' 'proposals are prioritized'
+assert_contains "$PRINCIPLE_SKILL" 'passes the judgment tests in `curate-principles.md`' 'proposals pass curate-principles'
+assert_contains "$PRINCIPLE_SKILL" 'only after the user has chosen' 'a human selects before /new-issue or /work'
+assert_not_contains "$PRINCIPLE_SKILL" 'skip entries whose `status` is already addressed' 'addressed mistakes are not skipped wholesale'
 
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")
