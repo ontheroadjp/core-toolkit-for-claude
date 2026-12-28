@@ -17,6 +17,11 @@ SCRIPT = REPO_ROOT / "scripts" / "analyze_playbook_principles.py"
 FAKE_GH = """#!{python}
 import json, pathlib, sys
 data = json.loads(pathlib.Path({data!r}).read_text())
+if "--repo" in sys.argv:
+    data = data["repos"][sys.argv[sys.argv.index("--repo") + 1]]
+if sys.argv[2] in data:
+    print(data[sys.argv[2]])
+    sys.exit(0)
 if data.get("fail"):
     sys.exit("gh: not logged in")
 if sys.argv[1:3] == ["pr", "list"]:
@@ -61,10 +66,12 @@ class Runner:
         (self.root / "log_workflow_stops.md").write_text(sample + stops, encoding="utf-8")
 
     def __call__(
-        self, prs: list[dict[str, object]], *args: str, commits: dict[str, list[str]] | None = None, fail: bool = False
+        self, prs: list[dict[str, object]], *args: str, commits: dict[str, list[str]] | None = None,
+        fail: bool = False, repos: dict[str, object] | None = None
     ) -> subprocess.CompletedProcess[str]:
         dates = {str(pr["number"]): [BEFORE] for pr in prs} | (commits or {})
-        self.data.write_text(json.dumps({"prs": prs, "commits": dates, "fail": fail}), encoding="utf-8")
+        payload = {"prs": prs, "commits": dates, "fail": fail, "repos": repos}
+        self.data.write_text(json.dumps(payload), encoding="utf-8")
         env = os.environ | {"PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}"}
         command = [sys.executable, str(SCRIPT), "--logs-dir", str(self.root), *args]
         return subprocess.run(command, capture_output=True, text=True, env=env, check=False)
@@ -208,3 +215,70 @@ def test_reads_every_entry_of_the_real_logs(runner: Runner) -> None:
         headings = path.read_text(encoding="utf-8").split("\n## エントリ\n")[1].count("\n### ")
         log = app.read_log(path, kind_key)
         assert (len(log.entries), log.malformed) == (headings, [])
+
+
+def test_repository_totals_and_colliding_numbers(runner: Runner) -> None:
+    runner.logs(mistakes=entry("2026-12-11-01 local", "category", "other", "PR #1"))
+    repos = {
+        "Org/a": {"prs": [pull(1, body()), pull(2, body(), merged=BEFORE)], "commits": {"1": [AFTER]}},
+        "org/b": {"prs": [pull(1, body("feature", "- `prove-it-works`: tested"))], "commits": {"1": [BEFORE]}},
+    }
+    result = runner([], "--repo", "Org/a", "--repo", "org/A", "--repo", "org/b", "--since", "2026-12-11", repos=repos)
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["prs"]["merged"] == 2
+    assert report["mistakes"]["unlinked"] == 1
+    assert set(report["by_repo"]) == set(repos)
+    for source, count, rate, decisions in [
+        (report, 2, 0.5, 1), (report["by_repo"]["Org/a"], 1, 1, 0), (report["by_repo"]["org/b"], 1, 0, 1)
+    ]:
+        assert source["prs"]["recorded"] == count
+        feature = named(source["playbooks"], "feature")
+        assert (feature["prs"], feature["rework_rate"]) == (count, rate)
+        assert named(source["principles"], "prove-it-works")["changed_decisions"] == decisions
+    assert named(report["playbooks"], "feature")["rework_prs"] == ["Org/a#1"]
+    assert report["principles"][0]["changes"] == [{"pr": "org/b#1", "decision": "tested"}]
+    single = json.loads(runner([], "--repo", "org/b", repos=repos).stdout)
+    assert single["principles"][0]["changes"][0]["pr"] == "org/b#1"
+    assert single["mistakes"]["unlinked"] == 0
+    assert "by_repo" not in runner.report([])
+
+
+@pytest.mark.parametrize("repo", ["missing", "org/", "org/a/b", "org/a b"])
+def test_invalid_repo(runner: Runner, repo: str) -> None:
+    result = runner([], "--repo", repo)
+    assert (result.returncode, result.stdout) == (1, "")
+    assert repo in result.stderr and "owner/name" in result.stderr
+
+
+def test_missing_repo_value(runner: Runner) -> None:
+    result = runner([], "--repo")
+    assert (result.returncode, result.stdout) == (1, "")
+    assert "--repo" in result.stderr
+
+
+@pytest.mark.parametrize("bad", [
+    {"fail": True}, {"list": "{"}, {"list": "{}"}, {"list": "[{}]"},
+    {"prs": [pull(1, body()), pull(2, body())]},
+    {"view": "{"}, {"view": "{}"}, {"view": '{"commits":{}}'}, {"view": '{"commits":[{}]}'},
+    {"view": '{"commits":[{"committedDate":"2026-12-11"}]}'},
+])
+def test_second_repo_failure_is_atomic(runner: Runner, bad: dict[str, object]) -> None:
+    repos = {"org/a": {"prs": [pull(1, "")]}, "org/b": {"prs": [pull(1, body())], **bad}}
+    result = runner([], "--repo", "org/a", "--repo", "org/b", "--limit", "2", repos=repos)
+    assert (result.returncode, result.stdout) == (1, "")
+    assert result.stderr.startswith("error: org/b:")
+
+
+def test_only_repeated_open_mistakes_in_period(runner: Runner) -> None:
+    assert runner.report([])["mechanize_candidates"] == []
+    rows = [entry(f"2026-12-11-0{i} item", "category", kind, "none") for i, kind in enumerate("bbcccaax")]
+    rows += [entry("2026-12-10-01 old", "category", "x", "none")]
+    rows += [entry("2026-12-11-09 closed", "category", "x", "none").replace("open", status)
+             for status in ("addressed", "addressed(#5)", "wontfix")]
+    runner.logs(mistakes="".join(rows), stops=entry("2026-12-11-01 stop", "stop_type", "x", "none") * 2)
+    candidates = runner.report([], "--since", "2026-12-11")["mechanize_candidates"]
+    assert candidates == [
+        {"category": kind, "count": len(ids), "entries": [f"2026-12-11-0{i} item" for i in ids]}
+        for kind, ids in [("c", [2, 3, 4]), ("a", [5, 6]), ("b", [0, 1])]
+    ]
