@@ -9,7 +9,8 @@
 | `container-worker.sh` | `/work`（既定のコンテナ実行）の worker を、対象リポジトリに範囲を限定したコンテナ内で起動・再開する。`/review-merge` のレビュアーも `review` で読み取り専用に動かす |
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
 | `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力、`--scope` で現在の承認範囲に対する記録の有無だけを確認） |
-| `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
+| `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge（`--merge-commit` 指定時は merge commit）し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
+| `clean-workspace.sh` | stage 済みの変更があれば読み取り専用コンテナ AI で論理単位に分割・コミットし、ローカル `main` の未 push コミットを一時リモートブランチ `clean-workspace`・PR・`ci-gate`・merge commit 経由で `origin/main` へ届ける（`git clean` のようにファイルを削除しない） |
 | `list-backlog.sh` | open issue を `runnable`・`waiting`・`held`・`excluded` に分類し、JSON で出力する（読み取り専用。`/triage-issues` と `/work-multi-auto` が使う） |
 | `require-pr-for-main.sh` | 既定ブランチへの変更を PR だけに限定し、CI の `ci-gate` を必須にする GitHub の ruleset を作る（`install.sh` のリンク対象外） |
 | `verify-session-approved.sh` | 承認範囲ブロック（`approved-scope.txt`）を検証して `session-approved` を生成・照合し、検証マーカーと配送先スナップショットを固定する（`release` で Phase 1 ガード終了、`amend` で再承認後の再構築） |
@@ -43,6 +44,28 @@ bash .claude/scripts/verify-session-approved.sh
 Claude Code と Codex CLI 以外（`agy` など）からスクリプトを直接実行する場合は、同じセッションで同じ値の `CLAUDE_CODE_KIT_SESSION_ID` を毎回付ける。`/work` はこれを自動で行う。値がない場合、`session-paths.sh` は `no stable session id` で失敗する。
 
 `merge-pr.sh` は、command が toolkit の `origin/main` から取り出して実行する（手順: `components/commands/review-merge.md` の「共通の merge 手順」）。
+
+## ローカル `main` の変更を PR 経由で届ける（`clean-workspace.sh`）
+
+`main` への直接 push を禁止する ruleset が有効なリポジトリで、ユーザーの手動変更や `install.sh` による `AGENTS.md` 更新などを `git push` の代わりに1コマンドで届けるスクリプトである（`git clean` のように作業ツリーや未追跡ファイルを削除・破棄しない）。
+
+```bash
+# stage 済みの変更を論理単位でコミットし、ローカル main の未 push コミットを PR 経由で届ける
+bash .claude/scripts/clean-workspace.sh
+
+# コミット計画に使う AI を切り替える（既定: claude）
+bash .claude/scripts/clean-workspace.sh --agent codex
+bash .claude/scripts/clean-workspace.sh --agent agy
+```
+
+Codex CLI 環境では `.codex/scripts/clean-workspace.sh` を使う。
+
+- **stage 済みの変更がある場合**: `git write-tree` で固定したスナップショットと diff を `container-worker.sh review --agent <agent>`（読み取り専用コンテナ、`CLAUDE_CODE_KIT_WORKER_LOG=/dev/null`）へ渡し、論理単位のファイル分割と英語 Conventional Commits メッセージを生成して順にコミットする（確認質問なし、pre-commit フックは通常どおり実行）。個人情報・秘密情報等の `warnings` や計画の検証エラーがあれば何もコミットせず停止する。Docker や対象 agent のコンテナログインが必須である。
+- **stage 済みの変更がない場合**: AI コンテナを起動せず（Docker 不要）、ローカル `main` 上の既存未 push コミットだけを配信する。
+- **PR 配送と merge**: `HEAD` を `main` に保ったまま `<head>:refs/heads/clean-workspace` へ push し（ローカル一時ブランチは作らない、タグ・サブモジュール・強制 push なし）、コミットメッセージから PR タイトル・本文を作成して `merge-pr.sh --merge-commit` で `ci-gate` 検証・merge commit マージ・ローカル `main` の fast-forward・リモート一時ブランチ削除まで完了する。
+- **中断・失敗時の再開**: `ci_failed`（exit 3）・`pending`（exit 5）・`unconfirmed`（exit 6）・`local_main=unsynced`（未コミット変更と `origin/main` 更新の重複）のいずれでも、PR URL を表示し未コミット変更を保護する。CI 失敗後に `main` へ修正コミットを足して再実行すると同じオープン PR を再利用してマージする。
+
+根拠: `components/scripts/clean-workspace.sh`, `components/scripts/merge-pr.sh`, `install.sh:24-29`
 
 ## `main` を PR 必須にする
 
