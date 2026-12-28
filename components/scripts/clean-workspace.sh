@@ -4,7 +4,6 @@
 # NOTE: Unlike `git clean`, this script NEVER deletes or discards working-tree or untracked files.
 #
 # Usage: clean-workspace.sh [--agent claude|codex|agy]
-#                           [--wait-seconds N] [--register-seconds N] [--poll-seconds N]
 #   --agent <agent>  AI agent used in a read-only container to group staged changes and write
 #                    Conventional Commits messages (default: claude). Not invoked when nothing
 #                    is staged.
@@ -23,10 +22,12 @@ set -euo pipefail
 readonly TEMP_BRANCH='clean-workspace'
 readonly ALLOWED_AGENTS_PATTERN='^(claude|codex|agy)$'
 readonly CC_SUBJECT_PATTERN='^(feat|fix|refactor|chore|style|test|docs)(\([A-Za-z0-9._/#-]+\))?: [^[:space:]][^\r\n]*$'
+readonly HEAD_WAIT_SECONDS=180
+readonly HEAD_POLL_SECONDS=15
 
 print_usage() {
     cat <<'EOF'
-usage: clean-workspace.sh [--agent claude|codex|agy] [--wait-seconds N] [--register-seconds N] [--poll-seconds N]
+usage: clean-workspace.sh [--agent claude|codex|agy]
 
 Commits staged changes (if any) in logical units via a read-only container AI, then delivers
 unpushed commits on local main to origin/main through a PR merged with a merge commit.
@@ -41,32 +42,21 @@ usage() {
 }
 
 agent=claude
-wait_seconds=540
-register_seconds=180
-poll_seconds=15
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help)
             print_usage
             exit 0
             ;;
-        --agent|--wait-seconds|--register-seconds|--poll-seconds)
+        --agent)
             [ $# -ge 2 ] || usage "missing value for $1"
-            case "$1" in
-                --agent) agent=$2 ;;
-                --wait-seconds) wait_seconds=$2 ;;
-                --register-seconds) register_seconds=$2 ;;
-                --poll-seconds) poll_seconds=$2 ;;
-            esac
+            agent=$2
             shift 2
             ;;
         *) usage "unknown option: $1" ;;
     esac
 done
 [[ "$agent" =~ $ALLOWED_AGENTS_PATTERN ]] || usage "unknown agent: $agent (use claude, codex or agy)"
-for number in "$wait_seconds" "$register_seconds" "$poll_seconds"; do
-    [[ "$number" =~ ^[0-9]+$ ]] || usage 'wait options need whole seconds'
-done
 for tool in git gh jq; do
     command -v "$tool" >/dev/null 2>&1 || usage "${tool} is required"
 done
@@ -106,6 +96,11 @@ finish() { # <exit code> <status> [key=value...]
     exit "$code"
 }
 stopped() { finish 4 stopped "reason=$1"; }
+
+# Strip embedded credentials from http(s) URLs in git/gh error output before printing.
+format_err() {
+    sed -E 's#(https?://)[^/@[:space:]]+@#\1#g' "$err_file" | tr '\n' ' '
+}
 
 # Parse a GitHub remote URL into "<host>\t<owner>/<repo>". Only https://, ssh:// and scp-style
 # remotes are accepted so local paths or malformed remotes cannot be mistaken for GitHub repos.
@@ -152,7 +147,7 @@ resolve_origin_github_repo() {
 
     while IFS= read -r url; do
         [ -n "$url" ] || continue
-        parsed="$(parse_github_remote "$url")" || stopped "unsupported origin push URL: $url"
+        parsed="$(parse_github_remote "$url")" || stopped 'unsupported origin push URL (expected a GitHub HTTPS or SSH URL)'
         if [ -z "$resolved" ]; then
             resolved=$parsed
         elif [ "$resolved" != "$parsed" ]; then
@@ -162,7 +157,7 @@ resolve_origin_github_repo() {
 
     while IFS= read -r url; do
         [ -n "$url" ] || continue
-        parsed="$(parse_github_remote "$url")" || stopped "unsupported origin fetch URL: $url"
+        parsed="$(parse_github_remote "$url")" || stopped 'unsupported origin fetch URL (expected a GitHub HTTPS or SSH URL)'
         if [ "$resolved" != "$parsed" ]; then
             stopped 'origin fetch and push URLs point to different repositories'
         fi
@@ -203,25 +198,6 @@ resolve_origin_github_repo
 WORK_DIR="$(mktemp -d)"
 err_file="${WORK_DIR}/err"
 
-# Fingerprint working-tree state (tracked diff against the untouched real index plus untracked
-# files) so we detect pre-commit hooks that modify files even when they exit 0.
-wt_fingerprint() {
-    local f
-    {
-        git diff --binary --no-ext-diff
-        printf '\0--untracked--\0'
-        while IFS= read -r -d '' f; do
-            printf '%s\0' "$f"
-            if [ -L "$f" ]; then
-                readlink -- "$f"
-            else
-                sha256sum -- "$f" 2>/dev/null || true
-            fi
-            printf '\0'
-        done < <(git ls-files --others --exclude-standard -z)
-    } | sha256sum | awk '{print $1}'
-}
-
 # Step 1a: Commit staged changes in logical units using a read-only container AI.
 # Skipped entirely when nothing is staged so delivering already-committed work needs no Docker.
 commit_staged_changes() {
@@ -235,7 +211,8 @@ commit_staged_changes() {
 
     local tree_t staged_paths_json review_dir prompt_file worker_out worker_err worker_rc
     local worker_status answer plan_json warnings_count commit_count i subject body
-    local current_head current_tree msg_file path tmp_index expected_unit_tree wt_before
+    local current_head current_tree msg_file path tmp_index expected_unit_tree
+    local prev_head bad_head actual_tree real_tree
     local -a commit_files=()
 
     tree_t="$(git write-tree)" || stopped 'cannot snapshot staged index with git write-tree'
@@ -380,13 +357,13 @@ EOF
             commit_files+=("$path")
         done < <(jq -j --argjson idx "$i" '.commits[$idx].files[] | . + "\u0000"' <<<"$plan_json")
 
+        prev_head="$head"
         if ! GIT_INDEX_FILE="$tmp_index" git --literal-pathspecs restore --source="$tree_t" --staged -- "${commit_files[@]}" 2>"$err_file"; then
-            stopped "failed to stage files for commit $((i + 1))/${commit_count}: $(tr '\n' ' ' < "$err_file")"
+            stopped "failed to stage files for commit $((i + 1))/${commit_count}: $(format_err)"
         fi
 
         expected_unit_tree="$(GIT_INDEX_FILE="$tmp_index" git write-tree)" \
             || stopped "cannot snapshot commit index for commit $((i + 1))/${commit_count}"
-        wt_before="$(wt_fingerprint)"
 
         if [ -n "$body" ]; then
             printf '%s\n\n%s\n' "$subject" "$body" > "$msg_file"
@@ -399,12 +376,21 @@ EOF
             stopped "git commit failed at commit $((i + 1))/${commit_count} (${subject}); remaining changes are kept staged"
         fi
 
-        head="$(git rev-parse HEAD)"
-        if [ "$(git rev-parse 'HEAD^{tree}')" != "$expected_unit_tree" ] \
-            || [ "$(git write-tree)" != "$tree_t" ] \
-            || [ "$(wt_fingerprint)" != "$wt_before" ]; then
-            stopped "pre-commit hook modified files or the index during commit $((i + 1))/${commit_count} (${subject}); staged changes in the real index are preserved"
+        bad_head="$(git rev-parse HEAD)"
+        actual_tree="$(git rev-parse "${bad_head}^{tree}")"
+        real_tree="$(git write-tree)"
+        if [ "$actual_tree" != "$expected_unit_tree" ] || [ "$real_tree" != "$tree_t" ]; then
+            # Take the bad commit back via CAS ref update without touching the working tree or
+            # real index, so unstaged/untracked content added by a hook can never be delivered.
+            if git update-ref -m "clean-workspace: revert hook-modified commit" refs/heads/main "$prev_head" "$bad_head" 2>"$err_file"; then
+                head="$prev_head"
+                stopped "a pre-commit hook changed the committed content at commit $((i + 1))/${commit_count} (${subject}); the commit was reverted so remaining staged changes stay staged, and you can commit manually"
+            else
+                head="$bad_head"
+                stopped "a pre-commit hook changed the committed content at commit $((i + 1))/${commit_count} (${subject}), and refs/heads/main could not be rolled back; inspect git log and commit manually"
+            fi
         fi
+        head="$bad_head"
     done
 
     head="$(git rev-parse HEAD)"
@@ -430,11 +416,11 @@ fi
 if git merge-base --is-ancestor "$head" "$origin_main"; then
     extra_fields=()
     if [ "$head" != "$origin_main" ]; then
-        if git merge --ff-only --quiet "$origin_main" >/dev/null 2>&1; then
+        if git merge --ff-only --no-overwrite-ignore --no-autostash --quiet "$origin_main" >/dev/null 2>&1; then
             head="$(git rev-parse HEAD)"
             extra_fields+=('local_main=synced')
         else
-            printf 'clean-workspace.sh: local main is behind origin/main but could not be fast-forwarded (likely overlapping uncommitted changes).\n' >&2
+            printf 'clean-workspace.sh: local main is behind origin/main but could not be fast-forwarded (likely overlapping uncommitted or ignored files).\n' >&2
             extra_fields+=('local_main=unsynced')
         fi
     fi
@@ -490,7 +476,7 @@ if [ -n "$remote_branch_sha" ]; then
             && git merge-base --is-ancestor "$remote_branch_sha" "$head"; then
             pushed_from="$remote_branch_sha"
             git push --quiet --no-follow-tags --recurse-submodules=no origin "${head}:refs/heads/${TEMP_BRANCH}" 2>"$err_file" \
-                || stopped "cannot push ${TEMP_BRANCH}: $(tr '\n' ' ' < "$err_file")"
+                || stopped "cannot push ${TEMP_BRANCH}: $(format_err)"
         else
             pr="$(find_open_pr 2>/dev/null || true)"
             printf 'clean-workspace.sh: remote branch %s diverged from local main. Close the PR, delete the remote branch (git push origin --delete %s), and rerun.\n' \
@@ -500,15 +486,13 @@ if [ -n "$remote_branch_sha" ]; then
     fi
 else
     git push --quiet --no-follow-tags --recurse-submodules=no origin "${head}:refs/heads/${TEMP_BRANCH}" 2>"$err_file" \
-        || stopped "cannot push ${TEMP_BRANCH}: $(tr '\n' ' ' < "$err_file")"
+        || stopped "cannot push ${TEMP_BRANCH}: $(format_err)"
 fi
 
-# Step 5: Reuse existing open PR or create one from the commits in origin/main..HEAD.
-pr="$(find_open_pr)" || stopped "cannot list PRs: $(tr '\n' ' ' < "$err_file")"
-if [ -n "$pr" ]; then
-    printf 'clean-workspace.sh: reusing open PR: %s\n' "$pr" >&2
-else
-    commit_shas=()
+# Build PR title and body from origin/main..HEAD (shared by both new and reused open PRs).
+build_pr_text() {
+    local sha commit_total first_subject first_entry commit_body
+    local -a commit_shas=()
     while IFS= read -r sha; do
         [ -n "$sha" ] || continue
         commit_shas+=("$sha")
@@ -535,23 +519,51 @@ else
             printf '\n%s\n' "$commit_body" >> "$pr_body_file"
         fi
     done
-
-    pr="$(gh pr create -R "$gh_repo" --base main --head "$TEMP_BRANCH" --title "$pr_title" --body-file "$pr_body_file" 2>"$err_file")" \
-        || stopped "cannot create PR: $(tr '\n' ' ' < "$err_file")"
-    printf 'clean-workspace.sh: created PR: %s\n' "$pr" >&2
-fi
+}
 
 expected_pr_prefix="https://${gh_host}/${gh_owner_repo}/pull/"
-[[ "$pr" == "${expected_pr_prefix}"* && "${pr#"$expected_pr_prefix"}" =~ ^[1-9][0-9]*$ ]] \
-    || stopped "unexpected PR URL: ${pr}"
+validate_pr_url() {
+    [[ "$1" == "${expected_pr_prefix}"* && "${1#"$expected_pr_prefix"}" =~ ^[1-9][0-9]*$ ]] \
+        || stopped "unexpected PR URL: ${1}"
+}
+
+# Step 5: Reuse existing open PR (updating title/body when commits changed) or create a new one.
+pr_title='' pr_body_file=''
+build_pr_text
+
+pr="$(find_open_pr)" || stopped "cannot list PRs: $(format_err)"
+if [ -n "$pr" ]; then
+    validate_pr_url "$pr"
+    printf 'clean-workspace.sh: reusing open PR: %s\n' "$pr" >&2
+    pr_current_json="$(gh pr view "$pr" --json title,body 2>"$err_file" || true)"
+    needs_pr_edit=yes
+    if [ -n "$pr_current_json" ] \
+        && jq -e --arg t "$pr_title" --rawfile b "$pr_body_file" '
+            def norm: gsub("\r\n"; "\n") | sub("\n+$"; "");
+            (.title == $t) and ((.body // "" | norm) == ($b | norm))
+        ' <<<"$pr_current_json" >/dev/null 2>&1; then
+        needs_pr_edit=no
+    fi
+    if [ "$needs_pr_edit" = yes ]; then
+        if ! gh pr edit "$pr" --title "$pr_title" --body-file "$pr_body_file" >/dev/null 2>"$err_file"; then
+            printf 'clean-workspace.sh: warning: could not update PR title/body: %s\n' "$(format_err)" >&2
+        fi
+    fi
+else
+    pr="$(gh pr create -R "$gh_repo" --base main --head "$TEMP_BRANCH" --title "$pr_title" --body-file "$pr_body_file" 2>"$err_file")" \
+        || stopped "cannot create PR: $(format_err)"
+    validate_pr_url "$pr"
+    printf 'clean-workspace.sh: created PR: %s\n' "$pr" >&2
+fi
 
 # Step 6: Wait until GitHub reflects the pushed head SHA on the PR before handing off to merge-pr.sh.
 SECONDS=0
 head_polls=0
+max_head_polls=$((HEAD_WAIT_SECONDS / HEAD_POLL_SECONDS))
 while :; do
     head_polls=$((head_polls + 1))
     pr_view="$(gh pr view "$pr" --json state,headRefOid 2>"$err_file")" \
-        || stopped "cannot read PR state: $(tr '\n' ' ' < "$err_file")"
+        || stopped "cannot read PR state: $(format_err)"
     IFS=$'\t' read -r pr_state pr_head < <(
         jq -r '[.state, .headRefOid] | map(tostring) | @tsv' <<<"$pr_view"
     ) || stopped 'cannot parse PR state'
@@ -562,21 +574,20 @@ while :; do
     if [ -n "$pushed_from" ] && [ "$pr_head" != "$pushed_from" ]; then
         stopped 'PR head moved'
     fi
-    if [ "$SECONDS" -ge "$register_seconds" ] || { [ "$poll_seconds" -eq 0 ] && [ "$head_polls" -ge 100 ]; }; then
+    if [ "$SECONDS" -ge "$HEAD_WAIT_SECONDS" ] || [ "$head_polls" -gt "$max_head_polls" ]; then
         stopped 'PR head did not update to the pushed commit'
     fi
-    sleep "$poll_seconds"
+    sleep "$HEAD_POLL_SECONDS"
 done
 
 # Step 7: Delegate CI wait, merge commit, local main fast-forward, and remote branch cleanup to merge-pr.sh.
 merge_rc=0
 merge_out="$(CLAUDE_CODE_KIT_SESSION_ID="$CHILD_SESSION_ID" \
     bash "$MERGE_PR_SCRIPT" --merge-commit --pr "$pr" --head "$head" \
-    --wait-seconds "$wait_seconds" --register-seconds "$register_seconds" --poll-seconds "$poll_seconds" \
     2>"$err_file")" || merge_rc=$?
 
 if [ -z "$merge_out" ]; then
-    err_text="$(tr '\n' ' ' < "$err_file")"
+    err_text="$(format_err)"
     if [ "$merge_rc" -eq 2 ]; then
         printf 'clean-workspace.sh: merge-pr.sh usage error: %s\n' "$err_text" >&2
         exit 2

@@ -188,6 +188,29 @@ expect 6 'status=unconfirmed' no 'an already merged PR is never reported as stop
 setup with; checks "$PASSED"
 git checkout -q main; printf 'local\n' > local.txt; git add -A; git commit -q -m diverged; git checkout -q patch/x
 run; expect 0 'local_main=unsynced' yes 'a failed sync keeps the merged status'
+
+# Ignored local file at a path origin/main starts to track must survive sync_main without being overwritten.
+setup with; checks "$PASSED"
+git checkout -q main
+printf 'local-ignored.env\n' > .gitignore
+git add .gitignore; git commit -q -m 'add gitignore'; git push -q origin main
+main_before="$(git rev-parse main)"
+git checkout -q patch/x
+git merge -q --no-edit main
+printf 'tracked-from-pr\n' > local-ignored.env
+git add -f local-ignored.env; git commit -q -m 'track ignored path'
+git push -q origin patch/x
+FAKE_HEAD="$(git rev-parse HEAD)"; view '.'
+git checkout -q main
+printf 'keep-my-ignored-env\n' > local-ignored.env
+run
+expect 0 'local_main=unsynced' yes 'sync_main refuses to overwrite colliding ignored file'
+if [ "$(git rev-parse main)" = "$main_before" ] && [ "$(cat local-ignored.env)" = 'keep-my-ignored-env' ]; then
+    pass 'colliding ignored file and main HEAD survive sync_main'
+else
+    fail 'colliding ignored file or main HEAD was altered during sync_main'
+fi
+
 setup with .claude/worktrees/wt; checks "$PASSED"; run
 expect 0 'local_main=fetched' yes 'a worktree only fetches'
 if [ "$(git branch --show-current)" != main ]; then pass 'a worktree never checks out main'; else fail 'a worktree never checks out main'; fi
@@ -212,6 +235,29 @@ if [ "$(git -C "$LINKED_MAIN" rev-parse main)" = "$FAKE_HEAD" ] && [ "$(git -C "
     pass 'main repository HEAD advanced to the merged commit'
 else
     fail 'main repository HEAD advanced to the merged commit'
+fi
+
+# Ignored local file in linked main repository at a path origin/main starts to track must survive.
+setup_linked; checks "$PASSED"
+printf 'local-ignored.env\n' > "$LINKED_MAIN/.gitignore"
+git -C "$LINKED_MAIN" add .gitignore
+git -C "$LINKED_MAIN" commit -q -m 'add gitignore'
+git -C "$LINKED_MAIN" push -q origin main
+main_before="$(git -C "$LINKED_MAIN" rev-parse main)"
+git -C "$LINKED_WT" merge -q --no-edit main
+printf 'tracked-from-pr\n' > "$LINKED_WT/local-ignored.env"
+git -C "$LINKED_WT" add -f local-ignored.env
+git -C "$LINKED_WT" commit -q -m 'track ignored path'
+git -C "$LINKED_WT" push -q origin patch/x
+FAKE_HEAD="$(git -C "$LINKED_WT" rev-parse HEAD)"; view '.'
+printf 'keep-my-ignored-env\n' > "$LINKED_MAIN/local-ignored.env"
+run
+expect 0 'local_main=fetched' yes 'linked main sync refuses to overwrite colliding ignored file'
+if [ "$(git -C "$LINKED_MAIN" rev-parse main)" = "$main_before" ] \
+    && [ "$(cat "$LINKED_MAIN/local-ignored.env")" = 'keep-my-ignored-env' ]; then
+    pass 'colliding ignored file and main HEAD survive linked main repo sync'
+else
+    fail 'colliding ignored file or main HEAD was altered during linked main repo sync'
 fi
 
 setup_linked; checks "$PASSED"

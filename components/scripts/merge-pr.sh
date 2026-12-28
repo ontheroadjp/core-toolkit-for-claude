@@ -291,8 +291,12 @@ if [ -z "$merge_commit" ]; then
 fi
 
 # The merge is final from here on: a sync problem is reported, never turned into a failure.
+# --no-overwrite-ignore prevents newly tracked remote files from clobbering local ignored files,
+# and --no-autostash ensures merge.autoStash never stashes working-tree changes silently.
 sync_main() {
-    git checkout --quiet main && git pull --quiet --ff-only origin main \
+    git checkout --quiet --no-overwrite-ignore main \
+        && git fetch --quiet origin main \
+        && git merge --ff-only --no-overwrite-ignore --no-autostash --quiet origin/main \
         && git merge-base --is-ancestor "$merge_commit" main
 }
 sync_linked_main_repo() {
@@ -301,7 +305,8 @@ sync_linked_main_repo() {
     [ "$(git -C "$main_repo_root" branch --show-current 2>/dev/null || true)" = main ] || return 1
     main_status="$(git -C "$main_repo_root" status --porcelain 2>/dev/null)" || return 1
     [ -z "$main_status" ] || return 1
-    git -C "$main_repo_root" pull --quiet --ff-only origin main >/dev/null 2>&1 \
+    git -C "$main_repo_root" fetch --quiet origin main >/dev/null 2>&1 \
+        && git -C "$main_repo_root" merge --ff-only --no-overwrite-ignore --no-autostash --quiet origin/main >/dev/null 2>&1 \
         && git -C "$main_repo_root" merge-base --is-ancestor "$merge_commit" main >/dev/null 2>&1
 }
 if [ "$is_linked_worktree" = yes ]; then
@@ -342,7 +347,7 @@ cleanup_branch() {
         changes="$(git status --porcelain --untracked-files=no 2>/dev/null)" \
             || { echo 'kept: cannot read the worktree status'; return; }
         [ -z "$changes" ] || { echo 'kept: the worktree has uncommitted changes'; return; }
-        git checkout --quiet --detach origin/main >/dev/null 2>&1 \
+        git checkout --quiet --no-overwrite-ignore --detach origin/main >/dev/null 2>&1 \
             || { echo 'kept: the worktree could not be detached from the branch'; return; }
     fi
     if git show-ref --quiet --verify "refs/heads/${branch}"; then

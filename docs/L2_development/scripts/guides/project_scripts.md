@@ -60,7 +60,7 @@ bash .claude/scripts/clean-workspace.sh --agent agy
 
 Codex CLI 環境では `.codex/scripts/clean-workspace.sh` を使う。
 
-- **stage 済みの変更がある場合**: `git write-tree` で固定したスナップショットと diff を `container-worker.sh review --agent <agent>`（読み取り専用コンテナ、`CLAUDE_CODE_KIT_WORKER_LOG=/dev/null`）へ渡し、論理単位のファイル分割と英語 Conventional Commits メッセージを生成して一時 index（`GIT_INDEX_FILE`）経由で順にコミットする（本体の index は変更しないため `SIGKILL` や途中失敗でも未コミットの stage 状態が残る。確認質問なし、pre-commit フックは通常どおり実行し、フックがファイルや index を書き換えた場合は停止する）。個人情報・秘密情報等の `warnings` や計画の検証エラーがあれば何もコミットせず停止する。Docker や対象 agent のコンテナログインが必須である。
+- **stage 済みの変更がある場合**: `git write-tree` で固定したスナップショットと diff を `container-worker.sh review --agent <agent>`（読み取り専用コンテナ、`CLAUDE_CODE_KIT_WORKER_LOG=/dev/null`）へ渡し、論理単位のファイル分割と英語 Conventional Commits メッセージを生成して一時 index（`GIT_INDEX_FILE`）経由で順にコミットする（本体の index は変更しないため `SIGKILL` や途中失敗でも未コミットの stage 状態が残る。確認質問なし、pre-commit フックは通常どおり実行し、フックがコミット内容や本体の index を書き換えた場合はそのコミットを巻き戻して停止する）。個人情報・秘密情報等の `warnings` や計画の検証エラーがあれば何もコミットせず停止する。Docker や対象 agent のコンテナログインが必須である。
 - **stage 済みの変更がない場合**: AI コンテナを起動せず（Docker 不要）、ローカル `main` 上の既存未 push コミットだけを配信する。
 - **PR 配送と merge**: `HEAD` を `main` に保ったまま `<head>:refs/heads/clean-workspace` へ push し（ローカル一時ブランチは作らない、タグ・サブモジュール・強制 push なし）、コミットメッセージから PR タイトル・本文を作成して `merge-pr.sh --merge-commit` で `ci-gate` 検証・merge commit マージ・ローカル `main` の fast-forward・リモート一時ブランチ削除まで完了する。
 - **中断・失敗時の再開**: `ci_failed`（exit 3）・`pending`（exit 5）・`unconfirmed`（exit 6）・`local_main=unsynced`（未コミット変更と `origin/main` 更新の重複）のいずれでも、PR URL を表示し未コミット変更を保護する。CI 失敗後に `main` へ修正コミットを足して再実行すると同じオープン PR を再利用してマージする。
