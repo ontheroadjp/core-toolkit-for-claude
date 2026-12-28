@@ -26,7 +26,7 @@ G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.s
 
 親として動く `/work` と `/task-manager` のファイルの読み書きは、`work.md` の「親のファイルの読み書き（共有契約）」が正本である。読み方は `task.md` の「ファイルの読み方」に従う。コンテナ実行では、全文を読むのは worker なので、親は `task.md` の必要な節だけを読む（節は `task-manager.md` で定める）。ワークフローの一時ファイルは、Bash の heredoc ではなく専用のファイル書き込みツールで書く。本文中のコマンド例を `guard-destructive-cmd.sh` が誤検知して止めるのを、ガードを緩めずに防ぐためである（issue #653）。
 
-根拠: `components/commands/work.md:1-209`, issue #400, issue #583, issue #628, issue #653
+根拠: `components/commands/work.md:1-210`, issue #400, issue #583, issue #628, issue #653
 
 ### `/work-multi` (`components/commands/work-multi.md`)
 
@@ -327,13 +327,15 @@ Git write category は shared predicate により `+refspec` push、forced check
 
 session-approved は検証マーカー（`session-approved.verified`）が存在し `approved_sha256` が現在の内容と一致する間だけ参照され（issue #516）、無効なら repository 未解決時と同じく通常の確認プロンプトへ fall back する。マーカーパスへの Write は block、Edit は確認、`rm` は自動承認しない。
 
+環境変数をまとめて出力するコマンドは、destructive guard の直後に共有の判定で block し、decision log に残す。`printenv` は変数名がある場合だけ承認する（issue #692）。
+
 セッション ID 解決は `components/hooks/lib/session-id.sh` を source して行う（`components/hooks/cleanup-session.sh` と共有）。優先順位は `CLAUDE_CODE_KIT_SESSION_ID` → `CLAUDE_CODE_SESSION_ID`（Claude Code のセッション ID env var） → payload の `session_id`（Codex の hook では `codex-<hash>` に変換し、Bash tool 側の `CODEX_THREAD_ID` hash と同じ名前にする。issue #541） → payload の `transcript_path` hash → `CODEX_THREAD_ID` hash → `process-<PPID>` fallback。承認ファイルの解決結果を通知するグローバル共有ポインタファイル（旧 `current-session-approved-path`）は issue #210 で廃止済み。
 
 安全性が実行時変数に依存する危険操作（例: `rm -f "$VAR"`）は、hook がコマンドテキストを実行せずに値を検証できないため、read-only な解決ステップ → リテラル値埋め込みという2段階（resolve-then-embed、`AGENTS.md` に規約化）に分けることをエージェントに求める。hook はリテラル引数のみを `is_rm_protected_path`/`is_in_working_repo` と照合する（issue #248, #250）。
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2765`, `components/hooks/lib/approval-safety.sh:1-316`, `components/hooks/lib/session-id.sh:1-84`, `AGENTS.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2776`, `components/hooks/lib/approval-safety.sh:1-376`, `components/hooks/lib/session-id.sh:1-84`, `AGENTS.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 
@@ -341,7 +343,9 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 コンテナ worker（`CLAUDE_CODE_KIT_CONTAINER_WORKER=1`）では、`/tmp` のうち `/tmp/claude-code-kit/` の外への書き込みも判定する。`guard-destructive-cmd.sh` が Bash コマンドを、`auto-approve-readonly.sh` が Write / Edit のパスを検査し、該当すれば正しい保存先を示して block する。コマンドからは、リダイレクトの書き込み先と、`tee`・`touch`・`mkdir`・`mktemp`・`cp`・`mv`・`ln`・`install` の書き込み先を読み取る。引用符の中の文字列、コメント、heredoc の本文はデータとして扱い、`/tmp` の読み取りと `rm` は止めない。よくあるミスを止める検査であり、隔離ではない。変数で組み立てたパス、`cd` 後の相対パス、`bash -c` の文字列、他のプログラム内部での書き込み、Codex の `apply_patch` は検出しない。ホストの動作は変わらない（issue #675）。
 
-根拠: `components/hooks/lib/approval-safety.sh:1-316`
+環境変数をまとめて出力するコマンドは、ホストとコンテナの両方で block する（`approval_safety_dumps_environment`、issue #692）。対象は、実行するコマンドのない `env`、変数名のない `printenv`・`export`・`declare`・`typeset`、引数のない `set`、`/proc/<pid>/environ` の読み取りである。絞り込んでも秘密の値が会話記録に残りうるため、後ろにパイプやリダイレクトが続いても止める。block の理由には、変数名を指定する `printenv <NAME>`、変数名だけの一覧、`session-paths.sh` を示し、環境変数の値は含めない。変数名を指定した確認と `env A=b <command>` は止めない。書き込み先の検査と同じ走査（`_approval_safety_scan`）を使うため、引用符・コメント・heredoc の扱いも同じである。これも、よくあるミスを止める検査である。`bash -c` の文字列、`sudo -E env` のようなオプション付きの前置き、`find -exec` の中、他のプログラム内部での出力は検出しない。
+
+根拠: `components/hooks/lib/approval-safety.sh:1-376`
 
 ### `components/hooks/lib/session-id.sh`
 
@@ -363,9 +367,9 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 ### `components/hooks/guard-destructive-cmd.sh`
 
-PreToolUse Bash guard の互換 wrapper。Bash 以外は何も出力せず終了する。Bash の場合は `components/hooks/lib/approval-safety.sh` を読み込み、破壊的操作に該当する場合と、コンテナ worker で session temp の外の `/tmp` へ書き込む場合だけ JSON block decision を返す。平文 stdout は出力しない。
+PreToolUse Bash guard の互換 wrapper。Bash 以外は何も出力せず終了する。Bash の場合は `components/hooks/lib/approval-safety.sh` を読み込み、破壊的操作に該当する場合、環境変数をまとめて出力する場合、コンテナ worker で session temp の外の `/tmp` へ書き込む場合だけ JSON block decision を返す。平文 stdout は出力しない。
 
-根拠: `components/hooks/guard-destructive-cmd.sh:1-29`, `components/hooks/lib/approval-safety.sh:1-316`
+根拠: `components/hooks/guard-destructive-cmd.sh:1-34`, `components/hooks/lib/approval-safety.sh:1-376`
 
 ### `components/hooks/cleanup-session.sh`
 
@@ -418,9 +422,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Tests
 
-`tests/hooks/test-approval-hooks.sh` は PreToolUse hook の shell verification である。破壊的 Bash block、session-approved があっても破壊的操作を block すること、read-only approval、session-approved approval、session temp boundary、working repo dynamic defense、quoted heredoc と nested subshell の走査、`guard-destructive-cmd.sh` の JSON block output、コンテナ worker だけで働く `/tmp` への書き込みの block/allow 境界を検証する。`rm [-f] <literal-path>` は repo 内 path を positive case、repo root・`.git`・変数・glob・session-approved 自身を negative case として固定する。さらに issue #261 の回帰防止として、absent な session-approved への初回実承認 write は通り、exists-empty から実内容への拡張は block される Write-handler state transition を固定する。
+`tests/hooks/test-approval-hooks.sh` は PreToolUse hook の shell verification である。破壊的 Bash block、session-approved があっても破壊的操作を block すること、read-only approval、session-approved approval、session temp boundary、working repo dynamic defense、quoted heredoc と nested subshell の走査、`guard-destructive-cmd.sh` の JSON block output、コンテナ worker だけで働く `/tmp` への書き込みの block/allow 境界、環境変数の一括出力の block と変数名を指定した確認の allow を検証する。`rm [-f] <literal-path>` は repo 内 path を positive case、repo root・`.git`・変数・glob・session-approved 自身を negative case として固定する。さらに issue #261 の回帰防止として、absent な session-approved への初回実承認 write は通り、exists-empty から実内容への拡張は block される Write-handler state transition を固定する。
 
-根拠: `tests/hooks/test-approval-hooks.sh:1-2195`
+根拠: `tests/hooks/test-approval-hooks.sh:1-2293`
 
 `tests/commands/test-mtg.sh` は exact `agenda` label による単独委譲とバッチ全体の停止、非線形の検討、明示指示だけでの `/new-issue`、ユーザー主導の close、command/skill contract を静的検証する。提案前の検討と L0・原則の参照、ファイルの読み方、番号確定までの待機、時刻の取得、事実どおりの議事録も検査する（issue #661）。
 

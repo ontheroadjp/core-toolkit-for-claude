@@ -292,7 +292,7 @@ root_cause: 不明
 impact: worker への指示・commit・GitHub には含まれていない。ユーザーへ報告し、会話記録を共有する可能性がある場合は webhook を再発行するよう勧めた。再発行の有無は不明である。
 preventable_by: hook
 improvement: 環境変数を調べるときは、必要な変数名だけを指定するか、値を伏せて変数名だけを表示する。
-status: open
+status: addressed(#692)
 
 ### 2026-12-26-06 テスト出力の一時ディレクトリを /tmp 直下に作成した
 date: 2026-12-26

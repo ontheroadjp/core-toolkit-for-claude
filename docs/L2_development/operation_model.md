@@ -6,7 +6,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
-根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:59-110`, `components/commands/mtg.md:1-14`
+根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:60-111`, `components/commands/mtg.md:1-14`
 
 ## 通常作業フローとルーティング
 
@@ -18,7 +18,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
   - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
   - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:59-209`, `components/commands/work-multi.md:1-116`
+根拠: `components/commands/work.md:60-210`, `components/commands/work-multi.md:1-116`
 
 ## 各ワークフローの役割
 
@@ -49,7 +49,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:164-209`, `components/commands/task-manager.md:221-225`
+根拠: `components/commands/work.md:165-210`, `components/commands/task-manager.md:221-225`
 
 ## インストール・ローカル開発コマンド
 

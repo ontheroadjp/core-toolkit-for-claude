@@ -152,19 +152,30 @@ approval_safety_forbidden_tmp_target() {
             printf '%s\n' "$target"
             return 0
         fi
-    done < <(printf '%s\n' "$command" | _approval_safety_write_targets)
+    done < <(printf '%s\n' "$command" | _approval_safety_scan write)
     return 1
 }
 
-# Print the write targets (redirections and operands of common file-creating commands) of the shell
-# command on stdin, one per line. Quoted text, comments and heredoc bodies are data, so a command that
+# --- Environment dumps (issue #692) ---
+# Succeed if $1 prints every environment variable: the values, secrets included, would stay in the
+# conversation log. A filter behind the dump does not make it safe (`env | grep -i claude` still shows
+# a webhook URL), so what follows the dump is not considered.
+approval_safety_dumps_environment() {
+    local command="$1"
+    case "$command" in *env*|*export*|*declare*|*typeset*|*set*) ;; *) return 1 ;; esac
+    [ -n "$(printf '%s\n' "$command" | _approval_safety_scan env)" ]
+}
+
+# Scan the shell command on stdin. With $1 = write, print its write targets (redirections and operands
+# of common file-creating commands), one per line; with $1 = env, print the name of each command that
+# dumps the environment. Quoted text, comments and heredoc bodies are data, so a command that
 # merely mentions a path is not reported. This catches ordinary mistakes and is not a sandbox: paths
 # built at run time, `bash -c` strings and writes inside other programs are not seen.
 #
 # Each $(...), (...) and `...` is a frame of its own (index sp): argv, the current word, the pending
 # redirection and whether the frame is inside "...".
-_approval_safety_write_targets() {
-    awk '
+_approval_safety_scan() {
+    awk -v mode="$1" '
     function report(path) { gsub(/\n/, " ", path); print path }
     function push(close_char) {
         sp++; closer[sp] = close_char
@@ -173,18 +184,61 @@ _approval_safety_write_targets() {
     function add(text) { word[sp] = word[sp] text; in_word[sp] = 1 }
     function end_word() {
         if (!in_word[sp]) return
-        if (pending[sp] == "write") report(word[sp])
+        if (pending[sp] == "write") { if (mode == "write") report(word[sp]) }
+        else if (pending[sp] == "read") { if (mode == "env" && is_environ_file(word[sp])) report(word[sp]) }
         else if (pending[sp] == "heredoc") { delimiter[++heredocs] = word[sp]; strip_tabs[heredocs] = dash }
         else if (pending[sp] == "") argv[sp, argc[sp]++] = word[sp]
         pending[sp] = ""; word[sp] = ""; in_word[sp] = 0
     }
-    function end_command() { end_word(); pending[sp] = ""; check_command(); argc[sp] = 0 }
+    function end_command() {
+        end_word(); pending[sp] = ""
+        if (mode == "env") check_env_dump()
+        else check_write()
+        argc[sp] = 0
+    }
     function pop() { end_command(); sp-- }
 
-    function check_command(    i, n, name, arg, operands, last, all, has_target, options_end) {
+    function is_environ_file(path) { return path ~ /^\/proc\/[^\/]+\/environ$/ }
+    function is_prefix(arg) {
+        return arg ~ /^([A-Za-z_][A-Za-z0-9_]*=.*|sudo|env|command|exec|nohup|time|if|then|elif|else|do|while|until|!|\{)$/
+    }
+
+    function check_env_dump(    i, j, n, name, arg) {
         n = argc[sp]
-        for (i = 0; i < n; i++)
-            if (argv[sp, i] !~ /^([A-Za-z_][A-Za-z0-9_]*=.*|sudo|env|command|exec|nohup|time|if|then|elif|else|do|while|until|!|\{)$/) break
+        for (i = 0; i < n; i++) {
+            name = argv[sp, i]; sub(/^.*\//, "", name)
+            if (name != "env") {
+                if (is_prefix(argv[sp, i])) continue
+                break
+            }
+            # Without a command to run, env prints the environment.
+            for (i++; i < n; i++) {
+                arg = argv[sp, i]
+                if (arg ~ /^(-|-[a-z0]*i[a-z0]*|--ignore-environment|--help|--version)$/) return # nothing inherited
+                if (arg ~ /^(-[a-z0]*S|--split-string)/) return # the command is inside the string
+                if (arg ~ /^(-[a-z0]*[uC]|--unset|--chdir)$/) i++
+                else if (arg !~ /^(-|[A-Za-z_][A-Za-z0-9_]*=)/) break
+            }
+            if (i >= n) { report("env"); return }
+            i-- # look at the wrapped command
+        }
+        if (i >= n) return
+        if (name == "set") { if (i == n - 1) report(name); return }
+        if (name == "printenv") {
+            for (j = i + 1; j < n; j++) if (argv[sp, j] !~ /^(-0|--null)$/) return
+            report(name); return
+        }
+        if (name ~ /^(export|declare|typeset)$/) {
+            for (j = i + 1; j < n; j++) if (argv[sp, j] !~ /^-[pxgr]+$/) return
+            report(name); return
+        }
+        if (name ~ /^(echo|printf|ls|stat|test|\[|\[\[)$/) return # do not read the file
+        for (j = i + 1; j < n; j++) if (is_environ_file(argv[sp, j])) { report(name); return }
+    }
+
+    function check_write(    i, n, name, arg, operands, last, all, has_target, options_end) {
+        n = argc[sp]
+        for (i = 0; i < n; i++) if (!is_prefix(argv[sp, i])) break
         if (i >= n) return
         name = argv[sp, i]; sub(/^.*\//, "", name)
         if (name !~ /^(tee|touch|mkdir|mktemp|cp|mv|ln|install)$/) return
@@ -287,7 +341,7 @@ _approval_safety_write_targets() {
             }
             if (c == "<") {
                 end_word()
-                if (substr(text, i, 3) == "<<<") { pending[sp] = "read"; i += 2 }
+                if (substr(text, i, 3) == "<<<") { pending[sp] = "string"; i += 2 }
                 else if (two == "<<") {
                     pending[sp] = "heredoc"; i++
                     dash = substr(text, i + 1, 1) == "-"
@@ -300,7 +354,7 @@ _approval_safety_write_targets() {
             if (c == "(") { end_command(); push(")"); continue }
             if (c == ")") {
                 if (closer[sp] == ")") pop()
-                else end_command()
+                else { end_word(); argc[sp] = 0 } # a case pattern, not a command
                 continue
             }
             add(c)
@@ -312,5 +366,11 @@ _approval_safety_write_targets() {
 approval_safety_emit_tmp_block() {
     # shellcheck disable=SC2016 # $TMPDIR is shown to the agent literally
     printf 'Blocked a write outside the session temp directory: %s. Put temporary files under $TMPDIR (the output of session-paths.sh session-tmp-dir); mktemp without a directory already does.' "$1" \
+        | jq -Rs '{"decision": "block", "reason": .}'
+}
+
+# The reason must never contain a value: it is recorded in the same conversation log.
+approval_safety_emit_env_block() {
+    printf '%s' 'Blocked a command that prints all environment variables: secret values would stay in the conversation log, even behind a filter. Name the variables you need (printenv <NAME>...). To see only the names: awk '"'BEGIN { for (name in ENVIRON) print name }'"'. For session paths use session-paths.sh.' \
         | jq -Rs '{"decision": "block", "reason": .}'
 }

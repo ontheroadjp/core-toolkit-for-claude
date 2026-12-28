@@ -1928,7 +1928,7 @@ is_safe_cd_command() {
 is_safe_unix_read_tool_command() {
     local seg
     seg=$(normalize_absolute_path_prefix "$1")
-    printf '%s' "$seg" | grep -qE '^(ls|ll|la|cat|head|tail|grep|egrep|fgrep|rg|fd|wc|uniq|cut|tr|echo|printf|pwd|which|type|printenv|du|df|stat|file|basename|dirname|uname|whoami|id|groups|ps|pgrep|jq|column|nl|sha256sum|strings|readlink|ss|apt-cache|desktop-file-validate|man|diff|sleep)(\s|$)' || return 1
+    printf '%s' "$seg" | grep -qE '^(ls|ll|la|cat|head|tail|grep|egrep|fgrep|rg|fd|wc|uniq|cut|tr|echo|printf|pwd|which|type|du|df|stat|file|basename|dirname|uname|whoami|id|groups|ps|pgrep|jq|column|nl|sha256sum|strings|readlink|ss|apt-cache|desktop-file-validate|man|diff|sleep)(\s|$)' || return 1
     _read_tool_options_are_safe "$seg"
 }
 
@@ -2030,8 +2030,9 @@ is_safe_awk_command() {
     _awk_programs_are_safe
 }
 
-is_safe_env_command() {
-    printf '%s' "$1" | grep -qE '^env[[:space:]]*$'
+# Only with a variable name: a bare printenv prints every value (issue #692).
+is_safe_printenv_command() {
+    printf '%s' "$1" | grep -qE '^printenv([[:space:]]+(-0|--null))*[[:space:]]+[A-Za-z_]'
 }
 
 is_safe_date_command() {
@@ -2269,7 +2270,7 @@ is_safe_segment() {
     is_safe_sort_command "$seg" && return 0
     is_safe_yq_command "$seg" && return 0
     is_safe_awk_command "$seg" && return 0
-    is_safe_env_command "$seg" && return 0
+    is_safe_printenv_command "$seg" && return 0
     is_safe_date_command "$seg" && return 0
     is_safe_hostname_command "$seg" && return 0
     is_safe_journalctl_command "$seg" && return 0
@@ -2311,7 +2312,7 @@ _EXPLAIN_CHECK_FUNCS=(
     is_safe_sort_command
     is_safe_yq_command
     is_safe_awk_command
-    is_safe_env_command
+    is_safe_printenv_command
     is_safe_date_command
     is_safe_hostname_command
     is_safe_journalctl_command
@@ -2496,6 +2497,10 @@ run_explain() {
     local destructive_reason
     if destructive_reason=$(approval_safety_destructive_reason "$command_for_analysis"); then
         printf 'verdict: block (%s)\n' "$destructive_reason"
+        return 0
+    fi
+    if approval_safety_dumps_environment "$command_for_analysis"; then
+        printf 'verdict: block (prints all environment variables)\n'
         return 0
     fi
 
@@ -2727,6 +2732,12 @@ fi
 if destructive_reason=$(approval_safety_destructive_reason "$command_for_analysis"); then
     log_decision "blocked" "Bash" "$command ($destructive_reason)"
     approval_safety_emit_block "$destructive_reason"
+    exit 0
+fi
+
+if approval_safety_dumps_environment "$command_for_analysis"; then
+    log_decision "blocked" "Bash" "$command (prints all environment variables)"
+    approval_safety_emit_env_block
     exit 0
 fi
 
