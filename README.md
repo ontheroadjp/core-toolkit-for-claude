@@ -227,7 +227,7 @@ For Python tests, install `uv` and run `uv sync --locked` once to create the ign
 
 The project documentation is maintained under `docs/`, with `docs/.ai/repo.profile.json` as the machine-readable inventory and `docs/L3_implementation/specification_summary.md` as the primary cross-file implementation reference. Script usage guides cover [repository Python scripts](docs/L2_development/scripts/guides/python_scripts.md), [project-local scripts](docs/L2_development/scripts/guides/project_scripts.md), [global scripts](docs/L2_development/scripts/guides/global_scripts.md), and [Antigravity setup](docs/L2_development/scripts/guides/antigravity.md). AI operational logs live under repository-root `logs/` (`logs/log_ai_mistakes.md` and `logs/log_workflow_stops.md`).
 
-For cross-repository PR metrics, run `python3 scripts/analyze_playbook_principles.py` with one `--repo owner/name` per repository. The report also flags repeated open mistakes from local logs.
+For cross-repository PR metrics, run `python3 scripts/analyze_playbook_principles.py` with one `--repo owner/name` per repository. The report also flags repeated open mistakes from local logs, and fix, test, or rule PRs that quickly followed another PR on the same files. To count container worker failures and `--no-container` runs in the native logs of Claude Code, Codex CLI, and Antigravity CLI, run `python3 scripts/analyze_worker_friction.py`.
 
 ## Repository Structure
 

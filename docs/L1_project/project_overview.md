@@ -37,7 +37,7 @@
 ## 技術スタック
 
 - コマンド仕様: Markdown。根拠: `components/commands/*.md`
-- hooks / 補助スクリプト / インストーラー: Bash（`components/hooks/*.sh`, `components/scripts/*.sh`, `components_global/scripts/*.sh`, `install.sh`, `install_global.sh`）と Python（`scripts/aggregate_native_logs.py`, `scripts/analyze_playbook_principles.py`, `scripts/lib/analyze_common.py`）。根拠: `install.sh:1-3`, `pyproject.toml:1-11`
+- hooks / 補助スクリプト / インストーラー: Bash（`components/hooks/*.sh`, `components/scripts/*.sh`, `components_global/scripts/*.sh`, `install.sh`, `install_global.sh`）と Python（`scripts/aggregate_native_logs.py`, `scripts/analyze_playbook_principles.py`, `scripts/analyze_worker_friction.py`, `scripts/lib/analyze_common.py`）。根拠: `install.sh:1-3`, `pyproject.toml:1-11`
 - 公開サイト: VitePress + npm。根拠: `site/package.json:1-15`, `site/package-lock.json`
 - CI: GitHub Actions + Node.js 24 + npm + ShellCheck。根拠: `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
 - 外部 CLI / runtime: `docs/.ai/repo.profile.json:external_cli_deps` を正本とする。

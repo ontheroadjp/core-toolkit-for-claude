@@ -524,9 +524,20 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 - **ログの紐付け**: `issue_pr` の PR 番号、なければ PR タイトルの issue 番号で探し、1件に定まらない場合は推測せず「紐付け不能」に数える。
 - **複数リポジトリ**: `--repo` 指定時は `owner/name#N` で PR を識別し、全体と `by_repo` に同じ集計規則を適用する。複数の指定先がある場合、ローカルログの番号から所属を特定できないため紐付けを行わない。
 - **仕組み化候補**: 期間内のミスのうち `status` が `open` のものだけを `category` 別に数える。2件以上のカテゴリを件数降順、同数ならカテゴリ名順で `mechanize_candidates` に出す。該当なしは空配列。
+- **後続 PR の候補**: `fix`・`test` の PR と、docs 以外の変更が原則・Playbook だけの PR について、同じリポジトリで `--window-hours`（既定72）以内に先に merge され、同じファイルを変更した PR を `followup_candidates` に出す（issue #678）。自己申告の記録に残らない手戻りを見つけるためである。`docs/` と `README.md` は `/docs-sync` がほぼ毎回変更するため、それだけの重なりは `docs_only_origins` に分ける。変更ファイルはページ分割に対応する REST API から並列で取得する。
 - **失敗**: リポジトリ形式不正、`gh` の失敗・不正応答、各リポジトリの取得上限到達では、部分的な数字を出さず終了コード1で終える。
 
-根拠: `scripts/analyze_playbook_principles.py:1-404`, `tests/scripts/test_analyze_playbook_principles.py`
+根拠: `scripts/analyze_playbook_principles.py:1-504`, `tests/scripts/test_analyze_playbook_principles.py`
+
+`scripts/analyze_worker_friction.py` は、Claude Code・Codex CLI・Antigravity CLI の native log から、コンテナ worker の失敗と `--no-container` の実行を agent ごとに数え、JSON で出力する（issue #678）。読み取り専用で、結果を保存しない。
+
+- **共通イベント**: ログ形式の違いは agent ごとの読み込み処理だけが扱い、ユーザー入力・コマンド・出力の3種類に変換する。集計処理は1つである。
+- **実行の判定**: `container-worker.sh start|resume|review` がコマンドの位置にあるものだけを数える。仕様やソースの閲覧、検索にも同じ文字列が現れるため、文字列の一致では数えない。
+- **結果の対応付け**: 固定ヘッダーを、agent と会話 ID が合う未完了の実行に1回だけ対応付ける。バックグラウンド実行の結果は別のツール呼び出しに現れるためである。同じ結果の再読は数えない。結果がなければ `unknown` とする。
+- **起動前の終了**: 終了コード2のメッセージを、イメージ・Docker 利用不可・その他に分ける。イメージの自動 build の通知は失敗に数えない。
+- **本文の非出力**: プロンプト・コマンド・出力の本文は、秘密情報を含みうるため出力しない。
+
+根拠: `scripts/analyze_worker_friction.py:1-444`, `tests/scripts/test_analyze_worker_friction.py`
 
 `components/scripts/verify-session-approved.sh [verify|release|amend]` は `/task` が承認後に呼ぶ Phase 1 ガード用 verifier である（issue #516, #550, #583, #668）。`${SESSION_TMP_DIR}/work-dir.txt` が存在する場合はその対象ディレクトリを `REPO_ROOT` として検証する（セッション状態自体は呼び出し元のセッション領域に保持し、不正な `work-dir.txt` は exit 2）。承認範囲ブロック（`approved-scope.txt`）を検証し（未知カテゴリ・相対パス・glob・`..`・`.git`・リポジトリ外・余剰/欠落を拒否）、初回 `verify` で `session-approved` が未作成なら検証済み `approved-scope.txt` から原子的に生成する（既存時は照合し改ざんを拒否）。通過時に `tool:git_write` が無ければ追記し、`approved_sha256` と `scope_sha256` を束縛した検証マーカーを書く。NG は `NG:`（exit 1）、STOP は `STOP:`（exit 3、3回連続 NG・承認範囲ブロック不正・`release` 後の再 verify）、環境不備は exit 2。通過時には配送先スナップショット（GitHub の対象 repository・base branch・解決後の fetch/push URL（資格情報除去）・push 関連設定・サブモジュールの有無。push はタグを送らず、`main` の取得でタグが増え得るため、タグは含めない）も `session-approved.verified.delivery-snapshot` に read-only で固定する（承認範囲ブロックの sha256 に束縛、mode 0600、未解決項目は `unresolved`、issue #517）。`release` はマーカーのみ外して `.released` を残し（スナップショット維持）、`amend` はユーザー再承認後に `approved-scope.txt` から再生成・再検証し `.amend-log` に記録する。`components/scripts/check-delivery-snapshot.sh` は `--emit` および検証時に `${SESSION_TMP_DIR}/work-dir.txt` を解決して対象 worktree の状態と `working_branch` を比較し、`/git-pr` の push 直前（連続する push・PR 作成をまとめて検証）と Phase 3 の修正 push 直前に現在値と不一致・スナップショットなし・scope 不一致・未解決なら再承認を求めずキー名だけを出して停止（exit 3）する。`install.sh` は他の workflow scripts と同様に `.claude/scripts/`・`.codex/scripts/` へ symlink する。
 

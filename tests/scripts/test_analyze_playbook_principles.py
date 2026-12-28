@@ -17,6 +17,18 @@ SCRIPT = REPO_ROOT / "scripts" / "analyze_playbook_principles.py"
 FAKE_GH = """#!{python}
 import json, pathlib, sys
 data = json.loads(pathlib.Path({data!r}).read_text())
+if sys.argv[1] == "api":
+    path = next(a for a in sys.argv if a.startswith("repos/")).split("?")[0]
+    repo, number = path[len("repos/"):-len("/files")].split("/pulls/")
+    if repo != "{{owner}}/{{repo}}":
+        data = data["repos"][repo]
+    if data.get("files_fail"):
+        sys.exit("gh: HTTP 502")
+    for row in data["prs"]:
+        if str(row["number"]) == number:
+            for name in row.get("files", []):
+                print(json.dumps(name))
+    sys.exit(0)
 if "--repo" in sys.argv:
     data = data["repos"][sys.argv[sys.argv.index("--repo") + 1]]
 if sys.argv[2] in data:
@@ -268,6 +280,70 @@ def test_second_repo_failure_is_atomic(runner: Runner, bad: dict[str, object]) -
     result = runner([], "--repo", "org/a", "--repo", "org/b", "--limit", "2", repos=repos)
     assert (result.returncode, result.stdout) == (1, "")
     assert result.stderr.startswith("error: org/b:")
+
+
+def change(number: int, title: str, merged: str, *files: str) -> dict[str, object]:
+    return pull(number, "", title=title, merged=merged) | {"files": files}
+
+
+def test_followups_share_files_within_the_window(runner: Runner) -> None:
+    prs = [
+        change(1, "feat: too early", "2026-12-10T11:59:59Z", "a.py"),
+        change(2, "feat: at the limit", "2026-12-10T12:00:00Z", "a.py", "docs/spec.md"),
+        change(3, "feat: docs only", "2026-12-11T12:00:00Z", "b.py", "docs/spec.md", "README.md"),
+        change(4, "feat: unrelated", "2026-12-12T12:00:00Z", "c.py"),
+        change(5, "fix(#9): repair a", "2026-12-13T12:00:00Z", "a.py", "docs/spec.md", "README.md"),
+        change(6, "fixture: not a fix", "2026-12-13T13:00:00Z", "a.py"),
+        change(7, "test: no shared file", "2026-12-13T14:00:00Z", "d.py"),
+    ]
+    row = {
+        "pr": 5,
+        "title": "fix(#9): repair a",
+        "kind": "fix",
+        "origins": [{"pr": 2, "title": "feat: at the limit", "hours": 72.0, "shared_files": ["a.py"]}],
+        "docs_only_origins": [3],
+    }
+    assert runner.report(prs)["followup_candidates"] == [row]
+    # Only the follow-up has to be in the period, not the PR it follows.
+    assert runner.report(prs, "--since", "2026-12-13")["followup_candidates"] == [row]
+    assert runner.report(prs, "--since", "2026-12-14")["followup_candidates"] == []
+    (narrow,) = runner.report(prs, "--window-hours", "71")["followup_candidates"]
+    assert (narrow["origins"], narrow["docs_only_origins"]) == ([], [3])
+
+
+def test_rule_refinements_are_followups(runner: Runner) -> None:
+    rule = "components/principles/prove-it-works.md"
+    prs = [
+        change(1, "feat: add rule", "2026-12-11T00:00:00Z", rule, "a.py"),
+        change(2, "feat: refine rule", "2026-12-11T01:00:00Z", rule, "docs/spec.md"),
+        change(3, "feat: more than a rule", "2026-12-11T02:00:00Z", rule, "a.py"),
+    ]
+    rows = runner.report(prs)["followup_candidates"]
+    assert [(row["pr"], row["kind"], [origin["pr"] for origin in row["origins"]]) for row in rows] == [(2, "rule", [1])]
+
+
+def test_followups_never_cross_repositories(runner: Runner) -> None:
+    feature = change(1, "feat: a", "2026-12-11T00:00:00Z", "a.py")
+    fix = change(2, "fix: a", "2026-12-11T01:00:00Z", "a.py")
+    same_number = change(1, "feat: other", "2026-12-11T00:00:00Z", "b.py")
+    repos = {name: {"prs": prs, "commits": {}} for name, prs in {
+        "org/a": [feature, fix], "org/b": [same_number, fix], "org/c": [feature]}.items()}
+    options = [word for repo in repos for word in ("--repo", repo)]
+    report = json.loads(runner([], *options, repos=repos).stdout)
+    (row,) = report["followup_candidates"]
+    assert (row["pr"], row["origins"][0]["pr"]) == ("org/a#2", "org/a#1")
+    assert {repo: data["followup_candidates"] for repo, data in report["by_repo"].items()} == {
+        "org/a": [row], "org/b": [], "org/c": []}
+    repos["org/b"]["files_fail"] = True
+    failed = runner([], *options, repos=repos)
+    assert (failed.returncode, failed.stdout) == (1, "")
+    assert failed.stderr.startswith("error: org/b:")
+
+
+@pytest.mark.parametrize("hours", ["0", "-1", "1.5", "x", "9" * 30])
+def test_invalid_window(runner: Runner, hours: str) -> None:
+    result = runner([], f"--window-hours={hours}")
+    assert (result.returncode, result.stdout) == (2, "")
 
 
 def test_only_repeated_open_mistakes_in_period(runner: Runner) -> None:
