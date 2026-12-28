@@ -13,6 +13,9 @@
 #   container-worker.sh review <review-dir> <prompt-file>  run one read-only review with agy
 #   container-worker.sh stop                               remove all worker containers of the repository
 #
+# login, start, resume and review build the agent's image first if it is missing, for example after a
+# toolkit update changed the Dockerfile (issue #676).
+#
 # <agent> is claude (default), codex or agy. A conversation can only be resumed with its own agent.
 # Logins use a subscription; API keys from the host environment are never passed on.
 #
@@ -236,14 +239,23 @@ build_image() {
         -t "$(image_name)" "$CONTAINER_CONTEXT"
 }
 
-require_image() {
-    docker image inspect "$(image_name)" >/dev/null 2>&1 \
-        || die "worker image not found (or Docker is unavailable); run: container-worker.sh build --agent $AGENT"
+# `docker image inspect` fails in the same way for a missing image and an unreachable Docker, so the
+# daemon is asked separately: a build only helps in the first case (issue #676).
+ensure_image() {
+    local image output
+    image="$(image_name)"
+    ! docker image inspect "$image" >/dev/null 2>&1 || return 0
+    output="$(docker version --format '{{.Server.Version}}' 2>&1)" || die "Docker is unavailable: $output"
+    printf 'container-worker.sh: worker image %s not found; building it\n' "$image" >&2
+    # The caller reads the header from stdout, and a complete build log would flood its context.
+    output="$(build_image 2>&1)" \
+        || die "cannot build the worker image; to retry, run: container-worker.sh build --agent $AGENT
+$(tail -n 20 <<<"$output" | cut -c1-500)"
 }
 
 login() {
     [ -t 0 ] || die 'login needs an interactive terminal'
-    require_image
+    ensure_image
     docker run --rm -it --init \
         --mount "type=volume,src=$AGENT_VOLUME,dst=/opt/worker/$AGENT_CONFIG_DIR" \
         "$(image_name)" "${AGENT_LOGIN[@]}"
@@ -525,7 +537,7 @@ run_worker() {
     [ "$IS_LINKED_WORKTREE" = yes ] || [ -d "$REPO_ROOT/.git" ] \
         || die 'submodules and separate git directories are not supported; use a normal checkout or linked worktree'
     [ "$access" != writable ] || require_approval
-    require_image
+    ensure_image
     require_free_slot "$access"
 
     WORK_DIR="$(mktemp -d)"

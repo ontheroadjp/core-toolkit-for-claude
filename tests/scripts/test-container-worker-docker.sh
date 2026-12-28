@@ -344,6 +344,39 @@ test_parallel_readers() {
   check 'no container is left after the parallel runs' no_container
 }
 
+# change_dockerfile: leaves AGENT without an image, as a toolkit update does (issue #676). The new
+# Dockerfile builds on the image of test_agent, so the build is fast and contains the fake CLI.
+change_dockerfile() {
+  local context="$TOOLKIT/components/container"
+  cp "$context/Dockerfile" "$TMP_DIR/Dockerfile-aside"
+  cp "$REPO_DIR/tests/fixtures/container-worker/fake-$AGENT.sh" "$context/fake-cli.sh"
+  cat >"$context/Dockerfile" <<DOCKERFILE
+FROM claude-code-kit-worker-$AGENT:$IMAGE_TAG-base AS $AGENT
+COPY --chmod=755 fake-cli.sh /opt/fake/$AGENT
+ENV PATH=/opt/fake:\$PATH
+DOCKERFILE
+  NEW_IMAGE="claude-code-kit-worker-$AGENT:$(session_id_hash_key "$(cat "$context/Dockerfile")")"
+  IMAGES+=("$NEW_IMAGE")
+  check "$AGENT: the image of the changed Dockerfile is missing" [ -z "$(docker images -q "$NEW_IMAGE")" ]
+}
+restore_dockerfile() {
+  mv "$TMP_DIR/Dockerfile-aside" "$TOOLKIT/components/container/Dockerfile"
+  rm -f "$TOOLKIT/components/container/fake-cli.sh"
+}
+
+# Uses the image that test_agent left.
+test_start_builds_image() {
+  AGENT=claude
+  printf '\n==> start without an image\n'
+  change_dockerfile
+  run start <<<'echo built and running'
+  check 'start without the image succeeds' [ "$code" -eq 0 ]
+  check 'start without the image runs the worker' line 'built and running'
+  check 'start without the image leaves the image' [ -n "$(docker images -q "$NEW_IMAGE")" ]
+  check 'the container of the built image is gone' no_container
+  restore_dockerfile
+}
+
 # The reviewer of /review-merge: read-only even with an approval record (issue #664). Uses the agy image
 # and the approval record that test_agent left.
 test_review() {
@@ -380,14 +413,14 @@ test_review() {
   check 'the review container is gone' no_container
   check 'the review data is unchanged' [ "$(cat "$review/pr-diff.patch")" = 'patch content' ]
 
-  docker tag "claude-code-kit-worker-agy:$IMAGE_TAG" "claude-code-kit-worker-agy:$IMAGE_TAG-aside"
-  IMAGES+=("claude-code-kit-worker-agy:$IMAGE_TAG-aside")
-  docker image rm "claude-code-kit-worker-agy:$IMAGE_TAG" >/dev/null
+  change_dockerfile
   code=0
   bash "$WORKER" review "$review" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
-  docker tag "claude-code-kit-worker-agy:$IMAGE_TAG-aside" "claude-code-kit-worker-agy:$IMAGE_TAG"
-  check 'a review without the image exits 2' [ "$code" -eq 2 ]
-  check 'a review without the image names the build command' has 'container-worker.sh build --agent agy'
+  cat "$OUT"
+  check 'a review without the image succeeds' [ "$code" -eq 0 ]
+  check 'a review without the image runs the reviewer' line 'patch content'
+  check 'a review without the image leaves the image' [ -n "$(docker images -q "$NEW_IMAGE")" ]
+  restore_dockerfile
 }
 
 # Prints the mounts below TMP_DIR as the kernel sees them; a duplicate mount would be an extra line.
@@ -520,6 +553,7 @@ test_agent claude .claude .codex "$VOLUME" .claude
 test_agent codex .codex .claude "$VOLUME-codex" .codex
 test_agent agy .codex .claude "$VOLUME-agy" .gemini/antigravity-cli
 test_parallel_readers
+test_start_builds_image
 test_review
 base_layers() {
   docker image inspect --format '{{json .RootFS.Layers}}' "claude-code-kit-worker-$1:$IMAGE_TAG-base"

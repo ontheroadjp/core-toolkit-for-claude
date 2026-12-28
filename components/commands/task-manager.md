@@ -90,7 +90,9 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 **失敗と中断**
 
 - `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`worker_agent`・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。Docker が使えないなどコンテナ実行の前提を満たせない場合は、理由とともに「`--no-container` を指定して実行してください」と案内する。ユーザーが続行を指示した場合は、同じ `worker_agent` と `session_id` で `resume` する。`session_id: unknown` の場合は再開できないため、その旨を報告する。`--approved` は、失敗した実行に付けていた場合だけ付ける。
-- イメージがない場合は `container-worker.sh build --agent <worker_agent>`、未ログインの場合は別の端末での `container-worker.sh login --agent <worker_agent>` をユーザーへ案内する。
+- イメージがない場合（Dockerfile の変更後を含む）は、`container-worker.sh` が自動で build して続行する。その分だけ時間がかかるが、異常ではない。
+- 終了コード 2 のエラーが `cannot build the worker image` の場合は、表示された理由とともに `container-worker.sh build --agent <worker_agent>` での再試行を案内する。`Docker is unavailable` の場合は build を案内せず、Docker を使えるようにするか、上記のとおり `--no-container` を指定するよう案内する。
+- 未ログインの場合は、別の端末での `container-worker.sh login --agent <worker_agent>` を案内する。
 - `container: LEFT BEHIND`・`UNKNOWN` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。`UNKNOWN` は Docker に確認できなかったことを示すため、`stop` が成功するまで削除済みとして扱わない。
 
 ## Phase 1: serial worker lifecycle

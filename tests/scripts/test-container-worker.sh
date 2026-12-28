@@ -25,6 +25,8 @@ mounts() { grep -qxF "type=bind,src=$1,dst=$1${2:+,$2}" "$FAKE_STATE/args"; }
 # Every bind mount must be read-only; only the login volume may be writable.
 only_readonly_binds() { ! grep '^type=bind' "$FAKE_STATE/args" | grep -qv ',readonly$'; }
 never_ran() { [ ! -e "$FAKE_STATE/args" ]; }
+never_built() { [ ! -e "$FAKE_STATE/build-args" ]; }
+built_target() { [ "$(grep -xA1 -- --target "$FAKE_STATE/build-args" | tail -n 1)" = "$1" ]; }
 no_container() { [ -z "$(ls -A "$FAKE_STATE/containers")" ]; }
 
 # The fake keeps the container after `run`, so the tests prove that the script removes it. Each file in
@@ -36,14 +38,20 @@ set -euo pipefail
 # After `down` the daemon no longer answers.
 if [ -e "$FAKE_STATE/down" ]; then echo 'cannot connect to the Docker daemon' >&2; exit 1; fi
 case "$1 ${2:-}" in
-  'image inspect') [ "${FAKE_MODE:-ok}" != noimage ] ;;
+  # FAKE_IMAGE=missing: the image exists only after a build. unbuildable: the build fails.
+  'image inspect') [ -z "${FAKE_IMAGE:-}" ] || [ -e "$FAKE_STATE/built" ] ;;
   'ps '*)
     while [ "$1" != --filter ]; do shift; done
     pattern=${2#*=}
     ls "$FAKE_STATE/containers" | grep -E "${pattern/#^\//^}" || true
     ;;
   'rm -f') [ "${FAKE_MODE:-ok}" = stuck ] || rm -f "${FAKE_STATE:?}/containers/$3" ;;
-  'build '*) printf '%s\n' "$@" >"$FAKE_STATE/args" ;;
+  'build '*)
+    printf '%s\n' "$@" | tee "$FAKE_STATE/build-args" >"$FAKE_STATE/args"
+    echo 'build progress'
+    if [ "${FAKE_IMAGE:-}" = unbuildable ]; then echo 'no space left on device' >&2; exit 1; fi
+    touch "$FAKE_STATE/built"
+    ;;
   'run '*)
     printf '%s\n' "$@" >"$FAKE_STATE/args"
     # Only login runs without a cidfile.
@@ -330,9 +338,45 @@ bash "$SCRIPT" stop >"$OUT" 2>&1
 check 'stop removes every worker of the repository and nothing else' [ "$(ls "$FAKE_STATE/containers")" = unrelated-worker ]
 rm -r "${TARGET:?}/.codex"
 
-run noimage start "$TMP_DIR/prompt"
-check 'a missing image is an environment error' [ "$code" -eq 2 ]
-check 'a missing image names the build command' has 'container-worker.sh build' "$OUT"
+# A missing image is built on the way; a Docker that does not answer is a different error (issue #676).
+run ok start "$TMP_DIR/prompt"
+check 'an existing image is not built again' never_built
+FAKE_IMAGE=missing run ok start "$TMP_DIR/prompt"
+check 'start without an image succeeds' [ "$code" -eq 0 ]
+check 'start without an image builds the image of the agent' built_target claude
+check 'start without an image prints the worker answer' has 'PLAN' "$OUT"
+check 'start runs the image that it built' grep -qxF -- "$(grep -xA1 -- -t "$FAKE_STATE/build-args" | tail -n 1)" "$FAKE_STATE/args"
+new_state
+FAKE_IMAGE=missing bash "$SCRIPT" start "$TMP_DIR/prompt" >"$OUT" 2>/dev/null || true
+check 'an automatic build keeps the header first on stdout' [ "$(head -n 1 "$OUT")" = 'worker_status: ok' ]
+check 'the output of an automatic build stays out of stdout' lacks 'build progress' "$OUT"
+for option in '' --approved; do
+  # shellcheck disable=SC2086 # no argument if empty
+  FAKE_IMAGE=missing run ok resume $option "$session_id" "$TMP_DIR/prompt"
+  check "resume $option without an image succeeds" [ "$code" -eq 0 ]
+  check "resume $option without an image builds it" built_target claude
+done
+mv "$SNAPSHOT_FILE" "$TMP_DIR/snapshot-aside"
+FAKE_IMAGE=missing run ok resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'a resume without an approval record is refused before a build' [ "$code" -eq 2 ]
+check 'the refused resume builds nothing' never_built
+mv "$TMP_DIR/snapshot-aside" "$SNAPSHOT_FILE"
+FAKE_IMAGE=unbuildable run ok start "$TMP_DIR/prompt"
+check 'a failed build is an environment error' [ "$code" -eq 2 ]
+check 'a failed build shows its reason' has 'no space left on device' "$OUT"
+check 'a failed build starts no container' lacks '--cidfile' "$FAKE_STATE/args"
+for subcommand in start "resume $session_id"; do
+  new_state
+  touch "$FAKE_STATE/down"
+  code=0
+  # shellcheck disable=SC2086 # split into arguments on purpose
+  FAKE_IMAGE=missing bash "$SCRIPT" $subcommand "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
+  check "${subcommand%% *} without a Docker daemon is an environment error" [ "$code" -eq 2 ]
+  check "${subcommand%% *} without a Docker daemon says so" has 'Docker is unavailable' "$OUT"
+  check "${subcommand%% *} without a Docker daemon shows the reason" has 'cannot connect to the Docker daemon' "$OUT"
+  check "${subcommand%% *} without a Docker daemon does not suggest a build" lacks 'container-worker.sh build' "$OUT"
+  check "${subcommand%% *} without a Docker daemon starts nothing" never_ran
+done
 run ok start "$TMP_DIR/absent"
 check 'a missing prompt file is refused' [ "$code" -eq 2 ]
 run ok unknown
@@ -563,15 +607,18 @@ CLAUDE_CODE_KIT_WORKER_TIMEOUT=77 run events review "$REVIEW" "$TMP_DIR/prompt"
 check 'the review limit can be changed' [ "$(grep -xA1 worker "$FAKE_STATE/args" | tail -n 1)" = 77 ]
 mv "$TMP_DIR/codex-aside" "$TARGET/.codex"
 
-run noimage review "$REVIEW" "$TMP_DIR/prompt"
-check 'review without an image is an environment error' [ "$code" -eq 2 ]
-check 'review without an image names the build command' has 'container-worker.sh build --agent agy' "$OUT"
-check 'review without an image starts no container' never_ran
+FAKE_IMAGE=missing run events review "$REVIEW" "$TMP_DIR/prompt"
+check 'review without an image succeeds' [ "$code" -eq 0 ]
+check 'review without an image builds the agy image' built_target agy
+FAKE_IMAGE=unbuildable run events review "$REVIEW" "$TMP_DIR/prompt"
+check 'review with a failed build is an environment error' [ "$code" -eq 2 ]
+check 'review with a failed build names the command to retry' has 'container-worker.sh build --agent agy' "$OUT"
 new_state
 touch "$FAKE_STATE/down"
 code=0
 bash "$SCRIPT" review "$REVIEW" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
 check 'review without a Docker daemon is an environment error' [ "$code" -eq 2 ]
+check 'review without a Docker daemon says so' has 'Docker is unavailable' "$OUT"
 check 'review without a Docker daemon starts no container' never_ran
 events "$agy_error"
 FAKE_EXIT=1 run events review "$REVIEW" "$TMP_DIR/prompt"
@@ -622,6 +669,9 @@ check 'agy login works without a browser' [ "$(tail -n 3 "$FAKE_STATE/args" | xa
 check 'agy login writes to its own volume' [ "$(grep '^type=' "$FAKE_STATE/args")" = 'type=volume,src=claude-code-kit-worker-config-agy,dst=/opt/worker/.gemini/antigravity-cli' ]
 login_with
 check 'login defaults to Claude Code' [ "$(tail -n 3 "$FAKE_STATE/args" | xargs)" = 'claude auth login' ]
+FAKE_IMAGE=missing login_with --agent codex
+check 'login without an image builds it' built_target codex
+check 'login without an image continues with the login' [ "$(tail -n 3 "$FAKE_STATE/args" | xargs)" = 'codex login --device-auth' ]
 
 for arguments in "start --agent other $TMP_DIR/prompt" 'build --agent' 'stop --agent codex' "start --approved $TMP_DIR/prompt"; do
   # shellcheck disable=SC2086 # split into arguments on purpose
