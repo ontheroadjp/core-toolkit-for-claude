@@ -323,9 +323,15 @@ Step 2 は個別の内容確認を求めず、Step 4 で決定した形態とそ
 
 根拠: `components/skills/skill-improvement/SKILL.md`
 
-`principle-improvement` も直接呼び出し型のスキルで、`scripts/analyze_playbook_principles.py` を実行し、Playbook と原則ごとに「残す・磨く・削る・仕組み化・データ不足」の判断と根拠を表示する。read-only で、選ばれた案の実装は `/work` に分ける。使用回数が0というだけでは「削る」としない。発動する場面がなかった可能性があるためである。原則と集計スクリプトの実体がこのリポジトリにしかないため、他のリポジトリでは理由を示して終了する。
+`principle-improvement` も直接呼び出し型のスキルで、Playbook と原則を定期的に監査する。`scripts/analyze_playbook_principles.py`（`--repo` で複数リポジトリに対応）と `scripts/analyze_worker_friction.py` で集計した後、次の3つを調べる。
 
-根拠: `components/skills/principle-improvement/SKILL.md`, issue #651
+- **後続 PR 連鎖**: 元 PR の欠陥・計画された続き・無関係に分け、欠陥だけを提案の根拠にする。
+- **境界の抜き取り確認**: 最近の PR 2〜3件で、`prove-it-works` の主張と、テストが実際に動かした境界を照合する。
+- **再発確認**: `addressed` の項目が、対策の完了後に再発していないかを見る。`--since` で絞ると古い対策が落ちるため、ログの全期間を読む。
+
+Playbook と原則は「残す・磨く・削る・仕組み化・データ不足」に分ける。使用回数が0というだけでは「削る」としない。発動する場面がなかった可能性があるためである。定期実行で規則が増え続けないように、変更の提案は最大3件とし、仕組み化、既存を磨く、削るの順に並べる。read-only で、issue の作成（`/new-issue`）と実装（`/work`）は、ユーザーが案を選んだ後に別に行う。原則と集計スクリプトの実体がこのリポジトリにしかないため、他のリポジトリでは理由を示して終了する。
+
+根拠: `components/skills/principle-improvement/SKILL.md`, issue #651, issue #679
 
 `second-opinion` は、`/task-manager` が使う内部向けのスキルで、手順を自身の `SKILL.md` に持つ。内容は「プランの比較」節を参照する。
 
@@ -454,7 +460,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/concept-maker` が承認後に PR 経由で merge まで進むこと、merge のスクリプトを `origin/main` から取り出すこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、テスト規則の正本が1か所であることも固定する（issue #609, #610）。廃止した `/patch`・`/patch-merge` への参照が残っていないこと、`/docs-sync` の更新不要時の終了条件も検査する（issue #628）。`/how`・`/why` の実体、read-only の明記、出典、特定の agent に固有の起動ツール名がないこと、両 `AGENTS.md` とサイト3言語への掲載も検査する（issue #634）。レビュアーによる原則の独立選択、AGY への索引の受け渡し、`approved_plan` の限定、原則違反の blocking の境界も検査する（issue #640）。原則ごとに変えた判断の表示と、中断を勧める出口の契約も検査する（issue #681）。
 
-既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。
+既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。監査の手順、提案の上限と優先順位、ユーザーの選択前に着手しないことも検査する（issue #679）。
 
 根拠: `tests/commands/test-workflow-contracts.sh:1-493`
 
