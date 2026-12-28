@@ -2,11 +2,16 @@
 """Aggregate native agent logs (Claude Code transcripts, Codex sessions) by ISO week.
 
 Reads ``~/.claude/projects/*/*.jsonl`` and ``~/.codex/sessions/**/rollout-*.jsonl``
-(read-only) and appends one summary row per ``(week, agent, model, repo)`` to
-``logs/native-weekly/summary.jsonl``. The summary is append-only and idempotent:
-a key that already exists is never rewritten. Native logs are retained only
-briefly, so ``--check`` detects weeks that are missing from the summary and
-``--backfill`` fills them while the native logs still exist.
+(read-only) and the same logs in the Docker volumes of the container workers, and
+appends one summary row per ``(week, source, agent, model, repo)`` to
+``logs/native-weekly/summary.jsonl``. ``source`` is ``host`` or ``container``. The
+summary is append-only and idempotent: a key that already exists is never rewritten.
+Native logs are retained only briefly, so ``--check`` detects weeks that are missing
+from the summary for any source and agent, and ``--backfill`` fills them while the
+native logs still exist.
+
+Worker volumes that cannot be read never stop the host aggregation; ``container_logs``
+in the report names the reason.
 
 Metric support:
 - tokens, cache ratio, sessions, turns: Claude Code and Codex.
@@ -21,8 +26,8 @@ import argparse
 import json
 import statistics
 import sys
-from collections import defaultdict
-from collections.abc import Iterator
+import tempfile
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -30,16 +35,28 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.analyze_common import emit_json, repo_root  # noqa: E402
+from lib.container_logs import WorkerLogs, export_worker_logs  # noqa: E402
 
 # Embedded per output row so the append-only summary stays parseable across future schema changes.
-SCHEMA_VERSION = 1
+# 2: added `source`; rows without it are from the host (issue #690).
+SCHEMA_VERSION = 2
 AGENT_CLAUDE = "claude"
 AGENT_CODEX = "codex"
+SOURCE_HOST = "host"
+SOURCE_CONTAINER = "container"
 INVALID_MODELS = {"", "unknown", "<synthetic>"}
 WORKTREE_MARKER = "/.claude/worktrees/"
+CLAUDE_LOGS_DIR = "projects"
+CODEX_LOGS_DIR = "sessions"
+# Defined by container-worker.sh.
+CLAUDE_VOLUME = "claude-code-kit-worker-config"
+CODEX_VOLUME = "claude-code-kit-worker-config-codex"
 
 WeekKey = tuple[int, int]
-RowKey = tuple[str, str, str, str]
+GroupKey = tuple[WeekKey, str, str, str, str]  # week, source, agent, model, repo
+RowKey = tuple[str, str, str, str, str]
+# Each source and agent can be unreadable on its own, so what is missing is tracked per unit.
+Unit = tuple[str, str, str]  # week label, source, agent
 
 
 @dataclass
@@ -62,6 +79,7 @@ class Session:
     turns: list[Turn] = field(default_factory=list)
     bad_lines: int = 0
     unreadable: bool = False
+    source: str = SOURCE_HOST
 
 
 def week_label(week: WeekKey) -> str:
@@ -263,13 +281,63 @@ def parse_codex_session(path: Path) -> Session:
     return session
 
 
-def discover_sessions(claude_dir: Path, codex_dir: Path) -> Iterator[Session]:
+def discover_sessions(claude_dir: Path, codex_dir: Path, source: str) -> Iterator[Session]:
     if claude_dir.is_dir():
         for path in sorted(claude_dir.glob("*/*.jsonl")):
-            yield parse_claude_session(path)
+            session = parse_claude_session(path)
+            session.source = source
+            yield session
     if codex_dir.is_dir():
         for path in sorted(codex_dir.glob("**/rollout-*.jsonl")):
-            yield parse_codex_session(path)
+            session = parse_codex_session(path)
+            session.source = source
+            yield session
+
+
+def turn_identity(turn: Turn) -> tuple[datetime, str, int, int, int, int]:
+    return (turn.ts, turn.model, turn.input, turn.cache_read, turn.cache_write, turn.output)
+
+
+def merge_sessions(sessions: Iterable[Session]) -> list[Session]:
+    """Combine files of the same session so that turns copied between them count once.
+
+    One of the files can hold turns that the other lacks, so no file is dropped as a whole. Equal
+    turns within one file are real turns and are kept.
+    """
+    merged: dict[tuple[str, str, str], Session] = {}
+    for session in sessions:
+        first = merged.setdefault((session.source, session.agent, session.session_id), session)
+        if first is session:
+            continue
+        known = {turn_identity(turn) for turn in first.turns}
+        first.turns.extend(turn for turn in session.turns if turn_identity(turn) not in known)
+        first.turns.sort(key=lambda t: t.ts)
+        first.bad_lines += session.bad_lines
+        first.unreadable = first.unreadable and session.unreadable
+    return list(merged.values())
+
+
+def export_container_logs(args: argparse.Namespace, root: Path) -> dict[str, str]:
+    """Copy the worker transcripts to root/<agent>/ and return the status of each agent."""
+    workers = (
+        WorkerLogs(AGENT_CLAUDE, args.claude_volume, CLAUDE_LOGS_DIR),
+        WorkerLogs(AGENT_CODEX, args.codex_volume, CODEX_LOGS_DIR),
+    )
+    return {logs.agent: export_worker_logs(logs, root / logs.agent) for logs in workers}
+
+
+def load_sessions(args: argparse.Namespace) -> tuple[list[Session], dict[str, str] | None]:
+    """Return all sessions and the status of the worker volumes (None if they were not requested)."""
+    sessions = list(discover_sessions(args.claude_dir, args.codex_dir, SOURCE_HOST))
+    statuses = None
+    if args.container_logs:
+        with tempfile.TemporaryDirectory(prefix="native-logs-") as tmp:
+            root = Path(tmp)
+            statuses = export_container_logs(args, root)
+            claude_dir = root / AGENT_CLAUDE / CLAUDE_LOGS_DIR
+            codex_dir = root / AGENT_CODEX / CODEX_LOGS_DIR
+            sessions.extend(discover_sessions(claude_dir, codex_dir, SOURCE_CONTAINER))
+    return merge_sessions(sessions), statuses
 
 
 @dataclass
@@ -287,10 +355,9 @@ class Group:
 
 @dataclass
 class Collected:
-    groups: dict[tuple[WeekKey, str, str, str], Group] = field(default_factory=dict)
+    groups: dict[GroupKey, Group] = field(default_factory=dict)
     skipped: list[dict[str, str]] = field(default_factory=list)
     bad_lines: int = 0
-    data_weeks: set[WeekKey] = field(default_factory=set)
 
 
 def skip_reason(session: Session) -> str | None:
@@ -305,14 +372,21 @@ def skip_reason(session: Session) -> str | None:
     return None
 
 
-def collect(sessions: Iterator[Session]) -> Collected:
+def collect(sessions: Iterable[Session]) -> Collected:
     result = Collected()
     for session in sessions:
         result.bad_lines += session.bad_lines
         reason = skip_reason(session)
         if reason is not None:
             if session.turns or session.bad_lines or session.unreadable:
-                result.skipped.append({"agent": session.agent, "session": session.session_id, "reason": reason})
+                result.skipped.append(
+                    {
+                        "source": session.source,
+                        "agent": session.agent,
+                        "session": session.session_id,
+                        "reason": reason,
+                    }
+                )
             continue
         # per (week, session) read state: seen paths, tool-call counter, first-read step
         read_state: dict[WeekKey, tuple[set[str], list[int]]] = {}
@@ -320,8 +394,8 @@ def collect(sessions: Iterator[Session]) -> Collected:
             if turn.model in INVALID_MODELS or not turn.cwd:
                 continue
             week = week_of(turn.ts)
-            result.data_weeks.add(week)
-            group = result.groups.setdefault((week, session.agent, turn.model, repo_name(turn.cwd)), Group())
+            key = (week, session.source, session.agent, turn.model, repo_name(turn.cwd))
+            group = result.groups.setdefault(key, Group())
             group.sessions.add(session.session_id)
             group.turns += 1
             group.input += turn.input
@@ -349,8 +423,8 @@ def collect(sessions: Iterator[Session]) -> Collected:
     return result
 
 
-def build_row(key: tuple[WeekKey, str, str, str], group: Group, generated_at: str) -> dict[str, object]:
-    week, agent, model, repo = key
+def build_row(key: GroupKey, group: Group, generated_at: str) -> dict[str, object]:
+    week, source, agent, model, repo = key
     denominator = group.input + group.cache_read + group.cache_write
     steps = round(statistics.median(group.first_read_steps), 1) if group.first_read_steps else None
     return {
@@ -358,6 +432,7 @@ def build_row(key: tuple[WeekKey, str, str, str], group: Group, generated_at: st
         "week": week_label(week),
         "week_start": week_start(week).isoformat(),
         "week_end": week_end(week).isoformat(),
+        "source": source,
         "agent": agent,
         "model": model,
         "repo": repo,
@@ -374,11 +449,10 @@ def build_row(key: tuple[WeekKey, str, str, str], group: Group, generated_at: st
     }
 
 
-def load_summary(path: Path) -> tuple[set[RowKey], set[str]]:
+def load_summary(path: Path) -> set[RowKey]:
     keys: set[RowKey] = set()
-    weeks: set[str] = set()
     if not path.is_file():
-        return keys, weeks
+        return keys
     with path.open(encoding="utf-8") as handle:
         for line in handle:
             try:
@@ -386,9 +460,9 @@ def load_summary(path: Path) -> tuple[set[RowKey], set[str]]:
             except json.JSONDecodeError:
                 continue
             if isinstance(row, dict) and all(isinstance(row.get(k), str) for k in ("week", "agent", "model", "repo")):
-                keys.add((row["week"], row["agent"], row["model"], row["repo"]))
-                weeks.add(row["week"])
-    return keys, weeks
+                source = row.get("source", SOURCE_HOST)
+                keys.add((row["week"], source, row["agent"], row["model"], row["repo"]))
+    return keys
 
 
 def append_rows(path: Path, rows: list[dict[str, object]]) -> None:
@@ -406,20 +480,50 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--week", metavar="YYYY-Www", help="aggregate this completed ISO week (default: last completed)")
     mode.add_argument("--backfill", action="store_true", help="aggregate every completed week missing from the summary")
     mode.add_argument("--check", action="store_true", help="list missing weeks without writing; exit 1 if any")
-    parser.add_argument("--claude-dir", type=Path, default=Path.home() / ".claude" / "projects")
-    parser.add_argument("--codex-dir", type=Path, default=Path.home() / ".codex" / "sessions")
+    mode.add_argument(
+        "--export-container-logs",
+        type=Path,
+        metavar="DIR",
+        help="only copy the container worker transcripts to DIR/<agent>/ (DIR must be empty or missing)",
+    )
+    parser.add_argument("--claude-dir", type=Path, default=Path.home() / ".claude" / CLAUDE_LOGS_DIR)
+    parser.add_argument("--codex-dir", type=Path, default=Path.home() / ".codex" / CODEX_LOGS_DIR)
+    parser.add_argument(
+        "--no-container-logs",
+        dest="container_logs",
+        action="store_false",
+        help="do not read the Docker volumes of the container workers",
+    )
+    parser.add_argument("--claude-volume", metavar="NAME", default=CLAUDE_VOLUME)
+    parser.add_argument("--codex-volume", metavar="NAME", default=CODEX_VOLUME)
     parser.add_argument("--summary", type=Path, default=repo_root() / "logs" / "native-weekly" / "summary.jsonl")
     return parser
+
+
+def export_only(args: argparse.Namespace) -> dict[str, object]:
+    root: Path = args.export_container_logs
+    # Old files would look like part of this export.
+    if root.exists() and (not root.is_dir() or any(root.iterdir())):
+        raise SystemExit(f"--export-container-logs needs an empty or missing directory: {root}")
+    return {"container_logs": export_container_logs(args, root)}
 
 
 def run(args: argparse.Namespace, now: datetime | None = None) -> tuple[dict[str, object], int]:
     now = now or datetime.now(UTC)
     last_week = last_completed_week(now.date())
-    collected = collect(discover_sessions(args.claude_dir, args.codex_dir))
-    existing_keys, summary_weeks = load_summary(args.summary)
+    sessions, container_status = load_sessions(args)
+    collected = collect(sessions)
+    existing_keys = load_summary(args.summary)
+    summary_weeks = {key[0] for key in existing_keys}
+    summary_units: set[Unit] = {key[:3] for key in existing_keys}
 
-    completed_data_weeks = {w for w in collected.data_weeks if w <= last_week}
-    missing = sorted(w for w in completed_data_weeks if week_label(w) not in summary_weeks)
+    completed_data_weeks = {key[0] for key in collected.groups if key[0] <= last_week}
+    missing_units: set[Unit] = {
+        unit
+        for week, source, agent, _, _ in collected.groups
+        if week <= last_week and (unit := (week_label(week), source, agent)) not in summary_units
+    }
+    missing = sorted({parse_week_label(unit[0]) for unit in missing_units})
     gaps: list[str] = []
     if summary_weeks:
         first_summary = min(parse_week_label(label) for label in summary_weeks)
@@ -435,6 +539,7 @@ def run(args: argparse.Namespace, now: datetime | None = None) -> tuple[dict[str
         "gaps_without_native_data": gaps,
         "skipped_sessions": collected.skipped,
         "bad_lines": collected.bad_lines,
+        "container_logs": container_status,
     }
     if args.check:
         return report, 1 if missing else 0
@@ -450,10 +555,11 @@ def run(args: argparse.Namespace, now: datetime | None = None) -> tuple[dict[str
     generated_at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     rows: list[dict[str, object]] = []
     skipped_existing = 0
-    for key in sorted(collected.groups, key=lambda k: (k[0], k[1], k[2], k[3])):
-        if key[0] not in targets:
+    for key in sorted(collected.groups):
+        label = week_label(key[0])
+        if key[0] not in targets or (args.backfill and (label, key[1], key[2]) not in missing_units):
             continue
-        if (week_label(key[0]), key[1], key[2], key[3]) in existing_keys:
+        if (label, *key[1:]) in existing_keys:
             skipped_existing += 1
             continue
         rows.append(build_row(key, collected.groups[key], generated_at))
@@ -466,6 +572,9 @@ def run(args: argparse.Namespace, now: datetime | None = None) -> tuple[dict[str
 
 def main() -> int:
     args = build_parser().parse_args()
+    if args.export_container_logs is not None:
+        emit_json(export_only(args))
+        return 0
     report, code = run(args)
     emit_json(report)
     return code

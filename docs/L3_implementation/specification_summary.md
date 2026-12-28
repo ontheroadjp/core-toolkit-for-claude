@@ -319,7 +319,7 @@ Step 2 は個別の内容確認を求めず、Step 4 で決定した形態とそ
 
 根拠: `components/skills/init-docs/SKILL.md:1-25`, `components/skills/mtg/SKILL.md`, `components/skills/task-manager/SKILL.md:1-31`, `components/skills/` 実体一覧
 
-`skill-improvement` はスキル名を受け取る直接呼び出し型のスキル。Claude Code と Codex の実行ログから改善案を提示し、ユーザーが承認した範囲と基準値を保存して、同じ会話で `work` を開始する。改善不要なら記録と分析位置を更新せずに終了する。
+`skill-improvement` はスキル名を受け取る直接呼び出し型のスキル。Claude Code と Codex の実行ログから改善案を提示し、ユーザーが承認した範囲と基準値を保存して、同じ会話で `work` を開始する。改善不要なら記録と分析位置を更新せずに終了する。コンテナ worker のログは `scripts/aggregate_native_logs.py --export-container-logs` で書き出して読み、volume ごとに独立したログ源として扱う。
 
 根拠: `components/skills/skill-improvement/SKILL.md`
 
@@ -490,7 +490,7 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/scripts/test-container-worker.sh`
 
-`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、`mktemp` と `session-paths.sh` が同じ session temp ディレクトリを使うこと、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。異なる agent の読み取り専用の実行が並行でき、その間は書き込みできる実行が拒否されることも確認する（issue #684）。`review` では、`/tmp/claude-code-kit/` 配下の実パスを使い、レビュー用データを読めること、リポジトリとともに書き込めないこと、実マウントの一覧、一時ディレクトリが使えることを確認する（issue #664）。Dockerfile の変更でイメージがなくなった状態から、`start` と `review` が自動で build して完了することも確認する（issue #676）。3つのイメージが `base` を共有することも確認する。さらに Claude Code のイメージで、toolkit 自身を linked worktree で変更する構成（メインリポジトリと `$TOOLKIT_ROOT` が同じ）を検証する。対象は、`$TOOLKIT_ROOT` での実行拒否、`work-dir.txt` を使う `start` と `resume --approved`、承認前後の読み取り専用、コンテナ内の実マウント一覧の完全一致（重複なし）、`link-toolkit` から `worktree-status.sh`・`unlink`・`--force` なしの `git worktree remove` までの流れである。worker の応答は偽の CLI が返す。
+`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、`mktemp` と `session-paths.sh` が同じ session temp ディレクトリを使うこと、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。異なる agent の読み取り専用の実行が並行でき、その間は書き込みできる実行が拒否されることも確認する（issue #684）。`review` では、`/tmp/claude-code-kit/` 配下の実パスを使い、レビュー用データを読めること、リポジトリとともに書き込めないこと、実マウントの一覧、一時ディレクトリが使えることを確認する（issue #664）。Dockerfile の変更でイメージがなくなった状態から、`start` と `review` が自動で build して完了することも確認する（issue #676）。3つのイメージが `base` を共有することも確認する。さらに Claude Code のイメージで、toolkit 自身を linked worktree で変更する構成（メインリポジトリと `$TOOLKIT_ROOT` が同じ）を検証する。対象は、`$TOOLKIT_ROOT` での実行拒否、`work-dir.txt` を使う `start` と `resume --approved`、承認前後の読み取り専用、コンテナ内の実マウント一覧の完全一致（重複なし）、`link-toolkit` から `worktree-status.sh`・`unlink`・`--force` なしの `git worktree remove` までの流れである。`scripts/aggregate_native_logs.py` が worker の volume のログを集計し、volume を変更せず、存在しない volume を作らないことも確認する（issue #690）。worker の応答は偽の CLI が返す。
 
 根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/`, issue #621, issue #657, issue #659, issue #664, issue #671, issue #676
 
@@ -518,9 +518,16 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `install.sh:13-300`, `install_global.sh:6-13`, `components_global/scripts/setup_statusline_for_claude.sh:6-57`, `components_global/scripts/setup_statusline_for_codex.sh:6-93`, `components_global/scripts/statusline.sh:10-83`
 
-`scripts/aggregate_native_logs.py` は Claude Code の transcript（`~/.claude/projects`）と Codex のセッション（`~/.codex/sessions`）を読み取り専用で ISO 週（UTC）ごとに集計し、`(week, agent, model, repo)` 単位の行を `logs/native-weekly/summary.jsonl` へ追記専用で保存する。同じキーは再実行しても追記されず、`--check` は欠週を表示して終了コード1、`--backfill` は native log の保持期間内の欠週を追記する。model・cwd・turn が解決できないセッションは行にせず理由つきで報告する。`duplicate_reads` / `steps_to_first_read` は Claude Code のみで、Codex は構造化された read イベントが無いため `null`。
+`scripts/aggregate_native_logs.py` は Claude Code の transcript（`~/.claude/projects`）と Codex のセッション（`~/.codex/sessions`）、およびコンテナ worker の Docker volume にある同じ形式のログを、読み取り専用で ISO 週（UTC）ごとに集計し、`(week, source, agent, model, repo)` 単位の行を `logs/native-weekly/summary.jsonl` へ追記専用で保存する。同じキーは再実行しても追記されず、`--check` は欠週を表示して終了コード1、`--backfill` は native log の保持期間内の欠週を追記する。model・cwd・turn が解決できないセッションは行にせず理由つきで報告する。`duplicate_reads` / `steps_to_first_read` は Claude Code のみで、Codex は構造化された read イベントが無いため `null`。
 
-根拠: `scripts/aggregate_native_logs.py:1-475`
+- **`source`**: `host` と `container` を1行に合算しない（issue #690）。追記専用のため、合算すると記録済みの週にコンテナ分を加えられないからである。`source` のない行（schema 1）は `host` とみなす。
+- **欠けの判定**: 週・`source`・agent の単位で判定し、`missing_weeks` には週を表示する。読めなかった volume の分を、後から `--backfill` で追記するためである。
+- **重複の排除**: 同じ `(source, agent, session_id)` のファイルが複数ある場合は統合し、共通の turn を1回だけ数える。
+- **volume の読み取り**: `scripts/lib/container_logs.py` が、ローカルの worker イメージで読み取り専用・ネットワークなしのコンテナを動かし、ログのディレクトリだけを取り出して `.jsonl` を一時ディレクトリに展開する。同じ volume にあるログイン情報は取り出さない。存在しない volume は作らず、イメージの取得や build もしない。
+- **読めない場合**: ホスト側の集計は続け、理由を `container_logs` に出す。
+- **対象外**: Antigravity CLI のログは、ホスト・コンテナのどちらも集計しない。
+
+根拠: `scripts/aggregate_native_logs.py`, `scripts/lib/container_logs.py`, `tests/scripts/test_aggregate_native_logs.py`
 
 `scripts/analyze_playbook_principles.py` は、`gh` で取得した `main` への merge 済み PR と `logs/` の2つのログから、原則ごとの判断を変えた回数と、Playbook ごとの PR 数・手戻り率・ミス件数・停止件数を JSON で出力する（issue #651）。
 

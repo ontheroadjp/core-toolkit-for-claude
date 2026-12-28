@@ -101,7 +101,7 @@ bash tests/scripts/test-rename-thread.sh
 
 ## Python script tests（ローカル検証）
 
-`pyproject.toml` と `uv.lock` で開発用 pytest 依存を固定している。`tests/scripts/test_aggregate_native_logs.py` が合成ログ fixture で `scripts/aggregate_native_logs.py` のパース・集計・CLI 契約を検証する。`tests/scripts/test_analyze_playbook_principles.py` は偽の `gh` を使い、`scripts/analyze_playbook_principles.py` の記録の解析、集計、ログの紐付け、後続 PR の検出、失敗時の終了コードを検証する。`tests/scripts/test_analyze_worker_friction.py` は3つの CLI の合成ログを使い、`scripts/analyze_worker_friction.py` の集計と、ログの本文が出力に含まれないことを検証する。
+`pyproject.toml` と `uv.lock` で開発用 pytest 依存を固定している。`tests/scripts/test_aggregate_native_logs.py` が合成ログ fixture で `scripts/aggregate_native_logs.py` のパース・集計・CLI 契約と、偽の `docker` を使ったコンテナ worker のログの取り込み、読めない場合の動作を検証する。`tests/scripts/test_analyze_playbook_principles.py` は偽の `gh` を使い、`scripts/analyze_playbook_principles.py` の記録の解析、集計、ログの紐付け、後続 PR の検出、失敗時の終了コードを検証する。`tests/scripts/test_analyze_worker_friction.py` は3つの CLI の合成ログを使い、`scripts/analyze_worker_friction.py` の集計と、ログの本文が出力に含まれないことを検証する。
 
 ```bash
 uv sync --locked
