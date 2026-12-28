@@ -83,7 +83,6 @@ bash tests/scripts/test-check-delivery-snapshot.sh
 bash tests/scripts/test-container-worker.sh
 # 偽の gh を使うため GitHub の認証は不要
 bash tests/scripts/test-merge-pr.sh
-bash tests/scripts/test-clean-workspace.sh
 bash tests/scripts/test-list-backlog.sh
 bash tests/scripts/test-require-pr-for-main.sh
 

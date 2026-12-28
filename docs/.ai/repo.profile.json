@@ -44,7 +44,6 @@
     "test:container-worker": "bash tests/scripts/test-container-worker.sh",
     "test:container-worker-docker": "bash tests/run-ci.sh docker-integration",
     "test:merge-pr": "bash tests/scripts/test-merge-pr.sh",
-    "test:clean-workspace": "bash tests/scripts/test-clean-workspace.sh",
     "test:list-backlog": "bash tests/scripts/test-list-backlog.sh",
     "test:require-pr-for-main": "bash tests/scripts/test-require-pr-for-main.sh",
     "container-worker:build": "bash components/scripts/container-worker.sh build",
