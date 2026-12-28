@@ -352,6 +352,61 @@ setup with; checks "$PASSED"; squash; git -C ../origin config receive.denyDelete
 expect 0 'branch_cleanup=kept: local branch deleted' yes 'a refused remote deletion keeps the merged status'
 refs 'refs/remotes/origin/patch/x remote:refs/heads/patch/x' 'a refused remote deletion leaves the remote branch'
 
+# Conditional remote deletion: another clone moves the remote branch between check and delete -> branch survives.
+setup with; checks "$PASSED"; squash
+cat > "$FAKE/move-before-delete.sh" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+if [ -f "$FAKE/trigger_move" ] && ! env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$FAKE_WORK" show-ref --quiet --verify refs/heads/patch/x; then
+    rm -f "$FAKE/trigger_move"
+    other="$(mktemp -d)"
+    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE bash -euo pipefail -c '
+        git clone -q "$1" "$2"
+        git -C "$2" config user.email test-fixture.invalid
+        git -C "$2" config user.name t
+        git -C "$2" checkout -q patch/x
+        printf "concurrent\n" > "$2/concurrent.txt"
+        git -C "$2" add concurrent.txt
+        git -C "$2" commit -q -m "feat: moved before delete"
+        git -C "$2" rev-parse HEAD > "$3/moved_sha"
+        git -C "$2" push -q origin patch/x
+    ' _ "$FAKE_ORIGIN_DIR" "$other" "$FAKE"
+    rm -rf "$other"
+fi
+exec git-receive-pack "$@"
+HOOK
+chmod +x "$FAKE/move-before-delete.sh"
+FAKE_ORIGIN_DIR="$(cd ../origin && pwd -P)"; export FAKE_ORIGIN_DIR
+: > "$FAKE/trigger_move"
+git config remote.origin.receivepack "$FAKE/move-before-delete.sh"
+run
+expect 0 'branch_cleanup=kept: local branch deleted' yes 'a remote branch moved between check and delete keeps merged status and reports kept'
+moved_sha="$(cat "$FAKE/moved_sha" 2>/dev/null || true)"
+if [ -n "$moved_sha" ] && [ "$(git -C "$FAKE_ORIGIN_DIR" rev-parse --verify refs/heads/patch/x 2>/dev/null || true)" = "$moved_sha" ]; then
+    pass 'a remote branch moved between check and delete survives'
+else
+    fail 'a remote branch moved between check and delete did not survive'
+fi
+
+# Conditional remote deletion: already deleted on origin between check and delete -> still reports deleted.
+setup with; checks "$PASSED"; squash
+cat > "$FAKE/drop-before-delete.sh" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+if [ -f "$FAKE/trigger_drop" ] && ! env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$FAKE_WORK" show-ref --quiet --verify refs/heads/patch/x; then
+    rm -f "$FAKE/trigger_drop"
+    env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$FAKE_ORIGIN_DIR" update-ref -d refs/heads/patch/x
+fi
+exec git-receive-pack "$@"
+HOOK
+chmod +x "$FAKE/drop-before-delete.sh"
+FAKE_ORIGIN_DIR="$(cd ../origin && pwd -P)"; export FAKE_ORIGIN_DIR
+: > "$FAKE/trigger_drop"
+git config remote.origin.receivepack "$FAKE/drop-before-delete.sh"
+run
+expect 0 'branch_cleanup=deleted' yes 'a remote branch already gone between check and delete still reports deleted'
+refs '' 'already-gone remote branch leaves no tracking ref'
+
 setup with; checks "$PASSED"; view '.state = "MERGED" | .isCrossRepository = true | .mergeCommit = {oid: .headRefOid}'; run
 expect 0 'branch_cleanup=kept: not a work branch' no 'a merged fork PR deletes nothing'
 refs "$ALL" 'a merged fork PR keeps same-named branches'

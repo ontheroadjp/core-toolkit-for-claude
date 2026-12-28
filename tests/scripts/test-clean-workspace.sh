@@ -31,7 +31,15 @@ set -euo pipefail
 remote_cmd="${!#}"
 verb="${remote_cmd%% *}"
 case "$verb" in
-    git-upload-pack|git-receive-pack) exec "$verb" "$FAKE_ORIGIN" ;;
+    git-upload-pack) exec "$verb" "$FAKE_ORIGIN" ;;
+    git-receive-pack)
+        if [ -f "$FAKE/before_receive_pack" ]; then
+            hook_script="$FAKE/before_receive_pack.run"
+            mv "$FAKE/before_receive_pack" "$hook_script"
+            bash "$hook_script"
+            rm -f "$hook_script"
+        fi
+        exec "$verb" "$FAKE_ORIGIN" ;;
     *) printf 'fake-ssh: unexpected command: %s\n' "$remote_cmd" >&2; exit 1 ;;
 esac
 SSH
@@ -357,6 +365,51 @@ else
     fail 'local main did not advance to remote tip'
 fi
 
+# 2b. Conditional remote branch delete: another clone moves clean-workspace between check and delete -> branch survives!
+setup
+printf 'c1\n' > c1.txt; git add c1.txt; git commit -q -m 'feat: merged earlier'
+c1_sha="$(git rev-parse HEAD)"
+git push -q origin main
+git push -q origin "${c1_sha}:refs/heads/clean-workspace"
+cat > "$FAKE/before_receive_pack" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+other="$(mktemp -d)"
+git clone -q "$FAKE_ORIGIN" "$other"
+git -C "$other" config user.email test-fixture.invalid
+git -C "$other" config user.name t
+git -C "$other" checkout -q clean-workspace
+printf 'unmerged work from another clone\n' > "$other/other.txt"
+git -C "$other" add other.txt
+git -C "$other" commit -q -m 'feat: concurrent unmerged commit'
+git -C "$other" rev-parse HEAD > "$FAKE/moved_sha"
+git -C "$other" push -q origin clean-workspace
+rm -rf "$other"
+HOOK
+run
+expect_rc_and_line 0 'status=up_to_date' 'up_to_date succeeds when leftover remote branch moved before delete'
+moved_sha="$(cat "$FAKE/moved_sha")"
+if grep -q '^branch_cleanup=kept:' <<<"$OUT" \
+    && [ "$(git -C "$FAKE_ORIGIN" rev-parse --verify refs/heads/clean-workspace)" = "$moved_sha" ]; then
+    pass 'conditional delete preserves remote branch moved by another clone between check and delete'
+else
+    fail "moved remote branch was not preserved (out=${OUT//$'\n'/ | })"
+fi
+
+# 2c. Conditional remote branch delete: already deleted on origin between check and delete -> reports deleted
+setup
+printf 'c1\n' > c1.txt; git add c1.txt; git commit -q -m 'feat: merged earlier'
+c1_sha="$(git rev-parse HEAD)"
+git push -q origin main
+git push -q origin "${c1_sha}:refs/heads/clean-workspace"
+cat > "$FAKE/before_receive_pack" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+git -C "$FAKE_ORIGIN" update-ref -d refs/heads/clean-workspace
+HOOK
+run
+expect_rc_and_line 0 'branch_cleanup=deleted' 'already-deleted remote branch still reports branch_cleanup=deleted'
+
 # ==============================================================================
 # 3. Staged commit planning & validation (fake container-worker.sh)
 # ==============================================================================
@@ -599,6 +652,140 @@ else
     fail 'work-dir.txt isolation failed'
 fi
 unset CLAUDE_CODE_KIT_SESSION_ID CLAUDE_CODE_KIT_TMP_ROOT
+
+# 3h. Pre-commit hook visibility and mutation protection:
+#     - Hook sees only the current unit's staged paths (via isolated GIT_INDEX_FILE).
+#     - Hook mutating a working-tree file or its index while exiting 0 stops cleanly without losing staged content.
+setup
+printf 'a\n' > a.txt; printf 'b\n' > b.txt
+git add a.txt b.txt
+staged_tree="$(git write-tree)"
+mkdir -p .git/hooks
+cat > .git/hooks/pre-commit <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+git diff --cached --name-only | LC_ALL=C sort | paste -sd, - >> "$FAKE/hook_seen"
+if [ -f "$FAKE/hook_edit_wt" ]; then
+    printf 'mutated by hook\n' > a.txt
+fi
+if [ -f "$FAKE/hook_edit_index" ]; then
+    printf 'extra staged by hook\n' > hook_extra.txt
+    git add hook_extra.txt
+fi
+HOOK
+chmod +x .git/hooks/pre-commit
+
+: > "$FAKE/hook_edit_wt"
+worker_plan '{"commits":[{"subject":"feat: add a","body":"","files":["a.txt"]},{"subject":"feat: add b","body":"","files":["b.txt"]}],"warnings":[]}'
+run
+expect_rc_and_line 4 'reason=pre-commit hook modified files or the index during commit 1/2' 'hook editing working tree stops cleanly'
+if [ "$(cat "$FAKE/hook_seen")" = 'a.txt' ] && [ "$(git write-tree)" = "$staged_tree" ]; then
+    pass 'hook saw only commit 1 paths and real index kept full staged tree after wt mutation'
+else
+    fail "hook_seen=$(cat "$FAKE/hook_seen" 2>/dev/null || true) real_tree=$(git write-tree)"
+fi
+
+setup
+printf 'a\n' > a.txt; printf 'b\n' > b.txt
+git add a.txt b.txt
+staged_tree="$(git write-tree)"
+mkdir -p .git/hooks
+cat > .git/hooks/pre-commit <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'extra staged by hook\n' > hook_extra.txt
+git add hook_extra.txt
+HOOK
+chmod +x .git/hooks/pre-commit
+worker_plan '{"commits":[{"subject":"feat: add a","body":"","files":["a.txt"]},{"subject":"feat: add b","body":"","files":["b.txt"]}],"warnings":[]}'
+run
+expect_rc_and_line 4 'reason=pre-commit hook modified files or the index during commit 1/2' 'hook editing its index stops cleanly'
+if [ "$(git write-tree)" = "$staged_tree" ]; then
+    pass 'real index keeps original staged tree when hook mutates temp index'
+else
+    fail 'real index was altered when hook mutated temp index'
+fi
+
+# 3i. SIGKILL during 1st commit and during 2nd commit with a partly staged file:
+#     real index stays equal to the staged tree, and rerunning completes cleanly.
+setup
+printf 'line1\nline2\n' > partial.txt
+git add partial.txt
+git commit -q -m 'chore: seed partial'
+git push -q origin main
+head_before="$(git rev-parse HEAD)"
+
+printf 'line1-staged\nline2\n' > partial.txt
+git add partial.txt
+printf 'line1-staged\nline2-unstaged\n' > partial.txt
+printf 'second\n' > second.txt
+git add second.txt
+staged_tree="$(git write-tree)"
+
+mkdir -p .git/hooks
+cat > .git/hooks/pre-commit <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+seen="$(git diff --cached --name-only | LC_ALL=C sort | paste -sd, -)"
+printf '%s\n' "$seen" >> "$FAKE/sigkill_hook_seen"
+if [ -f "$FAKE/kill_on_file" ] && [ "$seen" = "$(cat "$FAKE/kill_on_file")" ]; then
+    rm -f "$FAKE/kill_on_file"
+    kill -9 "$(cat "$FAKE/cw_pid")" 2>/dev/null || true
+    exit 1
+fi
+HOOK
+chmod +x .git/hooks/pre-commit
+
+worker_plan '{"commits":[{"subject":"feat: staged hunk of partial","body":"","files":["partial.txt"]},{"subject":"feat: add second file","body":"","files":["second.txt"]}],"warnings":[]}'
+
+# Kill during 1st commit
+printf 'partial.txt\n' > "$FAKE/kill_on_file"
+RC=0
+(
+    printf '%s\n' "$BASHPID" > "$FAKE/cw_pid"
+    exec bash "$SCRIPT" --poll-seconds 0 --register-seconds 5 --wait-seconds 5
+) >"$FAKE/kill1.out" 2>&1 || RC=$?
+if [ "$RC" -eq 137 ] && [ "$(git rev-parse HEAD)" = "$head_before" ] \
+    && [ "$(git write-tree)" = "$staged_tree" ] \
+    && [ "$(cat partial.txt)" = $'line1-staged\nline2-unstaged' ]; then
+    pass 'SIGKILL during 1st commit preserves HEAD, real index (= staged tree), and partial unstaged hunk'
+else
+    fail "SIGKILL during 1st commit failed (rc=$RC head=$(git rev-parse HEAD) tree=$(git write-tree))"
+fi
+
+# Kill during 2nd commit (commit 1 completes, commit 2 is SIGKILLed)
+printf 'second.txt\n' > "$FAKE/kill_on_file"
+RC=0
+(
+    printf '%s\n' "$BASHPID" > "$FAKE/cw_pid"
+    exec bash "$SCRIPT" --poll-seconds 0 --register-seconds 5 --wait-seconds 5
+) >"$FAKE/kill2.out" 2>&1 || RC=$?
+if [ "$RC" -eq 137 ] \
+    && [ "$(git log -1 --format=%s)" = 'feat: staged hunk of partial' ] \
+    && [ "$(git show HEAD:partial.txt)" = $'line1-staged\nline2' ] \
+    && [ "$(git write-tree)" = "$staged_tree" ] \
+    && [ "$(git diff --cached --name-only)" = 'second.txt' ] \
+    && [ "$(cat partial.txt)" = $'line1-staged\nline2-unstaged' ]; then
+    pass 'SIGKILL during 2nd commit keeps 1st commit, real index (= staged tree), remaining staged file, and partial unstaged hunk'
+else
+    fail "SIGKILL during 2nd commit failed (rc=$RC subject=$(git log -1 --format=%s) cached=$(git diff --cached --name-only))"
+fi
+
+# Rerun after SIGKILL during 2nd commit: only second.txt is still staged; completes both commits and delivers!
+worker_plan '{"commits":[{"subject":"feat: add second file","body":"","files":["second.txt"]}],"warnings":[]}'
+run
+if git log --format=%s | grep -qxF 'feat: add second file' \
+    && git log --format=%s | grep -qxF 'feat: staged hunk of partial' \
+    && [ "$(git show HEAD:partial.txt)" = $'line1-staged\nline2' ] \
+    && [ "$(git show HEAD:second.txt)" = 'second' ] \
+    && [ "$(git write-tree)" = "$staged_tree" ] \
+    && [ -z "$(git diff --cached --name-only)" ] \
+    && [ "$(cat partial.txt)" = $'line1-staged\nline2-unstaged' ]; then
+    pass 'rerun after SIGKILL commits remaining unit with partial unstaged hunk intact'
+else
+    fail 'rerun after SIGKILL state mismatch'
+fi
+expect_rc_and_line 0 'status=merged' 'rerun after SIGKILL completes delivery'
 
 # ==============================================================================
 # 4. Delivery, PR content, merge-pr.sh integration, interrupts, CI fail, origin/main drift

@@ -86,15 +86,9 @@ CHILD_SESSION_ID="clean-workspace-$$-$(date +%s)"
 head=''
 pr=''
 WORK_DIR=''
-IN_COMMIT_LOOP=no
-RESTORE_TREE=''
 
 # shellcheck disable=SC2317,SC2329  # invoked indirectly via trap on EXIT/INT/TERM/HUP
 cleanup() {
-    if [ "$IN_COMMIT_LOOP" = yes ] && [ -n "$RESTORE_TREE" ]; then
-        git read-tree "$RESTORE_TREE" 2>/dev/null || true
-        IN_COMMIT_LOOP=no
-    fi
     if [ -n "$WORK_DIR" ]; then
         rm -rf "$WORK_DIR"
     fi
@@ -209,6 +203,25 @@ resolve_origin_github_repo
 WORK_DIR="$(mktemp -d)"
 err_file="${WORK_DIR}/err"
 
+# Fingerprint working-tree state (tracked diff against the untouched real index plus untracked
+# files) so we detect pre-commit hooks that modify files even when they exit 0.
+wt_fingerprint() {
+    local f
+    {
+        git diff --binary --no-ext-diff
+        printf '\0--untracked--\0'
+        while IFS= read -r -d '' f; do
+            printf '%s\0' "$f"
+            if [ -L "$f" ]; then
+                readlink -- "$f"
+            else
+                sha256sum -- "$f" 2>/dev/null || true
+            fi
+            printf '\0'
+        done < <(git ls-files --others --exclude-standard -z)
+    } | sha256sum | awk '{print $1}'
+}
+
 # Step 1a: Commit staged changes in logical units using a read-only container AI.
 # Skipped entirely when nothing is staged so delivering already-committed work needs no Docker.
 commit_staged_changes() {
@@ -222,7 +235,7 @@ commit_staged_changes() {
 
     local tree_t staged_paths_json review_dir prompt_file worker_out worker_err worker_rc
     local worker_status answer plan_json warnings_count commit_count i subject body
-    local current_head current_tree msg_file path
+    local current_head current_tree msg_file path tmp_index expected_unit_tree wt_before
     local -a commit_files=()
 
     tree_t="$(git write-tree)" || stopped 'cannot snapshot staged index with git write-tree'
@@ -351,12 +364,12 @@ EOF
         done < <(jq -r --argjson idx "$i" '.commits[$idx].files[]' <<<"$plan_json")
     done
 
-    # Commit loop: keep working tree untouched, stage only each unit's paths from tree_t.
-    # On any failure or signal, restore index to tree_t so finished commits stay and remaining
-    # changes stay staged for the next run.
-    RESTORE_TREE="$tree_t"
-    IN_COMMIT_LOOP=yes
-    git read-tree "$head" || stopped 'cannot reset index to HEAD before committing'
+    # Commit loop: never touch the real index (which stays equal to tree_t throughout).
+    # Build each commit in an isolated index file under WORK_DIR so even SIGKILL leaves
+    # already-made commits in HEAD and the remaining staged changes intact in the real index.
+    tmp_index="${WORK_DIR}/commit.index"
+    GIT_INDEX_FILE="$tmp_index" git read-tree "$head" \
+        || stopped 'cannot initialize temporary index from HEAD before committing'
 
     msg_file="${WORK_DIR}/commit-msg.txt"
     for ((i = 0; i < commit_count; i++)); do
@@ -367,11 +380,13 @@ EOF
             commit_files+=("$path")
         done < <(jq -j --argjson idx "$i" '.commits[$idx].files[] | . + "\u0000"' <<<"$plan_json")
 
-        if ! git --literal-pathspecs restore --source="$tree_t" --staged -- "${commit_files[@]}" 2>"$err_file"; then
-            git read-tree "$tree_t" 2>/dev/null || true
-            IN_COMMIT_LOOP=no
+        if ! GIT_INDEX_FILE="$tmp_index" git --literal-pathspecs restore --source="$tree_t" --staged -- "${commit_files[@]}" 2>"$err_file"; then
             stopped "failed to stage files for commit $((i + 1))/${commit_count}: $(tr '\n' ' ' < "$err_file")"
         fi
+
+        expected_unit_tree="$(GIT_INDEX_FILE="$tmp_index" git write-tree)" \
+            || stopped "cannot snapshot commit index for commit $((i + 1))/${commit_count}"
+        wt_before="$(wt_fingerprint)"
 
         if [ -n "$body" ]; then
             printf '%s\n\n%s\n' "$subject" "$body" > "$msg_file"
@@ -379,16 +394,19 @@ EOF
             printf '%s\n' "$subject" > "$msg_file"
         fi
 
-        if ! git commit --cleanup=verbatim --file="$msg_file" >&2; then
-            git read-tree "$tree_t" 2>/dev/null || true
-            IN_COMMIT_LOOP=no
+        if ! GIT_INDEX_FILE="$tmp_index" git commit --cleanup=verbatim --file="$msg_file" >&2; then
             head="$(git rev-parse HEAD)"
             stopped "git commit failed at commit $((i + 1))/${commit_count} (${subject}); remaining changes are kept staged"
         fi
+
+        head="$(git rev-parse HEAD)"
+        if [ "$(git rev-parse 'HEAD^{tree}')" != "$expected_unit_tree" ] \
+            || [ "$(git write-tree)" != "$tree_t" ] \
+            || [ "$(wt_fingerprint)" != "$wt_before" ]; then
+            stopped "pre-commit hook modified files or the index during commit $((i + 1))/${commit_count} (${subject}); staged changes in the real index are preserved"
+        fi
     done
 
-    IN_COMMIT_LOOP=no
-    RESTORE_TREE=''
     head="$(git rev-parse HEAD)"
     if [ "$(git rev-parse 'HEAD^{tree}')" != "$tree_t" ]; then
         stopped 'final committed tree does not match the staged snapshot'
@@ -424,11 +442,18 @@ if git merge-base --is-ancestor "$head" "$origin_main"; then
     if [ -n "$remote_branch_sha" ]; then
         if git cat-file -e "${remote_branch_sha}^{commit}" 2>/dev/null \
             && git merge-base --is-ancestor "$remote_branch_sha" "$origin_main"; then
-            if git push --quiet origin --delete "refs/heads/${TEMP_BRANCH}" >/dev/null 2>&1; then
+            # --force-with-lease with --delete only checks that the remote tip still matches
+            # remote_branch_sha before deleting; it never force-updates any branch.
+            if git push --quiet --force-with-lease="refs/heads/${TEMP_BRANCH}:${remote_branch_sha}" \
+                origin --delete "refs/heads/${TEMP_BRANCH}" >/dev/null 2>&1; then
+                git update-ref -d "refs/remotes/origin/${TEMP_BRANCH}" 2>/dev/null || true
+                extra_fields+=('branch_cleanup=deleted')
+            elif ls_check="$(git ls-remote --heads origin "refs/heads/${TEMP_BRANCH}" 2>/dev/null)" \
+                && [ -z "$ls_check" ]; then
                 git update-ref -d "refs/remotes/origin/${TEMP_BRANCH}" 2>/dev/null || true
                 extra_fields+=('branch_cleanup=deleted')
             else
-                extra_fields+=('branch_cleanup=kept: the remote branch could not be deleted')
+                extra_fields+=('branch_cleanup=kept: the remote branch moved or could not be deleted')
             fi
         else
             extra_fields+=("branch_cleanup=kept: refs/heads/${TEMP_BRANCH} on origin is not merged into origin/main")

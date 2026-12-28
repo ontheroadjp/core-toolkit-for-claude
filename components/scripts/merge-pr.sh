@@ -324,7 +324,7 @@ fi
 # branch unmerged for git, so `git branch -d` relies on its upstream origin/<branch>:
 # the local branch has to go before the remote one.
 cleanup_branch() {
-    local ref tip changes
+    local ref tip changes ls_check
     # A rerun on an already merged PR skips the fork and base checks above.
     if [ "$fork" != false ] || [ "$base_name" != main ] || [ "$branch" = main ]; then
         echo 'kept: not a work branch of this repository merged into main'; return
@@ -351,8 +351,18 @@ cleanup_branch() {
             || { echo 'kept: git branch -d refused (checked out, or no matching upstream)'; return; }
     fi
     if git show-ref --quiet --verify "refs/remotes/origin/${branch}"; then
-        git push --quiet origin --delete "refs/heads/${branch}" >/dev/null 2>&1 \
-            || { echo 'kept: local branch deleted, but the remote branch could not be deleted'; return; }
+        # --force-with-lease with --delete only checks that the remote tip still equals
+        # the merged head before deleting; it never force-updates any branch.
+        if ! git push --quiet --force-with-lease="refs/heads/${branch}:${head}" \
+            origin --delete "refs/heads/${branch}" >/dev/null 2>&1; then
+            if ls_check="$(git ls-remote --heads origin "refs/heads/${branch}" 2>/dev/null)" \
+                && [ -z "$ls_check" ]; then
+                git update-ref -d "refs/remotes/origin/${branch}" 2>/dev/null || true
+            else
+                echo 'kept: local branch deleted, but the remote branch could not be deleted'
+                return
+            fi
+        fi
     fi
     echo deleted
 }
