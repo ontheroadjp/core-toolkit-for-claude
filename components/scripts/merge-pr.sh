@@ -2,7 +2,7 @@
 # Shared CI wait, squash merge, local main sync and branch cleanup for /review-merge and
 # /concept-maker (issue #599). Approval is the caller's job: this script never judges it.
 #
-# Usage: merge-pr.sh --pr <PR URL> --head <full SHA>
+# Usage: merge-pr.sh --pr <PR URL> --head <full SHA> [--merge-commit]
 #                    [--wait-seconds N] [--register-seconds N] [--poll-seconds N]
 #
 # Output (key=value lines on stdout) and exit code:
@@ -89,20 +89,28 @@ if [ "$#" -eq 1 ] && [ "$1" = --inspect-workflows ]; then
     exit
 fi
 
-pr='' head=''
+pr='' head='' use_merge_commit=no
 # The default wait stays under the 10-minute limit agents have on one foreground command.
 wait_seconds=540 register_seconds=180 poll_seconds=15
 while [ $# -gt 0 ]; do
-    [ $# -ge 2 ] || usage "missing value or unknown option: $1"
     case "$1" in
-        --pr) pr=$2 ;;
-        --head) head=$2 ;;
-        --wait-seconds) wait_seconds=$2 ;;
-        --register-seconds) register_seconds=$2 ;;
-        --poll-seconds) poll_seconds=$2 ;;
-        *) usage "unknown option: $1" ;;
+        --merge-commit)
+            use_merge_commit=yes
+            shift
+            ;;
+        --pr|--head|--wait-seconds|--register-seconds|--poll-seconds)
+            [ $# -ge 2 ] || usage "missing value or unknown option: $1"
+            case "$1" in
+                --pr) pr=$2 ;;
+                --head) head=$2 ;;
+                --wait-seconds) wait_seconds=$2 ;;
+                --register-seconds) register_seconds=$2 ;;
+                --poll-seconds) poll_seconds=$2 ;;
+            esac
+            shift 2
+            ;;
+        *) usage "missing value or unknown option: $1" ;;
     esac
-    shift 2
 done
 [[ "$pr" =~ ^https://[^/]+/[^/]+/[^/]+/pull/[1-9][0-9]*$ ]] || usage '--pr needs a full PR URL'
 [[ "$head" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || usage '--head needs a full commit SHA'
@@ -254,7 +262,13 @@ done
 merge_refused=no
 if [ "$state" != MERGED ]; then
     # A failing exit code can still follow a completed merge, so the PR state decides.
-    gh pr merge "$pr" --squash --match-head-commit "$head" >/dev/null 2>"$err_file" || merge_refused=yes
+    # Default stays squash for /review-merge and /concept-maker; --merge-commit is opt-in
+    # for clean-workspace.sh so local logical commits keep their SHAs on main (issue #714).
+    if [ "$use_merge_commit" = yes ]; then
+        gh pr merge "$pr" --merge --match-head-commit "$head" >/dev/null 2>"$err_file" || merge_refused=yes
+    else
+        gh pr merge "$pr" --squash --match-head-commit "$head" >/dev/null 2>"$err_file" || merge_refused=yes
+    fi
 fi
 merge_commit=''
 state_readable=no
@@ -277,8 +291,12 @@ if [ -z "$merge_commit" ]; then
 fi
 
 # The merge is final from here on: a sync problem is reported, never turned into a failure.
+# --no-overwrite-ignore prevents newly tracked remote files from clobbering local ignored files,
+# and --no-autostash ensures merge.autoStash never stashes working-tree changes silently.
 sync_main() {
-    git checkout --quiet main && git pull --quiet --ff-only origin main \
+    git checkout --quiet --no-overwrite-ignore main \
+        && git fetch --quiet origin main \
+        && git merge --ff-only --no-overwrite-ignore --no-autostash --quiet origin/main \
         && git merge-base --is-ancestor "$merge_commit" main
 }
 sync_linked_main_repo() {
@@ -287,7 +305,8 @@ sync_linked_main_repo() {
     [ "$(git -C "$main_repo_root" branch --show-current 2>/dev/null || true)" = main ] || return 1
     main_status="$(git -C "$main_repo_root" status --porcelain 2>/dev/null)" || return 1
     [ -z "$main_status" ] || return 1
-    git -C "$main_repo_root" pull --quiet --ff-only origin main >/dev/null 2>&1 \
+    git -C "$main_repo_root" fetch --quiet origin main >/dev/null 2>&1 \
+        && git -C "$main_repo_root" merge --ff-only --no-overwrite-ignore --no-autostash --quiet origin/main >/dev/null 2>&1 \
         && git -C "$main_repo_root" merge-base --is-ancestor "$merge_commit" main >/dev/null 2>&1
 }
 if [ "$is_linked_worktree" = yes ]; then
@@ -310,7 +329,7 @@ fi
 # branch unmerged for git, so `git branch -d` relies on its upstream origin/<branch>:
 # the local branch has to go before the remote one.
 cleanup_branch() {
-    local ref tip changes
+    local ref tip changes ls_check
     # A rerun on an already merged PR skips the fork and base checks above.
     if [ "$fork" != false ] || [ "$base_name" != main ] || [ "$branch" = main ]; then
         echo 'kept: not a work branch of this repository merged into main'; return
@@ -328,7 +347,7 @@ cleanup_branch() {
         changes="$(git status --porcelain --untracked-files=no 2>/dev/null)" \
             || { echo 'kept: cannot read the worktree status'; return; }
         [ -z "$changes" ] || { echo 'kept: the worktree has uncommitted changes'; return; }
-        git checkout --quiet --detach origin/main >/dev/null 2>&1 \
+        git checkout --quiet --no-overwrite-ignore --detach origin/main >/dev/null 2>&1 \
             || { echo 'kept: the worktree could not be detached from the branch'; return; }
     fi
     if git show-ref --quiet --verify "refs/heads/${branch}"; then
@@ -337,8 +356,18 @@ cleanup_branch() {
             || { echo 'kept: git branch -d refused (checked out, or no matching upstream)'; return; }
     fi
     if git show-ref --quiet --verify "refs/remotes/origin/${branch}"; then
-        git push --quiet origin --delete "refs/heads/${branch}" >/dev/null 2>&1 \
-            || { echo 'kept: local branch deleted, but the remote branch could not be deleted'; return; }
+        # --force-with-lease with --delete only checks that the remote tip still equals
+        # the merged head before deleting; it never force-updates any branch.
+        if ! git push --quiet --force-with-lease="refs/heads/${branch}:${head}" \
+            origin --delete "refs/heads/${branch}" >/dev/null 2>&1; then
+            if ls_check="$(git ls-remote --heads origin "refs/heads/${branch}" 2>/dev/null)" \
+                && [ -z "$ls_check" ]; then
+                git update-ref -d "refs/remotes/origin/${branch}" 2>/dev/null || true
+            else
+                echo 'kept: local branch deleted, but the remote branch could not be deleted'
+                return
+            fi
+        fi
     fi
     echo deleted
 }

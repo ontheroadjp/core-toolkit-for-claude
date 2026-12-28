@@ -54,6 +54,7 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 
 ### ファイル編集・追加・削除の操作
 **ファイルを編集・追加・削除する際は、必ず `/work` を実行すること。** 直接編集は禁止。
+ただし、ユーザーの手動変更や `install.sh` による更新をユーザーの依頼でコミットして届けるだけなら `/work` は不要（AI が新たにファイルを編集する場合は従来どおり `/work` 必須）。`main` への直接 push が GitHub のルールで拒否されるリポジトリでは、`git push` の代わりに `.claude/scripts/clean-workspace.sh`（Codex は `.codex/scripts/clean-workspace.sh`）を使い、stage 済みの変更をコミットして未 push コミットを PR 経由で届ける。
 
 ### 一時ファイルの作成
 一時ファイルは原則 `/tmp/claude-code-kit/$SESSION_ID/` 配下のみに作成する（`/tmp` 直下は禁止、削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する）。永続成果物は作業計画で明示したリポジトリ内パスに置く。
