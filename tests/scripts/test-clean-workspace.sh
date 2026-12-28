@@ -457,6 +457,18 @@ if grep -Fq 'Use "warnings" ONLY for findings in the staged content' "$FAKE/last
 else
     fail 'planning prompt missing warnings scope restriction'
 fi
+if ! grep -Fq '/git-commit' "$FAKE/last-prompt.txt" \
+    && grep -Fq 'secrets, credentials, API keys, and tokens' "$FAKE/last-prompt.txt" \
+    && grep -Fq 'personal information (email addresses, personal names, phone numbers)' "$FAKE/last-prompt.txt" \
+    && grep -Fq 'host names and IP addresses of private, home, or company networks' "$FAKE/last-prompt.txt" \
+    && grep -Fq 'absolute file paths that contain a user name' "$FAKE/last-prompt.txt" \
+    && grep -Fq 'URLs and domain names of public websites' "$FAKE/last-prompt.txt" \
+    && grep -Fq 'reserved example domains' "$FAKE/last-prompt.txt" \
+    && grep -Fq 'generic system paths without a user name' "$FAKE/last-prompt.txt"; then
+    pass 'planning prompt reports sensitive items and excludes public websites, example domains, and generic system paths'
+else
+    fail 'planning prompt pre-commit check categories mismatch'
+fi
 
 # 3e. Index or HEAD changed while AI was running -> stop without committing
 setup
