@@ -15,7 +15,7 @@ PR に対する単発（single-shot）の read-only レビュー・判定検証�
 - **全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・`/git-commit`・commit・`git push`・PR ブランチへの checkout による修正・リトライループの実行を明示的に禁止する。**
 - PR の作り直し、`/git-pr` の再実行、force push、branch protection の回避、最新 `main` の自動 conflict 解決、共通の merge 手順以外での作業ブランチの削除、新規 worktree 作成、stash の作成・操作も全モードで禁止する。
 - `changes_requested` や修正可能な `ci_failed` に対するコード修正・commit・delivery-snapshot 検証・push・最大3回のリトライループは、呼び出し元（`commands/task.md` Phase 3 / `commands/task-manager.md` Phase 3）の責務である。`standalone` モードでは blocking 指摘や失敗理由を報告して未 merge のまま終了する。
-- この command を実行しているエージェントが「親エージェント」である。プライマリレビュアーとして Antigravity CLI（`agy`）を、既定では読み取り専用のコンテナで、`worker_runtime: host` ではホストの read-only サンドボックスで起動し、フォールバック条件（親自身が AGY、`host` での `agy` 未導入・起動失敗等）に該当する場合だけ新規コンテキストの read-only サブエージェントへフォールバックする。この command 自身がサブエージェントとして起動された場合、またはフォールバック条件に該当してもサブエージェントを起動できない環境では、レビューも merge も行わず、`status: stopped`（`standalone` ではその旨を報告）で終了する。
+- この command を実行しているエージェントが「親エージェント」である。プライマリレビュアー（呼び出し元が渡した `reviewer_agent`。なければ Antigravity CLI `agy`）を、既定では読み取り専用のコンテナで起動する。`worker_runtime: host` では `agy` をホストの read-only サンドボックスで起動する。フォールバック条件（`reviewer_agent` がなく親自身が AGY、`host` での `agy` 未導入・起動失敗等）に該当する場合だけ新規コンテキストの read-only サブエージェントへフォールバックする。この command 自身がサブエージェントとして起動された場合、またはフォールバック条件に該当してもサブエージェントを起動できない環境では、レビューも merge も行わず、`status: stopped`（`standalone` ではその旨を報告）で終了する。
 
 ## 呼び出し契約（Caller Input / Output Contract）
 
@@ -32,6 +32,7 @@ rebuttals: <blocking 指摘への一次証拠つき反証一覧 | none>   # 任�
 session_tmp_dir: <解決済み SESSION_TMP_DIR | none>   # 任意。caller から引き継ぐ場合のみ
 parent_issue: <#P | none | unknown>   # 任意。/work Phase 0 で取得済みの親 issue（none なら /parent 走査を省略）
 worker_runtime: container | host    # プライマリレビュアーの実行場所。省略時は container。host は --no-container の明示指定時だけ
+reviewer_agent: claude | codex | agy | none   # 任意。コンテナで動かすレビュアー。task-manager だけが渡す（実装を担当しなかった候補。`skills/second-opinion/SKILL.md`）。none・省略時は agy。host では使わない
 ```
 
 ### 出力
@@ -43,7 +44,7 @@ status: merged | changes_requested | ci_failed | stopped
 pr_url: <full PR URL>
 reviewed_head_sha: <full head SHA>
 review_result:
-  reviewer_backend: AGY | sub-agent (fallback: <理由>) | none
+  reviewer_backend: claude | codex | agy | sub-agent (fallback: <理由>) | none
   verdict: approve | changes_requested | none
   criteria: <6観点の判定行 | none>
   findings: <blocking / non-blocking 指摘一覧 | none>
@@ -88,7 +89,7 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 
 ### レビュアーに渡す PR 本文（共通）
 
-PR 本文の `Playbook and principles` には実装者が選んだ原則が、`Plan Second Opinion` には案を採用した理由が書かれている。レビュアーが独立に判断できるよう、AGY・サブエージェントのどちらにも、この2つの節を除いた本文だけを渡す。
+PR 本文の `Playbook and principles` には実装者が選んだ原則が、`Plan Second Opinion` には案を採用した理由が書かれている。レビュアーが独立に判断できるよう、どのレビュアーにも、この2つの節を除いた本文だけを渡す。
 
 1. `<REVIEW_DIR>` を `<SESSION_TMP_DIR>/review`（`SESSION_TMP_DIR` の解決は次節と同じ）とし、`mkdir -p` する。`SESSION_TMP_DIR` 直下には `pr-body.md` など節を含むファイルがあるため、レビュアーにはこのディレクトリだけを渡す。
 2. Step 1.2 の出力を `<SESSION_TMP_DIR>/pr-view.full.json` に書き、節を除いて `<REVIEW_DIR>/pr-view.json` を作る。失敗した場合は、除く前の本文で代用せず `status: stopped` とする。
@@ -100,11 +101,14 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
 3. 節があった場合、レビュアーには「集計用の節を除いた」とだけ伝える。
 4. 除いた節に個人情報・秘密情報がないことは、レビュアーが見られないため親が確認する。見つかった場合は、レビュアーの判定にかかわらず観点 6 の blocking 指摘として `status: changes_requested` を返す。
 
-### レビュアーの選定と起動（AGY プライマリ + サブエージェントフォールバック）
+### レビュアーの選定と起動（プライマリ + サブエージェントフォールバック）
 
-#### プライマリレビュアー（Antigravity CLI: `agy`）
+#### プライマリレビュアー（`reviewer_agent`、既定は `agy`）
 
-実行場所は `worker_runtime` だけで決める。コンテナを使えないことを理由に `host` へ切り替えない。
+- コンテナでは、渡された `reviewer_agent` がレビューする。`none`・省略時は `agy` とする。以下の `<reviewer_agent>` は、この結果の値を指す。`host` では常に `agy` とする。
+- 再評価とやり直しを含むすべてのレビューを、同じ `<reviewer_agent>` の新しいコンテナと新しい会話で始める。プラン作成や前回のレビューの会話を `resume` しない。
+- レビュアーが以前にプランを作ったことや、その案の採否を、レビュアーに伝えない。
+- 実行場所は `worker_runtime` だけで決める。コンテナを使えないことを理由に `host` へ切り替えない。
 
 **レビュー用データの準備（共通）**
 
@@ -112,21 +116,21 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
   - Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`。上記のとおり節を除いたもの。`gh pr view` を再実行しない）
   - `gh pr diff` の出力（例: `pr-diff.patch`）
   - `gh pr checks` の出力（例: `pr-checks.txt`）
-  - 原則の実体コピー（`<REVIEW_DIR>/principles/`）。インストール済みの原則は toolkit への symlink で、参照先が AGY の読める範囲の外になり得るため、`mkdir -p` の後に `cp -RL ".claude/principles/." "<REVIEW_DIR>/principles/"`（Codex CLI は `.codex/principles/.`）で実体を写す。選ばずに全体を写し、どれが該当するかは伝えない
-- レビュープロンプトを `<SESSION_TMP_DIR>/review-prompt.md` に Write する。`<REVIEW_DIR>` には入れない。内容は次のとおり（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、下記の「レビュアーの読み取り範囲」、上記一時ファイルのパス、原則の索引のパス `<REVIEW_DIR>/principles/INDEX.md`（未導入ならその旨）。誘導注記や個人情報・秘密情報は含めない）。`<REVIEW_DIR>` はコンテナ内でも同じ絶対パスである。「ファイル読み取りツールだけを使い、コマンドを実行しない。読めないものがあっても、最後に必ず判定フォーマットを出力する」と明記する
+  - 原則の実体コピー（`<REVIEW_DIR>/principles/`）。インストール済みの原則は toolkit への symlink で、参照先がレビュアーの読める範囲の外になり得るため、`mkdir -p` の後に `cp -RL ".claude/principles/." "<REVIEW_DIR>/principles/"`（Codex CLI は `.codex/principles/.`）で実体を写す。選ばずに全体を写し、どれが該当するかは伝えない
+- レビュープロンプトを `<SESSION_TMP_DIR>/review-prompt.md` に Write する。`<REVIEW_DIR>` には入れない。内容は次のとおり（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点と判定フォーマット、下記の「レビュアーの読み取り範囲」、上記一時ファイルのパス、原則の索引のパス `<REVIEW_DIR>/principles/INDEX.md`（未導入ならその旨）。誘導注記や個人情報・秘密情報は含めない）。`<REVIEW_DIR>` はコンテナ内でも同じ絶対パスである。「ファイル読み取りツールだけを使い、コマンドを実行しない。読めないものがあっても、最後に必ず判定フォーマットを出力する」と明記する。`codex` はファイルをコマンドで読むため、前半を「ファイルを読む・検索するコマンドだけを使い、書き込み・通信・テストの実行をしない」に替える
 
 **コンテナで実行（`worker_runtime: container`、既定）**
 
 1. 対象リポジトリで次を実行する（Codex CLI など Claude Code 以外は `.codex/scripts/...`）。長くかかるため、完了通知を受け取れるバックグラウンド実行を使う。
     ```bash
-    bash .claude/scripts/container-worker.sh review "<REVIEW_DIR>" "<SESSION_TMP_DIR>/review-prompt.md"
+    bash .claude/scripts/container-worker.sh review --agent <reviewer_agent> "<REVIEW_DIR>" "<SESSION_TMP_DIR>/review-prompt.md"
     ```
-    リポジトリと `<REVIEW_DIR>` は読み取り専用でマウントされ、ホストの認証情報と API キーは渡らない。モデル・拒否設定・制限時間はスクリプトが決める。
-2. `worker_status: ok` なら、`---` 以降をレビュー結果とし、`review_result.reviewer_backend` に `AGY` を記録する。`verdict:` 行がない出力も含め、形式の不備は「判定の検証規則」の形式不正として扱う。
-3. `worker_status` が `ok` 以外、または終了コード 2 の場合は、ホストでの `agy` 実行にもサブエージェントにも切り替えず、`status: stopped` とする。`stop_reason` に理由と、当てはまる対処を書く。
+    リポジトリと `<REVIEW_DIR>` は読み取り専用でマウントされ、ホストの認証情報と API キーは渡らない。モデル・ツールの制限・制限時間はスクリプトが決める。
+2. `worker_status: ok` なら、`---` 以降をレビュー結果とし、`review_result.reviewer_backend` にヘッダーの `worker_agent` を記録する。`verdict:` 行がない出力も含め、形式の不備は「判定の検証規則」の形式不正として扱う。
+3. `worker_status` が `ok` 以外、または終了コード 2 の場合は、他の agent・ホストでの実行・サブエージェントのいずれにも切り替えず、`status: stopped` とする。`stop_reason` に理由と、当てはまる対処を書く。
     - Docker がない、応答しない: Docker を使えるようにして再実行する
-    - イメージの build に失敗した（イメージがなければ自動で build される）: 表示された理由を解消し、`container-worker.sh build --agent agy` で再試行する
-    - 未ログイン・認証エラー: 別の端末で `container-worker.sh login --agent agy`
+    - イメージの build に失敗した（イメージがなければ自動で build される）: 表示された理由を解消し、`container-worker.sh build --agent <reviewer_agent>` で再試行する
+    - 未ログイン・認証エラー: 別の端末で `container-worker.sh login --agent <reviewer_agent>`
     - コンテナを使えない環境: `--no-container` を指定して再実行する（`/review-merge --no-container <PR>`）
 4. `container: LEFT BEHIND`・`UNKNOWN` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。
 
@@ -141,25 +145,25 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
   （`<limit>` はタイムアウト上限、例: `10m`）
 - read-only は `--settings` の deny 規則で保つ（`--sandbox` だけではプロジェクトへ書き込め、モード未指定では編集が自動承認され得るため）。モデルと deny 規則は `container-worker.sh` と同じ値にする。
 - 起動の前後で `git status --porcelain` と `git rev-parse HEAD` を比較し、変化していれば結果を使わず `status: stopped` で報告する。
-- `agy` によるレビューが完了した場合、`review_result.reviewer_backend` に `AGY` を記録する。
+- `agy` によるレビューが完了した場合、`review_result.reviewer_backend` に `agy` を記録する。
 
 #### フォールバック条件（サブエージェントへの切替）
 
 - 次のいずれかに該当する場合に限り、新規コンテキストの read-only サブエージェントへフォールバックし、`review_result.reviewer_backend` に `sub-agent (fallback: <理由>)` を記録する:
-  1. 親エージェント（呼び出し元）自身がすでに AGY（Antigravity CLI / App）である場合（`worker_runtime` によらず、コンテナも起動しない）
+  1. `reviewer_agent` が `none` か省略で、親エージェント（呼び出し元）自身がすでに AGY（Antigravity CLI / App）である場合（`worker_runtime` によらず、コンテナも起動しない）
   2. `worker_runtime: host` で、`agy` コマンドが存在しない（未導入）場合
   3. `worker_runtime: host` で、`agy` が起動・実行に失敗した場合（認証エラー、モデル利用不可、sandbox 制約によるブロック、非ゼロ終了、タイムアウト、空出力、`verdict:` 行のない出力）
-- **フォールバック対象外**: `agy` が正常終了し、有効なレビュー出力として `verdict: changes_requested` を返した場合や、判定フォーマット不正（`criteria` 欠落等）を返した場合は**通常のレビュー結果**として扱い、サブエージェントへフォールバックしない。
+- **フォールバック対象外**: プライマリレビュアーが正常終了し、有効なレビュー出力として `verdict: changes_requested` を返した場合や、判定フォーマット不正（`criteria` 欠落等）を返した場合は**通常のレビュー結果**として扱い、サブエージェントへフォールバックしない。
 
 #### サブエージェントフォールバックおよび共通の独立性・read-only 契約
 
 - サブエージェントへフォールバックする場合、親は毎回**サブエージェントを新規コンテキストで起動**する（resume せず、model override は指定しない）。
-- AGY・サブエージェントのいずれを使う場合も、以下を共通で守る:
+- プライマリレビュアー・サブエージェントのいずれを使う場合も、以下を共通で守る:
   - 初回レビュー（`rebuttals: none`）では実装者の会話履歴・推論・根拠（rationale）は一切渡さず、Issue・承認済みプランの完了条件/互換条件・PR diff のみに基づいて独立レビューさせる。
-  - 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・範囲・承認済みの方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、下記の「レビュアーの読み取り範囲」、`principles/INDEX.md` のパス（AGY は上記のコピー、サブエージェントはインストール先。未導入ならその旨）、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
+  - 渡す情報: PR 番号・URL、レビュー対象の full head SHA、issue 番号（または `none`）、承認済みプラン（完了条件・範囲・承認済みの方法・ユーザー決定事項。なければ承認済みプランなしである旨）、本節のレビュー観点と判定フォーマット、下記の「レビュアーの読み取り範囲」、`principles/INDEX.md` のパス（プライマリレビュアーは上記のコピー、サブエージェントはインストール先。未導入ならその旨）、および再評価時に限り `rebuttals`（対象 blocking 指摘と一次証拠つきの反証一覧）。
   - 承認済みプランに、実装者が選んだ Playbook・原則とその理由は含めない。レビュアーが原則を独立に選べるようにするためである。
   - 親は上記以外の評価を誘導し得る情報（「既知の逸脱」「問題ない」「意図的」等の注記、結論や期待する判定の示唆）をレビュアーの入力に加えない。逸脱がある場合は PR 本文の `Deviations from the approved plan` に事実として書き、レビュアーは PR 本文と diff から自分で確認する。
-  - レビュアーは read-only とする。AGY は親が `<REVIEW_DIR>` に書き出した一時ファイル（原則のコピーを含む）と repo の docs/コードの Read のみ、サブエージェントは `<REVIEW_DIR>/pr-view.json`（`gh pr view` で本文を取得しない）と `gh pr diff`・`gh pr checks`、repo の docs/コード・インストール済みの原則の Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
+  - レビュアーは read-only とする。プライマリレビュアーは親が `<REVIEW_DIR>` に書き出した一時ファイル（原則のコピーを含む）と repo の docs/コードの Read のみ、サブエージェントは `<REVIEW_DIR>/pr-view.json`（`gh pr view` で本文を取得しない）と `gh pr diff`・`gh pr checks`、repo の docs/コード・インストール済みの原則の Read だけを行い、編集・commit・push・merge・PR/issue への書き込みはしない。
   - **レビュアーの読み取り範囲**: `playbooks/` は Phase 1 の実装者専用なので読まない（差分に含まれる場合に、変更対象として確認するのは除く）。同じレビュー内で読んだファイル（`pr-diff.patch`・`pr-view.json`・選んだ原則・仕様など）は読み直さず、未読の範囲だけを追加で読む。
   - レビュアーの入力にユーザーの個人情報・秘密情報を新たに含めない。
 
@@ -269,7 +273,7 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 最終報告には次を必ず含める。
 
 - PR URL、最初の head SHA、merge 時の head SHA（未 merge 時はレビュー対象の head SHA）
-- レビュー結果（verdict、6観点の `criteria`、blocking 指摘の要約）と reviewer backend（`AGY` または `sub-agent (fallback: <理由>)`）
+- レビュー結果（verdict、6観点の `criteria`、blocking 指摘の要約）と reviewer backend（`claude`・`codex`・`agy` または `sub-agent (fallback: <理由>)`）
 - non-blocking 指摘の一覧（なければ「なし」）
 - merge 結果（merge commit SHA、ローカル `main` 取り込み結果、作業ブランチの削除結果。残した場合は理由と手動手順）。未 merge の場合は理由（`changes_requested` / `ci_failed` / `stopped`）と、ユーザーが取れる次の手（コード修正後に再実行する等）
 - close-issue の結果（close した issue（親を含む）、保留した親（open な兄弟、または未達・判定不能・なしの完了条件）、未 close とその理由）

@@ -58,9 +58,9 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 | `docs-sync-handoff.md` | `/task` Phase 2 Step 1 | `/docs-sync` |
 | `pr-docs-sync-result.md` | `/docs-sync` Phase 3 | `/git-pr`（`/concept-maker` からの呼び出しでは参照しない） |
 | `pr-view.full.json` | `/review-merge` Step 2 | `/review-merge`（`review/pr-view.json` の作成元） |
-| `review/` | `/review-merge` Step 2（原則の記録を除いた `pr-view.json`、AGY 用の差分・CI 結果） | AGY・サブエージェントのレビュアー（コンテナには読み取り専用でマウント） |
+| `review/` | `/review-merge` Step 2（原則の記録を除いた `pr-view.json`、プライマリレビュアー用の差分・CI 結果） | プライマリレビュアー・サブエージェント（コンテナには読み取り専用でマウント） |
 | `review-prompt.md` | `/review-merge` Step 2（レビュアーへの指示） | `container-worker.sh review`、ホスト実行の `agy` |
-| `review/principles/` | `/review-merge` Step 2（AGY でレビューする場合。インストール済みの原則の実体コピー） | AGY レビュアー |
+| `review/principles/` | `/review-merge` Step 2（プライマリレビュアーを使う場合。インストール済みの原則の実体コピー） | プライマリレビュアー |
 | `merge-pr.sh` | `/review-merge` の「main 版スクリプトの取り出し」 | `/review-merge`・`/concept-maker` |
 | `worktree-untracked-symlinks.txt` | `link-worktree-untracked.sh` | `worktree-status.sh` |
 | `work-dir.txt` | `/work-multi` Step 0.3（必要時） | `verify-session-approved.sh`・`check-delivery-snapshot.sh`・`merge-pr.sh`・`worktree-status.sh`・`link-worktree-untracked.sh`・`container-worker.sh`・`/work`（対象ディレクトリ解決） |

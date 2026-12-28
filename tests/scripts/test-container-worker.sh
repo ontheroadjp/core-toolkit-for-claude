@@ -576,7 +576,7 @@ check 'agy: an interruption exits 130' [ "$code" -eq 130 ]
 check 'agy: an interruption keeps the conversation id' has "session_id: $thread" "$OUT"
 check 'agy: an interruption leaves no container' no_container
 
-# --- Read-only review with agy (issue #664) ---
+# --- Read-only review, by default with agy (issues #664, #712) ---
 REVIEW="$TMP_DIR/kit-tmp/session/review"
 mkdir -p "$REVIEW"
 printf 'diff\n' >"$REVIEW/pr-diff.patch"
@@ -587,7 +587,7 @@ mv "$TARGET/.codex" "$TMP_DIR/codex-aside"
 approve
 GEMINI_API_KEY=host-secret run events review "$REVIEW" "$TMP_DIR/agy-prompt"
 check 'review succeeds' [ "$code" -eq 0 ]
-check 'review runs agy' has 'worker_agent: agy' "$OUT"
+check 'review runs agy by default' has 'worker_agent: agy' "$OUT"
 check 'review prints only the final response' [ "$(sed '1,/^---$/d' "$OUT")" = 'AGY PLAN' ]
 check 'the prompt reaches the reviewer unchanged' cmp -s "$TMP_DIR/agy-prompt" <(jq -j .message.content "$FAKE_STATE/prompt")
 printf '%s\n' agy --no-server --input-format stream-json --output-format stream-json \
@@ -606,6 +606,38 @@ check 'review uses a temp directory outside the mounted path' grep -qxF 'TMPDIR=
 check 'review has a shorter default limit' [ "$(grep -xA1 worker "$FAKE_STATE/args" | tail -n 1)" = 1800 ]
 CLAUDE_CODE_KIT_WORKER_TIMEOUT=77 run events review "$REVIEW" "$TMP_DIR/prompt"
 check 'the review limit can be changed' [ "$(grep -xA1 worker "$FAKE_STATE/args" | tail -n 1)" = 77 ]
+
+# review_with <agent> <fake mode> <login volume and its mount point> <expected answer>: the expected
+# command is on stdin, one argument per line; SESSION stands for the reported session id.
+review_with() {
+  local agent=$1 mode=$2 volume=$3 answer=$4 reported
+  GEMINI_API_KEY=host-secret OPENAI_API_KEY=host-secret ANTHROPIC_API_KEY=host-secret \
+    run "$mode" review --agent "$agent" "$REVIEW" "$TMP_DIR/prompt"
+  reported=$(sed -n 's/^session_id: //p' "$OUT")
+  sed "s/^SESSION\$/$reported/" >"$TMP_DIR/review-command"
+  check "$agent review succeeds" [ "$code" -eq 0 ]
+  check "$agent review reports the agent" has "worker_agent: $agent" "$OUT"
+  check "$agent review prints the answer" [ "$(sed '1,/^---$/d' "$OUT")" = "$answer" ]
+  check "$agent review gets the prompt" has 'do it' "$FAKE_STATE/prompt"
+  check "$agent review runs exactly the restricted command" \
+    diff "$TMP_DIR/review-command" <(tail -n "$(wc -l <"$TMP_DIR/review-command")" "$FAKE_STATE/args")
+  printf '%s\n' "type=bind,src=$TARGET,dst=$TARGET,readonly" "type=bind,src=$REPO_DIR,dst=$REPO_DIR,readonly" \
+    "type=bind,src=$REVIEW,dst=$REVIEW,readonly" "type=volume,$volume" | sort >"$TMP_DIR/review-mounts"
+  check "$agent review mounts only read-only paths and its own login" \
+    diff "$TMP_DIR/review-mounts" <(grep '^type=' "$FAKE_STATE/args" | sort)
+  check "$agent review: host API keys are not passed on" lacks 'API_KEY' "$FAKE_STATE/args"
+  check "$agent review leaves no container" no_container
+}
+review_with claude ok 'src=claude-code-kit-worker-config,dst=/opt/worker/.claude' PLAN < <(printf '%s\n' \
+  claude -p --output-format json --restricted --tools Read,Grep,Glob --strict-mcp-config \
+  --disable-slash-commands --permission-mode dontAsk --session-id SESSION --add-dir "$REVIEW")
+events "$started" "$turn" "$answer" "$completed"
+review_with codex events 'src=claude-code-kit-worker-config-codex,dst=/opt/worker/.codex' 'CODEX PLAN' < <(printf '%s\n' \
+  codex exec --json --dangerously-bypass-approvals-and-sandbox --ephemeral --ignore-user-config --ignore-rules \
+  --web-search disabled --disable apps --disable plugins --disable hooks --no-read-memories -)
+events "$agy_init" "$agy_step" "$agy_result"
+run events review --agent agy "$REVIEW" "$TMP_DIR/prompt"
+check 'agy can be named explicitly' has 'worker_agent: agy' "$OUT"
 mv "$TMP_DIR/codex-aside" "$TARGET/.codex"
 
 FAKE_IMAGE=missing run events review "$REVIEW" "$TMP_DIR/prompt"
@@ -614,6 +646,9 @@ check 'review without an image builds the agy image' built_target agy
 FAKE_IMAGE=unbuildable run events review "$REVIEW" "$TMP_DIR/prompt"
 check 'review with a failed build is an environment error' [ "$code" -eq 2 ]
 check 'review with a failed build names the command to retry' has 'container-worker.sh build --agent agy' "$OUT"
+FAKE_IMAGE=unbuildable run ok review --agent claude "$REVIEW" "$TMP_DIR/prompt"
+check 'review builds the image of the chosen agent' built_target claude
+check 'the retry command names the chosen agent' has 'container-worker.sh build --agent claude' "$OUT"
 new_state
 touch "$FAKE_STATE/down"
 code=0
@@ -637,10 +672,11 @@ done
 mkdir -p "$FAKE_HOME"
 HOME="$FAKE_HOME" run ok review "$FAKE_HOME" "$TMP_DIR/prompt"
 check 'the home directory as review directory is refused' [ "$code" -eq 2 ]
-for option in '--agent agy' --approved; do
+for option in '--agent other' --approved '--agent claude --approved'; do
   # shellcheck disable=SC2086 # split into arguments on purpose
   run ok review $option "$REVIEW" "$TMP_DIR/prompt"
-  check "review refuses ${option%% *}" [ "$code" -eq 2 ]
+  check "review refuses $option" [ "$code" -eq 2 ]
+  check "review $option starts no container" never_ran
 done
 run ok review "$REVIEW"
 check 'review needs a prompt file' [ "$code" -eq 2 ]
@@ -724,6 +760,8 @@ logged 'an unverified removal' 'start claude false ok null 0 0 unknown false'
 events "$agy_init" "$agy_result"
 run_logged events review "$REVIEW" "$TMP_DIR/prompt"
 logged 'a review' 'review agy false ok null 0 0 removed false'
+run_logged ok review --agent claude "$REVIEW" "$TMP_DIR/prompt"
+logged 'the agent of a review' 'review claude false ok null 0 0 removed false'
 FAKE_IMAGE=missing run_logged ok start "$TMP_DIR/prompt"
 logged 'an automatic build' 'start claude false ok null 0 0 removed true'
 

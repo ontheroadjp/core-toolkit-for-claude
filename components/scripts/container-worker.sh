@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a delegated /task worker (Claude Code, Codex CLI or Antigravity CLI) in a container that sees
 # only the current repository, the toolkit, the shared Git hooks and its own login (issues #601,
-# #657, #659). The primary reviewer of /review-merge runs the same way, always read-only (issue #664).
+# #657, #659). The reviewer of /review-merge runs the same way, always read-only (issues #664, #712).
 #
 # Usage (from the target repository):
 #   container-worker.sh build [--agent <agent>]            build the agent's image
@@ -10,20 +10,22 @@
 #                                                          start a new worker conversation
 #   container-worker.sh resume [--agent <agent>] [--approved] <session-id> <prompt-file>
 #                                                          continue the same conversation
-#   container-worker.sh review <review-dir> <prompt-file>  run one read-only review with agy
+#   container-worker.sh review [--agent <agent>] <review-dir> <prompt-file>
+#                                                          run one read-only review in a new conversation
 #   container-worker.sh stop                               remove all worker containers of the repository
 #
 # login, start, resume and review build the agent's image first if it is missing, for example after a
 # toolkit update changed the Dockerfile (issue #676).
 #
-# <agent> is claude (default), codex or agy. A conversation can only be resumed with its own agent.
+# <agent> is claude, codex or agy. The default is agy for review and claude for everything else. A
+# conversation can only be resumed with its own agent.
 # Logins use a subscription; API keys from the host environment are never passed on.
 #
 # The repository is read-only unless --approved is given. --approved is refused (exit 2) when this
 # session has no verified approval for the current scope (issue #619).
 #
-# review always uses agy. It mounts <review-dir> (the PR data) read-only at the same path, leaves out
-# the shared Git hooks, and never makes anything writable but the login volume.
+# review mounts <review-dir> (the PR data) read-only at the same path, leaves out the shared Git
+# hooks, and never makes anything writable but the login volume.
 #
 # One repository has either one writable run or read-only runs of different agents, never both, so
 # that plans can be made in parallel while nothing changes the tree (issue #684).
@@ -55,7 +57,7 @@ readonly RUN_LOG_SCHEMA=1
 # and across resumes, and session-paths.sh in the container resolves to the same directory (issue #675).
 readonly WORKER_KIT_SESSION_ID=container-worker
 readonly WORKER_TMP_ROOT=/tmp/claude-code-kit
-readonly USAGE='usage: container-worker.sh build [--agent claude|codex|agy] | login [--agent claude|codex|agy] | start [--agent claude|codex|agy] <prompt-file> | resume [--agent claude|codex|agy] [--approved] <session-id> <prompt-file> | review <review-dir> <prompt-file> | stop'
+readonly USAGE='usage: container-worker.sh build [--agent claude|codex|agy] | login [--agent claude|codex|agy] | start [--agent claude|codex|agy] <prompt-file> | resume [--agent claude|codex|agy] [--approved] <session-id> <prompt-file> | review [--agent claude|codex|agy] <review-dir> <prompt-file> | stop'
 
 # Why the run did not succeed, as a fixed name for the run log.
 ERROR_REASON=other
@@ -85,6 +87,7 @@ CONTAINER_CONTEXT="$TOOLKIT_ROOT/components/container"
 #   AGENT_INPUT                      turns the prompt file (stdin) into what the CLI reads
 # Each agent <a> also provides:
 #   <a>_start, <a>_resume <session-id>   set AGENT_COMMAND; the prompt arrives on stdin
+#   <a>_review <review-dir>              the same for one review, which always is a new conversation
 #   <a>_answer <output> <session-id>     print the answer or the reported error; succeed only when
 #                                        the output proves that the run completed
 #   <a>_session_id <output>              only if <a>_start cannot choose SESSION_ID in advance
@@ -122,7 +125,12 @@ select_agent() {
     esac
 }
 
-CLAUDE_RUN=(claude -p --output-format json --dangerously-skip-permissions)
+# A review reads untrusted PR data. The mounts protect the repository and the host, but the login
+# volume stays writable and readable. The reviewers therefore get as few tools as their CLI allows, to
+# keep it out of reach of injected instructions; codex_review names the exception (issues #664, #712).
+
+CLAUDE_BASE=(claude -p --output-format json)
+CLAUDE_RUN=("${CLAUDE_BASE[@]}" --dangerously-skip-permissions)
 
 # The ID is chosen here, not by Claude Code, so that an interrupted first run can still be resumed.
 claude_start() {
@@ -132,6 +140,13 @@ claude_start() {
 
 claude_resume() {
     AGENT_COMMAND=("${CLAUDE_RUN[@]}" --resume "$1")
+}
+
+# --restricted also ignores the settings files and confines the file tools to the repository and $1.
+claude_review() {
+    SESSION_ID="$(cat /proc/sys/kernel/random/uuid)"
+    AGENT_COMMAND=("${CLAUDE_BASE[@]}" --restricted --tools 'Read,Grep,Glob' --strict-mcp-config
+        --disable-slash-commands --permission-mode dontAsk --session-id "$SESSION_ID" --add-dir "$1")
 }
 
 # Claude Code can report a failure (login, rate limit) with is_error and subtype "success".
@@ -148,6 +163,16 @@ codex_start() {
 
 codex_resume() {
     AGENT_COMMAND=(codex exec resume "${CODEX_RUN_OPTIONS[@]}" "$1" -)
+}
+
+# Codex reads files only through shell commands, and its own read-only sandbox needs user namespaces,
+# which this container does not allow. Its commands are therefore limited by the mounts alone: injected
+# instructions could still read or change the Codex login volume, as in a planning run. The user
+# accepted this risk (issue #712). The other options keep configuration, rules, hooks and extensions
+# from the volume or the repository out of the review.
+codex_review() {
+    AGENT_COMMAND=(codex exec "${CODEX_RUN_OPTIONS[@]}" --ephemeral --ignore-user-config --ignore-rules
+        --web-search disabled --disable apps --disable plugins --disable hooks --no-read-memories -)
 }
 
 # Codex chooses the ID and reports it first. The output of an interrupted run can end in the middle
@@ -200,9 +225,7 @@ agy_resume() {
     AGENT_COMMAND=("${AGY_RUN[@]}" --resume "$1")
 }
 
-# A review reads untrusted PR data. The mounts protect the host; the deny rules also keep the login
-# volume, which stays writable and readable, out of reach of injected commands. Permission checks are
-# therefore not skipped here (issue #664).
+# The deny rules only work while permission checks are not skipped (issue #664).
 agy_review() {
     AGENT_COMMAND=("${AGY_BASE[@]}" --model "$REVIEW_MODEL" --disable-slash-commands
         --settings "$REVIEW_SETTINGS" --add-dir "$1")
@@ -710,6 +733,7 @@ run_worker() {
 subcommand="${1:-}"
 [ $# -eq 0 ] || shift
 agent=claude
+[ "$subcommand" != review ] || agent=agy
 access='readonly'
 case "$subcommand" in
     start|resume|review)
@@ -720,7 +744,7 @@ case "$subcommand" in
 esac
 while [[ "${1:-}" == --* ]]; do
     case "$subcommand:$1" in
-        build:--agent|login:--agent|start:--agent|resume:--agent)
+        build:--agent|login:--agent|start:--agent|resume:--agent|review:--agent)
             [ $# -ge 2 ] || die "$USAGE"
             agent=$2
             shift 2
@@ -732,7 +756,6 @@ while [[ "${1:-}" == --* ]]; do
         *) die "$USAGE" ;;
     esac
 done
-[ "$subcommand" != review ] || agent=agy
 select_agent "$agent"
 
 # Checked after the arguments, so that the run log can name the agent.
@@ -756,7 +779,7 @@ case "$subcommand:$#" in
     review:2)
         [ -d "$1" ] || die "review directory not found: $1"
         REVIEW_DIR="$(realpath -- "$1")"
-        agy_review "$REVIEW_DIR"
+        "${AGENT}_review" "$REVIEW_DIR"
         run_worker readonly "$2"
         ;;
     *) die "$USAGE" ;;

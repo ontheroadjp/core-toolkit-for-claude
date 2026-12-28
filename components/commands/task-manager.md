@@ -66,6 +66,7 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 - 候補の起動失敗や `worker_status: failed` は、同スキルの代替に従う。「失敗と中断」を適用するのは、使えるプランが1つも得られない場合と、`--agent` で指定された agent が使えない場合だけである。`stop` はこのリポジトリの worker をすべて消すため、両方の実行が終わってから使う。
 - 統合した最終プランを、plan gate の内部プランとして扱う。承認範囲も最終プランから作る。
 - 以降の「同じ worker」は、同スキルが定める実装担当の `worker_agent` と `session_id` を指す。もう一方の会話は再開しない。
+- 同スキルが定めるレビュアーを `reviewer_agent` として記録し、Phase 3 で使う。比較を省略した場合や、同スキルがレビュアーを定めない場合は `none` とする。プラン作成のコンテナは実行ごとに削除され、レビューは毎回、新しいコンテナと新しい会話で始まる。
 - 承認後の指示には、最終プランの全文と `Plan Second Opinion` の記録を必ず含める。省略した場合も記録（`Not run: <理由>`）は渡す。
 
 **plan 承認後（親が行う）**
@@ -185,7 +186,7 @@ worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復�
 
 `commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する（最大3回の上限には `rebuttals` による再評価ラウンドも含む）。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
 
-- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・範囲・承認済みの方法・ユーザー決定事項>`（worker が選んだ Playbook・原則とその理由は渡さない）、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`、`worker_runtime: <受け取った値>`（取得済みなら `session_tmp_dir`・`parent_issue` も渡す）。`worker_runtime` は再評価を含む全ラウンドで変えない。
+- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・範囲・承認済みの方法・ユーザー決定事項>`（worker が選んだ Playbook・原則とその理由は渡さない）、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`、`worker_runtime: <受け取った値>`、`reviewer_agent: <「プランの比較」で記録した値。ホスト実行では none>`（取得済みなら `session_tmp_dir`・`parent_issue` も渡す）。`worker_runtime` は再評価を含む全ラウンドで変えない。`reviewer_agent` も同じである。
 - worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は Phase 1 の実装中に逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
 - `status: merged`: `completed` へ遷移させ、`review_result`・`merge_result`・`close_issue_result`・`log_events` を `/work` への報告に保持する。
 - worker に修正させる場合（`fix`・`ci_failed` とも）は、`commands/task.md` Phase 3 の「修正時の原則」に従うよう再開時に伝える。worker が `hold` を返したら、下記の `hold` と同じく停止する。

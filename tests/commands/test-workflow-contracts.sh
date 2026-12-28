@@ -258,7 +258,7 @@ assert_not_contains "$VERIFIER" 'resolve_parent_chain' 'verifier no longer resol
 assert_contains "$VERIFIER" 'release)' 'verifier has the release subcommand'
 assert_contains "$VERIFIER" 'amend)' 'verifier has the amend subcommand'
 
-assert_contains "$REVIEW_MERGE" 'プライマリレビュアー（Antigravity CLI: `agy`）' 'review-merge defines agy as the primary reviewer'
+assert_contains "$REVIEW_MERGE" 'プライマリレビュアー（`reviewer_agent`、既定は `agy`）' 'review-merge takes the primary reviewer from the caller and defaults to agy'
 assert_contains "$REVIEW_MERGE" 'reviewer_backend:' 'review-merge includes reviewer_backend in review_result'
 assert_contains "$SHARED_AGENTS" '| `/review-merge` (`review-merge.md`) |' 'shared AGENTS.md lists review-merge in the concise routing table'
 assert_not_contains "$SHARED_AGENTS" '作業開始時に `README.md` の以下のセクションを読み' 'shared AGENTS.md no longer mandates reading README.md at startup'

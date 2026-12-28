@@ -380,16 +380,16 @@ assert_contains "$REVIEW_MERGE" '親エージェント（呼び出し元）自�
 assert_contains "$REVIEW_MERGE" '`worker_runtime: host` で、`agy` コマンドが存在しない（未導入）場合' 'review-merge falls back on the host when agy is missing'
 assert_contains "$REVIEW_MERGE" '認証エラー、モデル利用不可、sandbox 制約によるブロック、非ゼロ終了、タイムアウト、空出力' 'review-merge falls back on agy launch/runtime failures'
 assert_contains "$REVIEW_MERGE" '**通常のレビュー結果**として扱い、サブエージェントへフォールバックしない' 'review-merge does not fall back on normal changes_requested or malformed verdicts'
-assert_contains "$REVIEW_MERGE" 'reviewer_backend: AGY | sub-agent (fallback: <理由>) | none' 'review-merge records reviewer_backend in review_result'
-assert_contains "$REVIEW_MERGE" 'と reviewer backend（`AGY` または `sub-agent (fallback: <理由>)`）' 'review-merge records reviewer_backend in final reports'
+assert_contains "$REVIEW_MERGE" 'reviewer_backend: claude | codex | agy | sub-agent (fallback: <理由>) | none' 'review-merge records reviewer_backend in review_result'
+assert_contains "$REVIEW_MERGE" 'と reviewer backend（`claude`・`codex`・`agy` または `sub-agent (fallback: <理由>)`）' 'review-merge records reviewer_backend in final reports'
 
 # The primary reviewer runs in a read-only container by default (issue #664).
 CONTAINER_WORKER="$REPO_DIR/components/scripts/container-worker.sh"
 assert_contains "$REVIEW_MERGE" 'worker_runtime: container | host    # プライマリレビュアーの実行場所。省略時は container' 'review-merge defaults to the container'
-assert_contains "$REVIEW_MERGE" 'container-worker.sh review "<REVIEW_DIR>" "<SESSION_TMP_DIR>/review-prompt.md"' 'review-merge runs the reviewer through the launcher'
-assert_contains "$REVIEW_MERGE" 'ホストでの `agy` 実行にもサブエージェントにも切り替えず、`status: stopped` とする' 'review-merge never leaves the container silently'
-assert_contains "$REVIEW_MERGE" '`container-worker.sh build --agent agy`' 'review-merge names the build command'
-assert_contains "$REVIEW_MERGE" '`container-worker.sh login --agent agy`' 'review-merge names the login command'
+assert_contains "$REVIEW_MERGE" 'container-worker.sh review --agent <reviewer_agent> "<REVIEW_DIR>" "<SESSION_TMP_DIR>/review-prompt.md"' 'review-merge runs the reviewer through the launcher'
+assert_contains "$REVIEW_MERGE" '他の agent・ホストでの実行・サブエージェントのいずれにも切り替えず、`status: stopped` とする' 'review-merge never replaces the container reviewer silently'
+assert_contains "$REVIEW_MERGE" '`container-worker.sh build --agent <reviewer_agent>`' 'review-merge names the build command'
+assert_contains "$REVIEW_MERGE" '`container-worker.sh login --agent <reviewer_agent>`' 'review-merge names the login command'
 assert_contains "$REVIEW_MERGE" '`/review-merge --no-container <PR>`' 'review-merge names the host opt-out'
 assert_contains "$REVIEW_MERGE" '`worker_runtime: host` で、`agy` が起動・実行に失敗した場合' 'launch failures fall back only on the host'
 assert_contains "$REVIEW_MERGE" '`worker_runtime` によらず、コンテナも起動しない' 'an AGY parent still uses a sub-agent'
@@ -403,7 +403,20 @@ assert_contains "$CONTAINER_WORKER" 'readonly REVIEW_MODEL=gemini-4-neon-medium'
 assert_contains "$REVIEW_MERGE" "agy --model ${review_model:?} --sandbox" 'the host command uses the model of the launcher'
 assert_contains "$REVIEW_MERGE" "--settings '${review_settings:?}'" 'the host command uses the deny rules of the launcher'
 assert_contains "$REVIEW_MERGE_SKILL" 'in a read-only container unless --no-container is given' 'review-merge skill documents the container default'
-assert_contains "$REVIEW_MERGE_SKILL" 'Antigravity CLI (agy) as the primary reviewer with fresh-context subagent fallback' 'review-merge skill documents agy primary reviewer and subagent fallback'
+assert_contains "$REVIEW_MERGE_SKILL" 'by default, Antigravity CLI (agy) with fresh-context subagent fallback' 'review-merge skill documents the default reviewer and subagent fallback'
+
+# The planner that does not implement reviews the PR (issue #712).
+assert_contains "$SECOND_OPINION" 'The agent whose plan is the base | The other candidate |' 'the candidate that was not adopted reviews by default'
+assert_contains "$SECOND_OPINION" 'That agent, whichever plan is the base | The other candidate, even if its plan is the base |' 'an explicit --agent never reviews its own implementation'
+assert_contains "$SECOND_OPINION" 'Name no reviewer when there is only one plan or both plans came from the same agent' 'without two agents the default reviewer stays'
+assert_contains "$SECOND_OPINION" 'never resume its planning conversation, and do not tell it that it wrote a plan' 'the reviewer starts without its planning context'
+assert_contains "$TASK_MANAGER" '同スキルが定めるレビュアーを `reviewer_agent` として記録し' 'task-manager records the reviewer'
+assert_contains "$TASK_MANAGER" '`reviewer_agent: <「プランの比較」で記録した値。ホスト実行では none>`' 'task-manager passes the reviewer to review-merge'
+assert_contains "$TASK_MANAGER" '`reviewer_agent` も同じである' 'task-manager keeps the reviewer in every review round'
+assert_contains "$REVIEW_MERGE" 'reviewer_agent: claude | codex | agy | none' 'review-merge accepts the reviewer from the caller'
+assert_contains "$REVIEW_MERGE" '`none`・省略時は `agy` とする' 'review-merge keeps agy as the default reviewer'
+assert_contains "$REVIEW_MERGE" 'プラン作成や前回のレビューの会話を `resume` しない' 'every review starts a new conversation'
+assert_contains "$REVIEW_MERGE" '`reviewer_agent` が `none` か省略で、親エージェント' 'an AGY parent uses the container when the caller names a reviewer'
 
 if ((failures > 0)); then
   printf '\n%d unified work contract test(s) failed.\n' "$failures"
