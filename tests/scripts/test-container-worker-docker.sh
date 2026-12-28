@@ -105,6 +105,20 @@ run() {
   printf -- '--- %s %s %s (exit %s)\n' "$AGENT" "$subcommand" "$*" "$code"
   cat "$OUT"
 }
+# newest_log <jq filter>: reads the newest line of the run log (issue #709).
+newest_log() { tail -n 1 "$CLAUDE_CODE_KIT_STATE_HOME/container-worker/runs.jsonl" | jq -r "$1"; }
+# logged <description> <expected values>
+logged() {
+  local actual
+  actual=$(newest_log '[.subcommand, .worker_agent, .approved, .status, .error_reason, .worker_exit_code,
+    .container_state, .image_built] | map(tostring) | join(" ")')
+  printf 'log: %s\n' "$actual"
+  check "the run log has $1" [ "$actual" = "$2" ]
+}
+# For runs that a signal ends: their exit code depends on which process ends first.
+logged_status() {
+  check "the run log has the status $1" [ "$(newest_log '"\(.status) \(.error_reason) \(.container_state)"')" = "$1 null removed" ]
+}
 # start_blocked: leaves a run in the background once its worker is really executing.
 start_blocked() {
   local processes
@@ -230,11 +244,13 @@ DOCKERFILE
   check_temp start
   check 'a finished container is reported as removed' has 'container: removed'
   check 'a finished container is gone' no_container
+  logged 'a success' "start $AGENT false ok null 0 removed false"
   session_id=$(sed -n 's/^session_id: //p' "$OUT")
 
   run resume --approved "$session_id" <<<'true'
   check '--approved without an approval record is refused' [ "$code" -eq 2 ]
   check 'the refused run leaves no container' no_container
+  logged 'a refused approval' "resume $AGENT true environment_error approval null null false"
   approve
 
   run resume "$session_id" < <(
@@ -269,17 +285,21 @@ DOCKERFILE
     check "the placeholder directory is removed again: $label" [ ! -e "$label" ]
   done
   check 'the approved container is gone' no_container
+  logged 'an approved resume' "resume $AGENT true ok null 0 removed false"
 
-  run start <<<'exit 3'
+  run start <<<'echo broken; exit 3'
   check 'a failed worker exits 1' [ "$code" -eq 1 ]
   check 'a failed worker is reported' line 'worker_status: failed'
   check 'a failed container is gone' no_container
+  # Claude Code reports an error with exit code 0.
+  logged 'an error of the agent' "start $AGENT false failed agent_error $([ "$AGENT" = claude ] && echo 0 || echo 1) removed false"
 
   CLAUDE_CODE_KIT_WORKER_TIMEOUT=3 run start <<<'sleep 300'
   check 'a timeout exits 1' [ "$code" -eq 1 ]
   check 'a timeout is reported' line 'worker_status: timeout'
   check 'a timeout still reports the session id' grep -qE '^session_id: [0-9a-f-]{36}$' "$OUT"
   check 'a timed-out container is gone' no_container
+  logged_status timeout
 
   start_blocked
   docker inspect --format \
@@ -297,6 +317,7 @@ DOCKERFILE
   check 'SIGTERM is reported' line 'worker_status: interrupted'
   check 'SIGTERM still reports the session id' grep -qE '^session_id: [0-9a-f-]{36}$' "$OUT"
   check 'an interrupted container is gone' no_container
+  logged_status interrupted
 
   # SIGKILL gives the launcher no chance to clean up, which leaves a real leftover container.
   start_blocked
@@ -374,6 +395,7 @@ test_start_builds_image() {
   check 'start without the image runs the worker' line 'built and running'
   check 'start without the image leaves the image' [ -n "$(docker images -q "$NEW_IMAGE")" ]
   check 'the container of the built image is gone' no_container
+  logged 'an automatic build' 'start claude false ok null 0 removed true'
   restore_dockerfile
 }
 
@@ -411,6 +433,7 @@ test_review() {
   check 'the reviewer does not see the shared hooks' line 'shared hooks: absent'
   check_mounts review "$TARGET ro" "$TOOLKIT ro" "$review ro"
   check 'the review container is gone' no_container
+  logged 'a review' 'review agy false ok null 0 removed false'
   check 'the review data is unchanged' [ "$(cat "$review/pr-diff.patch")" = 'patch content' ]
 
   change_dockerfile

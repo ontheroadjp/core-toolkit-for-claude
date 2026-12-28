@@ -38,7 +38,7 @@ set -euo pipefail
 # After `down` the daemon no longer answers.
 if [ -e "$FAKE_STATE/down" ]; then echo 'cannot connect to the Docker daemon' >&2; exit 1; fi
 case "$1 ${2:-}" in
-  # FAKE_IMAGE=missing: the image exists only after a build. unbuildable: the build fails.
+  # FAKE_IMAGE=missing: the image exists only after a build. unbuildable: the build fails. slow: it hangs.
   'image inspect') [ -z "${FAKE_IMAGE:-}" ] || [ -e "$FAKE_STATE/built" ] ;;
   'ps '*)
     while [ "$1" != --filter ]; do shift; done
@@ -49,6 +49,7 @@ case "$1 ${2:-}" in
   'build '*)
     printf '%s\n' "$@" | tee "$FAKE_STATE/build-args" >"$FAKE_STATE/args"
     echo 'build progress'
+    if [ "${FAKE_IMAGE:-}" = slow ]; then touch "$FAKE_STATE/running"; exec sleep 3; fi
     if [ "${FAKE_IMAGE:-}" = unbuildable ]; then echo 'no space left on device' >&2; exit 1; fi
     touch "$FAKE_STATE/built"
     ;;
@@ -679,8 +680,153 @@ for arguments in "start --agent other $TMP_DIR/prompt" 'build --agent' 'stop --a
   check "refused: ${arguments%% /*}" [ "$code" -eq 2 ]
 done
 
-# --- Linked git worktrees, work-dir.txt, and self-hosting guard (issue #667) ---
 git commit -q --allow-empty -m init
+
+# --- Run log (issue #709) ---
+RUN_LOG="$CLAUDE_CODE_KIT_STATE_HOME/container-worker/runs.jsonl"
+check 'the runs above are in the default log' [ -s "$RUN_LOG" ]
+check 'only the user can read the log' [ "$(stat -c '%a' "$(dirname "$RUN_LOG")" "$RUN_LOG" | xargs)" = '700 600' ]
+export CLAUDE_CODE_KIT_WORKER_LOG="$TMP_DIR/custom/log.jsonl"
+RUN_LOG=$CLAUDE_CODE_KIT_WORKER_LOG
+# logged <description> <expected values>: the last run left exactly one line with these values.
+logged() {
+  local actual
+  actual=$(jq -rs 'if length == 1 then .[0] | [.subcommand, .worker_agent, .approved, .status, .error_reason,
+    .exit_code, .worker_exit_code, .container_state, .image_built] | map(tostring) | join(" ")
+    else "\(length) lines" end' "$RUN_LOG" 2>&1) || true
+  [ "$actual" = "$2" ] || printf 'expected: %s\nactual:   %s\n' "$2" "$actual"
+  check "log: $1" [ "$actual" = "$2" ]
+}
+run_logged() { rm -f "$RUN_LOG"; run "$@"; }
+
+run_logged ok start "$TMP_DIR/prompt"
+logged 'a success' 'start claude false ok null 0 0 removed false'
+check 'log: the keys are fixed' [ "$(jq -r 'keys_unsorted | join(" ")' "$RUN_LOG")" = \
+  'schema ts duration_sec repo branch subcommand worker_agent approved status error_reason exit_code worker_exit_code container_state image_built parent_session' ]
+check 'log: the context of the run' [ "$(jq -r '[.schema, .repo, .branch, .parent_session] | join(" ")' "$RUN_LOG")" = '1 target main worker-test' ]
+check 'log: the time is recent and in UTC' \
+  [ "$(jq '(now - (.ts | fromdateiso8601) | . >= 0 and . < 60) and .duration_sec < 60' "$RUN_LOG")" = true ]
+approve
+run_logged ok resume --approved "$session_id" "$TMP_DIR/prompt"
+logged 'an approved resume' 'resume claude true ok null 0 0 removed false'
+run_logged is_error start "$TMP_DIR/prompt"
+logged 'an error reported by the agent' 'start claude false failed agent_error 1 0 removed false'
+run_logged crash start --agent codex "$TMP_DIR/prompt"
+logged 'a crash' 'start codex false failed no_result 1 1 removed false'
+run_logged conflict start "$TMP_DIR/prompt"
+logged 'a container that Docker could not start' 'start claude false failed container_start 1 125 removed false'
+run_logged timeout start "$TMP_DIR/prompt"
+logged 'a timeout' 'start claude false timeout null 1 124 removed false'
+run_logged stuck start "$TMP_DIR/prompt"
+logged 'a container left behind' 'start claude false ok null 0 0 left_behind false'
+run_logged down start "$TMP_DIR/prompt"
+logged 'an unverified removal' 'start claude false ok null 0 0 unknown false'
+events "$agy_init" "$agy_result"
+run_logged events review "$REVIEW" "$TMP_DIR/prompt"
+logged 'a review' 'review agy false ok null 0 0 removed false'
+FAKE_IMAGE=missing run_logged ok start "$TMP_DIR/prompt"
+logged 'an automatic build' 'start claude false ok null 0 0 removed true'
+
+FAKE_IMAGE=unbuildable run_logged ok start "$TMP_DIR/prompt"
+logged 'a failed build' 'start claude false environment_error image 2 null null false'
+rm -f "$SNAPSHOT_FILE"
+run_logged ok resume --approved "$session_id" "$TMP_DIR/prompt"
+logged 'a refused approval' 'resume claude true environment_error approval 2 null null false'
+approve
+run_logged ok start --agent secret-text "$TMP_DIR/prompt"
+logged 'an unknown agent' 'start null false environment_error other 2 null null false'
+run_logged ok start
+logged 'a missing argument' 'start claude false environment_error other 2 null null false'
+rm -f "$RUN_LOG"
+beside "$WRITER" start "$TMP_DIR/prompt"
+logged 'a conflicting container' 'start claude false environment_error conflict 2 null null false'
+rm -f "$RUN_LOG"
+new_state
+touch "$FAKE_STATE/down"
+FAKE_IMAGE=missing bash "$SCRIPT" start "$TMP_DIR/prompt" >"$OUT" 2>&1 || true
+logged 'a Docker daemon that does not answer' 'start claude false environment_error docker_unavailable 2 null null false'
+mkdir "$TMP_DIR/no-docker"
+ln -s /usr/bin/* "$TMP_DIR/no-docker/"
+rm -f "$TMP_DIR/no-docker/docker"
+rm -f "$RUN_LOG"
+PATH="$TMP_DIR/no-docker" bash "$SCRIPT" start --agent codex "$TMP_DIR/prompt" >"$OUT" 2>&1 || true
+logged 'a missing docker command' 'start codex false environment_error docker_unavailable 2 null null false'
+check 'log: the repository is known even if the run ended early' [ "$(jq -r .repo "$RUN_LOG")" = target ]
+mkdir "$TMP_DIR/no-repository"
+rm -f "$RUN_LOG"
+new_state
+(cd "$TMP_DIR/no-repository" && GIT_CEILING_DIRECTORIES="$TMP_DIR/no-repository" GIT_DIR=/nonexistent \
+  bash "$SCRIPT" start "$TMP_DIR/prompt" >"$OUT" 2>&1) || true
+logged 'a run outside a repository' 'start claude false environment_error other 2 null null false'
+check 'log: an unknown repository is null' [ "$(jq -c '[.repo, .branch]' "$RUN_LOG")" = '[null,null]' ]
+
+# interrupted <expected values>: ends a run that has reached the point named by FAKE_MODE or FAKE_IMAGE.
+interrupted() {
+  rm -f "$RUN_LOG"
+  new_state
+  bash "$SCRIPT" start "$TMP_DIR/prompt" >"$OUT" 2>&1 &
+  pid=$!
+  for _ in $(seq 100); do [ ! -e "$FAKE_STATE/running" ] || break; sleep 0.1; done
+  kill -TERM "$pid"
+  wait "$pid" 2>/dev/null || true
+  logged "$1" "$2"
+}
+FAKE_MODE=hang interrupted 'an interrupted worker' 'start claude false interrupted null 130 143 removed false'
+FAKE_IMAGE=slow interrupted 'an interrupted build' 'start claude false interrupted null null null null false'
+
+# Prompts, answers and error texts can hold secrets; the prompt path can too.
+rm -f "$RUN_LOG"
+printf 'prompt-secret\n' >"$TMP_DIR/path-secret"
+events "$started" "$turn" "${answer/CODEX PLAN/answer-secret}" "$completed"
+run events start --agent codex "$TMP_DIR/path-secret"
+events "$started" "$turn" "${turn_failed/usage limit reached/error-secret}"
+run events start --agent codex "$TMP_DIR/path-secret"
+check 'the error text is still shown' has error-secret "$OUT"
+run ok start --agent agent-secret "$TMP_DIR/path-secret"
+check 'log: all three runs are there' [ "$(wc -l <"$RUN_LOG")" -eq 3 ]
+check 'log: no prompt, path, answer, error text or argument' lacks secret "$RUN_LOG"
+
+rm -f "$RUN_LOG"
+run ok build
+run ok stop
+run ok unknown
+check 'log: build, stop and unknown subcommands are not runs' [ ! -e "$RUN_LOG" ]
+
+# Runs of different agents end at the same time.
+pids=()
+for _ in $(seq 8); do
+  new_state
+  FAKE_MODE=ok bash "$SCRIPT" start "$TMP_DIR/prompt" >/dev/null 2>&1 &
+  pids+=("$!")
+done
+wait "${pids[@]}"
+check 'log: parallel runs leave one valid line each' [ "$(jq -s 'map(select(.status == "ok")) | length' "$RUN_LOG")" -eq 8 ]
+
+# A log that cannot be written must not change the result.
+new_state
+code=0
+CLAUDE_CODE_KIT_WORKER_LOG="$TMP_DIR/not-a-directory/log" FAKE_MODE=ok bash "$SCRIPT" start "$TMP_DIR/prompt" \
+  >"$OUT" 2>"$TMP_DIR/err" || code=$?
+check 'an unwritable log keeps the exit code of a success' [ "$code" -eq 0 ]
+check 'an unwritable log keeps the output' [ "$(sed 's/^session_id: .*/session_id: X/' "$OUT" | xargs)" = \
+  'worker_status: ok worker_agent: claude session_id: X container: removed --- PLAN' ]
+check 'an unwritable log is reported on stderr' has 'could not be added to the run log' "$TMP_DIR/err"
+CLAUDE_CODE_KIT_WORKER_LOG="$TMP_DIR/not-a-directory/log" run crash start "$TMP_DIR/prompt"
+check 'an unwritable log keeps the exit code of a failure' [ "$code" -eq 1 ]
+CLAUDE_CODE_KIT_WORKER_LOG="$TMP_DIR/not-a-directory/log" run ok start "$TMP_DIR/absent"
+check 'an unwritable log keeps the exit code of an environment error' [ "$code" -eq 2 ]
+
+# The analysis script must understand what this script writes.
+rm -f "$RUN_LOG"
+run ok start "$TMP_DIR/prompt"
+run crash start "$TMP_DIR/prompt"
+run ok start "$TMP_DIR/absent"
+python3 "$REPO_DIR/scripts/analyze_worker_friction.py" --claude-dir "$TMP_DIR/none" --codex-dir "$TMP_DIR/none" \
+  --agy-dir "$TMP_DIR/none" >"$OUT"
+check 'the analysis reads the log of the script' [ "$(jq -c '[.worker_log.status, .worker_log.invalid_records,
+  .worker_runs.by_repo.target.status.ok, .worker_runs.by_worker_agent.claude.failures]' "$OUT")" = '["ok",0,1,2]' ]
+
+# --- Linked git worktrees, work-dir.txt, and self-hosting guard (issue #667) ---
 LINKED="$TMP_DIR/linked"
 git worktree add -q "$LINKED"
 ln -s "$TARGET/.claude" "$LINKED/.claude"
@@ -692,7 +838,8 @@ mkdir -p "$(dirname "$LINKED_SCOPE")" "$(dirname "$LINKED_SNAPSHOT")"
 printf 'tool:git_write\n' >"$LINKED_SCOPE"
 printf 'scope_sha256=%s\n' "$(sha256sum <"$LINKED_SCOPE" | cut -d' ' -f1)" >"$LINKED_SNAPSHOT"
 
-run ok start "$TMP_DIR/prompt"
+run_logged ok start "$TMP_DIR/prompt"
+check 'log: a linked worktree counts as its main repository' [ "$(jq -r '"\(.repo) \(.branch)"' "$RUN_LOG")" = 'target linked' ]
 check 'linked worktree start succeeds' [ "$code" -eq 0 ]
 check 'linked worktree start uses the worktree as workdir' [ "$(grep -xA1 -- --workdir "$FAKE_STATE/args" | tail -n 1)" = "$LINKED" ]
 check 'linked worktree start mounts worktree read-only' mounts "$LINKED" readonly

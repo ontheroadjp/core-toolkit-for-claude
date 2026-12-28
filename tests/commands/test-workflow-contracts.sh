@@ -500,6 +500,9 @@ assert_contains "$PRINCIPLE_SKILL" 'Do not start either from this skill' 'princi
 # Issue #679: the periodic audit steps, and a cap that keeps repeated runs from inflating the rules.
 assert_contains "$PRINCIPLE_SKILL" 'python3 scripts/analyze_worker_friction.py' 'principle-improvement runs the worker friction script'
 check 'the worker friction script exists' [ -f "$REPO_DIR/scripts/analyze_worker_friction.py" ]
+# Issue #709: a missing run log must not be read as a period without failures.
+assert_contains "$PRINCIPLE_SKILL" '`python3 scripts/analyze_worker_friction.py`, passing `--since` when given' 'the worker friction script gets the period'
+assert_contains "$PRINCIPLE_SKILL" 'If `worker_log.status` is not `ok`, worker runs were not measured' 'a missing run log is not zero failures'
 for input in '--repo OWNER/NAME' '`by_repo`' '`mechanize_candidates`' '`followup_candidates`'; do
   assert_contains "$PRINCIPLE_SKILL" "$input" "principle-improvement uses $input"
 done
