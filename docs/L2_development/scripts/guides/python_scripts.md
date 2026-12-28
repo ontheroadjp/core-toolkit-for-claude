@@ -103,14 +103,17 @@ python3 scripts/analyze_playbook_principles.py --window-hours 24   # 後続 PR �
 
 ログイン済みの `gh` が必要である。GitHub とログを読むだけで、何も書き込まない。結果は JSON で標準出力に出る。見直し案まで必要な場合は、`principle-improvement` スキルを使う。
 
+`--repo` がなければローカルの `logs/` を読む。`--repo` を指定すると、各リポジトリのデフォルトブランチにある `logs/` を読み、同じリポジトリの PR にだけ紐付ける。まだ merge していないログは含まれない。`--logs-dir` は `--repo` と併用できない。
+
 | 項目 | 意味 |
 |---|---|
 | `prs` | merge 済み PR の数と、記録あり・記録なし・形式不正・未知の名前の内訳 |
 | `principles` | 原則ごとの、判断を変えた PR の数と、変えた判断。使われていない原則も0回で出る |
 | `playbooks` | Playbook ごとの PR 数、手戻りのあった PR と率、ミス件数、停止件数。PR がなければ率は `null` |
-| `mistakes`・`stops` | ログの件数、紐付けできなかった件数、種類ごとの一覧 |
-| `by_repo` | `--repo` 指定時のみ。リポジトリ別の PR 数、原則、Playbook、後続 PR の内訳（ログを除く） |
-| `mechanize_candidates` | 期間内の未解決ミスが2件以上あるカテゴリと件数、見出しの一覧 |
+| `mistakes`・`stops` | ログの件数、紐付けできなかった件数、種類ごとの一覧。ログファイルがなければ、Playbook ごとの件数も含めて `null`（0件ではなく未計測） |
+| `missing_logs` | `--repo` 指定時のみ。ログファイルがなく、全体の件数に含まれないリポジトリ |
+| `by_repo` | `--repo` 指定時のみ。上の項目（`missing_logs` を除く）と下の2項目の、リポジトリ別の内訳 |
+| `mechanize_candidates` | 期間内の未解決ミスが2件以上あるカテゴリと件数、見出しの一覧。全体では、リポジトリをまたいで数える |
 | `followup_candidates` | 他の PR の merge から `--window-hours` 以内に、同じファイルを変更した後続 PR の一覧（監査候補） |
 
 後続 PR とみなすのは、タイトルが `fix`・`test` の PR（`kind` は `fix`・`test`）と、`docs/`・`README.md` 以外の変更がすべて `principles/`・`playbooks/` 配下の PR（`kind` は `rule`）である。`origins` に元の PR、経過時間、共通のファイルを示す。`docs/` と `README.md` だけが重なる PR は、ほとんどの PR が変更するため弱い候補とし、`docs_only_origins` に分ける。`--since` は後続 PR に適用し、元の PR はそれより前でもよい。変更ファイルは PR ごとに GitHub へ問い合わせるため、期間が長いほど時間がかかる。
