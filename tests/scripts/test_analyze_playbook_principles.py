@@ -15,8 +15,22 @@ import analyze_playbook_principles as app
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "analyze_playbook_principles.py"
 FAKE_GH = """#!{python}
-import json, pathlib, sys
+import json, pathlib, re, sys
 data = json.loads(pathlib.Path({data!r}).read_text())
+if sys.argv[1:3] == ["api", "graphql"]:
+    fields = dict(a.split("=", 1) for a in sys.argv[3:] if "=" in a)
+    data = data["repos"][fields["owner"] + "/" + fields["name"]]
+    if data.get("fail") or data.get("graphql_fail"):
+        sys.exit("gh: HTTP 502")
+    if "graphql" in data:
+        print(data["graphql"])
+        sys.exit(0)
+    logs = data.get("logs", {{}})
+    print(json.dumps({{"data": {{"repository": {{
+        alias: {{"text": logs[path], "isTruncated": False}} if path in logs else None
+        for alias, path in re.findall(r'(\\w+): object\\(expression: "HEAD:([^"]+)"\\)', fields["query"])
+    }}}}}}))
+    sys.exit(0)
 if sys.argv[1] == "api":
     path = next(a for a in sys.argv if a.startswith("repos/")).split("?")[0]
     repo, number = path[len("repos/"):-len("/files")].split("/pulls/")
@@ -62,6 +76,22 @@ def entry(heading: str, kind_key: str, kind: str, issue_pr: str) -> str:
     return f"### {heading}\nissue_pr: {issue_pr}\n{kind_key}: {kind}\nstatus: open\n\n"
 
 
+LOG_HEADER = "# Log\n\n```text\n### YYYY-MM-DD-NN sample\n```\n\n## エントリ\n\n"
+
+
+def remote(
+    *prs: dict[str, object], mistakes: str | None = None, stops: str | None = None, **extra: object
+) -> dict[str, object]:
+    """One repository on the fake GitHub. A log that is None does not exist there."""
+    files = {"logs/log_ai_mistakes.md": mistakes, "logs/log_workflow_stops.md": stops}
+    return {
+        "prs": prs,
+        "commits": {str(pr["number"]): [BEFORE] for pr in prs},
+        "logs": {path: LOG_HEADER + text for path, text in files.items() if text is not None},
+        **extra,
+    }
+
+
 class Runner:
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -73,9 +103,8 @@ class Runner:
         self.logs(mistakes="", stops="")
 
     def logs(self, *, mistakes: str = "", stops: str = "") -> None:
-        sample = "# Log\n\n```text\n### YYYY-MM-DD-NN sample\n```\n\n## エントリ\n\n"
-        (self.root / "log_ai_mistakes.md").write_text(sample + mistakes, encoding="utf-8")
-        (self.root / "log_workflow_stops.md").write_text(sample + stops, encoding="utf-8")
+        (self.root / "log_ai_mistakes.md").write_text(LOG_HEADER + mistakes, encoding="utf-8")
+        (self.root / "log_workflow_stops.md").write_text(LOG_HEADER + stops, encoding="utf-8")
 
     def __call__(
         self, prs: list[dict[str, object]], *args: str, commits: dict[str, list[str]] | None = None,
@@ -85,8 +114,14 @@ class Runner:
         payload = {"prs": prs, "commits": dates, "fail": fail, "repos": repos}
         self.data.write_text(json.dumps(payload), encoding="utf-8")
         env = os.environ | {"PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}"}
-        command = [sys.executable, str(SCRIPT), "--logs-dir", str(self.root), *args]
+        local = [] if "--repo" in args else ["--logs-dir", str(self.root)]
+        command = [sys.executable, str(SCRIPT), *local, *args]
         return subprocess.run(command, capture_output=True, text=True, env=env, check=False)
+
+    def report_repos(self, repos: dict[str, dict[str, object]], *args: str) -> dict:
+        result = self([], *(word for repo in repos for word in ("--repo", repo)), *args, repos=repos)
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)
 
     def report(self, prs: list[dict[str, object]], *args: str, commits: dict[str, list[str]] | None = None) -> dict:
         result = self(prs, *args, commits=commits)
@@ -230,7 +265,6 @@ def test_reads_every_entry_of_the_real_logs(runner: Runner) -> None:
 
 
 def test_repository_totals_and_colliding_numbers(runner: Runner) -> None:
-    runner.logs(mistakes=entry("2026-12-11-01 local", "category", "other", "PR #1"))
     repos = {
         "Org/a": {"prs": [pull(1, body()), pull(2, body(), merged=BEFORE)], "commits": {"1": [AFTER]}},
         "org/b": {"prs": [pull(1, body("feature", "- `prove-it-works`: tested"))], "commits": {"1": [BEFORE]}},
@@ -239,7 +273,6 @@ def test_repository_totals_and_colliding_numbers(runner: Runner) -> None:
     assert result.returncode == 0, result.stderr
     report = json.loads(result.stdout)
     assert report["prs"]["merged"] == 2
-    assert report["mistakes"]["unlinked"] == 1
     assert set(report["by_repo"]) == set(repos)
     for source, count, rate, decisions in [
         (report, 2, 0.5, 1), (report["by_repo"]["Org/a"], 1, 1, 0), (report["by_repo"]["org/b"], 1, 0, 1)
@@ -252,8 +285,111 @@ def test_repository_totals_and_colliding_numbers(runner: Runner) -> None:
     assert report["principles"][0]["changes"] == [{"pr": "org/b#1", "decision": "tested"}]
     single = json.loads(runner([], "--repo", "org/b", repos=repos).stdout)
     assert single["principles"][0]["changes"][0]["pr"] == "org/b#1"
-    assert single["mistakes"]["unlinked"] == 0
     assert "by_repo" not in runner.report([])
+
+
+def playbook_counts(report: dict, name: str) -> tuple[int | None, int | None]:
+    row = named(report["playbooks"], name)
+    return row["mistakes"], row["stops"]
+
+
+def test_each_repository_uses_only_its_own_logs(runner: Runner) -> None:
+    # Same PR number and same heading in both, so any mix-up changes the counts.
+    shared = entry("2026-12-10-01 same", "category", "tool_misuse", "PR #1")
+    repos = {
+        "org/a": remote(pull(1, body("feature")), mistakes=shared, stops=""),
+        "org/b": remote(
+            pull(1, body("bugfix")),
+            pull(2, body("general"), title="fix(#50): x"),
+            mistakes=shared + entry("2026-12-10-02 by issue", "category", "other", "#50"),
+            stops=entry("2026-12-10-01 stop", "stop_type", "hook_block", "PR #1") + "### broken\n",
+        ),
+    }
+    report = runner.report_repos(repos)
+    a, b = report["by_repo"]["org/a"], report["by_repo"]["org/b"]
+    names = ("feature", "bugfix", "general")
+    assert [playbook_counts(a, name) for name in names] == [(1, 0), (0, 0), (0, 0)]
+    assert [playbook_counts(b, name) for name in names] == [(0, 0), (1, 1), (1, 0)]
+    assert [playbook_counts(report, name) for name in names] == [(1, 0), (1, 1), (1, 0)]
+    assert (a["mistakes"]["entries"], b["mistakes"]["entries"], report["mistakes"]["entries"]) == (1, 2, 3)
+    assert report["stops"]["malformed"] == ["org/b: broken"]
+    assert report["missing_logs"] == {"mistakes": [], "stops": []}
+    # The same category once in each repository is a repeated mistake only when they are combined.
+    assert (a["mechanize_candidates"], b["mechanize_candidates"]) == ([], [])
+    assert report["mechanize_candidates"] == [{
+        "category": "tool_misuse", "count": 2,
+        "entries": ["org/a: 2026-12-10-01 same", "org/b: 2026-12-10-01 same"],
+    }]
+    since = runner.report_repos(repos, "--since", "2026-12-11")
+    assert (since["mistakes"]["entries"], since["by_repo"]["org/b"]["stops"]["entries"]) == (0, 0)
+
+
+def test_external_repository_alone_excludes_the_local_logs(runner: Runner) -> None:
+    log = entry("2026-12-10-01 theirs", "category", "other", "PR #1")
+    report = runner.report_repos({"org/a": remote(pull(1, body()), mistakes=log, stops="")})
+    # Without --logs-dir, a fallback to the toolkit's real logs/ would add entries here.
+    assert report["mistakes"]["by_kind"] == {
+        "other": {"count": 1, "entries": [{"entry": "org/a: 2026-12-10-01 theirs", "status": "open"}]}}
+    assert report["stops"]["entries"] == 0
+    assert playbook_counts(report, "feature") == (1, 0)
+
+
+def test_missing_logs_are_not_reported_as_zero(runner: Runner) -> None:
+    mistake = entry("2026-12-10-01 item", "category", "other", "PR #1")
+    stop = entry("2026-12-10-01 stop", "stop_type", "hook_block", "PR #1")
+    repos = {
+        "org/both": remote(pull(1, body()), mistakes=mistake, stops=stop),
+        "org/mistakes": remote(pull(1, body()), mistakes=mistake),
+        "org/stops": remote(pull(1, body()), stops=stop),
+        "org/none": remote(pull(1, body())),
+    }
+    report = runner.report_repos(repos)
+    assert {repo: playbook_counts(row, "feature") for repo, row in report["by_repo"].items()} == {
+        "org/both": (1, 1), "org/mistakes": (1, None), "org/stops": (None, 1), "org/none": (None, None)}
+    assert playbook_counts(report, "feature") == (2, 2)
+    assert report["missing_logs"] == {
+        "mistakes": ["org/stops", "org/none"], "stops": ["org/mistakes", "org/none"]}
+    partial = report["by_repo"]["org/stops"]
+    assert (partial["mistakes"], partial["mechanize_candidates"], partial["stops"]["entries"]) == (None, None, 1)
+
+    empty = runner.report_repos({"org/none": repos["org/none"]}, "--since", "2026-12-10")
+    assert (empty["mistakes"], empty["stops"], empty["mechanize_candidates"]) == (None, None, None)
+    assert playbook_counts(empty, "feature") == (None, None)
+    assert empty["prs"]["merged"] == 1
+
+
+def test_references_to_another_repository_are_not_linked(runner: Runner) -> None:
+    runner.logs(
+        mistakes=entry("2026-12-10-01 other", "category", "other", "org/x#50")
+        + entry("2026-12-10-02 own", "category", "other", "org/x#7 / #50")
+    )
+    report = runner.report([pull(1, body(), title="fix(#50): a")])
+    assert (playbook_counts(report, "feature")[0], report["mistakes"]["unlinked"]) == (1, 1)
+
+
+def graphql(mistakes: object) -> str:
+    return json.dumps({"data": {"repository": {"mistakes": mistakes, "stops": None}}})
+
+
+@pytest.mark.parametrize("bad", [
+    {"graphql_fail": True}, {"graphql": "{"}, {"graphql": "[]"}, {"graphql": '{"data":{"repository":null}}'},
+    {"graphql": '{"data":{"repository":{"mistakes":null}}}'},
+    {"graphql": graphql({})},  # a directory has no Blob fields
+    {"graphql": graphql({"text": None, "isTruncated": False})},  # a binary file
+    {"graphql": graphql({"text": LOG_HEADER, "isTruncated": True})},
+    {"graphql": graphql({"text": "# no entries heading\n", "isTruncated": False})},
+])
+def test_unreadable_remote_logs_fail_without_partial_numbers(runner: Runner, bad: dict[str, object]) -> None:
+    repos = {"org/a": remote(mistakes="", stops=""), "org/b": remote(**bad)}
+    result = runner([], "--repo", "org/a", "--repo", "org/b", repos=repos)
+    assert (result.returncode, result.stdout) == (1, "")
+    assert result.stderr.startswith("error: org/b:")
+
+
+def test_logs_dir_is_rejected_with_repo(runner: Runner) -> None:
+    result = runner([], "--repo", "org/a", "--logs-dir", str(runner.root), repos={"org/a": remote()})
+    assert (result.returncode, result.stdout) == (1, "")
+    assert "--logs-dir" in result.stderr
 
 
 @pytest.mark.parametrize("repo", ["missing", "org/", "org/a/b", "org/a b"])

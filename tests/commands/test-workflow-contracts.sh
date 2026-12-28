@@ -503,6 +503,8 @@ check 'the worker friction script exists' [ -f "$REPO_DIR/scripts/analyze_worker
 # Issue #709: a missing run log must not be read as a period without failures.
 assert_contains "$PRINCIPLE_SKILL" '`python3 scripts/analyze_worker_friction.py`, passing `--since` when given' 'the worker friction script gets the period'
 assert_contains "$PRINCIPLE_SKILL" 'If `worker_log.status` is not `ok`, worker runs were not measured' 'a missing run log is not zero failures'
+# Issue #708: a repository without a log file must not be read as one without mistakes.
+assert_contains "$PRINCIPLE_SKILL" 'Show it as "not measured", not as zero' 'a missing mistake or stop log is not zero entries'
 for input in '--repo OWNER/NAME' '`by_repo`' '`mechanize_candidates`' '`followup_candidates`'; do
   assert_contains "$PRINCIPLE_SKILL" "$input" "principle-improvement uses $input"
 done

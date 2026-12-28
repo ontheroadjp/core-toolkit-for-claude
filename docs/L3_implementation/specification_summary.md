@@ -335,7 +335,7 @@ Step 2 は個別の内容確認を求めず、Step 4 で決定した形態とそ
 
 - **後続 PR 連鎖**: 元 PR の欠陥・計画された続き・無関係に分け、欠陥だけを提案の根拠にする。
 - **境界の抜き取り確認**: 最近の PR 2〜3件で、`prove-it-works` の主張と、テストが実際に動かした境界を照合する。
-- **再発確認**: `addressed` の項目が、対策の完了後に再発していないかを見る。`--since` で絞ると古い対策が落ちるため、ログの全期間を読む。
+- **再発確認**: `addressed` の項目が、対策の完了後に再発していないかを見る。`--since` で絞ると古い対策が落ちるため、ログの全期間を読む。`--repo` の指定時は、各リポジトリ自身のログを読む。
 
 Playbook と原則は「残す・磨く・削る・仕組み化・データ不足」に分ける。使用回数が0というだけでは「削る」としない。発動する場面がなかった可能性があるためである。定期実行で規則が増え続けないように、変更の提案は最大3件とし、仕組み化、既存を磨く、削るの順に並べる。read-only で、issue の作成（`/new-issue`）と実装（`/work`）は、ユーザーが案を選んだ後に別に行う。原則と集計スクリプトの実体がこのリポジトリにしかないため、他のリポジトリでは理由を示して終了する。
 
@@ -537,18 +537,20 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `scripts/aggregate_native_logs.py`, `scripts/lib/container_logs.py`, `tests/scripts/test_aggregate_native_logs.py`
 
-`scripts/analyze_playbook_principles.py` は、`gh` で取得した `main` への merge 済み PR と `logs/` の2つのログから、原則ごとの判断を変えた回数と、Playbook ごとの PR 数・手戻り率・ミス件数・停止件数を JSON で出力する（issue #651）。
+`scripts/analyze_playbook_principles.py` は、`gh` で取得した `main` への merge 済み PR と、同じリポジトリの `logs/` の2つのログから、原則ごとの判断を変えた回数と、Playbook ごとの PR 数・手戻り率・ミス件数・停止件数を JSON で出力する（issue #651）。
 
 - **保存しない**: PR 履歴が長期の記録なので、集計結果を保存せず毎回計算し直す。
 - **手戻り**: PR の作成より後の commit がある PR とする。レビュー指摘と CI 失敗のどちらの修正も含めるためである。
 - **記録の状態**: 記録なし・形式不正・有効を区別し、記録のない PR を「該当なし」に数えない。現在のファイルにない名前は、記録を無効にせず別に報告する。Playbook や原則を削除しても、過去の記録を失わないためである。
 - **ログの紐付け**: `issue_pr` の PR 番号、なければ PR タイトルの issue 番号で探し、1件に定まらない場合は推測せず「紐付け不能」に数える。
-- **複数リポジトリ**: `--repo` 指定時は `owner/name#N` で PR を識別し、全体と `by_repo` に同じ集計規則を適用する。複数の指定先がある場合、ローカルログの番号から所属を特定できないため紐付けを行わない。
-- **仕組み化候補**: 期間内のミスのうち `status` が `open` のものだけを `category` 別に数える。2件以上のカテゴリを件数降順、同数ならカテゴリ名順で `mechanize_candidates` に出す。該当なしは空配列。
+- **複数リポジトリ**: `--repo` 指定時は `owner/name#N` で PR を識別し、全体と `by_repo` に同じ集計規則を適用する。
+- **ログの取得元**: `--repo` がなければローカルの `logs/`（`--logs-dir` で変更可）、あれば各リポジトリのデフォルトブランチから読む（issue #708）。ログの項目は所属リポジトリを持ち、同じリポジトリの PR にだけ紐付く。`owner/name#N` は他のリポジトリへの参照として、紐付けに使わない。`--repo` と `--logs-dir` は併用できない。
+- **ログがないリポジトリ**: GraphQL の応答が `null` の場合だけ「ファイルなし」とし、通信や認証の失敗と区別する。ないログの集計は0ではなく `null` にする。片方だけある場合は、ある方を集計する。全体の件数はログがあるリポジトリの合計で、除いたリポジトリを `missing_logs` に出す。
+- **仕組み化候補**: 期間内のミスのうち `status` が `open` のものだけを `category` 別に数える。全体では、リポジトリをまたいで数える。2件以上のカテゴリを件数降順、同数ならカテゴリ名順で `mechanize_candidates` に出す。該当なしは空配列。
 - **後続 PR の候補**: `fix`・`test` の PR と、docs 以外の変更が原則・Playbook だけの PR について、同じリポジトリで `--window-hours`（既定72）以内に先に merge され、同じファイルを変更した PR を `followup_candidates` に出す（issue #678）。自己申告の記録に残らない手戻りを見つけるためである。`docs/` と `README.md` は `/docs-sync` がほぼ毎回変更するため、それだけの重なりは `docs_only_origins` に分ける。変更ファイルはページ分割に対応する REST API から並列で取得する。
-- **失敗**: リポジトリ形式不正、`gh` の失敗・不正応答、各リポジトリの取得上限到達では、部分的な数字を出さず終了コード1で終える。
+- **失敗**: リポジトリ形式不正、`gh` の失敗・不正応答、各リポジトリの取得上限到達、ログの切り詰めや形式不正では、部分的な数字を出さず終了コード1で終える。
 
-根拠: `scripts/analyze_playbook_principles.py:1-504`, `tests/scripts/test_analyze_playbook_principles.py`
+根拠: `scripts/analyze_playbook_principles.py:1-599`, `tests/scripts/test_analyze_playbook_principles.py`
 
 `scripts/analyze_worker_friction.py` は、`container-worker.sh` の実行ログからコンテナ worker の結果と所要時間を、Claude Code・Codex CLI・Antigravity CLI の native log から `--no-container` の依頼を数え、JSON で出力する（issue #678, #709）。読み取り専用で、結果を保存しない。
 

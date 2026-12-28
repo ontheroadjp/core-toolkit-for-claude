@@ -5,9 +5,13 @@ Reads the "Playbook and principles" section of PR bodies (format: components/tem
 through the GitHub CLI, plus logs/log_ai_mistakes.md and logs/log_workflow_stops.md, and prints
 JSON. Nothing is stored: PR history is the durable record, so every run recomputes from it.
 
+Without --repo, the logs are the local files. With --repo, each repository's own logs are read
+from its default branch, and entries are linked only to PRs of the same repository (issue #708).
+
 - changed_decisions: number of PRs whose record says the principle changed a decision.
 - rework: a PR with at least one commit made after the PR was opened (review or CI fixes).
 - mistakes / stops: log entries whose issue_pr resolves to exactly one PR in the period.
+  null means that no log file exists, so nothing was measured; it does not mean zero.
 - followup_candidates: a fix, test, or playbook/principle PR merged within --window-hours after
   another PR that changed the same files (issue #678). A candidate for an audit, not a verdict.
 
@@ -46,6 +50,22 @@ HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 TITLE_ISSUE = re.compile(r"[a-z]+\(#(\d+)\)!?:")
 LOG_ENTRIES_HEADING = "## エントリ"
 LOG_ENTRY_HEADING = re.compile(r"(\d{4}-\d{2}-\d{2})-\d+ .+")
+MISTAKES_FILE = "log_ai_mistakes.md"
+STOPS_FILE = "log_workflow_stops.md"
+MISTAKE_KIND = "category"
+STOP_KIND = "stop_type"
+# `owner/name#12` points to another repository, so its number must not match a local one.
+REFERENCE = re.compile(r"(?<![A-Za-z0-9_.-])#(\d+)")
+# GraphQL returns null for a file that does not exist, while REST answers 404 for several causes.
+LOGS_QUERY = f"""
+query($owner: String!, $name: String!) {{
+  repository(owner: $owner, name: $name) {{
+    mistakes: object(expression: "HEAD:logs/{MISTAKES_FILE}") {{ ...content }}
+    stops: object(expression: "HEAD:logs/{STOPS_FILE}") {{ ...content }}
+  }}
+}}
+fragment content on Blob {{ text isTruncated }}
+"""
 
 
 class AnalysisError(Exception):
@@ -84,17 +104,33 @@ class PullRequest:
 
 @dataclass(frozen=True)
 class LogEntry:
+    repo: str | None
     heading: str
     day: date
     kind: str
     status: str
     issue_pr: str
 
+    @property
+    def ref(self) -> str:
+        return log_ref(self.repo, self.heading)
+
 
 @dataclass(frozen=True)
 class Log:
     entries: list[LogEntry]
     malformed: list[str]
+
+
+@dataclass(frozen=True)
+class RepositoryLogs:
+    mistakes: Log | None  # None = the file does not exist, which differs from an empty log
+    stops: Log | None
+
+
+def log_ref(repo: str | None, heading: str) -> str:
+    # Headings are numbered per repository, so they can collide across repositories.
+    return f"{repo}: {heading}" if repo else heading
 
 
 def parse_record(body: str) -> Record | InvalidRecord | None:
@@ -262,10 +298,44 @@ def read_log(path: Path, kind_key: str) -> Log:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
         raise AnalysisError(f"cannot read {path.name}: {exc.strerror}") from exc
+    return parse_log(text, path.name, kind_key, None)
+
+
+def read_local_logs(directory: Path) -> RepositoryLogs:
+    return RepositoryLogs(
+        read_log(directory / MISTAKES_FILE, MISTAKE_KIND), read_log(directory / STOPS_FILE, STOP_KIND)
+    )
+
+
+def fetch_logs(repo: str) -> RepositoryLogs:
+    owner, name = repo.split("/")
+    output = run_gh("api", "graphql", "-f", f"query={LOGS_QUERY}", "-f", f"owner={owner}", "-f", f"name={name}")
+    try:
+        files = json.loads(output)["data"]["repository"]
+        mistakes = blob_text(files["mistakes"], MISTAKES_FILE)
+        stops = blob_text(files["stops"], STOPS_FILE)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise AnalysisError(f"unexpected output from gh api graphql for the logs: {exc!r}") from exc
+    return RepositoryLogs(
+        None if mistakes is None else parse_log(mistakes, MISTAKES_FILE, MISTAKE_KIND, repo),
+        None if stops is None else parse_log(stops, STOPS_FILE, STOP_KIND, repo),
+    )
+
+
+def blob_text(blob: dict[str, object] | None, name: str) -> str | None:
+    if blob is None:
+        return None
+    text = blob["text"]
+    if not isinstance(text, str) or blob["isTruncated"] is not False:
+        raise ValueError(f"{name} is not complete text")
+    return text
+
+
+def parse_log(text: str, name: str, kind_key: str, repo: str | None) -> Log:
     # The text before this heading documents the format and contains a sample entry.
     _, found, body = text.partition(f"\n{LOG_ENTRIES_HEADING}\n")
     if not found:
-        raise AnalysisError(f"{path.name} has no '{LOG_ENTRIES_HEADING}' heading")
+        raise AnalysisError(f"{name} has no '{LOG_ENTRIES_HEADING}' heading")
     entries: list[LogEntry] = []
     malformed: list[str] = []
     for block in re.split(r"^### ", body, flags=re.MULTILINE)[1:]:
@@ -276,33 +346,45 @@ def read_log(path: Path, kind_key: str) -> Log:
             if match is None:
                 raise ValueError("unexpected heading")
             entry = LogEntry(
-                heading, date.fromisoformat(match[1]), fields[kind_key], fields["status"], fields["issue_pr"]
+                repo, heading, date.fromisoformat(match[1]), fields[kind_key], fields["status"], fields["issue_pr"]
             )
         except (ValueError, KeyError):
-            malformed.append(heading)
+            malformed.append(log_ref(repo, heading))
             continue
         entries.append(entry)
     return Log(entries, malformed)
 
 
-def find_pull_request(issue_pr: str, prs: list[PullRequest]) -> PullRequest | None:
-    numbers = {int(n) for n in re.findall(r"PR #(\d+)", issue_pr)}
+def combine_logs(logs: list[Log | None]) -> Log | None:
+    present = [log for log in logs if log is not None]
+    if not present:
+        return None
+    return Log([entry for log in present for entry in log.entries], [name for log in present for name in log.malformed])
+
+
+def find_pull_request(entry: LogEntry, prs: list[PullRequest]) -> PullRequest | None:
+    own = [pr for pr in prs if pr.repo == entry.repo]
+    numbers = {int(n) for n in re.findall(r"PR #(\d+)", entry.issue_pr)}
     if numbers:
-        found = [pr for pr in prs if pr.number in numbers]
+        found = [pr for pr in own if pr.number in numbers]
     else:
-        issues = {int(n) for n in re.findall(r"#(\d+)", issue_pr)}
-        found = [pr for pr in prs if pr.issue in issues]
+        issues = {int(n) for n in REFERENCE.findall(entry.issue_pr)}
+        found = [pr for pr in own if pr.issue in issues]
     # One issue can have several PRs; guessing between them would credit the wrong playbook.
     return found[0] if len(found) == 1 else None
 
 
-def summarize_log(log: Log, prs: list[PullRequest]) -> tuple[dict[str, object], dict[str, int]]:
+def summarize_log(
+    log: Log | None, prs: list[PullRequest]
+) -> tuple[dict[str, object], dict[str, int]] | tuple[None, None]:
+    if log is None:
+        return None, None
     by_playbook: dict[str, int] = defaultdict(int)
     by_kind: dict[str, list[dict[str, str]]] = defaultdict(list)
     unlinked = without_record = 0
     for entry in log.entries:
-        by_kind[entry.kind].append({"entry": entry.heading, "status": entry.status})
-        pr = find_pull_request(entry.issue_pr, prs)
+        by_kind[entry.kind].append({"entry": entry.ref, "status": entry.status})
+        pr = find_pull_request(entry, prs)
         if pr is None:
             unlinked += 1
         elif isinstance(pr.record, Record):
@@ -322,11 +404,13 @@ def summarize_log(log: Log, prs: list[PullRequest]) -> tuple[dict[str, object], 
     return summary, by_playbook
 
 
-def mechanize_candidates(mistakes: Log) -> list[dict[str, object]]:
+def mechanize_candidates(mistakes: Log | None) -> list[dict[str, object]] | None:
+    if mistakes is None:
+        return None
     groups: dict[str, list[str]] = defaultdict(list)
     for entry in mistakes.entries:
         if entry.status == "open":
-            groups[entry.kind].append(entry.heading)
+            groups[entry.kind].append(entry.ref)
     return [
         {"category": category, "count": len(entries), "entries": entries}
         for category, entries in sorted(groups.items(), key=lambda pair: (-len(pair[1]), pair[0]))
@@ -339,9 +423,10 @@ def summarize(
     rework: set[str | int],
     playbook_names: set[str],
     principle_names: set[str],
-    mistake_counts: dict[str, int] | None = None,
-    stop_counts: dict[str, int] | None = None,
+    logs: RepositoryLogs,
 ) -> dict[str, object]:
+    mistake_summary, mistake_counts = summarize_log(logs.mistakes, prs)
+    stop_summary, stop_counts = summarize_log(logs.stops, prs)
     recorded = [(pr.ref, pr.record) for pr in prs if isinstance(pr.record, Record)]
 
     principles = []
@@ -362,8 +447,8 @@ def summarize(
                 "prs": len(numbers),
                 "rework_prs": reworked,
                 "rework_rate": round(len(reworked) / len(numbers), 3) if numbers else None,
-                **({"mistakes": mistake_counts.get(name, 0)} if mistake_counts is not None else {}),
-                **({"stops": stop_counts.get(name, 0)} if stop_counts is not None else {}),
+                "mistakes": None if mistake_counts is None else mistake_counts.get(name, 0),
+                "stops": None if stop_counts is None else stop_counts.get(name, 0),
             }
         )
 
@@ -388,6 +473,9 @@ def summarize(
         },
         "principles": principles,
         "playbooks": playbooks,
+        "mistakes": mistake_summary,
+        "stops": stop_summary,
+        "mechanize_candidates": mechanize_candidates(logs.mistakes),
     }
 
 
@@ -398,8 +486,10 @@ def asset_names(directory: Path) -> set[str]:
     return names
 
 
-def since_date(log: Log, since: date | None) -> Log:
-    return Log([entry for entry in log.entries if since is None or entry.day >= since], log.malformed)
+def since_date(log: Log | None, since: date | None) -> Log | None:
+    if log is None or since is None:
+        return log
+    return Log([entry for entry in log.entries if entry.day >= since], log.malformed)
 
 
 def repositories(values: list[str]) -> list[str]:
@@ -437,23 +527,28 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="HOURS",
         help=f"longest time between two merges of a follow-up chain (default: {DEFAULT_WINDOW_HOURS})",
     )
-    parser.add_argument("--logs-dir", type=Path, default=repo_root() / "logs")
+    parser.add_argument(
+        "--logs-dir", type=Path, help="local logs of the current repository (default: logs/); not allowed with --repo"
+    )
     return parser
 
 
 def run(args: argparse.Namespace) -> dict[str, object]:
     repos = repositories(args.repo)
+    if repos and args.logs_dir:
+        raise AnalysisError("--logs-dir cannot be used with --repo, which reads each repository's own logs")
     components = repo_root() / "components"
-    mistakes = read_log(args.logs_dir / "log_ai_mistakes.md", "category")
-    stops = read_log(args.logs_dir / "log_workflow_stops.md", "stop_type")
     playbooks = asset_names(components / "playbooks")
     principles = asset_names(components / "principles")
     prs: list[PullRequest] = []
     rework: set[str | int] = set()
     followups: list[dict[str, object]] = []
+    logs: dict[str | None, RepositoryLogs] = {}
     by_repo = {}
     for repo in repos or [None]:
         try:
+            found = fetch_logs(repo) if repo else read_local_logs(args.logs_dir or repo_root() / "logs")
+            logs[repo] = RepositoryLogs(since_date(found.mistakes, args.since), since_date(found.stops, args.since))
             rows = fetch_pull_requests(args.limit, repo)
             selected = [pr for pr in rows if args.since is None or pr.merged_on >= args.since]
             rework.update(pr.ref for pr in selected if isinstance(pr.record, Record) and has_rework(pr))
@@ -465,22 +560,22 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         followups.extend(repo_followups)
         if repo:
             by_repo[repo] = {
-                **summarize(selected, rework, playbooks, principles),
+                **summarize(selected, rework, playbooks, principles, logs[repo]),
                 "followup_candidates": repo_followups,
             }
 
-    # Local log numbers carry no repository identity, even if only one fetched PR matches (#677).
-    linkable = prs if len(repos) <= 1 else []
-    mistakes = since_date(mistakes, args.since)
-    mistake_summary, mistake_counts = summarize_log(mistakes, linkable)
-    stop_summary, stop_counts = summarize_log(since_date(stops, args.since), linkable)
+    combined = RepositoryLogs(
+        combine_logs([item.mistakes for item in logs.values()]), combine_logs([item.stops for item in logs.values()])
+    )
+    # The combined counts leave these repositories out, so the reader has to know which ones.
+    missing_logs = {
+        "mistakes": [repo for repo, item in logs.items() if item.mistakes is None],
+        "stops": [repo for repo, item in logs.items() if item.stops is None],
+    }
     return {
         "since": args.since.isoformat() if args.since else None,
-        **summarize(prs, rework, playbooks, principles, mistake_counts, stop_counts),
-        **({"by_repo": by_repo} if repos else {}),
-        "mistakes": mistake_summary,
-        "stops": stop_summary,
-        "mechanize_candidates": mechanize_candidates(mistakes),
+        **summarize(prs, rework, playbooks, principles, combined),
+        **({"missing_logs": missing_logs, "by_repo": by_repo} if repos else {}),
         "followup_candidates": followups,
     }
 
