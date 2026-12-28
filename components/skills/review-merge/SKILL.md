@@ -1,6 +1,6 @@
 ---
 name: review-merge
-description: Run a single-shot, read-only pull request review using Antigravity CLI (agy) as the primary reviewer with fresh-context subagent fallback, in a read-only container unless --no-container is given, and squash merge it when approved, following commands/review-merge.md. Use when the user requests /review-merge behavior with a PR number or URL, or when task / task-manager Phase 3 invokes it.
+description: Run a single-shot, read-only pull request review by the agent that the caller names or, by default, Antigravity CLI (agy) with fresh-context subagent fallback, in a read-only container unless --no-container is given, and squash merge it when approved, following commands/review-merge.md. Use when the user requests /review-merge behavior with a PR number or URL, or when task / task-manager Phase 3 invokes it.
 ---
 
 # Review Merge Skill
@@ -18,7 +18,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 2. Execute that workflow exactly as written as a single-shot review-or-merge operation.
 3. Never edit source code, commit, push, or run a fix retry loop in any mode (including standalone); on `changes_requested` or `ci_failed`, report findings/failure and exit unmerged (or return the structured output to the caller).
 4. Do not reinterpret, simplify, or merge it with other workflows unless `commands/review-merge.md` explicitly instructs you to do so.
-5. Run the primary reviewer in the read-only container unless `--no-container` was given or the caller passed `worker_runtime: host`. If the container cannot be used, stop with the guidance from the command; never switch to the host or a sub-agent on your own.
+5. Run the primary reviewer in the read-only container unless `--no-container` was given or the caller passed `worker_runtime: host`. If the container cannot be used, stop with the guidance from the command; never switch to another agent, the host or a sub-agent on your own. Start every review as a new conversation with the `reviewer_agent` from the caller; never resume a planning or earlier review conversation.
 6. If any instruction conflicts with your assumptions, follow `commands/review-merge.md`.
 
 ## Scope Guard

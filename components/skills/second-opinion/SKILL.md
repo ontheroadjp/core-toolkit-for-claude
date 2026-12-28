@@ -20,10 +20,12 @@ When in doubt, run it. Also skip with `worker_runtime: host`: a read-only reposi
 
 ## Choose Two Candidates
 
-| `--agent` | Candidates | Implementer after approval |
-|---|---|---|
-| Not given | The two of `claude`, `codex`, `agy` that are not the parent | The agent whose plan is the base |
-| Given | That agent, and one other that is not the parent | That agent, whichever plan is the base |
+| `--agent` | Candidates | Implementer after approval | Reviewer of the PR |
+|---|---|---|---|
+| Not given | The two of `claude`, `codex`, `agy` that are not the parent | The agent whose plan is the base | The other candidate |
+| Given | That agent, and one other that is not the parent | That agent, whichever plan is the base | The other candidate, even if its plan is the base |
+
+The reviewer is always the candidate that does not implement, also after a replacement below. It reviews in a new container and a new conversation: never resume its planning conversation, and do not tell it that it wrote a plan. Name no reviewer when there is only one plan or both plans came from the same agent; `commands/review-merge.md` then uses its default.
 
 If a candidate cannot start or fails, do not stop the task. Replace it in this order, and tell the user about the replacement in one line:
 

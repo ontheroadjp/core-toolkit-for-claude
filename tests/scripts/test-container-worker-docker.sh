@@ -399,12 +399,13 @@ test_start_builds_image() {
   restore_dockerfile
 }
 
-# The reviewer of /review-merge: read-only even with an approval record (issue #664). Uses the agy image
-# and the approval record that test_agent left.
+# The reviewer of /review-merge: read-only even with an approval record (issues #664, #712). Uses the
+# images and the approval record that test_agent left.
+# test_review <agent>
 test_review() {
   local review="$REVIEW_ROOT/review" label
-  AGENT=agy
-  printf '\n==> read-only review\n'
+  AGENT=$1
+  printf '\n==> read-only review with %s\n' "$AGENT"
   mkdir -p "$review"
   printf 'patch content\n' >"$review/pr-diff.patch"
   {
@@ -420,9 +421,10 @@ test_review() {
       "$TMP_DIR" "$REVIEW_ROOT"
   } >"$TMP_DIR/prompt"
   code=0
-  bash "$WORKER" review "$review" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
+  bash "$WORKER" review --agent "$AGENT" "$review" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
   cat "$OUT"
   check 'a review succeeds' [ "$code" -eq 0 ]
+  check 'the review runs the chosen agent' line "worker_agent: $AGENT"
   check 'the reviewer can read the PR data' line 'patch content'
   check_readonly_repository review
   for label in review-file new-review-file toolkit-file; do
@@ -433,9 +435,15 @@ test_review() {
   check 'the reviewer does not see the shared hooks' line 'shared hooks: absent'
   check_mounts review "$TARGET ro" "$TOOLKIT ro" "$review ro"
   check 'the review container is gone' no_container
-  logged 'a review' 'review agy false ok null 0 removed false'
+  logged 'a review' "review $AGENT false ok null 0 removed false"
   check 'the review data is unchanged' [ "$(cat "$review/pr-diff.patch")" = 'patch content' ]
+}
 
+# Uses the review data and the prompt that test_review left, and the default agent.
+test_review_builds_image() {
+  local review="$REVIEW_ROOT/review"
+  AGENT=agy
+  printf '\n==> review without an image\n'
   change_dockerfile
   code=0
   bash "$WORKER" review "$review" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
@@ -607,7 +615,10 @@ test_agent codex .codex .claude "$VOLUME-codex" .codex
 test_agent agy .codex .claude "$VOLUME-agy" .gemini/antigravity-cli
 test_parallel_readers
 test_start_builds_image
-test_review
+for agent in claude codex agy; do
+  test_review "$agent"
+done
+test_review_builds_image
 test_log_aggregation
 base_layers() {
   docker image inspect --format '{{json .RootFS.Layers}}' "claude-code-kit-worker-$1:$IMAGE_TAG-base"

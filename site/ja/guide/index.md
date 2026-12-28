@@ -14,7 +14,7 @@
 | `/how` | 現在のコードを読み、仕組みや、新しい処理を置くべき場所を解説します。何も変更しません。 |
 | `/why` | 現在の形になった理由を、commit や PR などの記録を引用して説明します。推測は推測と明記し、記録に答えがなければそう伝えます。何も変更しません。 |
 | `/new-issue` | 任意の `/work` 前段ステップ。漠然としたアイデアを整形された GitHub issue に変換。複数 issue では技術的順序を native `blocked_by` 依存として設定可能。実装は行わない。 |
-| `/review-merge` | PR を編集せずに1回レビューし、CI の確認、squash merge、ローカル `main` の同期、`/close-issue` の呼び出しまで行います。主なレビュアーは Antigravity CLI（`agy`）で、既定では読み取り専用のコンテナで動きます。コンテナを使えない場合は、対処方法を案内して停止します。`--no-container` を指定するとホストで動き、`agy` を使えない場合は新規サブエージェントが担当します。変更を求められた場合、単独実行では merge せずに終了します。`/task`・`/task-manager` からも使われますが、`/work` から直接は呼ばれません。 |
+| `/review-merge` | PR を編集せずに1回レビューし、CI の確認、squash merge、ローカル `main` の同期、`/close-issue` の呼び出しまで行います。レビュアーは、既定では読み取り専用のコンテナで動きます。2つの AI がプランを作った作業では、実装しなかった方がレビューし、それ以外では Antigravity CLI（`agy`）がレビューします。コンテナを使えない場合は、対処方法を案内して停止します。`--no-container` を指定するとホストで動き、`agy` を使えない場合は新規サブエージェントが担当します。変更を求められた場合、単独実行では merge せずに終了します。`/task`・`/task-manager` からも使われますが、`/work` から直接は呼ばれません。 |
 | `/close-issue` | issue を close します。親 issue の sub-issue がすべて closed になると、親の Done Criteria を確認し、全項目を満たす場合だけ親も close します。さらに上の親にも同じ確認を繰り返します。 |
 | `/task` | 変更の規模にかかわらず使う、唯一の実装フロー。issue がなければプラン承認後に作成します。[Playbook と原則](/ja/developer/#playbooks-and-principles)を選んで実装し、docs 同期の後に Ready PR を作成します。 |
 | `/docs-sync` | 実装差分からドキュメントを更新します。その後、`/git-pr` が Ready PR を作成します。 |
@@ -54,7 +54,7 @@ bash .claude/scripts/container-worker.sh build --agent agy
 bash .claude/scripts/container-worker.sh login --agent agy
 ```
 
-`--agent agy` の2行は `/review-merge` のレビュアー用です。ログイン情報は Docker volume に保存され、ホストのログインとは独立しています。イメージ内の Claude Code を更新する場合や、ツールキットの更新で Dockerfile が変わった場合は、`build` を再実行します。
+`--agent agy` の2行は `/review-merge` の既定のレビュアー用です。Codex CLI もプラン作成やレビューを担当する場合は、`--agent codex` でも両方を実行します。ログイン情報は Docker volume に保存され、ホストのログインとは独立しています。イメージ内の Claude Code を更新する場合や、ツールキットの更新で Dockerfile が変わった場合は、`build` を再実行します。
 
 コンテナが残っていると報告された場合は、次のコマンドで削除します。
 
