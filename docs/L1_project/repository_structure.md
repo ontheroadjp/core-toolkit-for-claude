@@ -104,7 +104,7 @@ issue、PR、README scaffold、AI 運用ログ（ミス・停止）のテンプ�
 
 このリポジトリで使用する Python スクリプトを置く（一覧・実行方法は `docs/L2_development/scripts/guides/python_scripts.md` を参照）。
 
-根拠: `scripts/aggregate_native_logs.py`, `scripts/analyze_playbook_principles.py`, `scripts/analyze_worker_friction.py`, `scripts/lib/analyze_common.py`, `docs/L2_development/scripts/guides/python_scripts.md`
+根拠: `scripts/aggregate_native_logs.py`, `scripts/analyze_playbook_principles.py`, `scripts/analyze_worker_friction.py`, `scripts/lib/analyze_common.py`, `scripts/lib/container_logs.py`, `docs/L2_development/scripts/guides/python_scripts.md`
 
 ### `site/`
 

@@ -6,10 +6,11 @@
 
 | ファイル | 用途 |
 |---|---|
-| `aggregate_native_logs.py` | Claude Code / Codex の native log を ISO 週で集計し `logs/native-weekly/summary.jsonl` に追記する |
+| `aggregate_native_logs.py` | ホストとコンテナ worker の Claude Code / Codex の native log を ISO 週で集計し `logs/native-weekly/summary.jsonl` に追記する |
 | `analyze_playbook_principles.py` | PR 本文の記録と AI のログから、Playbook と原則の効果を集計し、短期間に続いた修正 PR を監査候補として示す |
 | `analyze_worker_friction.py` | Claude Code / Codex CLI / Antigravity CLI の native log から、コンテナ worker の失敗と `--no-container` の実行を数える |
 | `lib/analyze_common.py` | 上の3つのスクリプトが使う repo root 解決と JSON 出力の共通処理 |
+| `lib/container_logs.py` | `aggregate_native_logs.py` が使う、コンテナ worker の Docker volume からのログの書き出し |
 
 ## 配布用スクリプト
 
@@ -30,7 +31,27 @@ python3 scripts/aggregate_native_logs.py --check    # 欠週を表示（書き�
 python3 scripts/aggregate_native_logs.py --backfill # 要約に未記録の完了週をすべて追記
 ```
 
-`--week YYYY-Www` で完了済みの特定週を指定できる。要約は追記専用で、同じ `(week, agent, model, repo)` は再実行しても重複しない。トークン・cache ratio・セッション数・turn 数は両エージェントで取得し、`duplicate_reads` と `steps_to_first_read` は Claude Code のみ（Codex は構造化された read イベントが無いため `null`）。model・cwd が解決できない、または turn が無いセッションは行にせず、理由つきで `skipped_sessions` に報告する。native log の保持期間は短いため、`--check` を定期的に実行して欠週を回復する。
+`--week YYYY-Www` で完了済みの特定週を指定できる。要約は追記専用で、同じ `(week, source, agent, model, repo)` は再実行しても重複しない。トークン・cache ratio・セッション数・turn 数は両エージェントで取得し、`duplicate_reads` と `steps_to_first_read` は Claude Code のみ（Codex は構造化された read イベントが無いため `null`）。model・cwd が解決できない、または turn が無いセッションは行にせず、理由つきで `skipped_sessions` に報告する。native log の保持期間は短いため、`--check` を定期的に実行して欠週を回復する。
+
+### コンテナ worker のログ
+
+worker のログは、ログイン用の Docker volume（`claude-code-kit-worker-config`、`claude-code-kit-worker-config-codex`）にある。スクリプトはこれも自動で読み、要約の行の `source` を `container` にする（ホストのログは `host`。`source` のない古い行も `host` とみなす）。欠週は週・`source`・agent ごとに判定するため、ホスト分だけを記録した週にも `--backfill` でコンテナ分を追記できる。
+
+```bash
+python3 scripts/aggregate_native_logs.py --no-container-logs         # ホストのログだけを集計
+python3 scripts/aggregate_native_logs.py --export-container-logs DIR # 集計せず、ログを DIR/<agent>/ に書き出す（DIR は空か未作成）
+```
+
+volume 名は `--claude-volume`・`--codex-volume` で変えられる。volume を読めなくてもホスト側の集計は続き、agent ごとの状態が `container_logs` に出る（`--no-container-logs` では `null`）。
+
+| 状態 | 意味 |
+|---|---|
+| `ok` | 読み取れた |
+| `docker_unavailable` | Docker がない、または応答しない |
+| `volume_missing` | volume がない（その agent の worker を使っていない） |
+| `image_missing` | ローカルに worker イメージがない。`container-worker.sh build` で作成する |
+| `no_transcripts` | volume にログがない |
+| `read_failed` | 読み取りまたは展開に失敗した |
 
 ## コンテナ worker の失敗の集計
 
