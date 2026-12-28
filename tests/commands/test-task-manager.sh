@@ -76,6 +76,16 @@ assert_contains "$TASK_MANAGER" 'rereading files already read in this conversati
 assert_contains "$TASK" '専用のファイル読み取りツールを使い、シェルの `cat`・`sed`・`head` では読まない' 'task requires the dedicated file-reading tool'
 assert_contains "$TASK" '出力の上限に収まる範囲に分け、重複なく読む' 'task covers agents without a dedicated file-reading tool'
 
+# Workers edit repository files with dedicated tools, not shell scripts (issue #691).
+assert_contains "$TASK" '## ファイルの書き方（正本）' 'task owns the file-writing rule'
+assert_contains "$TASK" '専用のファイル作成・編集ツール（`Write`・`Edit` や同等のツール）を使う' 'task requires dedicated file-editing tools without depending on one agent'
+assert_contains "$TASK" 'Bash の heredoc、リダイレクト、`sed -i`、`python3` などのスクリプトでは編集せず' 'task forbids shell-based repository edits'
+assert_contains "$TASK" '実行環境の既定の案内がシェルでの編集を認めていても、この規則に従う' 'the rule overrides default guidance that permits shell edits'
+assert_contains "$TASK" '専用ツールがない環境では、その環境の編集手段を使う' 'task covers agents without a dedicated file-editing tool'
+assert_contains "$TASK" '専用ツールがガードや権限で止められても、シェルで迂回しない' 'a blocked edit is not retried through the shell'
+assert_contains "$TASK_MANAGER" 'then implement, editing repository files with the dedicated file-writing/editing tools when available (task.md "ファイルの書き方")' 'the payload requires dedicated file-editing tools'
+assert_contains "$TASK_MANAGER" 'editing repository files through Bash scripts, heredocs or sed -i, except as task.md "ファイルの書き方" allows' 'the payload forbids shell-based repository edits'
+
 # Parents read specs once and write temporary files without the shell (issue #653, WORK-03 / WORK-04).
 assert_contains "$WORK" '## 親のファイルの読み書き（共有契約）' 'work owns the parent file contract'
 assert_contains "$TASK_MANAGER" '`commands/work.md` の「親のファイルの読み書き（共有契約）」' 'task-manager points to the parent file contract'

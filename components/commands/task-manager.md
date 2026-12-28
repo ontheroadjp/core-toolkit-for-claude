@@ -128,7 +128,7 @@ Required:
 1. Read <Command root>/task.md completely with the dedicated file-reading tool, not shell cat/sed/head (task.md "ファイルの読み方" applies to every spec, playbook, principle and doc). Its coding-*.md siblings are in the same directory.
 2. Execute delegated worker mode without re-running /work gates.
 3. Return the full internal plan and its user-facing summary before editing.
-4. After the plan is approved, create the work branch from the current shared working tree HEAD (latest origin/main = Base SHA), then implement.
+4. After the plan is approved, create the work branch from the current shared working tree HEAD (latest origin/main = Base SHA), then implement, editing repository files with the dedicated file-writing/editing tools when available (task.md "ファイルの書き方").
 5. Continue as the same worker after approval.
 6. Run related tests only (task.md "テスト実行の規則"), then create one Ready PR and return its implementation handoff without merging it.
 
@@ -136,6 +136,7 @@ Forbidden:
 - routine reread of handed-off evidence
 - rereading files already read in this conversation, except as task.md "ファイルの読み方" allows
 - edit before issue-specific plan approval
+- editing repository files through Bash scripts, heredocs or sed -i, except as task.md "ファイルの書き方" allows
 - invoking /work or duplicating /task
 - filesystem-searching for task.md or coding-*.md instead of using the payload paths
 - creating a separate worktree — implementation happens in the shared working tree, one issue at a time
