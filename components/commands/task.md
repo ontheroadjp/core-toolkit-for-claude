@@ -342,6 +342,7 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
    - `approved_plan`: 承認済みプランのうち、完了条件・範囲・承認済みの方法・ユーザー決定事項だけ。選んだ Playbook・原則とその理由は渡さない（レビュアーが独立に選ぶため）
    - `rebuttals`: 初回は `none`。再評価時のみ前回の `rebut` 対象と一次証拠の一覧
    - 任意（取得済みなら渡す）: `session_tmp_dir`（解決済み `SESSION_TMP_DIR`）、`parent_issue`（`/work` Phase 0 で取得済みの親 issue 番号または `none`）
+   - `worker_runtime`: `/work` が決めた値（`--no-container` なら `host`）。再評価を含む全ラウンドで同じ値を渡す
 2. `status: merged` → 最終報告へ進む。`review_result`・`merge_result`・`close_issue_result`・`log_events` を最終報告（F・G・I）に転記する。
 3. `status: changes_requested`（1〜2回目）:
    - 形式不正（`review_result.malformed_or_retry_note`）による `changes_requested` はコード修正・disposition 分類を行わず次回の呼び出しへ進む（1回として数える）。

@@ -533,3 +533,18 @@ impact: リポジトリの内容への影響はない。2026-12-27-08 と同じ�
 preventable_by: hook
 improvement: 一時ファイルは `session-paths.sh session-tmp-dir` の出力の下に作る。
 status: open
+
+### 2026-12-28-01 環境変数を一覧表示するコマンドを調査中に実行しようとした
+date: 2026-12-28
+agent: container worker
+workflow: task
+step: task Phase 1 Step 1
+issue_pr: #664
+category: tool_misuse
+detected_by: hook
+what_happened: 一時ディレクトリの設定を調べるため、環境変数の一覧を出力して必要な名前だけに絞るコマンドを、他の read-only コマンドとまとめて実行しようとした。hook が実行前に止めた。その部分を除いて再実行した。
+root_cause: 仕様に従わなかった
+impact: 値は出力されていない。調査コマンドを1回やり直した。
+preventable_by: none
+improvement: 環境変数を確認するときは、必要な名前を指定した `printenv <NAME>` を使う。一覧を出力してから絞り込まない。
+status: open

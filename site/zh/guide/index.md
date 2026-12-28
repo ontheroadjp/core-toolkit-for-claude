@@ -14,7 +14,7 @@
 | `/how` | 通过阅读当前代码，说明某部分如何工作，或新代码应放在哪里。不做任何修改。 |
 | `/why` | 引用 commit、PR 等记录，说明为什么是现在这样。推测会明确标注，记录中没有答案时会直接说明。不做任何修改。 |
 | `/new-issue` | 可选的 `/work` 前置步骤。将模糊的想法转化为规范的 GitHub issue；多个 issue 时可将技术上的先后顺序设置为原生 `blocked_by` 依赖。不执行实现。 |
-| `/review-merge` | 对 PR 进行一次不修改代码的审查，然后检查 CI、执行 squash merge、同步本地 `main` 并调用 `/close-issue`。主要审查者是 Antigravity CLI（`agy`），无法使用 `agy` 时由新的子代理负责。如果审查要求修改，独立运行时会直接结束，不合并。`/task` 和 `/task-manager` 也会使用它，但 `/work` 不会直接路由到它。 |
+| `/review-merge` | 对 PR 进行一次不修改代码的审查，然后检查 CI、执行 squash merge、同步本地 `main` 并调用 `/close-issue`。主要审查者是 Antigravity CLI（`agy`），默认在只读容器中运行。如果无法使用容器，命令会给出处理方法并停止。指定 `--no-container` 时在宿主机上运行，无法使用 `agy` 时由新的子代理负责。如果审查要求修改，独立运行时会直接结束，不合并。`/task` 和 `/task-manager` 也会使用它，但 `/work` 不会直接路由到它。 |
 | `/close-issue` | 关闭 issue。当父 issue 的所有子 issue 都已关闭时，会检查父 issue 的 Done Criteria，只有全部满足才关闭父 issue，然后对更上一级的父 issue 重复同样的检查。 |
 | `/task` | 唯一的实现流程，不区分改动大小。没有 issue 时，会在方案获批后创建。选择 [Playbook 和原则](/zh/developer/#playbooks-and-principles)后实施变更，同步文档并创建 Ready PR。 |
 | `/docs-sync` | 根据实现差异更新文档，再由 `/git-pr` 创建 Ready PR。 |
@@ -33,7 +33,7 @@
 
 ## 在容器中运行 worker {#container}
 
-`/work` 默认会将负责实现的 worker 作为 Docker 容器内的 Claude Code 运行。worker 可以修改目标仓库，但看不到主目录中的其他内容，也没有 GitHub 凭据。推送、创建 PR、审查和合并都在宿主机上进行。对外网络访问不受限制。如需在宿主机上运行，请指定 `--no-container`。
+`/work` 默认会将负责实现的 worker 作为 Docker 容器内的 Claude Code 运行。worker 可以修改目标仓库，但看不到主目录中的其他内容，也没有 GitHub 凭据。推送、创建 PR 和合并都在宿主机上进行。`/review-merge` 的审查者也在容器中运行，仓库为只读。对外网络访问不受限制。如需在宿主机上运行，请指定 `--no-container`。
 
 ```text
 /work #123
@@ -50,9 +50,11 @@
 ```bash
 bash .claude/scripts/container-worker.sh build
 bash .claude/scripts/container-worker.sh login
+bash .claude/scripts/container-worker.sh build --agent agy
+bash .claude/scripts/container-worker.sh login --agent agy
 ```
 
-登录信息保存在 Docker volume 中，与宿主机的登录相互独立。需要更新镜像中的 Claude Code，或工具包更新后 Dockerfile 发生变化时，请重新运行 `build`。
+带 `--agent agy` 的两行用于准备 `/review-merge` 的审查者。登录信息保存在 Docker volume 中，与宿主机的登录相互独立。需要更新镜像中的 Claude Code，或工具包更新后 Dockerfile 发生变化时，请重新运行 `build`。
 
 如果运行结果提示容器仍然残留，请将其删除：
 

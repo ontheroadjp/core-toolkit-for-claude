@@ -68,7 +68,7 @@
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
 - option は `--no-container` と `--agent <claude|codex|agy>` だけであり、issue token の検証前に取り除く。
 - `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。指定の有無は `worker_agent_explicit: true | false` とする（`/task-manager` が、実装する agent を選んでよいかの判断に使う）。親がどの agent かでは変えない。値がない、`claude`・`codex`・`agy` 以外、重複、`--no-container` との同時指定（ホスト実行では効かないため）は、理由を報告して invocation 全体を終了する。
-- `--no-container` の指定時は `worker_runtime: host`、それ以外は `worker_runtime: container` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host`・`container` とも同じである。Docker などコンテナ実行の前提を満たせない場合は、`host` へ自動で切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。
+- `--no-container` の指定時は `worker_runtime: host`、それ以外は `worker_runtime: container` とし、実行場所はここだけで決める。issue token の有無や件数の規則は `host`・`container` とも同じである。`worker_runtime` は Phase 3 のレビュアーの実行場所も決めるため、`/task`・`/task-manager` を通じて `/review-merge` の全ラウンドへ同じ値を渡す。Docker などコンテナ実行の前提を満たせない場合は、`host` へ自動で切り替えず、理由とともに「`--no-container` を指定して実行してください」と案内して停止する。
 
 ### P-1: repository と workspace の確認
 

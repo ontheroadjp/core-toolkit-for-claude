@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test of container-worker.sh with real Docker and fake agent CLIs (issues #621, #657, #659, #671).
+# Integration test of container-worker.sh with real Docker and fake agent CLIs (issues #621, #657, #659, #664, #671).
 # It checks what the mock test cannot: actual mount permissions and actual container removal.
 # Needs Linux, a non-root user and a running Docker; no login or paid API call.
 set -euo pipefail
@@ -26,13 +26,15 @@ SHARED="$TMP_DIR/shared"
 VOLUME="claude-code-kit-test-config-$RUN_ID"
 IMAGES=()
 CONTAINER=""
+# Below the real temp root, where the parents of the mount become a problem (issue #664).
+REVIEW_ROOT="/tmp/claude-code-kit/docker-test-$RUN_ID"
 
 # Only resources named by this run are removed.
 cleanup() {
   [ -z "$CONTAINER" ] || docker rm -f "$CONTAINER" "$CONTAINER"-{claude,codex,agy} >/dev/null 2>&1 || true
   docker volume rm -f "$VOLUME" "$VOLUME-codex" "$VOLUME-agy" >/dev/null 2>&1 || true
   [ "${#IMAGES[@]}" -eq 0 ] || docker image rm -f "${IMAGES[@]}" >/dev/null 2>&1 || true
-  rm -rf "${TMP_DIR:?}"
+  rm -rf "${TMP_DIR:?}" "${REVIEW_ROOT:?}"
 }
 trap cleanup EXIT
 
@@ -342,6 +344,52 @@ test_parallel_readers() {
   check 'no container is left after the parallel runs' no_container
 }
 
+# The reviewer of /review-merge: read-only even with an approval record (issue #664). Uses the agy image
+# and the approval record that test_agent left.
+test_review() {
+  local review="$REVIEW_ROOT/review" label
+  AGENT=agy
+  printf '\n==> read-only review\n'
+  mkdir -p "$review"
+  printf 'patch content\n' >"$review/pr-diff.patch"
+  {
+    readonly_repository_probes
+    printf 'probe %q %q\n' review-file "$review/pr-diff.patch" new-review-file "$review/new" toolkit-file "$WORKER"
+    printf 'cat %q\n' "$review/pr-diff.patch"
+    # shellcheck disable=SC2016 # expanded inside the container
+    printf '%s\n' 'file=$(mktemp) && echo x >"$file" && echo "mktemp: works"' \
+      'echo "API keys: $(env | grep -c API_KEY)"'
+    printf '[ -e %q ] || echo "shared hooks: absent"\n' "$SHARED"
+    # shellcheck disable=SC2016 # awk program for the shell inside the container
+    printf 'awk -v a=%q -v b=%q '\''index($5, a "/") == 1 || index($5, b "/") == 1 { print "mount " $5 " " substr($6, 1, 2) }'\'' /proc/self/mountinfo\n' \
+      "$TMP_DIR" "$REVIEW_ROOT"
+  } >"$TMP_DIR/prompt"
+  code=0
+  bash "$WORKER" review "$review" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
+  cat "$OUT"
+  check 'a review succeeds' [ "$code" -eq 0 ]
+  check 'the reviewer can read the PR data' line 'patch content'
+  check_readonly_repository review
+  for label in review-file new-review-file toolkit-file; do
+    check "review: $label is read-only" line "$label: read-only"
+  done
+  check 'the reviewer has a working temp directory' line 'mktemp: works'
+  check 'host API keys do not reach the reviewer' line 'API keys: 0'
+  check 'the reviewer does not see the shared hooks' line 'shared hooks: absent'
+  check_mounts review "$TARGET ro" "$TOOLKIT ro" "$review ro"
+  check 'the review container is gone' no_container
+  check 'the review data is unchanged' [ "$(cat "$review/pr-diff.patch")" = 'patch content' ]
+
+  docker tag "claude-code-kit-worker-agy:$IMAGE_TAG" "claude-code-kit-worker-agy:$IMAGE_TAG-aside"
+  IMAGES+=("claude-code-kit-worker-agy:$IMAGE_TAG-aside")
+  docker image rm "claude-code-kit-worker-agy:$IMAGE_TAG" >/dev/null
+  code=0
+  bash "$WORKER" review "$review" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
+  docker tag "claude-code-kit-worker-agy:$IMAGE_TAG-aside" "claude-code-kit-worker-agy:$IMAGE_TAG"
+  check 'a review without the image exits 2' [ "$code" -eq 2 ]
+  check 'a review without the image names the build command' has 'container-worker.sh build --agent agy'
+}
+
 # Prints the mounts below TMP_DIR as the kernel sees them; a duplicate mount would be an extra line.
 mounts_probe() {
   # shellcheck disable=SC2016 # awk program for the shell inside the container
@@ -472,6 +520,7 @@ test_agent claude .claude .codex "$VOLUME" .claude
 test_agent codex .codex .claude "$VOLUME-codex" .codex
 test_agent agy .codex .claude "$VOLUME-agy" .gemini/antigravity-cli
 test_parallel_readers
+test_review
 base_layers() {
   docker image inspect --format '{{json .RootFS.Layers}}' "claude-code-kit-worker-$1:$IMAGE_TAG-base"
 }

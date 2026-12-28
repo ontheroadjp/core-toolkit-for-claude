@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a delegated /task worker (Claude Code, Codex CLI or Antigravity CLI) in a container that sees
 # only the current repository, the toolkit, the shared Git hooks and its own login (issues #601,
-# #657, #659).
+# #657, #659). The primary reviewer of /review-merge runs the same way, always read-only (issue #664).
 #
 # Usage (from the target repository):
 #   container-worker.sh build [--agent <agent>]            build the agent's image
@@ -10,6 +10,7 @@
 #                                                          start a new worker conversation
 #   container-worker.sh resume [--agent <agent>] [--approved] <session-id> <prompt-file>
 #                                                          continue the same conversation
+#   container-worker.sh review <review-dir> <prompt-file>  run one read-only review with agy
 #   container-worker.sh stop                               remove all worker containers of the repository
 #
 # <agent> is claude (default), codex or agy. A conversation can only be resumed with its own agent.
@@ -18,29 +19,33 @@
 # The repository is read-only unless --approved is given. --approved is refused (exit 2) when this
 # session has no verified approval for the current scope (issue #619).
 #
+# review always uses agy. It mounts <review-dir> (the PR data) read-only at the same path, leaves out
+# the shared Git hooks, and never makes anything writable but the login volume.
+#
 # One repository has either one writable run or read-only runs of different agents, never both, so
 # that plans can be made in parallel while nothing changes the tree (issue #684).
 #
-# start / resume print a fixed header, a `---` line and the worker's answer (or the error):
+# start / resume / review print a fixed header, a `---` line and the worker's answer (or the error):
 #   worker_status: ok | failed | timeout | interrupted
 #   worker_agent: claude | codex | agy
 #   session_id: <uuid> | unknown                           unknown: Codex or agy ended before reporting it
 #   container: removed | LEFT BEHIND (<name>) | UNKNOWN (<name>)   UNKNOWN: Docker did not answer
 # Exit codes: 0 ok, 1 failed or timeout, 2 usage or environment error, 130 interrupted.
 #
-# Environment: CLAUDE_CODE_KIT_WORKER_TIMEOUT  limit for one run in seconds (default 7200)
+# Environment: CLAUDE_CODE_KIT_WORKER_TIMEOUT  limit for one run in seconds (default 7200, review 1800)
 set -euo pipefail
 
 readonly CONFIG_VOLUME=claude-code-kit-worker-config
 readonly UUID_PATTERN='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 readonly DEFAULT_TIMEOUT_SECONDS=7200
+readonly DEFAULT_REVIEW_TIMEOUT_SECONDS=1800
 readonly TIMEOUT_EXIT_CODE=124
 readonly KILLED_EXIT_CODE=137
 # The container has its own /tmp, so one fixed session ID is enough. It stays the same for every agent
 # and across resumes, and session-paths.sh in the container resolves to the same directory (issue #675).
 readonly WORKER_KIT_SESSION_ID=container-worker
 readonly WORKER_TMP_ROOT=/tmp/claude-code-kit
-readonly USAGE='usage: container-worker.sh build [--agent claude|codex|agy] | login [--agent claude|codex|agy] | start [--agent claude|codex|agy] <prompt-file> | resume [--agent claude|codex|agy] [--approved] <session-id> <prompt-file> | stop'
+readonly USAGE='usage: container-worker.sh build [--agent claude|codex|agy] | login [--agent claude|codex|agy] | start [--agent claude|codex|agy] <prompt-file> | resume [--agent claude|codex|agy] [--approved] <session-id> <prompt-file> | review <review-dir> <prompt-file> | stop'
 
 die() {
     printf 'container-worker.sh: %s\n' "$*" >&2
@@ -162,7 +167,11 @@ codex_answer() {
 }
 
 # Without --no-server a run could attach to a shared server that outlives it.
-AGY_RUN=(agy --no-server --input-format stream-json --output-format stream-json --dangerously-skip-permissions)
+AGY_BASE=(agy --no-server --input-format stream-json --output-format stream-json)
+AGY_RUN=("${AGY_BASE[@]}" --dangerously-skip-permissions)
+# The model and the deny rules are the same as in the host command of review-merge.md.
+readonly REVIEW_MODEL=gemini-4-neon-medium
+readonly REVIEW_SETTINGS='{"agentMode":"","permissions":{"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]}}'
 
 agy_start() {
     AGENT_COMMAND=("${AGY_RUN[@]}")
@@ -170,6 +179,14 @@ agy_start() {
 
 agy_resume() {
     AGENT_COMMAND=("${AGY_RUN[@]}" --resume "$1")
+}
+
+# A review reads untrusted PR data. The mounts protect the host; the deny rules also keep the login
+# volume, which stays writable and readable, out of reach of injected commands. Permission checks are
+# therefore not skipped here (issue #664).
+agy_review() {
+    AGENT_COMMAND=("${AGY_BASE[@]}" --model "$REVIEW_MODEL" --disable-slash-commands
+        --settings "$REVIEW_SETTINGS" --add-dir "$1")
 }
 
 # As with Codex, the ID is reported first and an interrupted output can end in the middle of a line.
@@ -349,10 +366,10 @@ bind_mount() {
 
 # True when mounting $1 would also expose the home directory or everything around a repository.
 is_too_broad() {
-    local base
+    local base prefix=${1%/} # empty for /, which contains everything
     for base in "$(realpath -- "$HOME")" "$REPO_ROOT" "$TOOLKIT_ROOT" ${MAIN_REPO_ROOT:+"$MAIN_REPO_ROOT"}; do
         case "$base/" in
-            "${1%/}"/*) return 0 ;;
+            "$prefix"/*) return 0 ;;
         esac
     done
     return 1
@@ -403,6 +420,9 @@ mount_writable_repository() {
     done
 }
 
+# Set only for a review: the directory with the PR data.
+REVIEW_DIR=""
+
 # Host paths are reused as is, because the installed toolkit links are absolute symlinks.
 collect_mounts() {
     local access=$1 hooks_path hooks_root
@@ -418,6 +438,10 @@ collect_mounts() {
         bind_mount "$REPO_ROOT" readonly
     fi
     bind_mount "$TOOLKIT_ROOT" readonly
+    if [ -n "$REVIEW_DIR" ]; then
+        bind_mount "$REVIEW_DIR" readonly
+        return 0 # a review never commits, so it gets no shared hooks
+    fi
 
     hooks_path="$(git -C "$REPO_ROOT" config --type=path core.hooksPath || true)"
     case "$hooks_path" in
@@ -477,18 +501,29 @@ remove_container() {
 
 run_worker() {
     local access=$1 prompt_file=$2 exit_code=0 status removal started_at elapsed answer completed=no
-    local timeout_seconds="${CLAUDE_CODE_KIT_WORKER_TIMEOUT:-$DEFAULT_TIMEOUT_SECONDS}"
+    local default_timeout=$DEFAULT_TIMEOUT_SECONDS timeout_seconds worker_tmp
+    [ -z "$REVIEW_DIR" ] || default_timeout=$DEFAULT_REVIEW_TIMEOUT_SECONDS
+    timeout_seconds="${CLAUDE_CODE_KIT_WORKER_TIMEOUT:-$default_timeout}"
 
     [ -f "$prompt_file" ] || die "prompt file not found: $prompt_file"
     [[ "$timeout_seconds" =~ ^[1-9][0-9]*$ ]] || die 'CLAUDE_CODE_KIT_WORKER_TIMEOUT must be a positive integer'
     resolve_repository
-    # Self-hosting guard: never run directly in $TOOLKIT_ROOT, where unreviewed edits to
-    # components/ would take effect immediately on the host (issue #667).
-    [ "$REPO_ROOT" != "$TOOLKIT_ROOT" ] \
-        || die 'refusing to run in the toolkit repository itself; use a linked git worktree'
+    if [ -n "$REVIEW_DIR" ]; then
+        ! is_too_broad "$REVIEW_DIR" || die "review directory is too broad to mount: $REVIEW_DIR"
+        # Docker creates the parents of a bind mount as root. The review directory is below
+        # $WORKER_TMP_ROOT, so the worker could not create its usual temp directory there.
+        worker_tmp=/tmp
+    else
+        # Self-hosting guard: never run directly in $TOOLKIT_ROOT, where unreviewed edits to
+        # components/ would take effect immediately on the host (issue #667). A review cannot edit.
+        [ "$REPO_ROOT" != "$TOOLKIT_ROOT" ] \
+            || die 'refusing to run in the toolkit repository itself; use a linked git worktree'
+        [ -e "$REPO_ROOT/$AGENT_TOOLKIT_DIR/commands/task.md" ] \
+            || die "the toolkit is not installed in this repository ($AGENT_TOOLKIT_DIR); run install.sh"
+        worker_tmp="$WORKER_TMP_ROOT/$WORKER_KIT_SESSION_ID/$REPO_KEY"
+    fi
     [ "$IS_LINKED_WORKTREE" = yes ] || [ -d "$REPO_ROOT/.git" ] \
         || die 'submodules and separate git directories are not supported; use a normal checkout or linked worktree'
-    [ -e "$REPO_ROOT/$AGENT_TOOLKIT_DIR/commands/task.md" ] || die "the toolkit is not installed in this repository ($AGENT_TOOLKIT_DIR); run install.sh"
     [ "$access" != writable ] || require_approval
     require_image
     require_free_slot "$access"
@@ -522,7 +557,7 @@ run_worker() {
         --env "WORKER_GIT_HOOKS=$(git config --global --type=path core.hooksPath || true)" \
         --env CLAUDE_CODE_KIT_CONTAINER_WORKER=1 \
         --env "CLAUDE_CODE_KIT_SESSION_ID=$WORKER_KIT_SESSION_ID" \
-        --env "TMPDIR=$WORKER_TMP_ROOT/$WORKER_KIT_SESSION_ID/$REPO_KEY" \
+        --env "TMPDIR=$worker_tmp" \
         "$(image_name)" bash -c "$entry" worker "$timeout_seconds" "${AGENT_COMMAND[@]}" \
         <"$WORK_DIR/in" >"$WORK_DIR/out" 2>"$WORK_DIR/err" &
     DOCKER_PID=$!
@@ -588,6 +623,7 @@ while [[ "${1:-}" == --* ]]; do
         *) die "$USAGE" ;;
     esac
 done
+[ "$subcommand" != review ] || agent=agy
 select_agent "$agent"
 
 case "$subcommand:$#" in
@@ -603,6 +639,12 @@ case "$subcommand:$#" in
         SESSION_ID=$1
         "${AGENT}_resume" "$SESSION_ID"
         run_worker "$access" "$2"
+        ;;
+    review:2)
+        [ -d "$1" ] || die "review directory not found: $1"
+        REVIEW_DIR="$(realpath -- "$1")"
+        agy_review "$REVIEW_DIR"
+        run_worker readonly "$2"
         ;;
     *) die "$USAGE" ;;
 esac
