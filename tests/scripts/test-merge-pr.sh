@@ -45,7 +45,12 @@ case "$1 $2" in
         if [ -f "$FAKE/merge_error" ]; then cat "$FAKE/merge_error" >&2; exit 1; fi
         oid=$FAKE_HEAD
         # squash: a new commit on main, so the branch itself stays unmerged for git.
-        if [ -f "$FAKE/squash" ]; then oid=$(git -C "$FAKE_WORK" commit-tree -p origin/main -m squash "$FAKE_HEAD^{tree}"); fi
+        # merge: a real 2-parent merge commit on main, keeping the branch commit SHA reachable.
+        if [ -f "$FAKE/squash" ]; then
+            oid=$(git -C "$FAKE_WORK" commit-tree -p origin/main -m squash "$FAKE_HEAD^{tree}")
+        elif [[ "$*" == *" --merge "* ]]; then
+            oid=$(git -C "$FAKE_WORK" commit-tree -p origin/main -p "$FAKE_HEAD" -m "Merge pull request #7" "$FAKE_HEAD^{tree}")
+        fi
         git -C "$FAKE_WORK" push -q origin "$oid:main"
         jq --arg oid "$oid" '.state = "MERGED" | .mergeCommit = {oid: $oid}' "$FAKE/view" > "$FAKE/view.new"
         mv "$FAKE/view.new" "$FAKE/view"
@@ -351,7 +356,21 @@ setup with; checks "$PASSED"; view '.state = "MERGED" | .isCrossRepository = tru
 expect 0 'branch_cleanup=kept: not a work branch' no 'a merged fork PR deletes nothing'
 refs "$ALL" 'a merged fork PR keeps same-named branches'
 
-for args in "--validation-unavailable" "--local-validation $FAKE_HEAD" "--pr 7 --head $FAKE_HEAD" "--pr $PR --head abc" "--pr $PR --head $FAKE_HEAD --admin"; do
+# Issue #714: --merge-commit uses --merge while the default remains --squash.
+setup with; checks "$PASSED"; run --merge-commit
+expect 0 'local_main=synced' yes '--merge-commit merges and syncs main'
+if grep -qx "pr merge $PR --merge --match-head-commit $FAKE_HEAD" "$FAKE/calls"; then
+    pass '--merge-commit pins --merge to the head SHA'
+else
+    fail "--merge-commit pins --merge to the head SHA (calls: $(cat "$FAKE/calls"))"
+fi
+if git merge-base --is-ancestor "$FAKE_HEAD" main && [ "$(git rev-parse main)" != "$FAKE_HEAD" ]; then
+    pass '--merge-commit preserves the original commit SHA under a merge commit'
+else
+    fail '--merge-commit preserves the original commit SHA under a merge commit'
+fi
+
+for args in "--validation-unavailable" "--local-validation $FAKE_HEAD" "--pr 7 --head $FAKE_HEAD" "--pr $PR --head abc" "--pr $PR --head $FAKE_HEAD --admin" "--merge-commit --pr" "--pr $PR --head"; do
     RC=0
     # shellcheck disable=SC2086  # each case is a word list
     bash "$SCRIPT" $args >/dev/null 2>&1 || RC=$?
