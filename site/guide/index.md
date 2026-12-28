@@ -14,7 +14,7 @@
 | `/how` | Explains how something works, or where new code should live, by reading the current code. Changes nothing. |
 | `/why` | Explains why something is the way it is, citing commits, PRs, and other records. Marks inferences and says when the record has no answer. Changes nothing. |
 | `/new-issue` | Optional pre-`/work` entry point. Turns a rough idea into one or more well-formed GitHub issues, optionally with native `blocked_by` dependencies between them. Does not implement. |
-| `/review-merge` | Reviews a PR once without editing it, then checks CI, squash merges it, syncs local `main`, and calls `/close-issue`. Antigravity CLI (`agy`) is the primary reviewer. A fresh sub-agent takes over when `agy` is unavailable. If changes are requested, a standalone run ends without merging. `/task` and `/task-manager` also use it, but `/work` does not route to it. |
+| `/review-merge` | Reviews a PR once without editing it, then checks CI, squash merges it, syncs local `main`, and calls `/close-issue`. Antigravity CLI (`agy`) is the primary reviewer and runs in a read-only container by default. If the container cannot be used, the command stops with instructions. With `--no-container`, `agy` runs on the host, and a fresh sub-agent takes over when it is unavailable. If changes are requested, a standalone run ends without merging. `/task` and `/task-manager` also use it, but `/work` does not route to it. |
 | `/close-issue` | Closes an issue. When all sub-issues of its parent are closed, it checks the parent's Done Criteria and closes the parent only if every item is met. It then repeats the check for the next parent up. |
 | `/task` | The only implementation flow, whatever the size of the change. Creates an issue after plan approval if none was given, chooses a [playbook and principles](/developer/#playbooks-and-principles), implements, syncs docs, and opens a Ready PR. |
 | `/docs-sync` | Updates docs from the implementation diff before `/git-pr` opens a Ready PR. |
@@ -33,7 +33,7 @@
 
 ## Run the worker in a container {#container}
 
-`/work` runs the implementation worker as Claude Code inside a Docker container by default. The worker can change the target repository but cannot see the rest of your home directory, and it has no GitHub credentials. Pushing, opening the PR, review, and merge stay on the host. Outbound network access is not restricted. Pass `--no-container` to run on the host instead.
+`/work` runs the implementation worker as Claude Code inside a Docker container by default. The worker can change the target repository but cannot see the rest of your home directory, and it has no GitHub credentials. Pushing, opening the PR, and merge stay on the host. The `/review-merge` reviewer also runs in a container, with the repository read-only. Outbound network access is not restricted. Pass `--no-container` to run on the host instead.
 
 ```text
 /work #123
@@ -50,9 +50,11 @@ Set it up once from the target repository. `login` needs an interactive terminal
 ```bash
 bash .claude/scripts/container-worker.sh build
 bash .claude/scripts/container-worker.sh login
+bash .claude/scripts/container-worker.sh build --agent agy
+bash .claude/scripts/container-worker.sh login --agent agy
 ```
 
-The login is stored in a Docker volume, separately from the login on the host. Run `build` again to update Claude Code in the image, or when a toolkit update changes the Dockerfile.
+The `--agent agy` commands prepare the `/review-merge` reviewer. Each login is stored in a Docker volume, separately from the login on the host. Run `build` again to update Claude Code in the image, or when a toolkit update changes the Dockerfile.
 
 If a run reports that its container was left behind, remove it:
 

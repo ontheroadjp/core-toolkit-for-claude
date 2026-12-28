@@ -4,6 +4,8 @@
 # network access.
 set -euo pipefail
 
+# The options of a review; its directory is the last argument (issue #664).
+review='--no-server --input-format stream-json --output-format stream-json --model gemini-4-neon-medium --disable-slash-commands --settings {"agentMode":"","permissions":{"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]}} --add-dir'
 conversation_id=$(cat /proc/sys/kernel/random/uuid)
 options=()
 while [ $# -gt 0 ]; do
@@ -13,7 +15,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 expected='--no-server --input-format stream-json --output-format stream-json --dangerously-skip-permissions'
-[ "${options[*]}" = "$expected" ] || { echo "unexpected options: ${options[*]}" >&2; exit 2; }
+[ "${options[*]}" = "$expected" ] || [ "${options[*]}" = "$review ${options[*]: -1}" ] || { echo "unexpected options: ${options[*]}" >&2; exit 2; }
 prompt=$(jq -er 'select(.event == "user") | .message.content')
 
 jq -nc --arg id "$conversation_id" '{event: "init", conversation_id: $id, init: {}}'

@@ -531,6 +531,73 @@ check 'agy: an interruption exits 130' [ "$code" -eq 130 ]
 check 'agy: an interruption keeps the conversation id' has "session_id: $thread" "$OUT"
 check 'agy: an interruption leaves no container' no_container
 
+# --- Read-only review with agy (issue #664) ---
+REVIEW="$TMP_DIR/kit-tmp/session/review"
+mkdir -p "$REVIEW"
+printf 'diff\n' >"$REVIEW/pr-diff.patch"
+review_settings='{"agentMode":"","permissions":{"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]}}'
+events "$agy_init" "$agy_step" "$agy_result"
+# A review needs no toolkit in .codex, and an approval record must not make anything writable.
+mv "$TARGET/.codex" "$TMP_DIR/codex-aside"
+approve
+GEMINI_API_KEY=host-secret run events review "$REVIEW" "$TMP_DIR/agy-prompt"
+check 'review succeeds' [ "$code" -eq 0 ]
+check 'review runs agy' has 'worker_agent: agy' "$OUT"
+check 'review prints only the final response' [ "$(sed '1,/^---$/d' "$OUT")" = 'AGY PLAN' ]
+check 'the prompt reaches the reviewer unchanged' cmp -s "$TMP_DIR/agy-prompt" <(jq -j .message.content "$FAKE_STATE/prompt")
+printf '%s\n' agy --no-server --input-format stream-json --output-format stream-json \
+  --model gemini-4-neon-medium --disable-slash-commands --settings "$review_settings" --add-dir "$REVIEW" >"$TMP_DIR/review-command"
+check 'review pins the model, denies tools and keeps permission checks' \
+  diff "$TMP_DIR/review-command" <(tail -n "$(wc -l <"$TMP_DIR/review-command")" "$FAKE_STATE/args")
+check 'review has no writable bind mount' only_readonly_binds
+printf '%s\n' "type=bind,src=$TARGET,dst=$TARGET,readonly" "type=bind,src=$REPO_DIR,dst=$REPO_DIR,readonly" \
+  "type=bind,src=$REVIEW,dst=$REVIEW,readonly" \
+  'type=volume,src=claude-code-kit-worker-config-agy,dst=/opt/worker/.gemini/antigravity-cli' | sort >"$TMP_DIR/review-mounts"
+check 'review mounts exactly the repository, the toolkit, the review data and its login' \
+  diff "$TMP_DIR/review-mounts" <(grep '^type=' "$FAKE_STATE/args" | sort)
+check 'review: host API keys are not passed on' lacks 'API_KEY' "$FAKE_STATE/args"
+check 'review: host API key values are not passed on' lacks 'host-secret' "$FAKE_STATE/args"
+check 'review uses a temp directory outside the mounted path' grep -qxF 'TMPDIR=/tmp' "$FAKE_STATE/args"
+check 'review has a shorter default limit' [ "$(grep -xA1 worker "$FAKE_STATE/args" | tail -n 1)" = 1800 ]
+CLAUDE_CODE_KIT_WORKER_TIMEOUT=77 run events review "$REVIEW" "$TMP_DIR/prompt"
+check 'the review limit can be changed' [ "$(grep -xA1 worker "$FAKE_STATE/args" | tail -n 1)" = 77 ]
+mv "$TMP_DIR/codex-aside" "$TARGET/.codex"
+
+run noimage review "$REVIEW" "$TMP_DIR/prompt"
+check 'review without an image is an environment error' [ "$code" -eq 2 ]
+check 'review without an image names the build command' has 'container-worker.sh build --agent agy' "$OUT"
+check 'review without an image starts no container' never_ran
+new_state
+touch "$FAKE_STATE/down"
+code=0
+bash "$SCRIPT" review "$REVIEW" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
+check 'review without a Docker daemon is an environment error' [ "$code" -eq 2 ]
+check 'review without a Docker daemon starts no container' never_ran
+events "$agy_error"
+FAKE_EXIT=1 run events review "$REVIEW" "$TMP_DIR/prompt"
+check 'review without a login fails' [ "$code" -eq 1 ]
+check 'review without a login shows the reason' has 'authentication failed' "$OUT"
+run timeout review "$REVIEW" "$TMP_DIR/prompt"
+check 'a review timeout is reported' has 'worker_status: timeout' "$OUT"
+run ok review "$TMP_DIR/absent" "$TMP_DIR/prompt"
+check 'a missing review directory is refused' [ "$code" -eq 2 ]
+for broad in / "$TMP_DIR" "$TARGET"; do
+  run ok review "$broad" "$TMP_DIR/prompt"
+  check "a review directory that exposes a repository is refused: ${broad#"$TMP_DIR"}" [ "$code" -eq 2 ]
+  check 'the refused review starts no container' never_ran
+done
+mkdir -p "$FAKE_HOME"
+HOME="$FAKE_HOME" run ok review "$FAKE_HOME" "$TMP_DIR/prompt"
+check 'the home directory as review directory is refused' [ "$code" -eq 2 ]
+for option in '--agent agy' --approved; do
+  # shellcheck disable=SC2086 # split into arguments on purpose
+  run ok review $option "$REVIEW" "$TMP_DIR/prompt"
+  check "review refuses ${option%% *}" [ "$code" -eq 2 ]
+done
+run ok review "$REVIEW"
+check 'review needs a prompt file' [ "$code" -eq 2 ]
+check 'review without a prompt file starts no container' never_ran
+
 run ok build --agent agy
 check 'agy: build uses its target' [ "$(grep -xA1 -- --target "$FAKE_STATE/args" | tail -n 1)" = agy ]
 check 'agy: build passes the version of the host CLI' has 'AGENT_VERSION=8.9.10' "$FAKE_STATE/args"
@@ -585,6 +652,12 @@ check 'linked worktree start mounts toolkit read-only' mounts "$REPO_DIR" readon
 check 'linked worktree start has no writable bind mount' only_readonly_binds
 check 'linked worktree start creates no placeholder directory' [ ! -e "$LINKED/.codex" ]
 linked_sid=$(sed -n 's/^session_id: //p' "$OUT")
+
+events "$agy_init" "$agy_result"
+run events review "$REVIEW" "$TMP_DIR/prompt"
+check 'linked worktree review succeeds' [ "$code" -eq 0 ]
+check 'linked worktree review has no writable bind mount' only_readonly_binds
+check 'linked worktree review mounts the common git dir read-only' mounts "$TARGET/.git" readonly
 
 run ok resume "$linked_sid" "$TMP_DIR/prompt"
 check 'linked worktree resume without --approved succeeds' [ "$code" -eq 0 ]
@@ -691,6 +764,11 @@ check 'self-hosting resume starts no container' never_ran
 run_selfhost ok resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'self-hosting approved resume in TOOLKIT_ROOT is refused' [ "$code" -eq 2 ]
 check 'self-hosting approved resume starts no container' never_ran
+
+events "$agy_init" "$agy_result"
+run_selfhost events review "$REVIEW" "$TMP_DIR/prompt"
+check 'a review in TOOLKIT_ROOT is allowed' [ "$code" -eq 0 ]
+check 'a review in TOOLKIT_ROOT has no writable bind mount' only_readonly_binds
 
 SELFHOST_LINK="$TMP_DIR/selfhost-link"
 ln -s "$SELFHOST" "$SELFHOST_LINK"

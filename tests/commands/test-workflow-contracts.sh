@@ -457,6 +457,7 @@ done
 # Issue #651: the PR records the playbook and principles, but the reviewer must not see the implementer's choice.
 assert_contains "$REVIEW_MERGE" '--add-dir <REVIEW_DIR>' 'the AGY reviewer gets only the review directory'
 assert_not_contains "$REVIEW_MERGE" '--add-dir <SESSION_TMP_DIR>' 'the AGY reviewer does not get the unfiltered PR body'
+assert_contains "$REVIEW_MERGE" '`<REVIEW_DIR>` には入れない' 'the review prompt stays out of the review directory'
 assert_contains "$REVIEW_MERGE" '`gh pr view` で本文を取得しない' 'the sub-agent reviewer reads the filtered PR body'
 assert_contains "$REVIEW_MERGE" '除いた節に個人情報・秘密情報がないことは、レビュアーが見られないため親が確認する' 'the parent checks the hidden section for private data'
 # Run the documented filter itself, so a broken command cannot pass as text.

@@ -363,15 +363,36 @@ done
 assert_contains "$REVIEW_MERGE" 'agy --model gemini-4-neon-medium --sandbox --disable-slash-commands' 'review-merge invokes agy with the pinned model in a sandbox'
 assert_contains "$REVIEW_MERGE" '"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]' 'review-merge denies writes and commands to agy'
 assert_absent "$REVIEW_MERGE" '--mode plan' 'review-merge does not rely on plan mode'
-assert_contains "$REVIEW_MERGE" '`verdict:` 行のない出力' 'review-merge falls back when agy returns no verdict'
+assert_contains "$REVIEW_MERGE" '空出力、`verdict:` 行のない出力）' 'review-merge falls back when agy returns no verdict'
 assert_contains "$REVIEW_MERGE" '`--effort` は指定しない' 'review-merge does not override --effort'
 assert_contains "$REVIEW_MERGE" '/tmp/claude-code-kit/$SESSION_ID/' 'review-merge passes PR data via session temp directory'
 assert_contains "$REVIEW_MERGE" '親エージェント（呼び出し元）自身がすでに AGY' 'review-merge falls back when parent is already AGY'
-assert_contains "$REVIEW_MERGE" '`agy` コマンドが存在しない（未導入）場合' 'review-merge falls back when agy is missing'
+assert_contains "$REVIEW_MERGE" '`worker_runtime: host` で、`agy` コマンドが存在しない（未導入）場合' 'review-merge falls back on the host when agy is missing'
 assert_contains "$REVIEW_MERGE" '認証エラー、モデル利用不可、sandbox 制約によるブロック、非ゼロ終了、タイムアウト、空出力' 'review-merge falls back on agy launch/runtime failures'
 assert_contains "$REVIEW_MERGE" '**通常のレビュー結果**として扱い、サブエージェントへフォールバックしない' 'review-merge does not fall back on normal changes_requested or malformed verdicts'
 assert_contains "$REVIEW_MERGE" 'reviewer_backend: AGY | sub-agent (fallback: <理由>) | none' 'review-merge records reviewer_backend in review_result'
 assert_contains "$REVIEW_MERGE" 'と reviewer backend（`AGY` または `sub-agent (fallback: <理由>)`）' 'review-merge records reviewer_backend in final reports'
+
+# The primary reviewer runs in a read-only container by default (issue #664).
+CONTAINER_WORKER="$REPO_DIR/components/scripts/container-worker.sh"
+assert_contains "$REVIEW_MERGE" 'worker_runtime: container | host    # プライマリレビュアーの実行場所。省略時は container' 'review-merge defaults to the container'
+assert_contains "$REVIEW_MERGE" 'container-worker.sh review "<REVIEW_DIR>" "<SESSION_TMP_DIR>/review-prompt.md"' 'review-merge runs the reviewer through the launcher'
+assert_contains "$REVIEW_MERGE" 'ホストでの `agy` 実行にもサブエージェントにも切り替えず、`status: stopped` とする' 'review-merge never leaves the container silently'
+assert_contains "$REVIEW_MERGE" '`container-worker.sh build --agent agy`' 'review-merge names the build command'
+assert_contains "$REVIEW_MERGE" '`container-worker.sh login --agent agy`' 'review-merge names the login command'
+assert_contains "$REVIEW_MERGE" '`/review-merge --no-container <PR>`' 'review-merge names the host opt-out'
+assert_contains "$REVIEW_MERGE" '`worker_runtime: host` で、`agy` が起動・実行に失敗した場合' 'launch failures fall back only on the host'
+assert_contains "$REVIEW_MERGE" '`worker_runtime` によらず、コンテナも起動しない' 'an AGY parent still uses a sub-agent'
+assert_contains "$WORK" '`/review-merge` の全ラウンドへ同じ値を渡す' 'work passes the runtime to the reviewer'
+assert_contains "$TASK" '`worker_runtime`: `/work` が決めた値（`--no-container` なら `host`）。再評価を含む全ラウンドで同じ値を渡す' 'task keeps the runtime in every review round'
+assert_contains "$TASK_MANAGER" '`worker_runtime` は再評価を含む全ラウンドで変えない' 'task-manager keeps the runtime in every review round'
+# The host command and the launcher must review with the same model and deny rules.
+review_model=$(sed -n 's/^readonly REVIEW_MODEL=//p' "$CONTAINER_WORKER")
+review_settings=$(sed -n "s/^readonly REVIEW_SETTINGS='\(.*\)'$/\1/p" "$CONTAINER_WORKER")
+assert_contains "$CONTAINER_WORKER" 'readonly REVIEW_MODEL=gemini-4-neon-medium' 'the launcher pins the review model'
+assert_contains "$REVIEW_MERGE" "agy --model ${review_model:?} --sandbox" 'the host command uses the model of the launcher'
+assert_contains "$REVIEW_MERGE" "--settings '${review_settings:?}'" 'the host command uses the deny rules of the launcher'
+assert_contains "$REVIEW_MERGE_SKILL" 'in a read-only container unless --no-container is given' 'review-merge skill documents the container default'
 assert_contains "$REVIEW_MERGE_SKILL" 'Antigravity CLI (agy) as the primary reviewer with fresh-context subagent fallback' 'review-merge skill documents agy primary reviewer and subagent fallback'
 
 if ((failures > 0)); then
