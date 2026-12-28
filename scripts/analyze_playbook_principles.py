@@ -8,6 +8,8 @@ JSON. Nothing is stored: PR history is the durable record, so every run recomput
 - changed_decisions: number of PRs whose record says the principle changed a decision.
 - rework: a PR with at least one commit made after the PR was opened (review or CI fixes).
 - mistakes / stops: log entries whose issue_pr resolves to exactly one PR in the period.
+- followup_candidates: a fix, test, or playbook/principle PR merged within --window-hours after
+  another PR that changed the same files (issue #678). A candidate for an audit, not a verdict.
 
 The numbers are correlations over few PRs; they do not prove that a playbook or principle works.
 """
@@ -20,8 +22,9 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -30,6 +33,10 @@ from lib.analyze_common import emit_json, repo_root  # noqa: E402
 
 DEFAULT_PR_LIMIT = 1000
 MIN_OPEN_MISTAKES = 2
+DEFAULT_WINDOW_HOURS = 72
+MAX_PARALLEL_REQUESTS = 8
+CORRECTIVE_TITLE = re.compile(r"(fix|test)(?:\([^)]*\))?!?:")
+RULE_FILE = re.compile(r"(?:^|/)(?:principles|playbooks)/")
 NONE = "none"
 SECTION_HEADING = "## Playbook and principles"
 PRINCIPLES_LABEL = "Principles that changed a decision:"
@@ -60,10 +67,15 @@ class InvalidRecord:
 class PullRequest:
     repo: str | None
     number: int
+    title: str
     issue: int | None
     created_at: datetime
-    merged_on: date
+    merged_at: datetime
     record: Record | InvalidRecord | None  # None = no section, which differs from "none"
+
+    @property
+    def merged_on(self) -> date:
+        return self.merged_at.date()
 
     @property
     def ref(self) -> str | int:
@@ -156,9 +168,10 @@ def fetch_pull_requests(limit: int, repo: str | None) -> list[PullRequest]:
                 PullRequest(
                     repo=repo,
                     number=row["number"],
+                    title=row["title"],
                     issue=int(issue[1]) if issue else None,
                     created_at=parse_timestamp(row["createdAt"]),
-                    merged_on=parse_timestamp(row["mergedAt"]).date(),
+                    merged_at=parse_timestamp(row["mergedAt"]),
                     record=parse_record(row["body"]),
                 )
             )
@@ -180,6 +193,68 @@ def has_rework(pr: PullRequest) -> bool:
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise AnalysisError(f"unexpected output from gh pr view {pr.number}: {exc!r}") from exc
     return any(committed > pr.created_at for committed in dates)
+
+
+def fetch_changed_files(pr: PullRequest) -> frozenset[str]:
+    # The REST endpoint is paginated; `gh pr view --json files` can stop at the first page.
+    # gh fills in {owner}/{repo} for the current repository.
+    path = f"repos/{pr.repo or '{owner}/{repo}'}/pulls/{pr.number}/files?per_page=100"
+    output = run_gh("api", "--paginate", path, "--jq", ".[].filename | @json")
+    try:
+        names = [json.loads(line) for line in output.splitlines()]
+        if not all(isinstance(name, str) for name in names):
+            raise ValueError("expected file names")
+    except ValueError as exc:
+        raise AnalysisError(f"unexpected output from gh api for the files of PR {pr.number}: {exc!r}") from exc
+    return frozenset(names)
+
+
+def is_projection_doc(path: str) -> bool:
+    # /docs-sync updates these in almost every PR, so sharing only them is weak evidence (#678).
+    return path == "README.md" or path.startswith("docs/")
+
+
+def followup_kind(pr: PullRequest, files: frozenset[str]) -> str | None:
+    title = CORRECTIVE_TITLE.match(pr.title)
+    if title:
+        return title[1]
+    changed = [path for path in files if not is_projection_doc(path)]
+    return "rule" if changed and all(RULE_FILE.search(path) for path in changed) else None
+
+
+def followup_candidates(
+    followups: list[PullRequest], prs: list[PullRequest], window: timedelta
+) -> list[dict[str, object]]:
+    """One row per follow-up PR. All PRs must belong to one repository."""
+    chains = []
+    for pr in sorted(followups, key=lambda item: (item.merged_at, item.number), reverse=True):
+        others = [other for other in prs if timedelta(0) < pr.merged_at - other.merged_at <= window]
+        if others:
+            chains.append((pr, sorted(others, key=lambda item: (item.merged_at, item.number), reverse=True)))
+    needed = {pr.number: pr for followup, others in chains for pr in (followup, *others)}
+    with ThreadPoolExecutor(MAX_PARALLEL_REQUESTS) as pool:
+        files = dict(zip(needed, pool.map(fetch_changed_files, needed.values())))
+
+    rows: list[dict[str, object]] = []
+    for pr, others in chains:
+        kind = followup_kind(pr, files[pr.number])
+        if kind is None:
+            continue
+        origins: list[dict[str, object]] = []
+        docs_only: list[str | int] = []
+        for other in others:
+            shared = files[pr.number] & files[other.number]
+            specific = sorted(path for path in shared if not is_projection_doc(path))
+            if specific:
+                hours = round((pr.merged_at - other.merged_at) / timedelta(hours=1), 1)
+                origins.append({"pr": other.ref, "title": other.title, "hours": hours, "shared_files": specific})
+            elif shared:
+                docs_only.append(other.ref)
+        if origins or docs_only:
+            rows.append(
+                {"pr": pr.ref, "title": pr.title, "kind": kind, "origins": origins, "docs_only_origins": docs_only}
+            )
+    return rows
 
 
 def read_log(path: Path, kind_key: str) -> Log:
@@ -336,6 +411,16 @@ def repositories(values: list[str]) -> list[str]:
     return list(unique.values())
 
 
+def positive_hours(value: str) -> timedelta:
+    try:
+        hours = int(value)
+        if hours <= 0:
+            raise ValueError
+        return timedelta(hours=hours)
+    except (ValueError, OverflowError) as exc:
+        raise argparse.ArgumentTypeError(f"expected a positive number of hours: {value!r}") from exc
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, exit_on_error=False
@@ -345,6 +430,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--repo", action="append", default=[], metavar="OWNER/NAME", help="repeat for multiple repositories")
     parser.add_argument("--limit", type=int, default=DEFAULT_PR_LIMIT, help="maximum number of PRs per repository")
+    parser.add_argument(
+        "--window-hours",
+        type=positive_hours,
+        default=timedelta(hours=DEFAULT_WINDOW_HOURS),
+        metavar="HOURS",
+        help=f"longest time between two merges of a follow-up chain (default: {DEFAULT_WINDOW_HOURS})",
+    )
     parser.add_argument("--logs-dir", type=Path, default=repo_root() / "logs")
     return parser
 
@@ -358,17 +450,24 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     principles = asset_names(components / "principles")
     prs: list[PullRequest] = []
     rework: set[str | int] = set()
+    followups: list[dict[str, object]] = []
     by_repo = {}
     for repo in repos or [None]:
         try:
             rows = fetch_pull_requests(args.limit, repo)
             selected = [pr for pr in rows if args.since is None or pr.merged_on >= args.since]
             rework.update(pr.ref for pr in selected if isinstance(pr.record, Record) and has_rework(pr))
+            # The original PR may be older than --since; only the follow-up has to be in the period.
+            repo_followups = followup_candidates(selected, rows, args.window_hours)
         except (AnalysisError, OSError, UnicodeError) as exc:
             raise AnalysisError(f"{repo or 'current repository'}: {exc}") from exc
         prs.extend(selected)
+        followups.extend(repo_followups)
         if repo:
-            by_repo[repo] = summarize(selected, rework, playbooks, principles)
+            by_repo[repo] = {
+                **summarize(selected, rework, playbooks, principles),
+                "followup_candidates": repo_followups,
+            }
 
     # Local log numbers carry no repository identity, even if only one fetched PR matches (#677).
     linkable = prs if len(repos) <= 1 else []
@@ -382,6 +481,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "mistakes": mistake_summary,
         "stops": stop_summary,
         "mechanize_candidates": mechanize_candidates(mistakes),
+        "followup_candidates": followups,
     }
 
 
