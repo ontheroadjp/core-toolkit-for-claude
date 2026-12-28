@@ -59,7 +59,7 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 - VitePress サイト: `cd site && npm ci`、`cd site && npm run docs:dev`、`cd site && npm run docs:build`、`cd site && npm run docs:preview`（npm 実行前に `node --version`・`npm --version` を確認）
 - テスト・CI 検証: `bash tests/run-ci.sh`（詳細: `docs/L2_development/test.md`、`docs/L2_development/cicd.md`）
 - Python ログ集計: `python3 scripts/aggregate_native_logs.py`（詳細: `docs/L2_development/scripts/guides/python_scripts.md`）
-- コンテナ worker の失敗の集計: `python3 scripts/analyze_worker_friction.py`（詳細: 同上）
+- コンテナ worker の実行の集計: `python3 scripts/analyze_worker_friction.py`（詳細: 同上）
 - Playbook と原則の見直し: `principle-improvement` スキル（集計だけなら `python3 scripts/analyze_playbook_principles.py`）
 
 根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-78`

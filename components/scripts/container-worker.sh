@@ -35,7 +35,12 @@
 #   container: removed | LEFT BEHIND (<name>) | UNKNOWN (<name>)   UNKNOWN: Docker did not answer
 # Exit codes: 0 ok, 1 failed or timeout, 2 usage or environment error, 130 interrupted.
 #
+# Every start / resume / review also appends one JSON line with its outcome to a host-local log, which
+# scripts/analyze_worker_friction.py reads (issue #709). It holds names, codes and times only, never
+# prompts, answers, error texts or command output. SIGKILL and a missing jq leave no line.
+#
 # Environment: CLAUDE_CODE_KIT_WORKER_TIMEOUT  limit for one run in seconds (default 7200, review 1800)
+#              CLAUDE_CODE_KIT_WORKER_LOG      run log (default <state home>/container-worker/runs.jsonl)
 set -euo pipefail
 
 readonly CONFIG_VOLUME=claude-code-kit-worker-config
@@ -44,15 +49,25 @@ readonly DEFAULT_TIMEOUT_SECONDS=7200
 readonly DEFAULT_REVIEW_TIMEOUT_SECONDS=1800
 readonly TIMEOUT_EXIT_CODE=124
 readonly KILLED_EXIT_CODE=137
+readonly DOCKER_ERROR_EXIT_CODE=125 # `docker run` could not start the container
+readonly RUN_LOG_SCHEMA=1
 # The container has its own /tmp, so one fixed session ID is enough. It stays the same for every agent
 # and across resumes, and session-paths.sh in the container resolves to the same directory (issue #675).
 readonly WORKER_KIT_SESSION_ID=container-worker
 readonly WORKER_TMP_ROOT=/tmp/claude-code-kit
 readonly USAGE='usage: container-worker.sh build [--agent claude|codex|agy] | login [--agent claude|codex|agy] | start [--agent claude|codex|agy] <prompt-file> | resume [--agent claude|codex|agy] [--approved] <session-id> <prompt-file> | review <review-dir> <prompt-file> | stop'
 
+# Why the run did not succeed, as a fixed name for the run log.
+ERROR_REASON=other
 die() {
     printf 'container-worker.sh: %s\n' "$*" >&2
     exit 2
+}
+# die_because image|docker_unavailable|approval|conflict <message>
+die_because() {
+    ERROR_REASON=$1
+    shift
+    die "$@"
 }
 
 SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -73,6 +88,7 @@ CONTAINER_CONTEXT="$TOOLKIT_ROOT/components/container"
 #   <a>_answer <output> <session-id>     print the answer or the reported error; succeed only when
 #                                        the output proves that the run completed
 #   <a>_session_id <output>              only if <a>_start cannot choose SESSION_ID in advance
+AGENT=""
 AGENT_COMMAND=()
 SESSION_ID=""
 
@@ -241,16 +257,18 @@ build_image() {
 
 # `docker image inspect` fails in the same way for a missing image and an unreachable Docker, so the
 # daemon is asked separately: a build only helps in the first case (issue #676).
+IMAGE_BUILT=false
 ensure_image() {
     local image output
     image="$(image_name)"
     ! docker image inspect "$image" >/dev/null 2>&1 || return 0
-    output="$(docker version --format '{{.Server.Version}}' 2>&1)" || die "Docker is unavailable: $output"
+    output="$(docker version --format '{{.Server.Version}}' 2>&1)" || die_because docker_unavailable "Docker is unavailable: $output"
     printf 'container-worker.sh: worker image %s not found; building it\n' "$image" >&2
     # The caller reads the header from stdout, and a complete build log would flood its context.
     output="$(build_image 2>&1)" \
-        || die "cannot build the worker image; to retry, run: container-worker.sh build --agent $AGENT
+        || die_because image "cannot build the worker image; to retry, run: container-worker.sh build --agent $AGENT
 $(tail -n 20 <<<"$output" | cut -c1-500)"
+    IMAGE_BUILT=true
 }
 
 login() {
@@ -360,8 +378,8 @@ require_free_slot() {
         filter="name=^/$WRITER_NAME(-$AGENT)?\$"
     fi
     case "$(container_state "$filter")" in
-        present) die "a conflicting worker container already exists for this repository ($WRITER_NAME or $WRITER_NAME-<agent>); if it is a leftover, run: container-worker.sh stop" ;;
-        unknown) die 'cannot query Docker' ;;
+        present) die_because conflict "a conflicting worker container already exists for this repository ($WRITER_NAME or $WRITER_NAME-<agent>); if it is a leftover, run: container-worker.sh stop" ;;
+        unknown) die_because docker_unavailable 'cannot query Docker' ;;
     esac
 }
 
@@ -392,7 +410,7 @@ is_too_broad() {
 require_approval() {
     local verdict
     verdict="$(bash "$TOOLKIT_ROOT/components/scripts/check-delivery-snapshot.sh" --scope)" \
-        || die "--approved refused, the approval state is unknown: ${verdict:-check failed}"
+        || die_because approval "--approved refused, the approval state is unknown: ${verdict:-check failed}"
 }
 
 # Directories from which an agent on the host takes what it executes: MCP servers, skills and rules.
@@ -494,6 +512,63 @@ cleanup() {
     rm -rf "${WORK_DIR:?}"
 }
 
+# --- Run log (issue #709). ---
+RUN_STATUS="" # empty until the worker has ended
+RUN_STARTED_AT=""
+WORKER_EXIT_CODE=""
+CONTAINER_STATE=""
+
+# Prints the repository name and the branch, one per line. A linked worktree counts as its main
+# repository. Runs in a subshell, because a run can end before or while the repository is resolved.
+run_location() {
+    [ -n "$REPO_ROOT" ] || resolve_repository
+    if [ -n "$MAIN_REPO_ROOT" ]; then
+        basename "$MAIN_REPO_ROOT"
+    elif [ "$IS_LINKED_WORKTREE" = yes ]; then
+        basename "$COMMON_GIT_DIR" .git
+    else
+        basename "$REPO_ROOT"
+    fi
+    git -C "$REPO_ROOT" branch --show-current
+}
+
+# record_run <exit code of this script>
+record_run() {
+    local exit_code=$1 status=$RUN_STATUS reason=$ERROR_REASON repo="" branch="" session line log
+    if [ -z "$status" ] && [ "$exit_code" -eq 0 ]; then
+        # Success always sets a status. Bash reports 0 here when a signal ended the script before
+        # on_signal was installed, for example during an image build.
+        status=interrupted reason="" exit_code=""
+    fi
+    { IFS= read -r repo; IFS= read -r branch; } <<<"$(run_location 2>/dev/null)"
+    session="$(session_id_resolve "")"
+    case "$session" in process-*) session="" ;; esac # changes with every call
+    line="$(jq -cn --argjson schema "$RUN_LOG_SCHEMA" --arg ts "$RUN_STARTED_AT" --argjson duration "$SECONDS" \
+        --arg repo "$repo" --arg branch "$branch" --arg subcommand "$subcommand" --arg agent "$AGENT" \
+        --arg access "$access" --arg status "${status:-environment_error}" --arg reason "$reason" \
+        --arg exit_code "$exit_code" --arg worker_exit_code "$WORKER_EXIT_CODE" \
+        --arg container "$CONTAINER_STATE" --argjson built "$IMAGE_BUILT" --arg session "$session" '
+        def optional: if . == "" then null else . end;
+        def code: if . == "" then null else tonumber end;
+        {schema: $schema, ts: $ts, duration_sec: $duration, repo: ($repo | optional), branch: ($branch | optional),
+         subcommand: $subcommand, worker_agent: (if $agent | IN("claude", "codex", "agy") then $agent else null end),
+         approved: ($access == "writable"), status: $status, error_reason: ($reason | optional),
+         exit_code: ($exit_code | code), worker_exit_code: ($worker_exit_code | code),
+         container_state: ($container | optional), image_built: $built, parent_session: ($session | optional)}')" \
+        || return 1
+    log="${CLAUDE_CODE_KIT_WORKER_LOG:-${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit}/container-worker/runs.jsonl}"
+    # One short append per run, so that parallel runs cannot mix their lines.
+    (umask 077 && mkdir -p "$(dirname "$log")" && printf '%s\n' "$line" >>"$log")
+}
+
+# A run that cannot be logged keeps its result: only a warning is printed.
+finish() {
+    local exit_code=$?
+    record_run "$exit_code" 2>/dev/null \
+        || printf 'container-worker.sh: warning: this run could not be added to the run log\n' >&2 || true
+    [ -z "$WORK_DIR" ] || cleanup
+}
+
 # Prints what is known about the container this run created (cidfile). It never acts on another
 # run's container with the same name.
 remove_container() {
@@ -541,7 +616,6 @@ run_worker() {
     require_free_slot "$access"
 
     WORK_DIR="$(mktemp -d)"
-    trap cleanup EXIT
     trap on_signal INT TERM HUP
     collect_mounts "$access"
     "${AGENT_INPUT[@]}" <"$prompt_file" >"$WORK_DIR/in"
@@ -598,6 +672,25 @@ run_worker() {
         status=failed
     fi
 
+    # Set before anything is printed, so that a closed stdout cannot hide the outcome from the log.
+    WORKER_EXIT_CODE=$exit_code
+    case "$removal" in
+        removed) CONTAINER_STATE=removed ;;
+        'LEFT BEHIND'*) CONTAINER_STATE=left_behind ;;
+        *) CONTAINER_STATE=unknown ;;
+    esac
+    ERROR_REASON=""
+    if [ "$status" = failed ]; then
+        if [ "$exit_code" -eq "$DOCKER_ERROR_EXIT_CODE" ]; then
+            ERROR_REASON=container_start
+        elif [ -n "$answer" ]; then
+            ERROR_REASON=agent_error
+        else
+            ERROR_REASON=no_result
+        fi
+    fi
+    RUN_STATUS=$status
+
     printf 'worker_status: %s\nworker_agent: %s\nsession_id: %s\ncontainer: %s\n---\n' \
         "$status" "$AGENT" "${SESSION_ID:-unknown}" "$removal"
     if [ -n "$answer" ]; then
@@ -614,13 +707,17 @@ run_worker() {
     esac
 }
 
-command -v docker >/dev/null 2>&1 || die 'docker not found'
-command -v jq >/dev/null 2>&1 || die 'jq not found'
-
 subcommand="${1:-}"
 [ $# -eq 0 ] || shift
 agent=claude
 access='readonly'
+case "$subcommand" in
+    start|resume|review)
+        SECONDS=0
+        RUN_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        trap finish EXIT
+        ;;
+esac
 while [[ "${1:-}" == --* ]]; do
     case "$subcommand:$1" in
         build:--agent|login:--agent|start:--agent|resume:--agent)
@@ -637,6 +734,10 @@ while [[ "${1:-}" == --* ]]; do
 done
 [ "$subcommand" != review ] || agent=agy
 select_agent "$agent"
+
+# Checked after the arguments, so that the run log can name the agent.
+command -v docker >/dev/null 2>&1 || die_because docker_unavailable 'docker not found'
+command -v jq >/dev/null 2>&1 || die 'jq not found'
 
 case "$subcommand:$#" in
     build:0) build_image ;;

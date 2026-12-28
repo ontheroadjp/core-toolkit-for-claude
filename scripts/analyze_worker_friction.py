@@ -1,382 +1,295 @@
 #!/usr/bin/env python3
-"""Count container worker failures and --no-container runs in native agent logs (issue #678).
+"""Summarize container worker runs and count --no-container runs (issues #678, #709).
 
-Reads the logs of the agents that ran /work or /review-merge (Claude Code, Codex CLI and
-Antigravity CLI) and prints JSON. Read-only: nothing is stored, and the report never contains
-prompts, commands or command output.
+Prints JSON. Read-only: nothing is stored, and the report never contains prompts, commands or
+command output.
 
-- worker_runs: executed `container-worker.sh start|resume|review` commands. Text that only
-  mentions the script (source code, docs, searches) is not a run.
-- worker_status: the result of each run. environment_error: the script ended before a worker ran
-  (exit code 2). unknown: the log contains no result.
-- no_container_runs: user requests such as `/work --no-container`. after_worker_failure is the
-  part that followed a failed run in the same session; a retry in a new session is not linked.
+- worker_runs: from the run log to which container-worker.sh appends one line per start, resume
+  and review. Runs from before that log existed are not counted. worker_log.status "missing" means
+  that nothing was measured, which differs from zero runs.
+- no_container: user requests such as `/work --no-container`, which bypass container-worker.sh, from
+  the native logs of the parent agents (Claude Code, Codex CLI and Antigravity CLI).
+  after_worker_failure is the part that followed a failed run in the same session; it is null for
+  Antigravity CLI, whose logs do not name the session ID that the run log holds.
 
-Antigravity CLI logs have no public schema for command results, so its results are matched by
-their content only.
+--since compares UTC dates. Requests without a readable time are counted as undated when it is given.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
+import hashlib
+import os
 import re
-import shlex
+import statistics
 import sys
 from collections import Counter
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from aggregate_native_logs import AGENT_CLAUDE, AGENT_CODEX, Session, iter_json_lines, repo_name  # noqa: E402
+from aggregate_native_logs import AGENT_CLAUDE, AGENT_CODEX, Session, iter_json_lines, parse_ts  # noqa: E402
 from lib.analyze_common import emit_json  # noqa: E402
 
 AGENT_AGY = "agy"
-SCRIPT_NAME = "container-worker.sh"
-RUN_SUBCOMMANDS = {"start", "resume", "review"}
-DEFAULT_WORKER_AGENT = "claude"
-REVIEW_WORKER_AGENT = "agy"
 
+# The format that container-worker.sh writes.
+RUN_LOG_SCHEMA = 1
+RUN_LOG_VARIABLE = "CLAUDE_CODE_KIT_WORKER_LOG"
+SUBCOMMANDS = ("start", "resume", "review")
+WORKER_AGENTS = (AGENT_CLAUDE, AGENT_CODEX, AGENT_AGY)
 OK = "ok"
-UNKNOWN = "unknown"
-ENVIRONMENT_ERROR = "environment_error"
-FAILURES = ("failed", "timeout", "interrupted", ENVIRONMENT_ERROR)
-OUTCOMES = (OK, *FAILURES, UNKNOWN)
-REASON_IMAGE = "image"
-REASON_DOCKER = "docker_unavailable"
-REASON_OTHER = "other"
-REASONS = (REASON_IMAGE, REASON_DOCKER, REASON_OTHER)
-
-# The fixed header that container-worker.sh prints. The usage comment in its source does not match.
-HEADER = re.compile(
-    r"^[ \t]*worker_status: (?P<status>ok|failed|timeout|interrupted)\n"
-    r"[ \t]*worker_agent: (?P<agent>claude|codex|agy)\n"
-    r"[ \t]*session_id: (?P<session>[0-9a-f-]{36}|unknown)\n"
-    r"[ \t]*container: (?:removed|LEFT BEHIND|UNKNOWN)[^\n]*",
-    re.MULTILINE,
+ENVIRONMENT_ERROR = "environment_error"  # the script ended before a worker ran
+OUTCOMES = (OK, "failed", "timeout", "interrupted", ENVIRONMENT_ERROR)
+REASONS = (
+    *("image", "docker_unavailable", "approval", "conflict", "other"),  # of an environment error
+    *("container_start", "agent_error", "no_result"),  # of a failed worker
 )
-FINGERPRINT_LENGTH = 300
-SCRIPT_MESSAGE = re.compile(r"^[ \t]*container-worker\.sh: (.+)$", re.MULTILINE)
-BUILD_NOTICE = re.compile(r"worker image \S+ not found; building it")
-# "worker image not found" is the wording before issue #676.
-IMAGE_ERROR = re.compile(r"cannot build the worker image|worker image not found")
-DOCKER_ERROR = re.compile(r"Docker is unavailable|cannot query Docker|docker not found")
-LINE_NUMBER = re.compile(r"^[ \t]*\d+(?:\t|→|: )", re.MULTILINE)  # added by file reading tools
-
-HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n.*?^[ \t]*\2[ \t]*$", re.DOTALL | re.MULTILINE)
-COMMENT_LINE = re.compile(r"^[ \t]*#[^\n]*$", re.MULTILINE)
-SHELL_PUNCTUATION = ";()<>|&\n"
-ASSIGNMENT = re.compile(r"\w+=")
-COMMAND_PREFIXES = {"env", "nohup", "time", "exec", "command", "setsid", "if", "then", "else", "do", "!", "{"}
-DURATION = re.compile(r"\d+(?:\.\d+)?[smhd]?")
-SHELLS = {"bash", "sh"}
+UNRESOLVED = "(unresolved)"  # the run ended before its agent or repository was known
 
 HOST_REQUEST = re.compile(r"\s*[/$](?:work|work-multi|work-multi-auto|review-merge)(?=\s)([^\n]*)")
 NO_CONTAINER = "--no-container"
 CLAUDE_COMMAND_NAME = re.compile(r"<command-name>(.*?)</command-name>", re.DOTALL)
 CLAUDE_COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
 AGY_REQUEST = re.compile(r"\s*<USER_REQUEST>(.*?)</USER_REQUEST>", re.DOTALL)
+CODEX_THREAD_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
+SESSION_HASH_LENGTH = 16  # session_id_hash_key in components/hooks/lib/session-id.sh
+
+
+# --- Run log. ---
 
 
 @dataclass(frozen=True)
-class UserInput:
-    text: str
-
-
-@dataclass(frozen=True)
-class Command:
-    text: str
-    call_id: str | None
-    timestamp: str | None
-    cwd: str
-
-
-@dataclass(frozen=True)
-class Output:
-    text: str
-    call_id: str | None
-    source: str  # what was read; the same source with the same result is a re-read
-
-
-Event = UserInput | Command | Output
-
-
-@dataclass
 class Run:
-    subcommand: str
-    worker_agent: str | None  # None = given by a shell variable
-    worker_session: str | None
-    call_id: str | None
-    timestamp: str | None
+    started_at: datetime
+    duration_sec: int
     repo: str | None
-    outcome: str = UNKNOWN
-    reason: str | None = None
+    subcommand: str
+    worker_agent: str | None
+    outcome: str
+    reason: str | None
+    parent_session: str | None
+
+    @property
+    def failed(self) -> bool:
+        return self.outcome != OK
 
 
-@dataclass
-class SessionFriction:
-    runs: list[Run] = field(default_factory=list)
-    no_container: int = 0
-    no_container_after_failure: int = 0
-    unparsed_commands: int = 0
+@dataclass(frozen=True)
+class RunLog:
+    status: str  # ok | missing | unreadable
+    runs: list[Run]
+    bad_lines: int = 0
+    invalid_records: int = 0
+
+
+def parse_run(data: dict[str, object]) -> Run | None:
+    """Return the validated run, or None if the record does not have the format of this version."""
+
+    def optional_text(key: str) -> str | None:
+        value = data.get(key)
+        return value if isinstance(value, str) and value else None
+
+    started_at, duration = parse_ts(data.get("ts")), data.get("duration_sec")
+    subcommand, outcome = data.get("subcommand"), data.get("status")
+    agent, reason = data.get("worker_agent"), data.get("error_reason")
+    if (
+        data.get("schema") != RUN_LOG_SCHEMA
+        or started_at is None
+        or not isinstance(duration, int)
+        or duration < 0
+        or subcommand not in SUBCOMMANDS
+        or outcome not in OUTCOMES
+        or agent not in (None, *WORKER_AGENTS)
+        or reason not in (None, *REASONS)
+    ):
+        return None
+    return Run(
+        started_at,
+        duration,
+        optional_text("repo"),
+        str(subcommand),
+        optional_text("worker_agent"),
+        str(outcome),
+        optional_text("error_reason"),
+        optional_text("parent_session"),
+    )
+
+
+def read_run_log(path: Path) -> RunLog:
+    if not path.exists():
+        return RunLog("missing", [])
+    lines = Session("", "")
+    parsed = [parse_run(data) for data in iter_json_lines(path, lines)]
+    runs = [run for run in parsed if run is not None]
+    return RunLog("unreadable" if lines.unreadable else "ok", runs, lines.bad_lines, len(parsed) - len(runs))
+
+
+def summarize(runs: Iterable[Run]) -> dict[str, object]:
+    runs = list(runs)
+    outcomes = Counter(run.outcome for run in runs)
+    reasons = Counter(run.reason for run in runs)
+    # A run that never reached the worker would make the worker look fast.
+    durations = [run.duration_sec for run in runs if run.outcome != ENVIRONMENT_ERROR]
+    return {
+        "runs": len(runs),
+        "failures": sum(run.failed for run in runs),
+        "status": {name: outcomes[name] for name in OUTCOMES},
+        "error_reasons": {name: reasons[name] for name in REASONS},
+        "duration_sec": {
+            "median": statistics.median(durations) if durations else None,
+            "max": max(durations, default=None),
+        },
+    }
+
+
+def summarize_by(runs: list[Run], key: Callable[[Run], str | None]) -> dict[str, object]:
+    groups: dict[str, list[Run]] = {}
+    for run in runs:
+        groups.setdefault(key(run) or UNRESOLVED, []).append(run)
+    return {name: summarize(groups[name]) for name in sorted(groups)}
 
 
 # --- Log adapters: everything that differs between the agents' log formats is in this section. ---
 
 
+@dataclass(frozen=True)
+class UserInput:
+    text: str
+    timestamp: datetime | None
+
+
 def text_of(value: object) -> str:
-    """Join the text of a tool result, which is a string or a list of content blocks."""
+    """Join the text of a message, which is a string or a list of content blocks."""
     if isinstance(value, str):
         return value
     if isinstance(value, list):
         return "\n".join(text_of(item) for item in value)
     if isinstance(value, dict):
-        return text_of(value.get("text") or value.get("content") or value.get("output"))
+        return text_of(value.get("text"))
     return ""
 
 
-def as_str(value: object) -> str | None:
-    return value if isinstance(value, str) else None
-
-
 def claude_user_text(content: object) -> str:
-    text = text_of([b for b in content if isinstance(b, dict) and b.get("type") == "text"]) if isinstance(
-        content, list
-    ) else text_of(content)
+    text = text_of(content)
     if text.lstrip().startswith("<command-"):
         name, args = CLAUDE_COMMAND_NAME.search(text), CLAUDE_COMMAND_ARGS.search(text)
         return f"{name[1].strip()} {args[1].strip() if args else ''}" if name else ""
     return text
 
 
-def claude_events(rows: Iterator[dict[str, object]]) -> Iterator[Event]:
-    sources: dict[str, str] = {}
+def claude_inputs(rows: Iterator[dict[str, object]]) -> Iterator[UserInput]:
     for data in rows:
         message = data.get("message")
-        if not isinstance(message, dict):
-            continue
-        content = message.get("content")
-        blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
-        if data.get("type") == "assistant":
-            for block in blocks:
-                call_id, tool_input = as_str(block.get("id")), block.get("input")
-                # A message can be logged more than once; its tool calls keep their IDs.
-                if block.get("type") != "tool_use" or call_id is None or call_id in sources:
-                    continue
-                if not isinstance(tool_input, dict):
-                    continue
-                command = as_str(tool_input.get("command"))
-                sources[call_id] = command or as_str(tool_input.get("file_path")) or call_id
-                if block.get("name") == "Bash" and command:
-                    yield Command(command, call_id, as_str(data.get("timestamp")), as_str(data.get("cwd")) or "")
-        elif data.get("type") == "user":
-            for block in blocks:
-                if block.get("type") == "tool_result":
-                    call_id = as_str(block.get("tool_use_id"))
-                    yield Output(text_of(block.get("content")), call_id, sources.get(call_id or "", ""))
-            if not data.get("isMeta"):
-                yield UserInput(claude_user_text(content))
+        if data.get("type") == "user" and isinstance(message, dict) and not data.get("isMeta"):
+            yield UserInput(claude_user_text(message.get("content")), parse_ts(data.get("timestamp")))
 
 
-def codex_command(arguments: dict[str, object]) -> str | None:
-    command = arguments.get("cmd", arguments.get("command"))
-    if isinstance(command, list) and all(isinstance(word, str) for word in command):
-        # ["bash", "-lc", "<script>"] carries the shell text in its last word.
-        is_script = len(command) == 3 and re.fullmatch(r"-l?c", command[1])
-        return command[2] if is_script else shlex.join(command)
-    return as_str(command)
-
-
-def codex_events(rows: Iterator[dict[str, object]]) -> Iterator[Event]:
-    cwd = ""
-    sources: dict[str, str] = {}
+def codex_inputs(rows: Iterator[dict[str, object]]) -> Iterator[UserInput]:
     for data in rows:
         payload = data.get("payload")
-        if not isinstance(payload, dict):
-            continue
-        kind, call_id = payload.get("type"), as_str(payload.get("call_id"))
-        if data.get("type") in ("session_meta", "turn_context"):
-            cwd = as_str(payload.get("cwd")) or cwd
-        elif data.get("type") == "event_msg" and kind == "user_message":
-            # The same input is also logged as a response_item; only this one is counted.
-            yield UserInput(as_str(payload.get("message")) or "")
-        elif data.get("type") == "response_item" and kind == "function_call":
-            raw = as_str(payload.get("arguments")) or ""
-            sources[call_id or ""] = raw
-            try:
-                arguments = json.loads(raw)
-            except json.JSONDecodeError:
-                continue  # free-form arguments belong to tools that do not run commands
-            command = codex_command(arguments) if isinstance(arguments, dict) else None
-            if command:
-                yield Command(command, call_id, as_str(data.get("timestamp")), cwd)
-        elif data.get("type") == "response_item" and kind == "function_call_output":
-            yield Output(text_of(payload.get("output")), call_id, sources.get(call_id or "", ""))
+        # The same input is also logged as a response_item; only this one is counted.
+        if data.get("type") == "event_msg" and isinstance(payload, dict) and payload.get("type") == "user_message":
+            yield UserInput(text_of(payload.get("message")), parse_ts(data.get("timestamp")))
 
 
-def agy_argument(value: object) -> str | None:
-    text = as_str(value)
-    if text and text.startswith('"'):
-        # Argument values can be JSON strings inside the JSON record.
-        try:
-            return as_str(json.loads(text)) or text
-        except json.JSONDecodeError:
-            return text
-    return text
-
-
-def agy_events(rows: Iterator[dict[str, object]]) -> Iterator[Event]:
-    for position, data in enumerate(rows):
-        kind = data.get("type")
-        content = text_of(data.get("content"))
-        if kind == "USER_INPUT":
+def agy_inputs(rows: Iterator[dict[str, object]]) -> Iterator[UserInput]:
+    for data in rows:
+        if data.get("type") == "USER_INPUT":
+            content = text_of(data.get("content"))
             request = AGY_REQUEST.match(content)
-            yield UserInput(request[1] if request else content)
-        elif kind == "PLANNER_RESPONSE":
-            calls = data.get("tool_calls")
-            for call in calls if isinstance(calls, list) else []:
-                arguments = call.get("args") if isinstance(call, dict) else None
-                if not isinstance(arguments, dict) or call.get("name") != "run_command":
-                    continue
-                command = agy_argument(arguments.get("CommandLine"))
-                if command:
-                    yield Command(command, None, as_str(data.get("created_at")), agy_argument(arguments.get("Cwd")) or "")
-        elif kind != "CONVERSATION_HISTORY":
-            yield Output(content, None, f"step {position}")
-
-
-# --- End of the log adapters. ---
-
-
-def simple_commands(command: str) -> list[list[str]]:
-    """Split shell text into the words of its simple commands. Raises ValueError on open quotes."""
-    text = HEREDOC.sub(r"\3\n", command.replace("\\\n", " "))
-    lexer = shlex.shlex(COMMENT_LINE.sub("", text), posix=True, punctuation_chars=SHELL_PUNCTUATION)
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    commands: list[list[str]] = [[]]
-    for token in lexer:
-        if token and set(token) <= set(SHELL_PUNCTUATION):
-            commands.append([])
-        else:
-            commands[-1].append(token)
-    return commands
-
-
-def executed_words(words: list[str]) -> list[str]:
-    """Drop what may precede the executed program: assignments, wrappers and the shell."""
-    rest = list(words)
-    while rest and (ASSIGNMENT.match(rest[0]) or rest[0] in COMMAND_PREFIXES):
-        rest.pop(0)
-    if rest and rest[0] == "timeout":
-        rest.pop(0)
-        while rest and (rest[0].startswith("-") or DURATION.fullmatch(rest[0])):
-            rest.pop(0)
-    if rest and Path(rest[0]).name in SHELLS:
-        rest.pop(0)
-    return rest
-
-
-def literal(word: str) -> str | None:
-    return None if "$" in word else word
-
-
-def find_runs(command: Command) -> list[Run]:
-    runs = []
-    for words in simple_commands(command.text):
-        words = executed_words(words)
-        if len(words) < 2 or Path(words[0]).name != SCRIPT_NAME or words[1] not in RUN_SUBCOMMANDS:
-            continue
-        subcommand, arguments = words[1], words[2:]
-        agent: str | None = REVIEW_WORKER_AGENT if subcommand == "review" else DEFAULT_WORKER_AGENT
-        while arguments and arguments[0].startswith("--"):
-            if arguments[0] == "--agent" and len(arguments) > 1:
-                agent = literal(arguments[1])
-                arguments = arguments[1:]
-            arguments = arguments[1:]
-        session = literal(arguments[0]) if subcommand == "resume" and arguments else None
-        repo = repo_name(command.cwd) or None
-        runs.append(Run(subcommand, agent, session, command.call_id, command.timestamp, repo))
-    return runs
-
-
-def error_reason(message: str) -> str:
-    if IMAGE_ERROR.search(message):
-        return REASON_IMAGE
-    return REASON_DOCKER if DOCKER_ERROR.search(message) else REASON_OTHER
-
-
-def analyze(events: Iterator[Event]) -> SessionFriction:
-    result = SessionFriction()
-    seen: set[tuple[str, str]] = set()
-    other_script_calls: set[str] = set()
-
-    def pending(output: Output, accepts: Callable[[Run], bool]) -> Run | None:
-        # A background run reports through a later tool call, so any open run can match. The run
-        # that this very call started comes first, then the oldest one.
-        open_runs = [run for run in result.runs if run.outcome == UNKNOWN and accepts(run)]
-        own = [run for run in open_runs if output.call_id is not None and run.call_id == output.call_id]
-        return next(iter(own or open_runs), None)
-
-    for event in events:
-        if isinstance(event, UserInput):
-            request = HOST_REQUEST.match(event.text)
-            if request and NO_CONTAINER in request[1].split():
-                result.no_container += 1
-                result.no_container_after_failure += any(run.outcome in FAILURES for run in result.runs)
-        elif isinstance(event, Command):
-            if SCRIPT_NAME not in event.text:
-                continue
-            try:
-                runs = find_runs(event)
-            except ValueError:
-                result.unparsed_commands += 1
-                continue
-            result.runs.extend(runs)
-            if not runs and event.call_id is not None:
-                other_script_calls.add(event.call_id)
-        elif any(run.outcome == UNKNOWN for run in result.runs):
-            text = LINE_NUMBER.sub("", event.text)
-            for header in HEADER.finditer(text):
-                # A failure can repeat word for word, so it is a re-read only from the same source.
-                source = "" if header["status"] == OK else event.source
-                fingerprint = (text[header.start() : header.end() + FINGERPRINT_LENGTH].rstrip(), source)
-                run = pending(
-                    event,
-                    lambda run, header=header: run.worker_agent in (None, header["agent"])
-                    and run.worker_session in (None, header["session"]),
-                )
-                if run is None or (fingerprint in seen and (event.call_id is None or run.call_id != event.call_id)):
-                    continue
-                seen.add(fingerprint)
-                run.outcome = header["status"]
-            # `build`, `stop` and searches can print the same messages; they say nothing about a run.
-            if event.call_id in other_script_calls:
-                continue
-            for message in SCRIPT_MESSAGE.findall(text):
-                if BUILD_NOTICE.match(message):
-                    continue
-                run = pending(event, lambda run: True)
-                if run is not None and ("error", message + event.source) not in seen:
-                    seen.add(("error", message + event.source))
-                    run.outcome, run.reason = ENVIRONMENT_ERROR, error_reason(message)
-    return result
+            yield UserInput(request[1] if request else content, parse_ts(data.get("created_at")))
 
 
 def agy_transcripts(root: Path) -> list[Path]:
     paths = []
     for logs in sorted(root.glob("*/.system_generated/logs")):
-        # transcript.jsonl shortens long outputs, so the full version is preferred.
+        # transcript.jsonl shortens long texts, so the full version is preferred.
         candidates = [logs / name for name in ("transcript_full.jsonl", "transcript.jsonl")]
         paths.extend([path for path in candidates if path.is_file()][:1])
     return paths
 
 
+def codex_parent_session(path: Path) -> str | None:
+    """Return the ID that session-id.sh derives from the thread ID, which ends the file name."""
+    thread = CODEX_THREAD_ID.search(path.stem)
+    return f"codex-{hashlib.sha256(thread[0].encode()).hexdigest()[:SESSION_HASH_LENGTH]}" if thread else None
+
+
+# --- End of the log adapters. ---
+
+
+def is_host_request(text: str) -> bool:
+    request = HOST_REQUEST.match(text)
+    return request is not None and NO_CONTAINER in request[1].split()
+
+
+@dataclass(frozen=True)
+class ParentLogs:
+    files: list[Path]
+    read_inputs: Callable[[Iterator[dict[str, object]]], Iterator[UserInput]]
+    parent_session: Callable[[Path], str | None] | None  # None = cannot be linked to the run log
+
+
+def count_host_requests(logs: ParentLogs, runs: list[Run], since: date | None) -> dict[str, object]:
+    failures = [run for run in runs if run.failed and run.parent_session]
+    counts: Counter[str] = Counter()
+    for path in logs.files:
+        session = Session("", "")
+        parent = logs.parent_session(path) if logs.parent_session else None
+        for user_input in logs.read_inputs(iter_json_lines(path, session)):
+            if not is_host_request(user_input.text):
+                continue
+            asked_at = user_input.timestamp
+            if since is not None and asked_at is None:
+                counts["undated"] += 1
+                continue
+            if since is not None and asked_at is not None and utc_day(asked_at) < since:
+                continue
+            counts["total"] += 1
+            counts["after_failure"] += asked_at is not None and any(
+                run.parent_session == parent and run.started_at < asked_at for run in failures
+            )
+        counts["bad_lines"] += session.bad_lines
+        counts["unreadable"] += session.unreadable
+    return {
+        "sessions": len(logs.files),
+        "total": counts["total"],
+        "after_worker_failure": counts["after_failure"] if logs.parent_session else None,
+        "undated": counts["undated"],
+        "bad_lines": counts["bad_lines"],
+        "unreadable_files": counts["unreadable"],
+    }
+
+
+def utc_day(value: datetime) -> date:
+    return value.astimezone(UTC).date()
+
+
+def format_time(value: datetime) -> str:
+    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def default_worker_log() -> Path:
+    """Follow the same rules as container-worker.sh, where an empty variable counts as unset."""
+    if path := os.environ.get(RUN_LOG_VARIABLE):
+        return Path(path)
+    state_home = os.environ.get("CLAUDE_CODE_KIT_STATE_HOME")
+    if not state_home:
+        base = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
+        state_home = str(Path(base) / "claude-code-kit")
+    return Path(state_home) / "container-worker" / "runs.jsonl"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--since", type=date.fromisoformat, metavar="YYYY-MM-DD", help="only runs and requests from this UTC day"
+    )
+    parser.add_argument("--worker-log", type=Path, default=default_worker_log())
     parser.add_argument("--claude-dir", type=Path, default=Path.home() / ".claude" / "projects")
     parser.add_argument("--codex-dir", type=Path, default=Path.home() / ".codex" / "sessions")
     parser.add_argument("--agy-dir", type=Path, default=Path.home() / ".gemini" / "antigravity-cli" / "brain")
@@ -384,55 +297,45 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace) -> dict[str, object]:
-    logs = {
-        AGENT_CLAUDE: (claude_events, [(path.stem, path) for path in sorted(args.claude_dir.glob("*/*.jsonl"))]),
-        AGENT_CODEX: (codex_events, [(path.stem, path) for path in sorted(args.codex_dir.glob("**/rollout-*.jsonl"))]),
-        AGENT_AGY: (agy_events, [(path.parents[2].name, path) for path in agy_transcripts(args.agy_dir)]),
+    log = read_run_log(args.worker_log)
+    selected = [run for run in log.runs if args.since is None or utc_day(run.started_at) >= args.since]
+    parents = {
+        AGENT_CLAUDE: ParentLogs(sorted(args.claude_dir.glob("*/*.jsonl")), claude_inputs, lambda path: path.stem),
+        AGENT_CODEX: ParentLogs(
+            sorted(args.codex_dir.glob("**/rollout-*.jsonl")), codex_inputs, codex_parent_session
+        ),
+        AGENT_AGY: ParentLogs(agy_transcripts(args.agy_dir), agy_inputs, None),
     }
-    agents: dict[str, object] = {}
-    friction: list[dict[str, object]] = []
-    for agent, (read_events, files) in logs.items():
-        outcomes: Counter[str] = Counter()
-        reasons: Counter[str | None] = Counter()
-        totals: Counter[str] = Counter()
-        for session_id, path in files:
-            log = Session(agent, session_id)
-            result = analyze(read_events(iter_json_lines(path, log)))
-            outcomes.update(run.outcome for run in result.runs)
-            reasons.update(run.reason for run in result.runs)
-            totals.update(
-                no_container=result.no_container,
-                after_failure=result.no_container_after_failure,
-                unparsed=result.unparsed_commands,
-                bad_lines=log.bad_lines,
-                unreadable=int(log.unreadable),
-            )
-            friction.extend(
-                {
-                    "agent": agent,
-                    "session": session_id,
-                    "timestamp": run.timestamp,
-                    "repo": run.repo,
-                    "subcommand": run.subcommand,
-                    "worker_agent": run.worker_agent if run.worker_agent in (AGENT_CLAUDE, AGENT_CODEX, AGENT_AGY) else None,
-                    "outcome": run.outcome,
-                    "reason": run.reason,
-                }
-                for run in result.runs
-                if run.outcome in FAILURES
-            )
-        agents[agent] = {
-            "sessions": len(files),
-            "worker_runs": outcomes.total(),
-            "worker_failures": sum(outcomes[name] for name in FAILURES),
-            "worker_status": {name: outcomes[name] for name in OUTCOMES},
-            "environment_errors": {name: reasons[name] for name in REASONS},
-            "no_container_runs": {"total": totals["no_container"], "after_worker_failure": totals["after_failure"]},
-            "unparsed_commands": totals["unparsed"],
-            "bad_lines": totals["bad_lines"],
-            "unreadable_files": totals["unreadable"],
-        }
-    return {"agents": agents, "failures": friction}
+    return {
+        "since": args.since.isoformat() if args.since else None,
+        "worker_log": {
+            "status": log.status,
+            "first_run": format_time(min(run.started_at for run in log.runs)) if log.runs else None,
+            "bad_lines": log.bad_lines,
+            "invalid_records": log.invalid_records,
+        },
+        "worker_runs": {
+            "total": summarize(selected),
+            "by_worker_agent": summarize_by(selected, lambda run: run.worker_agent),
+            "by_repo": summarize_by(selected, lambda run: run.repo),
+            "by_subcommand": summarize_by(selected, lambda run: run.subcommand),
+        },
+        "failures": [
+            {
+                "timestamp": format_time(run.started_at),
+                "repo": run.repo,
+                "subcommand": run.subcommand,
+                "worker_agent": run.worker_agent,
+                "outcome": run.outcome,
+                "reason": run.reason,
+                "duration_sec": run.duration_sec,
+            }
+            for run in selected
+            if run.failed
+        ],
+        # A failure before --since can still explain a later request, so all runs are passed.
+        "no_container": {agent: count_host_requests(logs, log.runs, args.since) for agent, logs in parents.items()},
+    }
 
 
 def main() -> int:
