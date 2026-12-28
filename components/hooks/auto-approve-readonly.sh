@@ -2536,6 +2536,17 @@ if [ "$tool_name" = "Read" ]; then
     exit 0
 fi
 
+# Container worker: temporary files belong in the session temp directory (issue #675). Bash commands
+# are checked by guard-destructive-cmd.sh, which Codex CLI also runs before every command.
+if [ "$tool_name" = "Write" ] || [ "$tool_name" = "Edit" ]; then
+    file_path=$(echo "$payload" | jq -r '.tool_input.file_path // ""')
+    if approval_safety_is_container_worker && approval_safety_is_forbidden_tmp_path "$file_path"; then
+        log_decision "blocked" "$tool_name" "$file_path (outside the session temp directory)"
+        approval_safety_emit_tmp_block "$file_path"
+        exit 0
+    fi
+fi
+
 # Write tool: guard session file against scope expansion; approve other paths if session-listed
 if [ "$tool_name" = "Write" ]; then
     file_path=$(echo "$payload" | jq -r '.tool_input.file_path // ""')

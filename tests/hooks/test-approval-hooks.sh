@@ -2,6 +2,9 @@
 # shellcheck disable=SC2016  # test fixtures below are single-quoted command strings; $ must stay literal
 set -euo pipefail
 
+# A container worker that runs this test has the marker set; only the cases that need it set it.
+unset CLAUDE_CODE_KIT_CONTAINER_WORKER
+
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 GUARD_HOOK="${REPO_DIR}/components/hooks/guard-destructive-cmd.sh"
 CLEANUP_HOOK="${REPO_DIR}/components/hooks/cleanup-session.sh"
@@ -2089,5 +2092,104 @@ printf '%s\n' "file:${PROTECT_REPO}/.mcp.json" > "$SESSION_FILE"
 mark_verified "$SESSION_FILE"
 assert_json_decision "$(run_protect_file Write "$PROTECT_REPO/.mcp.json")" "approve"
 rm -f "$SESSION_FILE" "${SESSION_FILE}.verified"
+
+# Temporary files of container workers (issue #675)
+run_worker_guard() { CLAUDE_CODE_KIT_CONTAINER_WORKER=1 run_guard "$1"; }
+
+forbidden_tmp_commands=(
+    'echo x > /tmp/result'
+    'echo x >/tmp/result'
+    'echo x >> /tmp/result'
+    'echo x >| /tmp/result'
+    'make &> /tmp/result'
+    'make >& /tmp/result'
+    'exec 3<> /tmp/result'
+    'make 2>/tmp/error'
+    'make >"$TMPDIR/out" 2> /tmp/error'
+    'echo x > "/tmp/result"'
+    "echo x > '/tmp/result'"
+    'echo x > /tmp/claude-code-kit-other/result'
+    'echo x > /tmp/claude-code-kit/../result'
+    'echo x > /var/../tmp/result'
+    'mktemp -p /tmp'
+    'mktemp -dp /tmp'
+    'mktemp -p/tmp'
+    'mktemp --tmpdir=/tmp'
+    'mktemp /tmp/example.XXXXXX'
+    'dir=$(mktemp -d /tmp/example.XXXXXX)'
+    'dir="$(mktemp -d /tmp/example.XXXXXX)"'
+    'dir=`mktemp -d /tmp/example.XXXXXX`'
+    'make 2>&1 | tee /tmp/result'
+    'make | tee -a "$TMPDIR/out" /tmp/result'
+    'touch /tmp/result'
+    'cd site && mkdir -p /tmp/work'
+    'if true; then mkdir /tmp/work; fi'
+    '(LC_ALL=C touch /tmp/result)'
+    'cp README.md /tmp/'
+    'cp README.md /tmp'
+    'cp -t /tmp README.md'
+    'cp --target-directory=/tmp README.md'
+    'mv README.md /tmp/README.md'
+    'ln -s "$PWD" /tmp/link'
+    'install -m 644 README.md /tmp/README.md'
+    'install -d /tmp/work'
+    $'cat > /tmp/edit.py <<\'EOF\'\nprint(1)\nEOF'
+    $'cat <<EOF\nbody\nEOF\ntouch /tmp/result'
+    $'cat <<-EOF\n\tbody\n\tEOF\ntouch /tmp/result'
+    $'# comment\ntouch /tmp/result'
+    $'touch \\\n  /tmp/result'
+    'echo $((1 << 3)); touch /tmp/result'
+)
+for command in "${forbidden_tmp_commands[@]}"; do
+    output=$(run_worker_guard "$command")
+    [ -n "$output" ] || { printf 'Worker /tmp write was not blocked: %s\n' "$command" >&2; exit 1; }
+    assert_json_decision "$output" "block"
+    # Host sessions keep their behavior.
+    assert_no_output "$(run_guard "$command")"
+done
+output=$(run_worker_guard 'echo x > /tmp/result')
+for hint in /tmp/result '$TMPDIR' 'session-paths.sh session-tmp-dir'; do
+    [[ "$(jq -r .reason <<<"$output")" == *"$hint"* ]] || { printf 'Block reason lacks %s: %s\n' "$hint" "$output" >&2; exit 1; }
+done
+
+allowed_tmp_commands=(
+    'echo x > /tmp/claude-code-kit/session/repo/result'
+    'make > "/tmp/claude-code-kit/session/repo/out" 2>&1'
+    'mkdir -p /tmp/claude-code-kit/session/repo'
+    'mktemp -p /tmp/claude-code-kit/session/repo'
+    'mktemp'
+    'mktemp -d'
+    'echo x > "$TMPDIR/result"'
+    'make >/dev/null 2>&1'
+    'cat /tmp/result'
+    'cat < /tmp/result'
+    'grep x <<< /tmp/result'
+    'echo /tmp/result'
+    'rm -f /tmp/result'
+    'cp /tmp/result README.md'
+    'cp -t docs /tmp/result'
+    'touch -r /tmp/result README.md'
+    'echo "a > /tmp/result"'
+    "grep -F '> /tmp/result' README.md"
+    'true # > /tmp/result'
+    'git log --grep tee /tmp/result'
+    $'cat > "$TMPDIR/x" <<\'EOF\'\nmktemp /tmp/a.XXXXXX > /tmp/result\nEOF'
+    $'git commit -m "$(cat <<\'EOF\'\nfix: don\'t use "touch"\ntouch /tmp/result\nEOF\n)"'
+)
+for command in "${allowed_tmp_commands[@]}"; do
+    output=$(run_worker_guard "$command")
+    [ -z "$output" ] || { printf 'Worker command was blocked: %s\nOutput: %s\n' "$command" "$output" >&2; exit 1; }
+done
+
+for tool in Write Edit; do
+    for path in /tmp/outside.txt /tmp/claude-code-kit-other/result; do
+        output=$(CLAUDE_CODE_KIT_CONTAINER_WORKER=1 run_file_tool_in_repo "$tool" "$path")
+        assert_json_decision "$output" "block"
+    done
+    output=$(CLAUDE_CODE_KIT_CONTAINER_WORKER=1 run_file_tool_in_repo "$tool" "${TMP_ROOT}/${SESSION_ID}/$(repo_key_resolve "$TEST_GIT_REPO")/note.txt")
+    assert_json_decision "$output" "approve"
+    output=$(CLAUDE_CODE_KIT_CONTAINER_WORKER=1 run_file_tool_in_repo "$tool" "/var/outside.txt")
+    assert_no_output "$output"
+done
 
 printf 'approval hook tests passed\n'
