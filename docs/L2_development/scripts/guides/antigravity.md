@@ -66,7 +66,7 @@ Antigravity の公式資料には、`run_command` のシェルに会話 ID が�
 
 | `agy-adapter.sh` モード | 呼び出す toolkit スクリプト | 発火イベント | 役割 |
 | --- | --- | --- | --- |
-| `guard-destructive` | `guard-destructive-cmd.sh` | `PreToolUse` (`run_command`) | 破壊的コマンドと、ガードが判定できない場合を `deny` でブロック |
+| `guard-destructive` | `guard-destructive-cmd.sh` | `PreToolUse` (`run_command`) | 破壊的コマンド、環境変数の一括出力、ガードが判定できない場合を `deny` でブロック |
 | `auto-approve` | `auto-approve-readonly.sh` | `PreToolUse` (`run_command\|read_file\|write_file\|edit_file`) | 承認済みの操作を `auto_approve`、危険な操作を `deny`、判断不能な操作を `ask`（通常確認）へ振り分け |
 | `tmux-working` | `tmux-agent-status.sh 🔵` | `PreInvocation`, `PreToolUse`, `PostToolUse` | 処理中の tmux ウィンドウタイトルを `🔵` に更新 |
 | `tmux-stop` | `tmux-agent-status.sh auto` | `Stop` | `transcript.jsonl` の最終応答から `[workflow-status:...]` を判定し、`🔔`/`💬`/`⏳`/`✅` に更新 |
