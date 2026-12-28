@@ -43,13 +43,13 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 上流の制約により範囲内の実装が回避策にしかならない場合は、質問が「中断して上流を先に直すか、範囲内の案で進めるか」に変わる。中断を選ぶと、何も変更せずに終了する。範囲内の案を選ぶと、merge までの承認になる。
 
-根拠: `components/commands/task.md:142-235`, `components/skills/second-opinion/SKILL.md`
+根拠: `components/commands/task.md:152-245`, `components/skills/second-opinion/SKILL.md`
 
 ## State continuity の現状
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:165-210`, `components/commands/task-manager.md:221-225`
+根拠: `components/commands/work.md:165-210`, `components/commands/task-manager.md:224-228`
 
 ## インストール・ローカル開発コマンド
 
