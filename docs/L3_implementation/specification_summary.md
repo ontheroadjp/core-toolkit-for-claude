@@ -381,7 +381,7 @@ session-approved は検証マーカー（`session-approved.verified`）が存在
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2751`, `components/hooks/lib/approval-safety.sh:1-519`, `components/hooks/lib/session-id.sh:1-84`, `AGENTS.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2751`, `components/hooks/lib/approval-safety.sh:1-578`, `components/hooks/lib/session-id.sh:1-84`, `AGENTS.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 
@@ -395,11 +395,12 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 - **コミット先の追跡**: payload の `cwd` から始め、`cd`、`git -C`、`git switch` / `git checkout` を順に反映する。`git switch -c x && git commit` は止めず、`git switch main && git commit` は止める。サブシェル内のディレクトリ移動は、その中だけで有効とする。
 - **切替の範囲**: ブランチの切替は worktree の git ディレクトリごとに記録する。同じ worktree なら、サブディレクトリへの移動後やサブシェルの終了後も有効で、別の worktree には影響しない。
+- **切替とみなす条件**: Git が確実にブランチを変える形だけを切替とみなす。`git checkout HEAD`、ファイルの復元（削除済みの追跡ファイルを含む）、存在しない名前、既存名への `-b` / `-c` では、現在のブランチのままとする。未知の引数を新しいブランチ名とみなすと、`main` へのコミットを見逃すためである。`-` と `@{-N}` は直前のブランチへ解決し、`--detach` とコミットの指定は detached HEAD とする。
 - **`main` の判定**: HEAD の完全な ref が `refs/heads/main` かどうかで決める。短縮名は、同名のタグがあると `heads/main` になるため使わない。
 - **データの除外**: 同じ走査を使うため、引用符の中の文字列と heredoc の本文にある「git commit」は対象にしない。
-- **限界**: 変数を含むパス、alias、スクリプト経由のコミットは `unknown` となり、block も自動承認もしない。payload に `cwd` がない場合も同じである。
+- **限界**: 変数を含むパス、alias、スクリプト経由のコミットは `unknown` となり、block も自動承認もしない。payload に `cwd` がない場合も同じである。未コミットの変更との衝突など、実行時の理由による切替の失敗は予測しない。同じコマンド内の `git branch` や `git fetch` で作るブランチは見えないため、`main` 上で続けて切り替えてコミットすると block する。`git switch -c` を使えば止まらない。
 
-根拠: `components/hooks/lib/approval-safety.sh:1-519`
+根拠: `components/hooks/lib/approval-safety.sh:1-578`
 
 ### `components/hooks/lib/session-id.sh`
 
@@ -423,7 +424,7 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 PreToolUse Bash guard の互換 wrapper。Bash 以外は何も出力せず終了する。Bash の場合は `components/hooks/lib/approval-safety.sh` を読み込み、破壊的操作に該当する場合、環境変数をまとめて出力する場合、`main` へ `git commit` する場合、コンテナ worker で session temp の外の `/tmp` へ書き込む場合だけ JSON block decision を返す。平文 stdout は出力しない。`main` の保護をここにも置くのは、Codex CLI では `auto-approve-readonly.sh` が権限の確認時にしか動かないためである。
 
-根拠: `components/hooks/guard-destructive-cmd.sh:1-40`, `components/hooks/lib/approval-safety.sh:1-519`
+根拠: `components/hooks/guard-destructive-cmd.sh:1-40`, `components/hooks/lib/approval-safety.sh:1-578`
 
 ### `components/hooks/cleanup-session.sh`
 
@@ -476,9 +477,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Tests
 
-`tests/hooks/test-approval-hooks.sh` は PreToolUse hook の shell verification である。破壊的 Bash block、session-approved があっても破壊的操作を block すること、read-only approval、session-approved approval、session temp boundary、repo 内の編集・削除の承認が HEAD・index・作業ツリーを変えないこと、`main` への `git commit` の block と非 `main` での承認、detached HEAD・ブランチ不明では `tool:git_write` があっても承認しないこと、同じ worktree 内での切替の追跡と別 worktree の分離、`main` と同名のタグ、quoted heredoc と nested subshell の走査、`guard-destructive-cmd.sh` の JSON block output、コンテナ worker だけで働く `/tmp` への書き込みの block/allow 境界、環境変数の一括出力の block と変数名を指定した確認の allow を検証する。`rm [-f] <literal-path>` は repo 内 path を positive case、repo root・`.git`・変数・glob・session-approved 自身を negative case として固定する。さらに issue #261 の回帰防止として、absent な session-approved への初回実承認 write は通り、exists-empty から実内容への拡張は block される Write-handler state transition を固定する。
+`tests/hooks/test-approval-hooks.sh` は PreToolUse hook の shell verification である。破壊的 Bash block、session-approved があっても破壊的操作を block すること、read-only approval、session-approved approval、session temp boundary、repo 内の編集・削除の承認が HEAD・index・作業ツリーを変えないこと、`main` への `git commit` の block と非 `main` での承認、detached HEAD・ブランチ不明では `tool:git_write` があっても承認しないこと、同じ worktree 内での切替の追跡と別 worktree の分離、ブランチを変えない `git checkout` / `git switch` の後のコミット、`main` と同名のタグ、quoted heredoc と nested subshell の走査、`guard-destructive-cmd.sh` の JSON block output、コンテナ worker だけで働く `/tmp` への書き込みの block/allow 境界、環境変数の一括出力の block と変数名を指定した確認の allow を検証する。`rm [-f] <literal-path>` は repo 内 path を positive case、repo root・`.git`・変数・glob・session-approved 自身を negative case として固定する。さらに issue #261 の回帰防止として、absent な session-approved への初回実承認 write は通り、exists-empty から実内容への拡張は block される Write-handler state transition を固定する。
 
-根拠: `tests/hooks/test-approval-hooks.sh:1-2337`
+根拠: `tests/hooks/test-approval-hooks.sh:1-2387`
 
 `tests/commands/test-mtg.sh` は exact `agenda` label による単独委譲とバッチ全体の停止、非線形の検討、明示指示だけでの `/new-issue`、ユーザー主導の close、command/skill contract を静的検証する。提案前の検討と L0・原則の参照、ファイルの読み方、番号確定までの待機、時刻の取得、事実どおりの議事録も検査する（issue #661）。
 

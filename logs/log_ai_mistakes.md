@@ -608,3 +608,18 @@ impact: 1回目のレビューで blocking 指摘となり、参照を削除し�
 preventable_by: hook
 improvement: 契約テストか `/docs-sync` の検証に、作業中の issue 番号が `docs/` の差分にないことの検査を加える。
 status: open
+
+### 2026-12-29-05 ブランチを変えない checkout を、別のブランチへの切替と判定した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3、Phase 3 の1回目の修正
+issue_pr: #727 / PR #728
+category: wrong_assumption
+detected_by: reviewer
+what_happened: `_approval_safety_checkout_branch` は、`git checkout HEAD` を detached HEAD への切替とみなした。削除済みの追跡ファイルや存在しない名前は、新しいブランチ名とみなした。どちらも実際にはブランチが変わらないため、`main` への後続のコミットを拒否できなかった。1回目の修正では同じ関数の `else` 節を見直さず、`main` 上で `git switch <失敗する名前>; git commit` を止められないことを制限として報告するだけにした。
+root_cause: 文脈不足
+impact: 2回目のレビューで blocking 指摘となった。実際の Git で各形の結果を測り、確実に切り替わる形だけを切替とみなす判定へ作り直した。`-p`、`-t`、末尾の `--`、`--conflict`、`-B<name>`、`-` でも同じ種類の漏れが見つかった。
+preventable_by: skill_change
+improvement: 外部コマンドの結果を予測する判定は、実物で各形の結果を測ってから書く。分類できない入力は、保護が働く側に倒す。
+status: open

@@ -1150,7 +1150,7 @@ for grant in "$NO_GRANT" "$GIT_GRANT"; do
     expect_commit prompt feature "$grant" "cd ${COMMIT_ROOT}/plain && git commit -m \"feat: x\""
     expect_commit prompt feature "$grant" "git -C ${COMMIT_ROOT}/missing commit -m \"feat: x\""
     expect_commit prompt feature "$grant" 'git switch --detach && git commit -m "feat: x"'
-    expect_commit prompt feature "$grant" 'git switch "@{-1}" && git commit -m "feat: x"'
+    expect_commit prompt feature "$grant" 'git checkout --detach && git switch feature && git checkout - && git commit -m "feat: x"'
 done
 
 # The branch and directory at the time of the commit count, not those at the start.
@@ -1165,6 +1165,56 @@ expect_commit approve main "$GIT_GRANT" 'git checkout -b new && git commit -m "f
 expect_commit approve main "$GIT_GRANT" 'git checkout existing && git commit -m "feat: x"'
 expect_commit block main "$GIT_GRANT" 'git checkout file.txt && git commit -m "feat: x"'
 expect_commit block main "$GIT_GRANT" 'git checkout -- existing && git commit -m "feat: x"'
+
+# A switch counts only if git would really change the branch; anything else stays on the current one.
+# `switched` has a tracked file deleted from the working tree, the previous branch `existing` and a
+# branch `remote-only` that exists only in origin; `back` is on `existing` and came from main.
+git init -q -b main "${COMMIT_ROOT}/origin"
+printf 'x\n' > "${COMMIT_ROOT}/origin/deleted.txt"
+git -C "${COMMIT_ROOT}/origin" add deleted.txt
+git -C "${COMMIT_ROOT}/origin" -c user.email=ci-test-noreply -c user.name=Test commit --no-verify -q -m init
+git -C "${COMMIT_ROOT}/origin" branch remote-only
+for dir in switched back; do
+    git clone -q "${COMMIT_ROOT}/origin" "${COMMIT_ROOT}/${dir}"
+    git -C "${COMMIT_ROOT}/${dir}" switch -q -c existing
+done
+git -C "${COMMIT_ROOT}/switched" switch -q main
+rm "${COMMIT_ROOT}/switched/deleted.txt" "${COMMIT_ROOT}/back/deleted.txt"
+
+expect_commit_after_switch() {
+    local grant="$1" operand
+    for operand in HEAD @ '-q HEAD' deleted.txt no-such-name '-b existing' '--orphan existing' \
+        '-p existing' 'HEAD deleted.txt' '-- deleted.txt' '-t origin/existing'; do
+        expect_commit block switched "$grant" "git checkout ${operand} && git commit -m \"feat: x\""
+    done
+    for operand in HEAD no-such-name origin/remote-only '-c existing'; do
+        expect_commit block switched "$grant" "git switch ${operand}; git commit -m \"feat: x\""
+    done
+    for operand in - '"@{-1}"' 'main --' '--conflict merge main' -Bmain; do
+        expect_commit block back "$grant" "git checkout ${operand} && git commit -m \"feat: x\""
+    done
+    expect_commit block back "$grant" 'git switch -- main && git commit -m "feat: x"'
+    expect_commit block switched "$grant" 'git switch existing && git switch - && git commit -m "feat: x"'
+    expect_commit block switched "$grant" 'git checkout --detach; git switch main; git switch -; git commit -m "feat: x"'
+    # These leave every branch, so the commit needs a prompt.
+    for operand in '--detach HEAD' '-d' 'HEAD~0' origin/remote-only refs/heads/main '"$BRANCH"'; do
+        expect_commit prompt switched "$grant" "git checkout ${operand} && git commit -m \"feat: x\""
+    done
+    expect_commit prompt detached "$grant" 'git checkout HEAD && git commit -m "feat: x"'
+    expect_commit prompt back "$grant" 'git checkout "$BRANCH" && git commit -m "feat: x"'
+}
+expect_commit_after_switch "$NO_GRANT" &
+no_grant_pid=$!
+expect_commit_after_switch "$GIT_GRANT"
+wait "$no_grant_pid"
+# Without a grant, the checkout itself is what needs the prompt.
+expect_commit prompt back "$NO_GRANT" 'git checkout HEAD && git commit -m "feat: x"'
+for operand in HEAD deleted.txt no-such-name; do
+    expect_commit approve back "$GIT_GRANT" "git checkout ${operand} && git commit -m \"feat: x\""
+done
+for operand in - existing remote-only '-t origin/remote-only' -bnew '--orphan new' '-B existing'; do
+    expect_commit approve switched "$GIT_GRANT" "git checkout ${operand} && git commit -m \"feat: x\""
+done
 # A directory change inside a subshell ends with it; a branch switch does not.
 expect_commit block main "$GIT_GRANT" "(cd ${COMMIT_ROOT}/feature && git status); git commit -m \"feat: x\""
 expect_commit block feature "$GIT_GRANT" '(git switch main) && git commit -m "feat: x"'
