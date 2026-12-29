@@ -624,3 +624,18 @@ impact: 2回目のレビューで blocking 指摘となった。実際の Git �
 preventable_by: skill_change
 improvement: 外部コマンドの結果を予測する判定は、実物で各形の結果を測ってから書く。分類できない入力は、保護が働く側に倒す。
 status: open
+
+### 2026-12-29-233245172 結果コメントの再投稿前の重複確認を本文一致だけで設計した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1（結果コメント投稿の契約の設計）
+issue_pr: #730 / PR #731
+category: wrong_assumption
+detected_by: reviewer
+what_happened: 結果コメント投稿のリトライ前の重複確認を、本文の一致だけで判定する設計にした。同じ head でレビューを再実行すると、前回のコメントを今回の投稿と誤認し得た。
+root_cause: 文脈不足
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。修正コミットにこのログを含めず、merge 後に別作業で記録することになった。
+preventable_by: skill_change
+improvement: 再実行し得る操作の重複確認は、内容の一致ではなく、その実行に固有の識別（投稿時刻や返された ID など）で判定する。
+status: open
