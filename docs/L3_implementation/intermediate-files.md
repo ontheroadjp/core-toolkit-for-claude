@@ -41,6 +41,7 @@ ${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/<repo-ke
 ├── new/<kind>-<id>.md                          # どのブランチにもまだ取り込まれていない記録（最終行は保存した作業）
 ├── claimed/<エンコードしたブランチ名>/<kind>-<id>.md   # そのブランチが取り込んだ記録
 ├── issue-pr/<kind>-<id>                        # 後から補った issue_pr（記録本体より優先）
+├── origin/<kind>-<id>                          # 引き継いだ作業ブランチ（記録の最終行より優先）
 ├── lock                                        # 操作を1つずつ行うためのロック
 └── tmp/                                        # 原子的に書くための作業場所
 ```

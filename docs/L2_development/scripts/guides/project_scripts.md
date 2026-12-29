@@ -47,7 +47,7 @@ Claude Code と Codex CLI 以外（`agy` など）からスクリプトを直接
 
 `pending-log.sh` は AI が `/work` の中で実行するもので、人間が実行する必要はない。`absorb` は作業ブランチでだけ動き、取り込んだ記録ごとに、本作業（`this-work`）か別作業（`other-work`）か、見出し、発生元の `issue_pr` を表示する。拒否や失敗では終了コード 2 を返す。ロックに Python 3 を使う。
 
-見出しや `issue_pr` がログと違う記録は、`held` と表示して残し続ける。ログが誤っていればログを直す。番号が足りないだけなら `link` に ID を付けて補う。ログが正しければ pending のファイルを消す（場所: `docs/L3_implementation/intermediate-files.md`）。
+見出しや `issue_pr` がログと違う記録は、`held` と表示して残し続ける。ログが誤っていればログを直す。番号が足りないだけなら、記録を保存した作業のブランチで `link` に ID を付けて補う。ログが正しければ pending のファイルを消す（場所: `docs/L3_implementation/intermediate-files.md`）。
 
 ```bash
 bash .claude/scripts/pending-log.sh absorb "#12"
