@@ -18,7 +18,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
   - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
   - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:60-210`, `components/commands/work-multi.md:1-116`
+根拠: `components/commands/work.md:60-210`, `components/commands/work-multi.md:1-134`
 
 ## 各ワークフローの役割
 
@@ -62,7 +62,7 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 - コンテナ worker の実行の集計: `python3 scripts/analyze_worker_friction.py`（詳細: 同上）
 - Playbook と原則の見直し: `principle-improvement` スキル（集計だけなら `python3 scripts/analyze_playbook_principles.py`）
 
-根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-78`
+根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-79`
 
 ## Slack 通知・tmux ステータス表示の運用設定
 
