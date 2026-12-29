@@ -639,3 +639,63 @@ impact: 1回目のレビューで blocking 指摘となり、修正コミット�
 preventable_by: skill_change
 improvement: 再実行し得る操作の重複確認は、内容の一致ではなく、その実行に固有の識別（投稿時刻や返された ID など）で判定する。
 status: open
+
+### 2026-12-29-234656370 重複の確認と保存を分けたまま並行実行で安全とみなした
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: `pending-log.sh add` は、既存の記録を探した後に、ランダムな ID で保存した。同じ内容を並行して保存すると、確認が両方とも通り、記録が重複した。`mv` が原子的なのでロックは不要と判断していた。
+root_cause: 文脈不足
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 「確認してから書く」処理は、排他するか1つの原子的な操作にまとめ、同じ入力の並行実行をテストする。
+status: open
+
+### 2026-12-29-234656481 並行作業が先に取り込んだ記録に PR 番号を補完できなかった
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: ID なしの `link` は、未取得の記録と現在のブランチの記録だけを探した。別ブランチが先に取り込んだ記録は、成功扱いのまま補完されなかった。記録を保存した作業を残していなかった。
+root_cause: 文脈不足
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 所有者が途中で変わる記録には、作成元を保存時に残す。対象から外したものは黙って飛ばさず出力する。
+status: open
+
+### 2026-12-29-234656787 記録の削除条件を完全一致ではなく情報量の比較で実装した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: `pending-log.sh absorb` は、ID が同じで `issue_pr` の情報量が同等以上なら、`origin/main` の値で pending を上書きして削除した。別の PR 番号が誤って `main` に入ると、正しい発生元が失われ得た。承認済みの完了条件7（見出しと `issue_pr` の一致）を満たしていなかった。
+root_cause: 仕様に従わなかった
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 削除の条件は完了条件の文言どおりに書き、値が食い違う場合のテストを必ず加える。
+status: open
+
+### 2026-12-29-234656990 記録の入力形式・出力・一時ファイルの境界を確かめずに実装した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: `pending-log.sh` は、コロンと値のない行を受け付けた。保存時に見出しの要約を出力しなかった。ログの隣の予測できる固定パスへ、シンボリックリンクをたどって書き込んだ。テストにもこれらの失敗経路がなかった。
+root_cause: 仕様に従わなかった
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 拒否すべき入力と書き込み先のリンクをテストに含める。一時ファイルは `mktemp` で作る。
+status: open
