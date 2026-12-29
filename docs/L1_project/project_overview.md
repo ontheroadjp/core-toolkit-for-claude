@@ -25,7 +25,7 @@
 | コード調査 | `components/commands/how.md`, `components/commands/why.md` | 仕組みを実コードから解説する `/how` と、設計の理由を記録から答える `/why`。どちらも read-only のスタンドアロン入口 | `components/commands/how.md`, `components/commands/why.md` |
 | issue トリアージ | `components/commands/triage-issues.md`, `components/scripts/list-backlog.sh` | open issue を現状と照合し、着手できる上位5件を実装順に、不要な issue を別枠のクローズ候補として提示する。承認されたクローズだけを実行し、実装は行わない | `components/commands/triage-issues.md:1-151` |
 | issue 作成 | `components/commands/new-issue.md` | アイデアから整形済み issue を作成する任意 pre-`/work` 入口 | `components/commands/new-issue.md:1-185` |
-| 既存 PR レビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（プランを作り実装を担当しなかった agent、なければ Antigravity CLI `agy` を、既定では読み取り専用のコンテナで実行。`--no-container` ではホストで `agy` を実行し、使えなければ新規コンテキストのサブエージェントが担当）・CI/merge 前検証・squash merge・ローカル `main` 同期・merge 済みブランチの削除・`/close-issue` 呼び出しの唯一の正本。merge の手順は `/concept-maker` も使う | `components/commands/review-merge.md:1-281` |
+| 既存 PR レビュー・merge | `components/commands/review-merge.md` | 単発 read-only PR レビュー（プランを作り実装を担当しなかった agent、なければ Antigravity CLI `agy` を、既定では読み取り専用のコンテナで実行。`--no-container` ではホストで `agy` を実行し、使えなければ新規コンテキストのサブエージェントが担当）・レビュー結果の PR コメント投稿・CI/merge 前検証・squash merge・ローカル `main` 同期・merge 済みブランチの削除・`/close-issue` 呼び出しの唯一の正本。merge の手順は `/concept-maker` も使う | `components/commands/review-merge.md:1-381` |
 | issue close | `components/commands/close-issue.md` | issue および全 sub-issue が closed で親の Done Criteria を満たす親 chain を close するスタンドアロン入口 | `components/commands/close-issue.md:1-136` |
 | coding 原則 | `components/commands/coding-*.md` | general / py / js / ts / sh に React / Next.js framework layer を合成する汎用実装規約 | `components/commands/coding-general.md:1-59`, `components/commands/coding-react.md:1-43`, `components/commands/coding-nextjs.md:1-43` |
 | Playbook と原則 | `components/playbooks/`, `components/principles/` | 作業の種類ごとの進め方（`/task` の Phase 1 が使う）と、設計判断の基準（Phase 1、Phase 3 の修正、`/review-merge` のレビュー、`/mtg` の提案、`/task-manager` のプランの比較が使う）。選び方の正本は `INDEX.md` | `components/principles/INDEX.md` |
@@ -45,7 +45,7 @@
 ## エントリポイント
 
 - AI 実装の唯一の入口は `/work #x [#y] [#z]`（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、project context と cleanup を所有する。根拠: `components/commands/work.md:1-212`, `components/commands/work-multi.md:1-134`
-- Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:282-384`, `components/commands/review-merge.md:1-281`
+- Ready PR の作成までは `/task` Phase 1〜2（`/docs-sync` → `/git-pr`）が担い、作成後のレビュー・merge・ローカル `main` 同期・`/close-issue` は親エージェントが `task.md` / `task-manager.md` Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:282-384`, `components/commands/review-merge.md:1-381`
 - 任意スタンドアロン入口: `/how`・`/why`（read-only のコード調査）、`/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（実装候補とクローズ候補の提示、承認されたクローズ）、`/work-multi-auto`（候補から選ばれた issue の実装。実装は `/work-multi` に委譲）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
 - 公開サイトと CI の共有検証入口は `bash tests/run-ci.sh`（および `site/` の `npm run docs:build`）。根拠: `tests/run-ci.sh:1-79`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
 
