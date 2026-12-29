@@ -79,8 +79,9 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 8. 親 chain の解決（`standalone` の事前宣言）:
    - `standalone` かつ `issue` が特定できた場合、開始時に `gh api repos/:owner/:repo/issues/<N>/parent` を親がなくなるまで辿って親・祖先 issue の番号を解決する（read のみ）。開始時の宣言（「approve なら squash merge まで進む」）に「merge 後に `commands/close-issue.md` で #N と親 chain #P1, #P2 を close し得る」ことを含める。明示呼び出しが承認であり、解決した番号だけを `close-issue` に渡す（ここに含まれない番号は close しない）。`issue` が `none` の場合は呼ばない。
 9. ミス・停止のログ記録:
-   - `standalone` は plan 承認を持たず作業ツリーを変更しないため、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」のうち作業ブランチがない場面の扱い（契約 7）だけを適用する。ファイルへは追記せず、`log_events` および最終報告に事象を事実のまま含めて追記用の `/work` 実行を提案する。
-   - `task` / `task-manager` モードではファイルへ直接追記せず、検知した事象を `log_events` に返して呼び出し元のログ契約に委ねる。
+   - `standalone` は plan 承認を持たず作業ツリーを変更しないため、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」のうち push しない場面の扱い（契約 7）を適用する。検知した事象を、親が `pending-log.sh add <mistakes|stops> post-pr <ファイル>` で pending に保存する。作業ツリーは変わらず、記録は次回の PR に自動で合流する。
+   - `task` / `task-manager` モードでは保存せず、検知した事象を `log_events` に返す。二重に記録しないよう、保存は呼び出し元だけが行う。
+   - どのモードでも、事象の `issue_pr` には対象の PR 番号を必ず含める（`#<N> / PR #<P>`、issue がなければ `PR #<P>`）。
 10. 作業ツリーの扱い:
    - `standalone`: 作業ツリーは呼び出したユーザーの所有物であり、stash を含め一切変更しない。`git status --porcelain` が空でなければ、変更を加えずに `status: stopped` で停止し「作業ツリーを clean にしてから再実行する」よう報告する（merge 後のローカル `main` 同期で未コミット変更を損なわないため）。
    - `task` / `task-manager`: Phase 3 は作業ツリーの状態を決める責務を持たない（dirty の扱いは `/work` のゲートが所有する）ため、dirty を理由に停止しない。
@@ -206,7 +207,7 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
 ### レビュー観点
 
 1. issue の完了条件を満たしているか
-2. 承認済みプランと一致しているか: 範囲を超えた変更がないこと、および承認済みの方法・ユーザー決定事項が置換されておらず、完了条件・プラン項目に未達や代替がないこと。PR 本文の `Deviations from the approved plan` が実際の diff と整合していること。未申告の逸脱は blocking
+2. 承認済みプランと一致しているか: 範囲を超えた変更がないこと、および承認済みの方法・ユーザー決定事項が置換されておらず、完了条件・プラン項目に未達や代替がないこと。PR 本文の `Deviations from the approved plan` が実際の diff と整合していること。未申告の逸脱は blocking。`logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md` への記録の追加と `issue_pr` の番号の補完は、常設規則による自動の処理なので、範囲を超えた変更として扱わない。ただし、`issue_pr` が別の作業を指す記録が差分にあれば、別作業の pending ログの自動合流であることと対象の `issue_pr` が、PR 本文の `Changed Files` と `Notes for Reviewers` の両方に書かれていることを確認する。書かれていなければ未申告の変更として blocking とする
 3. テスト・検証が十分か
 4. docs 同期・SSOT 所有境界・`docs/` 純度ルールを満たしているか: 実装変更に対する `docs/`（`specification_summary.md`・`docs/.ai/repo.profile.json` 等）および `README.md` の同期が取れていること。単方向投影（`implementation code -> docs/`）と SSOT 所有マトリクスに従い、ファイル単位の L3 doc（per-file doc）の新規作成や、`docs/` への将来計画・未確定アイデア・open issue 参照・特定時点テストログの混入、空の `## 未確認事項` セクションの残置、`docs/L0_concept/` への直接書き込み、AI 運用ログの `docs/` 配下配置（正本はリポジトリルート `logs/`）がないこと
 5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）。該当する原則にも沿っているか:
@@ -390,4 +391,4 @@ bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge し�
 - merge 結果（merge commit SHA、ローカル `main` 取り込み結果、作業ブランチの削除結果。残した場合は理由と手動手順）。未 merge の場合は理由（`changes_requested` / `ci_failed` / `stopped`）と、ユーザーが取れる次の手（コード修正後に再実行する等）
 - close-issue の結果（close した issue（親を含む）、保留した親（open な兄弟、または未達・判定不能・なしの完了条件）、未 close とその理由）
 - ローカル `main` 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
-- `log_events`（該当があれば事象の事実と、追記用 `/work` 実行の提案。なければ `none`）
+- `log_events`（該当があれば、事象の事実と「記録済み（ローカル pending に保存済み・次回 PR で自動合流）」。保存に失敗した場合は、その理由と未記録である旨。なければ `none`）

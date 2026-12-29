@@ -209,6 +209,29 @@ assert_contains "$TASK_MANAGER" '`commands/task.md` Step 2 の「ユーザーへ
 assert_contains "$WORK" 'ログ追記は `/work` の常設規則であり、プラン項目として毎回提示しない' 'log entries are a standing rule'
 for log_doc in "$LOG_MISTAKES_TEMPLATE" "$LOG_STOPS_TEMPLATE" "$REPO_DIR/logs/log_ai_mistakes.md" "$REPO_DIR/logs/log_workflow_stops.md"; do
   assert_contains "$log_doc" '常設規則に従って自動で追記する' "$log_doc describes the standing log rule"
+  assert_contains "$log_doc" '各エントリの `issue_pr:` で識別する' "$log_doc explains entries of other work"
+done
+
+# Every entry is saved at once and reaches main without its own PR or CI run (issue #732).
+assert_contains "$WORK" '`approve` 済みでこれから merge する reviewed head だけである' 'only an approved head is frozen for log entries'
+assert_contains "$WORK" 'その回の事象のログを修正の push に必ず含める' 'fix pushes carry the log entries'
+assert_contains "$WORK" 'ログのためだけの commit・push・PR・`/work` は行わず' 'log entries never cause a push of their own'
+for case_name in '`rebut` のみの回' '`hold`' '3回の上限到達' '修正不能な障害'; do
+  assert_contains "$WORK" "$case_name" "work names a case without a push: $case_name"
+done
+assert_contains "$WORK" 'スクリプトが成功を出力していなければ、記録済みと報告しない' 'a failed recording is never reported as recorded'
+assert_contains "$WORK" '記録処理自体の失敗は、新しいミスや停止として記録しない' 'recording failures are not recorded recursively'
+assert_contains "$TASK" '#### 修正時のログ' 'task owns the log steps of a fix'
+assert_contains "$TASK" '修正と同じ push に含める' 'task puts log entries into the fix push'
+assert_contains "$TASK" 'の作成直後に、`/git-pr` を実行した担当が `pending-log.sh link' 'task links entries to the PR once it exists'
+assert_contains "$TASK_MANAGER" 'その回の事象のログを修正コミットの push に必ず含めるよう再開時に伝える' 'task-manager asks the worker for log entries in the fix'
+assert_contains "$REVIEW_MERGE" '未申告の変更として blocking とする' 'review-merge checks that entries of other work are declared'
+for command_file in "$WORK" "$TASK" "$REVIEW_MERGE"; do
+  assert_contains "$command_file" '`Notes for Reviewers`' "$(basename "$command_file") requires the notice about entries of other work"
+done
+for command_file in "$WORK" "$TASK" "$TASK_MANAGER" "$REVIEW_MERGE"; do
+  assert_not_contains "$command_file" '追記用の `/work`' "$(basename "$command_file") proposes no separate /work for log entries"
+  assert_not_contains "$command_file" '追記用 `/work`' "$(basename "$command_file") proposes no separate /work run for log entries"
 done
 
 # A plan that could only work around an upstream constraint recommends a pause (issue #681).
