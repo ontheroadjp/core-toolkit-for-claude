@@ -76,6 +76,24 @@ Codex CLI / `agy` では次を実行する:
 bash .codex/scripts/link-worktree-untracked.sh link-toolkit
 ```
 
+3. **toolkit の検査**: `link-toolkit` は、worktree に実体の `.claude` / `.codex` があるとリンクせずに成功する（例: リポジトリが `.claude/CLAUDE.md` を追跡している場合）。そのため、使う可能性のある agent の資産が揃ったかを続けて検査する。衝突時は worktree 側に toolkit のスクリプトがないため、必ず `ORIGINAL_WORKDIR` で実行する。Claude Code では次を実行する:
+
+```bash
+bash .claude/scripts/link-worktree-untracked.sh check-toolkit <agent>...
+```
+
+Codex CLI / `agy` では `.codex/scripts/` を使う。`<agent>` は、`/work` に引き継ぐ option から決める。
+
+| option | `<agent>` |
+|---|---|
+| `--no-container` | 親自身の agent だけ |
+| `--agent <X>` | `<X>` だけ |
+| どちらもなし | `claude codex agy` |
+
+`--agent <X>` でもう一方の候補を検査しないのは、候補が起動できなくても `skills/second-opinion/SKILL.md` の代替で続行できるためである。
+
+0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない。表示された不足資産・原因・対処をユーザーへ報告して終了する。既存のファイルやディレクトリを、削除・移動・上書きして回避しない。worktree は残し、そのパスと、`ORIGINAL_WORKDIR` で `link-worktree-untracked.sh unlink`、`git worktree remove "<worktree>"` の順に実行すれば片付くことも報告する。
+
 `install.sh` が toolkit の `scripts/link-worktree-untracked.sh` をこれらの agent 別パスへ symlink として配布するため、対象 consumer repo にこのスクリプトが tracked file として存在する必要はない。詳細: `components/scripts/link-worktree-untracked.sh`
 
 作業中に untracked/ignored path が必要になった場合に限り、agent は次を実行する（例: `site/node_modules`）:

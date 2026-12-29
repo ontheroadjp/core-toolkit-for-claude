@@ -59,6 +59,12 @@ assert_absent "$WORK_MULTI" 'git worktree add -b' 'work-multi creates no tempora
 assert_contains "$WORK_MULTI" '<parent>/<repo>-worktree-1' 'work-multi uses flat sibling worktree naming'
 assert_contains "$WORK_MULTI" '${SESSION_TMP_DIR}/work-dir.txt' 'work-multi records the worktree path in work-dir.txt'
 assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh link-toolkit' 'work-multi links .claude/.codex via link-worktree-untracked.sh link-toolkit'
+assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh check-toolkit <agent>...' 'work-multi checks the toolkit after linking it'
+assert_contains "$WORK_MULTI" '| `--no-container` | 親自身の agent だけ |' 'work-multi checks only the parent for host runs'
+assert_contains "$WORK_MULTI" '| `--agent <X>` | `<X>` だけ |' 'work-multi checks only the agent given with --agent'
+assert_contains "$WORK_MULTI" '| どちらもなし | `claude codex agy` |' 'work-multi checks every agent when none is given'
+assert_contains "$WORK_MULTI" '0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない' 'work-multi stops before /work when the toolkit check fails'
+assert_contains "$REPO_DIR/components/commands/work-multi-auto.md" '| `/work-multi` の toolkit の検査で止まった | 着手前 | 片付けて、全体を止める |' 'work-multi-auto stops the whole run when the toolkit check fails'
 assert_contains "$WORK_MULTI" '既定でコンテナ worker（`worker_runtime: container`）が有効' 'work-multi enables the container worker by default'
 assert_contains "$WORK_MULTI" '.claude/scripts/link-worktree-untracked.sh' "work-multi invokes Claude Code's project-local linker script"
 assert_contains "$WORK_MULTI" '.codex/scripts/link-worktree-untracked.sh' "work-multi invokes Codex CLI's project-local linker script"
