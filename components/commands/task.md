@@ -368,9 +368,9 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
    - 形式不正（`review_result.malformed_or_retry_note`）による `changes_requested` はコード修正・disposition 分類を行わず次回の呼び出しへ進む（1回として数える）。
    - それ以外の blocking 指摘は、1件ごとに一次証拠に基づいて次の3種の disposition に分類する:
      - `fix`: 承認済み契約・プラン・既存挙動に照らして確認された不具合。「修正時の原則」に従って修正し（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）、コミットする。
-     - `rebut`: 一次証拠（承認済み仕様・呼び出し元・テスト）で反証可能な指摘。一次証拠を添えて `rebuttals` に載せ、`commands/review-merge.md` で**1つの blocking 指摘につき最大1回**の再評価を依頼する（最大3回の上限に含む）。観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）。既に1回 `rebut` して再評価を受けた指摘がなお blocking のまま（未解消の対立）であれば、merge せず停止して人間へエスカレーションする。
+     - `rebut`: 一次証拠（issue の目的・完了条件・承認済み仕様・呼び出し経路・テスト）で反証可能な指摘。事実の誤りだけでなく、コード上は成立しても、対象機能の用途・脅威モデルの外か通常運用で起きない極低確率のケースで、実害も限定的なものを含む。基準は `commands/review-merge.md` の「blocking の適格基準」とし、到達経路・発生条件・実害を欠く指摘も、自動的に `fix` とせずこの基準に照らす。一次証拠を添えて `rebuttals` に載せ、`commands/review-merge.md` で**1つの blocking 指摘につき最大1回**の再評価を依頼する（最大3回の上限に含む）。観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）。既に1回 `rebut` して再評価を受けた指摘がなお blocking のまま（未解消の対立）であれば、merge せず停止して人間へエスカレーションする。
      - `hold`: 証拠不足、または承認済み設計・プランの変更が必要な指摘。merge せず停止して人間へエスカレーションする。
-   - PR コメントへの1行 disposition ログ記録: 各 blocking 指摘の disposition と理由を1行ずつ（例: `- [fix|rebut|hold] <file>:<line> <理由・一次証拠>`）まとめ、merge 前（次回の `commands/review-merge.md` 呼び出し前）または停止時（`hold`・再評価後の未解消対立）に PR コメント（`gh pr comment <PR>`）として記録する。書き込み直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら停止して報告する。個人情報・秘密情報の値そのものはコメントに含めない。
+   - PR コメントへの1行 disposition ログ記録: 各 blocking 指摘の disposition と理由を1行ずつ（例: `- [fix|rebut|hold] <file>:<line> <理由・一次証拠>`）まとめ、merge 前（次回の `commands/review-merge.md` 呼び出し前）または停止時（`hold`・再評価後の未解消対立）に PR コメント（`gh pr comment <PR>`）として記録する。書き込み直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら停止して報告する。個人情報・秘密情報の値そのものはコメントに含めない。これは実装側の対応ログであり、`commands/review-merge.md` が投稿するレビュー結果コメントとは別に残す。結果コメントの目印（`<!-- review-merge:result:v1 -->`）は付けない。前回のレビュー結果は `commands/review-merge.md` が PR から取得するため、呼び出し時に渡さない。
    - 同一ラウンドの遷移:
      - 1件でも `hold` または再評価後も未解消の `rebut` がある場合は、上記 PR コメントを記録したうえで **merge せず**停止し、人間へエスカレーションする。
      - `fix` がある場合は修正・コミットの後、push の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら push せず停止して報告する。同じ PR ブランチへ push し（`/work` に由来する実行では、承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いを `/git-pr` Step 5 と同様に明示する）、`rebut` が混在する場合はそれも `rebuttals` に渡して次回の `commands/review-merge.md` 呼び出しへ戻る。
