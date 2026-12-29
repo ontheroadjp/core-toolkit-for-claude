@@ -39,6 +39,7 @@ workflow_tests() {
     tests/scripts/test-link-worktree-untracked.sh \
     tests/scripts/test-merge-pr.sh \
     tests/scripts/test-list-backlog.sh \
+    tests/scripts/test-pending-log.sh \
     tests/scripts/test-require-pr-for-main.sh
 }
 
