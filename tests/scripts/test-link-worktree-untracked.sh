@@ -289,6 +289,117 @@ else
 fi
 rm -f "${WD_TMP}/work-dir.txt"
 
+# --- check-toolkit: missing toolkit assets stop /work-multi before a worker starts (issue #719) ---
+# The real install.sh prepares the source, so a required asset that it does not ship fails here.
+ck_env() {
+    env -u CLAUDE_CODE_SESSION_ID -u CODEX_THREAD_ID HOME="$HOME_DIR" XDG_CONFIG_HOME="${TMP_DIR}/xdg" \
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+        CLAUDE_CODE_KIT_TMP_ROOT="${TMP_DIR}/ck-tmp" CLAUDE_CODE_KIT_SESSION_ID=check-toolkit "$@"
+}
+
+# ck_setup <name> [tracked file...]: an installed repository with a linked worktree, as /work-multi has it.
+ck_setup() {
+    local name=$1 file session_dir
+    shift
+    CK_SRC="${TMP_DIR}/${name}"
+    CK_WT="${CK_SRC}-worktree-1"
+    mkdir -p "$CK_SRC"
+    cd "$CK_SRC"
+    ck_env git init -q -b main
+    ck_env git config user.email 'test@example.com'
+    ck_env git config user.name test
+    for file in "$@"; do
+        mkdir -p "$(dirname "$file")"
+        printf 'project file\n' > "$file"
+    done
+    ck_env bash "${REPO_DIR}/install.sh" >/dev/null
+    ck_env git add -A
+    ck_env git commit -qm init
+    ck_env git worktree add -q --detach "$CK_WT"
+    session_dir="$(ck_env bash .codex/hooks/lib/session-paths.sh session-tmp-dir)"
+    mkdir -p "$session_dir"
+    printf '%s\n' "$CK_WT" > "${session_dir}/work-dir.txt"
+    ck_env bash "$SCRIPT" prepare "$CK_SRC"
+}
+
+# expect_check <exit code> <description> <agent...>; the output stays in CK_OUT.
+expect_check() {
+    local expected=$1 description=$2 rc=0
+    shift 2
+    CK_OUT="$(ck_env bash "$SCRIPT" check-toolkit "$@" 2>&1)" || rc=$?
+    if [[ "$rc" -eq "$expected" ]]; then
+        printf 'PASS: %s\n' "$description"
+    else
+        printf 'FAIL: %s (rc=%s, output: %s)\n' "$description" "$rc" "$CK_OUT"
+        failures=$((failures + 1))
+    fi
+}
+
+expect_output() {
+    local text=$1 description=$2
+    if [[ "$CK_OUT" == *"$text"* ]]; then
+        printf 'PASS: %s\n' "$description"
+    else
+        printf 'FAIL: %s (output: %s)\n' "$description" "$CK_OUT"
+        failures=$((failures + 1))
+    fi
+}
+
+ck_setup ck-valid
+expect_check 1 'check-toolkit fails before link-toolkit has run' claude
+expect_output 'is not linked' 'a missing link is answered with link-toolkit'
+ck_env bash "$SCRIPT" link-toolkit
+for agent in claude codex agy; do
+    expect_check 0 "check-toolkit accepts a linked toolkit for $agent" "$agent"
+done
+expect_check 0 'check-toolkit accepts all agents together' claude codex agy
+expect_check 2 'check-toolkit rejects an unknown agent' claude other
+expect_check 1 'check-toolkit needs an agent'
+
+# A dangling link in the source is missing as well, and only the installer can repair it.
+rm -f "${CK_SRC}/.claude/commands/task.md"
+ln -s "${TMP_DIR}/gone.md" "${CK_SRC}/.claude/commands/task.md"
+expect_check 1 'check-toolkit fails when the source installation is incomplete' claude
+expect_output '.claude/commands/task.md' 'the incomplete installation names the missing asset'
+expect_output "${REPO_DIR}/install.sh" 'the incomplete installation points to install.sh'
+expect_check 0 'an incomplete .claude does not affect codex' codex
+
+# ck_conflict <toolkit dir> <tracked file> <affected agents> <unaffected agents>
+ck_conflict() {
+    local dir=$1 tracked=$2 agent before after
+    ck_setup "ck-conflict${dir}" "$tracked"
+    ck_env bash "$SCRIPT" link-toolkit
+    before="$(ck_env git -C "$CK_WT" status --porcelain; find "${CK_WT}/${dir}" -exec ls -ld {} +; cat "${CK_WT}/${tracked}")"
+    for agent in $3; do
+        expect_check 1 "a tracked $tracked fails the check for $agent" "$agent"
+        expect_output "${dir}/commands/task.md" "the $dir conflict names the missing asset for $agent"
+        expect_output "$tracked" "the $dir conflict names the tracked file for $agent"
+    done
+    for agent in $4; do
+        expect_check 0 "a tracked $tracked does not affect $agent" "$agent"
+    done
+    expect_check 1 "a tracked $tracked fails the check for all agents" claude codex agy
+    after="$(ck_env git -C "$CK_WT" status --porcelain; find "${CK_WT}/${dir}" -exec ls -ld {} +; cat "${CK_WT}/${tracked}")"
+    if [[ "$before" == "$after" ]]; then
+        printf 'PASS: %s\n' "check-toolkit leaves the existing $dir unchanged"
+    else
+        printf 'FAIL: %s\n' "check-toolkit leaves the existing $dir unchanged"
+        failures=$((failures + 1))
+    fi
+}
+ck_conflict .claude .claude/CLAUDE.md 'claude' 'codex agy'
+ck_conflict .codex .codex/config.toml 'codex agy' 'claude'
+
+# A real directory is fine as long as it holds the assets.
+cp -a "${CK_SRC}/.codex/." "${CK_WT}/.codex/"
+if [[ -d "${CK_WT}/.codex" && ! -L "${CK_WT}/.codex" ]]; then
+    printf 'PASS: %s\n' 'the installed worktree keeps a real .codex directory'
+else
+    printf 'FAIL: %s\n' 'the installed worktree keeps a real .codex directory'
+    failures=$((failures + 1))
+fi
+expect_check 0 'check-toolkit accepts a real directory with an installed toolkit' claude codex agy
+
 if ((failures > 0)); then
     printf '\n%d link-worktree-untracked test(s) failed.\n' "$failures"
     exit 1

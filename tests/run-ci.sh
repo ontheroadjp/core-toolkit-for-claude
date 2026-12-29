@@ -36,6 +36,7 @@ workflow_tests() {
     tests/commands/test-task-manager.sh \
     tests/commands/test-playbooks-principles.sh \
     tests/scripts/test-container-worker.sh \
+    tests/scripts/test-link-worktree-untracked.sh \
     tests/scripts/test-merge-pr.sh \
     tests/scripts/test-list-backlog.sh \
     tests/scripts/test-require-pr-for-main.sh

@@ -12,7 +12,7 @@ bash tests/run-ci.sh
 
 `/task` では変更に関係するテストをローカルで実行し、全検証は CI に任せる。merge には対象 head の `ci-gate` 成功が必須である。
 
-根拠: `tests/run-ci.sh:1-78`, `.github/workflows/test.yml`, `.github/workflows/deploy.yml`
+根拠: `tests/run-ci.sh:1-79`, `.github/workflows/test.yml`, `.github/workflows/deploy.yml`
 
 ## Hook safety / status / session-path tests（CI `approval-hooks` グループ）
 
@@ -52,7 +52,7 @@ bash tests/commands/test-new-issue.sh
 
 `test-playbooks-principles.sh` は、`components/principles/INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、サイト3言語の原則一覧、PR テンプレートの記録形式を検証する。一覧やファイルを欠けさせた一時コピーで失敗することも確認する。
 
-根拠: `tests/commands/`, `tests/run-ci.sh:14-42`
+根拠: `tests/commands/`, `tests/run-ci.sh:14-43`
 
 ## Installer contract tests
 
@@ -81,6 +81,8 @@ bash tests/scripts/test-check-delivery-snapshot.sh
 
 # CI 登録済み（workflow-tests グループ。偽の docker を使うため Docker は不要）
 bash tests/scripts/test-container-worker.sh
+# install.sh を実行するため PyYAML が必要
+bash tests/scripts/test-link-worktree-untracked.sh
 # 偽の gh を使うため GitHub の認証は不要
 bash tests/scripts/test-merge-pr.sh
 bash tests/scripts/test-list-backlog.sh
@@ -90,7 +92,6 @@ bash tests/scripts/test-require-pr-for-main.sh
 bash tests/scripts/test-container-worker-docker.sh
 
 # ローカル検証
-bash tests/scripts/test-link-worktree-untracked.sh
 bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-rename-thread.sh
 ```
@@ -120,4 +121,4 @@ bash tests/run-ci.sh site-build
 
 CI は全 `*.sh` に対する `shellcheck -x` と、Node.js 24 + `site/package-lock.json` での `npm run docs:build` を検証する。カバレッジ計測・閾値は定義されていない。
 
-根拠: `tests/run-ci.sh:49-57`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`
+根拠: `tests/run-ci.sh:50-58`, `.github/workflows/deploy.yml`, `.github/workflows/test.yml`

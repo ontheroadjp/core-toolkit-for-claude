@@ -20,13 +20,13 @@
 - **build / deploy (`deploy.yml`)**: `ubuntu-latest` で Node.js 24 と `site/` の `npm ci` を準備し、`bash tests/run-ci.sh site-build` で生成した `site/.vitepress/dist` を `actions/deploy-pages@v5` で GitHub Pages へ deploy する。
 - **approval-hooks (`test.yml`)**: `ubuntu-latest`（`timeout-minutes: 10`）で `bash tests/run-ci.sh approval-hooks` を実行する（hook safety・notify-slack・tmux-agent-status・workflow-status・session-paths・verify-session-approved・check-delivery-snapshot・workflow-contracts）。
 - **installer-tests (`test.yml`)**: 仮想環境に PyYAML を導入後、`bash tests/run-ci.sh installer-tests` でローカル・グローバルインストーラーおよび Codex statusline 設定を検証する。
-- **workflow-tests (`test.yml`)**: `ripgrep` と、仮想環境の PyYAML を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` の契約、Playbook と原則の整合、`container-worker.sh`（偽の `docker` を使用）、`merge-pr.sh`・`list-backlog.sh`・`require-pr-for-main.sh`（偽の `gh` を使用）を検証する。
+- **workflow-tests (`test.yml`)**: `ripgrep` と、仮想環境の PyYAML を導入後、`bash tests/run-ci.sh workflow-tests` で `/work-multi` と `/task-manager` の契約、Playbook と原則の整合、`container-worker.sh`（偽の `docker` を使用）、`link-worktree-untracked.sh`、`merge-pr.sh`・`list-backlog.sh`・`require-pr-for-main.sh`（偽の `gh` を使用）を検証する。
 - **site-build (`test.yml`)**: Node.js 24 と `site/` の `npm ci` を準備し、PR 上で `bash tests/run-ci.sh site-build` を検証する。
 - **shellcheck (`test.yml`)**: `bash tests/run-ci.sh shellcheck` で、`node_modules`・`site/node_modules`・`.git` を除く全 `*.sh` に `shellcheck -x` を実行する。
 - **docker-integration (`test.yml`)**: `timeout-minutes: 15` で `bash tests/run-ci.sh docker-integration` を実行し、Claude Code・Codex CLI・Antigravity CLI の worker イメージを build して、実際の Docker で `container-worker.sh` のマウント権限、session temp ディレクトリ、並行実行の可否、3つの CLI による読み取り専用のレビュー実行、イメージがない場合の自動 build、コンテナの除去、実行ログの記録と、`scripts/aggregate_native_logs.py` による worker のログの読み取りを検証する。各 CLI の認証情報と secrets は使わない。
 - **ci-gate (`test.yml`)**: PR だけで起動し、`needs` に挙げた他の全ジョブの結果を判定する。失敗・キャンセルが1件でもあれば失敗する。スキップは許容するが、成功が1件以上必要である。
 
-根拠: `.github/workflows/deploy.yml`, `.github/workflows/test.yml`, `tests/run-ci.sh:1-78`
+根拠: `.github/workflows/deploy.yml`, `.github/workflows/test.yml`, `tests/run-ci.sh:1-79`
 
 ## 必須 check `ci-gate`
 
@@ -44,9 +44,9 @@
 bash tests/run-ci.sh
 ```
 
-`tests/commands/test-mtg.sh`・`tests/commands/test-coding-guidelines.sh`・`tests/commands/test-close-issue.sh`・`tests/commands/test-new-issue.sh`・`tests/install/test-install.sh`・`tests/scripts/test-link-worktree-untracked.sh`・`tests/scripts/test-rename-thread.sh`・`tests/scripts/test-worktree-status.sh` および pytest（`uv run --locked pytest tests/scripts/`）は CI には未登録であり、ローカル検証で実行する（詳細: `docs/L2_development/test.md`）。
+`tests/commands/test-mtg.sh`・`tests/commands/test-coding-guidelines.sh`・`tests/commands/test-close-issue.sh`・`tests/commands/test-new-issue.sh`・`tests/install/test-install.sh`・`tests/scripts/test-rename-thread.sh`・`tests/scripts/test-worktree-status.sh` および pytest（`uv run --locked pytest tests/scripts/`）は CI には未登録であり、ローカル検証で実行する（詳細: `docs/L2_development/test.md`）。
 
-根拠: `tests/run-ci.sh:1-78`, `.github/workflows/test.yml`, `docs/L2_development/test.md`
+根拠: `tests/run-ci.sh:1-79`, `.github/workflows/test.yml`, `docs/L2_development/test.md`
 
 ### 配布先の移行
 

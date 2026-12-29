@@ -4,7 +4,7 @@
 
 | スクリプト | 用途 |
 |---|---|
-| `link-worktree-untracked.sh` | `/work-multi` の worktree に必要な untracked・ignored path の symlink や per-worktree venv を準備する |
+| `link-worktree-untracked.sh` | `/work-multi` の worktree に必要な untracked・ignored path の symlink や per-worktree venv を準備し、agent の toolkit 資産が揃っているかを検査する（`check-toolkit`） |
 | `worktree-status.sh` | 現在セッションが記録したリンク・venv を除外して status を取得する |
 | `container-worker.sh` | `/work`（既定のコンテナ実行）の worker を、対象リポジトリに範囲を限定したコンテナ内で起動・再開する。`/review-merge` のレビュアーも `review` で読み取り専用に動かす |
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
