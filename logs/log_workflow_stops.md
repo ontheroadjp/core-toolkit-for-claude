@@ -109,3 +109,17 @@ avoidance_idea: レビュアーにはファイル読み取りだけを使わせ�
 user_action: なし。仕様どおり新しいサブエージェントがレビューし、PR は承認・merge された。
 resumed: yes
 status: addressed(#609)
+
+### 2026-12-29-01 配送先の照合が制限環境で不一致
+date: 2026-12-29
+workflow: git-pr
+stopped_at: Step 5 前
+issue_pr: #720
+stop_type: environment_error
+stop_reason: git-pr 前提ゲートで host,repo,base_branch が不一致。接続可能な環境での原因確認では OK。
+was_necessary: yes
+could_avoid_by: skill_change
+avoidance_idea: 配送先の固定と照合を同じ接続環境で行う。
+user_action: なし
+resumed: no
+status: open

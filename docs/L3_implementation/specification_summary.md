@@ -163,11 +163,11 @@ Phase 1 は `principles/INDEX.md` を読み、Playbook を1つと該当する原
 
 Phase 3 の修正（`changes_requested` の `fix` と修正可能な `ci_failed`）では、`INDEX.md` の発動条件から該当する原則を選び直し（内容が会話に残っていれば再読しない）、原因を特定してから直す。指摘や失敗の表示だけを消す回避策を防ぐためである。原則に従うと承認済みの方法・範囲・完了条件が変わる場合は、修正も push もせず `hold` で停止する。この規則は `task.md` の「修正時の原則」が正本で、`/task-manager` が再開する worker にも適用する（issue #640）。
 
-仕様・Playbook・原則・docs は、シェルの `cat` などではなく専用のファイル読み取りツールで読み、同じ会話で読んだ内容を Phase 1 から Phase 3 まで再利用する。シェルの出力が途中で切れ、読み直しが重なるのを防ぐためである。変更された場合や内容が会話に残っていない場合などは、必要な範囲だけ再読できる。正本は `task.md` の「ファイルの読み方」で、`/task-manager` は `task.md` を読む前から効くよう worker への payload にも書く（issue #649）。
+仕様・Playbook・原則・docs は、シェルの `cat` などではなく専用のファイル読み取りツールで読み、同じ会話で読んだ内容を Phase 1 から Phase 3 まで再利用する。シェルの出力が途中で切れ、読み直しが重なるのを防ぐためである。変更された場合や内容が会話に残っていない場合などは、必要な範囲だけ再読できる。正本は `task.md` の「ファイルの読み方」で、`/task-manager` は `task.md` を読む前から効くよう worker への payload にも書く（issue #649）。専用ツールがある環境では、必ずそれを使う。Codex CLI のように専用ツールがない環境だけは、許可を求めずに読み取り専用のシェルコマンドで分割して読む。権限による拒否や失敗は「ツールがない」に当たらず、シェルに切り替えないで報告する。この条件も payload に書くのは、`task.md` にしかないと、専用ツールのない worker がそれを読む前に止まるためである（issue #720）。
 
 リポジトリのファイルの作成・編集にも、全実行モードの Phase 1 から Phase 3 まで、Bash の heredoc・`sed -i`・スクリプトではなく専用のファイル作成・編集ツールを使う。一時スクリプトの増加と、破壊的コマンドのガードの誤検知を防ぐためである。実行環境の既定の案内がシェルでの編集を認めていても、この規則を優先する。専用ツールがない環境ではその環境の編集手段を使い、フォーマッタや生成コマンド、`git mv` などのファイル操作、承認済みプランに書いた一括置換は例外とする。正本は `task.md` の「ファイルの書き方」で、`/task-manager` の worker への payload にも書く。hook による強制はない（issue #691）。
 
-根拠: `components/commands/task.md:1-404`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649, issue #681, issue #691
+根拠: `components/commands/task.md:1-405`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649, issue #681, issue #691, issue #720
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
@@ -454,7 +454,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:137-150`, `components/commands/task.md:335-342`, `components/commands/review-merge.md:170-181`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661, issue #681
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:138-151`, `components/commands/task.md:336-343`, `components/commands/review-merge.md:170-181`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661, issue #681
 
 ## Tests
 
@@ -494,9 +494,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、削除済みコマンド参照の不在）、コンテナ worker の契約（承認前の読み取り専用、issue 番号なしの作業）を検証する。
 
-worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。リポジトリのファイル編集に専用ツールを使う規則が、`task.md` と worker への指示の両方にあることも検査する（issue #691）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。中断の推奨を中継し、worker を再開せずに停止する契約も検査する（issue #681）。プランの比較の候補・独立性・代替・省略・4基準、親による原則の参照、最終プランと記録の受け渡し、PR テンプレートの記録形式も検査する（issue #684）。レビュアーの既定のコンテナ実行、停止時の案内、`worker_runtime` の引き継ぎ、ホスト用コマンドと `container-worker.sh` のモデル・拒否規則の一致も検査する（issue #664）。実装を担当しない候補をレビュアーとすること、全ラウンドでの `reviewer_agent` の受け渡し、新しい会話でのレビュー、失敗時に別の agent へ切り替えないことも検査する（issue #712）。
+worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。専用ツールがない場合だけシェルでの読み取りを認め、拒否や失敗では切り替えない条件が、`task.md` と worker への指示の両方にあることも検査する（issue #720）。リポジトリのファイル編集に専用ツールを使う規則が、`task.md` と worker への指示の両方にあることも検査する（issue #691）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。中断の推奨を中継し、worker を再開せずに停止する契約も検査する（issue #681）。プランの比較の候補・独立性・代替・省略・4基準、親による原則の参照、最終プランと記録の受け渡し、PR テンプレートの記録形式も検査する（issue #684）。レビュアーの既定のコンテナ実行、停止時の案内、`worker_runtime` の引き継ぎ、ホスト用コマンドと `container-worker.sh` のモデル・拒否規則の一致も検査する（issue #664）。実装を担当しない候補をレビュアーとすること、全ラウンドでの `reviewer_agent` の受け渡し、新しい会話でのレビュー、失敗時に別の agent へ切り替えないことも検査する（issue #712）。
 
-根拠: `tests/commands/test-task-manager.sh:1-426`
+根拠: `tests/commands/test-task-manager.sh:1-433`
 
 `tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。`review` では、3つの agent のそれぞれについて、起動引数、マウントの完全一致、専用 volume、省略時に `agy` を使うこと、承認記録があっても読み取り専用であること、広すぎるディレクトリと不正な option の拒否、Docker・ログインがない場合の失敗を検証する。イメージがない場合に `start`・`resume`・`review`・`login` が build して続行すること、イメージがあれば build しないこと、build の失敗と Docker に接続できない場合を別のエラーで報告することも検証する（issue #676）。
 

@@ -126,7 +126,7 @@ Project-wide context: <complete /work handoff>
 Command root: <absolute project-local commands dir for the executing agent: .claude/commands or .codex/commands>
 
 Required:
-1. Read <Command root>/task.md completely with the dedicated file-reading tool, not shell cat/sed/head (task.md "ファイルの読み方" applies to every spec, playbook, principle and doc). Its coding-*.md siblings are in the same directory.
+1. Read <Command root>/task.md completely with the dedicated file-reading tool, not shell cat/sed/head. Only if your environment provides no such tool (for example Codex CLI), use read-only shell commands (cat/sed/head included) without asking for permission, in non-overlapping chunks that fit the output limit. A denied or failed call to a dedicated tool is not a missing tool: do not switch to the shell; report it. These rules (task.md "ファイルの読み方") apply to every spec, playbook, principle and doc. The coding-*.md siblings of task.md are in the same directory.
 2. Execute delegated worker mode without re-running /work gates.
 3. Return the full internal plan and its user-facing summary before editing.
 4. After the plan is approved, create the work branch from the current shared working tree HEAD (latest origin/main = Base SHA), then implement, editing repository files with the dedicated file-writing/editing tools when available (task.md "ファイルの書き方").
