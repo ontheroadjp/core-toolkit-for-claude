@@ -38,13 +38,14 @@ ${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/<repo-ke
 
 **パス:** `<git-common-dir>/claude-code-kit/pending-logs/`
 ```text
-├── new/<kind>-<id>.md                          # どのブランチにもまだ取り込まれていない記録
+├── new/<kind>-<id>.md                          # どのブランチにもまだ取り込まれていない記録（最終行は保存した作業）
 ├── claimed/<エンコードしたブランチ名>/<kind>-<id>.md   # そのブランチが取り込んだ記録
 ├── issue-pr/<kind>-<id>                        # 後から補った issue_pr（記録本体より優先）
+├── lock                                        # 操作を1つずつ行うためのロック
 └── tmp/                                        # 原子的に書くための作業場所
 ```
 **作成:** `pending-log.sh add`（ミス・停止に気付いた時点）。取り込みと番号の補完は `absorb` と `link` が行う。
-**削除:** `pending-log.sh absorb` が、同じ見出しと `issue_pr:` の記録が `origin/main` にあることを確認してから消す。Stop hook・`git worktree remove`・`git gc` では消えない。
+**削除:** `pending-log.sh absorb` が、同じ見出しと `issue_pr:` の記録が `origin/main` にあることを確認してから消す。PR 番号のない記録は、番号の補完を待つためしばらく残す。Stop hook・`git worktree remove`・`git gc` では消えない。
 **目的:** コミットできない場面の記録を失わず、次の PR に合流させる。共有 Git ディレクトリに置くため、全 worktree から同じ記録が見える。
 
 ---
