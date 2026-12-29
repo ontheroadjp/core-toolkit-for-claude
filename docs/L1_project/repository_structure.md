@@ -37,7 +37,7 @@ core-toolkit-for-claude/
 
 Claude Code / Codex CLI が読む Markdown command 仕様の正本を置く。`work.md` が単一・複数 issue の統一実装入口、`task.md` が唯一の実装フロー、`task-manager.md` が 2〜3 issue の直列オーケストレーター、`review-merge.md` が単発 read-only PR レビューと共通の merge 手順の正本を担う。全量一覧は `docs/.ai/repo.profile.json:active_commands` を正本とする。
 
-根拠: `components/commands/work.md:1-212`, `components/commands/task.md:1-414`, `components/commands/task-manager.md:1-229`, `components/commands/review-merge.md:1-393`
+根拠: `components/commands/work.md:1-223`, `components/commands/task.md:1-427`, `components/commands/task-manager.md:1-230`, `components/commands/review-merge.md:1-394`
 
 ### `components/skills/`
 
@@ -95,10 +95,10 @@ issue、PR、README scaffold、AI 運用ログ（ミス・停止）のテンプ�
 
 リポジトリルートの運用ログと machine-local ログの配置先。`.gitignore` で `logs/*` を一括無視しつつ、`!logs/.gitkeep`・`!logs/log_ai_mistakes.md`・`!logs/log_workflow_stops.md` のみを Git 管理対象としている。
 
-- Git 管理対象（AI 自動追記・人間閲覧専用）: `logs/log_ai_mistakes.md`（AI ミス記録）、`logs/log_workflow_stops.md`（ワークフロー停止記録）。
+- Git 管理対象（AI 自動追記・人間閲覧専用）: `logs/log_ai_mistakes.md`（AI ミス記録）、`logs/log_workflow_stops.md`（ワークフロー停止記録）。取り込み前の記録は、`logs/` ではなく共有 Git ディレクトリに置く（`docs/L3_implementation/intermediate-files.md`）。
 - machine-local（gitignore 対象）: `logs/auto-approve/YYYY-MM.log`（blocked 判定のみ）、`logs/native-weekly/summary.jsonl`（native log 週次集計）、および退役済みログ機能の履歴ディレクトリ（`logs/access/`・`logs/token-usage/`・`logs/work-runs/`・`logs/reports/` は削除・移動せず保持）。
 
-根拠: `.gitignore:9-13`, `components/commands/work.md:15-26`, `scripts/aggregate_native_logs.py`
+根拠: `.gitignore:9-13`, `components/commands/work.md:15-37`, `scripts/aggregate_native_logs.py`
 
 ### `scripts/`
 
@@ -116,7 +116,7 @@ VitePress の公開ドキュメントサイト（en / ja / zh）を置く。`sit
 
 Shell 検証スクリプト群と Python pytest suite、および CI・ローカル共有の検証入口 `tests/run-ci.sh` を置く（詳細: `docs/L2_development/test.md`）。
 
-根拠: `tests/run-ci.sh:1-79`, `docs/L2_development/test.md`
+根拠: `tests/run-ci.sh:1-80`, `docs/L2_development/test.md`
 
 ## デプロイ構成
 

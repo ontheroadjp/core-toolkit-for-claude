@@ -11,6 +11,7 @@
 | `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力、`--scope` で現在の承認範囲に対する記録の有無だけを確認） |
 | `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
 | `list-backlog.sh` | open issue を `runnable`・`waiting`・`held`・`excluded` に分類し、JSON で出力する（読み取り専用。`/triage-issues` と `/work-multi-auto` が使う） |
+| `pending-log.sh` | AI のミスと停止の記録を、共有 Git ディレクトリの pending に保存し（`add`）、発生元の PR 番号を補い（`link`）、作業ブランチのログへ取り込む（`absorb`） |
 | `require-pr-for-main.sh` | 既定ブランチへの変更を PR だけに限定し、CI の `ci-gate` を必須にする GitHub の ruleset を作る（`install.sh` のリンク対象外） |
 | `verify-session-approved.sh` | 承認範囲ブロック（`approved-scope.txt`）を検証して `session-approved` を生成・照合し、検証マーカーと配送先スナップショットを固定する（`release` で Phase 1 ガード終了、`amend` で再承認後の再構築） |
 
@@ -43,6 +44,14 @@ bash .claude/scripts/verify-session-approved.sh
 Claude Code と Codex CLI 以外（`agy` など）からスクリプトを直接実行する場合は、同じセッションで同じ値の `CLAUDE_CODE_KIT_SESSION_ID` を毎回付ける。`/work` はこれを自動で行う。値がない場合、`session-paths.sh` は `no stable session id` で失敗する。
 
 `merge-pr.sh` は、command が toolkit の `origin/main` から取り出して実行する（手順: `components/commands/review-merge.md` の「共通の merge 手順」）。
+
+`pending-log.sh` は AI が `/work` の中で実行するもので、人間が実行する必要はない。`absorb` は作業ブランチでだけ動き、取り込んだ記録ごとに、本作業（`this-work`）か別作業（`other-work`）か、見出し、発生元の `issue_pr` を表示する。拒否や失敗では終了コード 2 を返す。
+
+```bash
+bash .claude/scripts/pending-log.sh absorb "#12"
+```
+
+スクリプトがない対象リポジトリでは、`install.sh` を再実行する。
 
 ## `main` を PR 必須にする
 

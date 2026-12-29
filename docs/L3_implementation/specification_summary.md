@@ -28,7 +28,20 @@ G-2 は `/task` では `verify-session-approved.sh`（`check-delivery-snapshot.s
 
 非 `main` ブランチで再開するとき、すべてコミット済みでも実装完了とはみなさない。作業の途中でもコミットするためである。issue の完了条件を `git diff main...HEAD` と照合し、すべて満たす場合だけ Phase 2 へ進む。
 
-根拠: `components/commands/work.md:1-212`, issue #400, issue #583, issue #628, issue #653
+#### ミス・停止の記録
+
+ミスと停止の記録は、CI 待ちを増やさずに必ず残す。`work.md` の「ミス・停止ログへの自動追記（共有契約）」が正本で、`/task`・`/task-manager`・`/review-merge` が従う。
+
+- **経路は1つ**: どの場面の記録も、まず `pending-log.sh add` で共有 Git ディレクトリの pending に保存し、作業ブランチが `absorb` でログへ取り込む。ログへ直接書くと、PR が閉じられたときに記録が失われるためである。保存先の構成は `docs/L3_implementation/intermediate-files.md` にある。
+- **消す条件**: pending を消すのは、同じ見出しと `issue_pr:` の記録が `origin/main` に入ったことを確認した後だけである。途中で中断しても、次の実行で欠損も重複もなく収束する。
+- **並行作業**: 記録は、取り込んだブランチの名前の下へ原子的に移す。そのブランチが残っている間は、他のブランチは取り込まず `held` と表示する。ブランチが消えて `origin/main` にもなければ、次の作業ブランチが引き継ぐ。
+- **push の条件**: 固定する head は、`approve` 済みでこれから merge するものだけである。`fix` と修正可能な `ci_failed` では、修正の push にその回の記録を含める。修正のない回・停止・merge 後の事象では、ログのためだけに push せず、保存で完了とする。
+- **発生元の識別**: `issue_pr:` は保存時に形式を検証し、PR 作成後の事象には PR 番号を必須とする。PR 作成前の記録は、PR の作成直後に `link` で番号を補う。1つの issue に複数の PR があると、issue 番号だけでは発生元の PR を特定できないためである。補った番号は別ファイルに置くので、取り込みの移動と競合しない。
+- **別作業の記録の明示**: `absorb` は、本作業と別作業の記録を区別して表示する。別作業の記録があれば PR 本文の `Changed Files` と `Notes for Reviewers` に書き、`/review-merge` は未申告を `blocking` とする。
+- **コンテナの境界**: 承認前の worker とレビュアーは Git ディレクトリに書き込めない。権限は広げず、事象を回答で返して親が保存する。
+- **失敗**: 記録の失敗は作業の判定を変えない。記録済みとは報告せず、理由と未記録の事象を示す。記録処理自体の失敗は、記録の対象にしない。
+
+根拠: `components/commands/work.md:1-223`, `components/scripts/pending-log.sh`, issue #400, issue #583, issue #628, issue #653
 
 ### `/work-multi` (`components/commands/work-multi.md`)
 
@@ -48,7 +61,7 @@ worker が中断を勧めている場合（`/task` の節を参照）は、通�
 
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
-根拠: `components/commands/task-manager.md:1-229`, issue #400, issue #406, issue #408, issue #414, issue #649, issue #653, issue #681, issue #684, issue #691, issue #712
+根拠: `components/commands/task-manager.md:1-230`, issue #400, issue #406, issue #408, issue #414, issue #649, issue #653, issue #681, issue #684, issue #691, issue #712
 
 ### コンテナ worker（`/work` 既定、`--no-container` でホスト実行）
 
@@ -173,7 +186,7 @@ Phase 3 の修正（`changes_requested` の `fix` と修正可能な `ci_failed`
 
 コミットの規則の正本は `task.md` にある。作業ブランチでは、エージェントが自分の判断で途中でも `git commit` してよい。PR は squash merge されるため、数や粒度は問わない。Phase 1 の最後は、未コミットの変更がある場合だけコミットする。
 
-根拠: `components/commands/task.md:1-414`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649, issue #681, issue #691, issue #720, issue #723
+根拠: `components/commands/task.md:1-427`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649, issue #681, issue #691, issue #720, issue #723
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
@@ -301,7 +314,7 @@ open issue を現状と照合し、着手できるものを実装順に最大5�
 
 `install.sh` は PR ワークフローがない場合に登録0件のゲートを作る。既存の PR ワークフローがある場合はゲートと全ジョブの登録を検証する。ローカル検証による代替はできない。
 
-根拠: `components/commands/review-merge.md:1-393`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649, issue #664, issue #688, issue #712
+根拠: `components/commands/review-merge.md:1-394`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649, issue #664, issue #688, issue #712
 
 ### `/close-issue` (`components/commands/close-issue.md`)
 
@@ -483,7 +496,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:147-161`, `components/commands/task.md:345-352`, `components/commands/review-merge.md:206-217`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661, issue #681
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:148-162`, `components/commands/task.md:349-356`, `components/commands/review-merge.md:207-218`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661, issue #681
 
 ## Tests
 
@@ -501,9 +514,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/concept-maker` が承認後に PR 経由で merge まで進むこと、merge のスクリプトを `origin/main` から取り出すこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、テスト規則の正本が1か所であることも固定する（issue #609, #610）。廃止した `/patch`・`/patch-merge` への参照が残っていないこと、`/docs-sync` の更新不要時の終了条件も検査する（issue #628）。`/how`・`/why` の実体、read-only の明記、出典、特定の agent に固有の起動ツール名がないこと、両 `AGENTS.md` とサイト3言語への掲載も検査する（issue #634）。レビュアーによる原則の独立選択、プライマリレビュアーへの索引の受け渡し、`approved_plan` の限定、原則違反の blocking の境界も検査する（issue #640）。原則ごとに変えた判断の表示と、中断を勧める出口の契約も検査する（issue #681）。
 
-既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。監査の手順、提案の上限と優先順位、ユーザーの選択前に着手しないことも検査する（issue #679）。issue テンプレートの既存4見出しと任意項目、`/new-issue` の任意項目の規則、`/task` による事実の再利用も検査する（issue #723）。直接コミットの規則と最終コミットの省略、廃止したコミット用コマンドと自動コミットへの参照が残っていないことも検査する。
+既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。監査の手順、提案の上限と優先順位、ユーザーの選択前に着手しないことも検査する（issue #679）。issue テンプレートの既存4見出しと任意項目、`/new-issue` の任意項目の規則、`/task` による事実の再利用も検査する（issue #723）。直接コミットの規則と最終コミットの省略、廃止したコミット用コマンドと自動コミットへの参照が残っていないことも検査する。ミス・停止の記録について、固定する head の限定、修正の push への同梱、push しない場面、失敗時の報告、別作業の記録の明示、追記用の `/work` の提案がないことも検査する。
 
-根拠: `tests/commands/test-workflow-contracts.sh:1-571`
+根拠: `tests/commands/test-workflow-contracts.sh:1-594`
 
 `tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
 
@@ -525,13 +538,13 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。専用ツールがない場合だけシェルでの読み取りを認め、拒否や失敗では切り替えない条件が、`task.md` と worker への指示の両方にあることも検査する（issue #720）。リポジトリのファイル編集に専用ツールを使う規則が、`task.md` と worker への指示の両方にあることも検査する（issue #691）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。中断の推奨を中継し、worker を再開せずに停止する契約も検査する（issue #681）。プランの比較の候補・独立性・代替・省略・4基準、親による原則の参照、最終プランと記録の受け渡し、PR テンプレートの記録形式も検査する（issue #684）。レビュアーの既定のコンテナ実行、停止時の案内、`worker_runtime` の引き継ぎ、ホスト用コマンドと `container-worker.sh` のモデル・拒否規則の一致も検査する（issue #664）。実装を担当しない候補をレビュアーとすること、全ラウンドでの `reviewer_agent` の受け渡し、新しい会話でのレビュー、失敗時に別の agent へ切り替えないことも検査する（issue #712）。blocking の適格基準、反証の理由、再レビューの範囲、結果コメントの投稿と失敗時の停止も検査する。過去の結果コメントを選ぶコマンドと、今回の投稿が届いたかを確かめるコマンドは、`review-merge.md` から取り出し、同じ文書の投稿形式で作ったコメントに対して実行する。
 
-根拠: `tests/commands/test-task-manager.sh:1-522`
+根拠: `tests/commands/test-task-manager.sh:1-525`
 
 `tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。`review` では、3つの agent のそれぞれについて、起動引数、マウントの完全一致、専用 volume、省略時に `agy` を使うこと、承認記録があっても読み取り専用であること、広すぎるディレクトリと不正な option の拒否、Docker・ログインがない場合の失敗を検証する。イメージがない場合に `start`・`resume`・`review`・`login` が build して続行すること、イメージがあれば build しないこと、build の失敗と Docker に接続できない場合を別のエラーで報告することも検証する（issue #676）。
 
 根拠: `tests/scripts/test-container-worker.sh`
 
-`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、`mktemp` と `session-paths.sh` が同じ session temp ディレクトリを使うこと、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。異なる agent の読み取り専用の実行が並行でき、その間は書き込みできる実行が拒否されることも確認する（issue #684）。3つの agent の `review` では、`/tmp/claude-code-kit/` 配下の実パスを使い、レビュー用データを読めること、リポジトリとともに書き込めないこと、実マウントの一覧、一時ディレクトリが使えることを確認する（issue #664）。Dockerfile の変更でイメージがなくなった状態から、`start` と `review` が自動で build して完了することも確認する（issue #676）。3つのイメージが `base` を共有することも確認する。さらに Claude Code のイメージで、toolkit 自身を linked worktree で変更する構成（メインリポジトリと `$TOOLKIT_ROOT` が同じ）を検証する。対象は、`$TOOLKIT_ROOT` での実行拒否、`work-dir.txt` を使う `start` と `resume --approved`、承認前後の読み取り専用、コンテナ内の実マウント一覧の完全一致（重複なし）、`link-toolkit` から `worktree-status.sh`・`unlink`・`--force` なしの `git worktree remove` までの流れである。`scripts/aggregate_native_logs.py` が worker の volume のログを集計し、volume を変更せず、存在しない volume を作らないことも確認する（issue #690）。worker の応答は偽の CLI が返す。
+`tests/scripts/test-container-worker-docker.sh` は、偽の `docker` では確認できない隔離を実際の Docker で検証する integration test である。Claude Code・Codex CLI・Antigravity CLI のそれぞれについて、イメージの build と CLI の起動、他の CLI を含まないこと、API キーが届かないこと、承認前の読み取り専用、承認後の編集と commit、承認後も保護対象・toolkit・共有フックが読み取り専用であること、`mktemp` と `session-paths.sh` が同じ session temp ディレクトリを使うこと、マウントの一覧、正常終了・失敗・timeout・SIGTERM 後のコンテナの除去、残留コンテナの `stop` を検証する。異なる agent の読み取り専用の実行が並行でき、その間は書き込みできる実行が拒否されることも確認する（issue #684）。3つの agent の `review` では、`/tmp/claude-code-kit/` 配下の実パスを使い、レビュー用データを読めること、リポジトリとともに書き込めないこと、実マウントの一覧、一時ディレクトリが使えることを確認する（issue #664）。Dockerfile の変更でイメージがなくなった状態から、`start` と `review` が自動で build して完了することも確認する（issue #676）。3つのイメージが `base` を共有することも確認する。さらに Claude Code のイメージで、toolkit 自身を linked worktree で変更する構成（メインリポジトリと `$TOOLKIT_ROOT` が同じ）を検証する。対象は、`$TOOLKIT_ROOT` での実行拒否、`work-dir.txt` を使う `start` と `resume --approved`、承認前後の読み取り専用、コンテナ内の実マウント一覧の完全一致（重複なし）、`link-toolkit` から `worktree-status.sh`・`unlink`・`--force` なしの `git worktree remove` までの流れである。この構成で、承認前の worker が記録を保存できずに失敗を返すことと、ホストで保存した記録を承認後の worker が取り込んで commit できることも確認する。`scripts/aggregate_native_logs.py` が worker の volume のログを集計し、volume を変更せず、存在しない volume を作らないことも確認する（issue #690）。worker の応答は偽の CLI が返す。
 
 根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/`, issue #621, issue #657, issue #659, issue #664, issue #671, issue #676
 
@@ -541,7 +554,9 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 `tests/scripts/test-require-pr-for-main.sh` は偽の `gh` を使い、ruleset の作成と読み戻し、`ci-gate` を必須にする条件、CI がない場合や check を取得できない場合、`--gate-pr`、既存の ruleset を変更しないこと、未対応リポジトリの後も処理を続けることを検証する。`tests/commands/test-workflow-contracts.sh` は、`ci-gate` の名前がスクリプトの定義と一致すること、`needs` の漏れがないこと、判定行が失敗・キャンセル・全件スキップで失敗することを検証する（issue #604）。
 
-根拠: `tests/scripts/test-merge-pr.sh`, `tests/scripts/test-list-backlog.sh`, `tests/scripts/test-require-pr-for-main.sh`, `tests/commands/test-workflow-contracts.sh`
+`tests/scripts/test-pending-log.sh` は本物の Git で、記録の形式と `issue_pr:` の検証、全 worktree で共通の保存先、取り込みの冪等性、中断後の収束、他ブランチの記録の保留と引き継ぎ、`origin/main` に入った後だけの削除、番号の補完、本作業と別作業の区別を検証する。
+
+根拠: `tests/scripts/test-merge-pr.sh`, `tests/scripts/test-list-backlog.sh`, `tests/scripts/test-require-pr-for-main.sh`, `tests/scripts/test-pending-log.sh`, `tests/commands/test-workflow-contracts.sh`
 
 `tests/scripts/test-link-worktree-untracked.sh` は lazy linker の functional test である。`prepare` が source と空 manifest だけを記録し、`link` が指定された untracked/ignored path だけを作成・manifest へ一度だけ記録すること、および `work-dir.txt` 経由でメインリポジトリから linked worktree へ link できることを確認する。tracked path、unsafe path、unavailable path は拒否する。`check-toolkit` は、本物の `install.sh` と `git worktree` で作った構成で、正常なリンクと実ディレクトリの受け入れ、追跡ファイルによる `.claude`・`.codex` の衝突と導入不足の検出、既存ファイルが変わらないことを確認する。`install.sh` が PyYAML を使うため、このテストにも PyYAML が必要である。
 
@@ -614,4 +629,4 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 `.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。同 workflow の `ci-gate` は、pull request で他の全ジョブの結果を1つの check にまとめる。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしなら、Docker が必要な `docker-integration` を除く全グループをローカルで検証する。
 
-根拠: `site/package.json:1-15`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-79`
+根拠: `site/package.json:1-15`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-80`

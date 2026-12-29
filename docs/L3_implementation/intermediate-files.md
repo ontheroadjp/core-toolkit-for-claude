@@ -34,6 +34,19 @@ ${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/<repo-ke
 **削除:** 自動では削除しない。セッションをまたいで集計するため、Stop hook の削除対象（`sessions/` 配下）の外に置く。
 **目的:** `scripts/analyze_worker_friction.py` が、結果と所要時間の集計に使う。
 
+### 取り込み前のミス・停止の記録（pending）
+
+**パス:** `<git-common-dir>/claude-code-kit/pending-logs/`
+```text
+├── new/<kind>-<id>.md                          # どのブランチにもまだ取り込まれていない記録
+├── claimed/<エンコードしたブランチ名>/<kind>-<id>.md   # そのブランチが取り込んだ記録
+├── issue-pr/<kind>-<id>                        # 後から補った issue_pr（記録本体より優先）
+└── tmp/                                        # 原子的に書くための作業場所
+```
+**作成:** `pending-log.sh add`（ミス・停止に気付いた時点）。取り込みと番号の補完は `absorb` と `link` が行う。
+**削除:** `pending-log.sh absorb` が、同じ見出しと `issue_pr:` の記録が `origin/main` にあることを確認してから消す。Stop hook・`git worktree remove`・`git gc` では消えない。
+**目的:** コミットできない場面の記録を失わず、次の PR に合流させる。共有 Git ディレクトリに置くため、全 worktree から同じ記録が見える。
+
 ---
 
 ## SESSION_TMP_DIR（AI agent セッション I/O 領域）
@@ -92,4 +105,4 @@ EOF
 gh issue comment 123 --body-file /tmp/claude-code-kit/${SESSION_ID}/${REPO_KEY}/comment.md
 ```
 
-根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-84`, `components/hooks/lib/session-paths.sh:1-82`, `components/scripts/verify-session-approved.sh:1-267`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`, `components/commands/review-merge.md`
+根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-84`, `components/hooks/lib/session-paths.sh:1-82`, `components/scripts/verify-session-approved.sh:1-284`, `components/scripts/pending-log.sh`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`, `components/commands/review-merge.md`

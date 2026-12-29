@@ -6,7 +6,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
-根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:60-111`, `components/commands/mtg.md:1-14`
+根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:71-122`, `components/commands/mtg.md:1-14`
 
 ## 通常作業フローとルーティング
 
@@ -18,7 +18,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
   - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
   - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:60-212`, `components/commands/work-multi.md:1-134`
+根拠: `components/commands/work.md:71-223`, `components/commands/work-multi.md:1-134`
 
 ## 各ワークフローの役割
 
@@ -43,13 +43,13 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 上流の制約により範囲内の実装が回避策にしかならない場合は、質問が「中断して上流を先に直すか、範囲内の案で進めるか」に変わる。中断を選ぶと、何も変更せずに終了する。範囲内の案を選ぶと、merge までの承認になる。
 
-根拠: `components/commands/task.md:163-256`, `components/skills/second-opinion/SKILL.md`
+根拠: `components/commands/task.md:164-258`, `components/skills/second-opinion/SKILL.md`
 
 ## State continuity の現状
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:165-212`, `components/commands/task-manager.md:225-229`
+根拠: `components/commands/work.md:176-223`, `components/commands/task-manager.md:226-230`
 
 ## インストール・ローカル開発コマンド
 
@@ -62,7 +62,7 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 - コンテナ worker の実行の集計: `python3 scripts/analyze_worker_friction.py`（詳細: 同上）
 - Playbook と原則の見直し: `principle-improvement` スキル（集計だけなら `python3 scripts/analyze_playbook_principles.py`）
 
-根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-79`
+根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-80`
 
 ## Slack 通知・tmux ステータス表示の運用設定
 
@@ -79,4 +79,6 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 
 AI のミス記録とワークフロー停止記録は、リポジトリルート直下の `logs/log_ai_mistakes.md` と `logs/log_workflow_stops.md` に AI が自動追記する（人間は閲覧専用）。契約の正本は `components/commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」にある。
 
-根拠: `components/commands/work.md:15-26`, `.gitignore:9-13`
+記録は、起きた時点で `pending-log.sh` が共有 Git ディレクトリに保存し、次の作業ブランチがログへ取り込む。追記のための `/work` や PR を手動で実行する必要はない。無関係な PR に過去の別作業の記録が入ることがあり、その場合は PR 本文に明記される。発生元は各記録の `issue_pr:` で分かる。
+
+根拠: `components/commands/work.md:15-37`, `components/scripts/pending-log.sh`, `.gitignore:9-13`
