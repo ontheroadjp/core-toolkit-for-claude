@@ -26,7 +26,8 @@ TMP_ROOT="${TMP_DIR}/tmp-root"
 # throwaway git repo so the hook resolves a repo-key.
 WORK_REPO="${TMP_DIR}/work-repo"
 mkdir -p "$WORK_REPO"
-git -C "$WORK_REPO" init -q
+# A fixed branch name: git commit is judged by branch, and the git default differs per machine.
+git -C "$WORK_REPO" init -q -b work
 # shellcheck source=components/hooks/lib/session-id.sh
 . "${REPO_DIR}/components/hooks/lib/session-id.sh"
 REPO_KEY="$(repo_key_resolve "$WORK_REPO")"
@@ -742,7 +743,7 @@ assert_json_decision "$output" "approve"
 output=$(run_auto 'test -d . && git branch --show-current && test -f README.md')
 assert_json_decision "$output" "approve"
 
-output=$(run_auto $'if [ -f ~/.config/claude-code-kit/partials/git-commit.md ]; then\n  sed -n '\''1,280p'\'' ~/.config/claude-code-kit/partials/git-commit.md\nelse\n  sed -n '\''1,280p'\'' partials/git-commit.md\nfi\ngit add docs/L3_implementation/specification_summary.md\ngit diff --staged\ngit commit -m "docs: sync documentation"\ngit push origin feature\ngit status --porcelain')
+output=$(run_auto $'if [ -f ~/.config/claude-code-kit/partials/git-pr.md ]; then\n  sed -n '\''1,280p'\'' ~/.config/claude-code-kit/partials/git-pr.md\nelse\n  sed -n '\''1,280p'\'' partials/git-pr.md\nfi\ngit add docs/L3_implementation/specification_summary.md\ngit diff --staged\ngit commit -m "docs: sync documentation"\ngit push origin feature\ngit status --porcelain')
 assert_json_decision "$output" "approve"
 
 for command in \
@@ -913,18 +914,16 @@ assert_no_output "$output"
 
 run_cleanup "$SESSION_ID"
 
-# --- Working repo dynamic defense tests ---
+# --- Working repo file operation tests ---
 
 TEST_GIT_REPO="${TMP_DIR}/test-git-repo"
 mkdir -p "$TEST_GIT_REPO"
-git -C "$TEST_GIT_REPO" init -q -b wip-test
+git -C "$TEST_GIT_REPO" init -q -b feature-test
 git -C "$TEST_GIT_REPO" config user.email "ci-test-noreply"
 git -C "$TEST_GIT_REPO" config user.name "Test"
 echo "initial" > "${TEST_GIT_REPO}/initial.txt"
 git -C "$TEST_GIT_REPO" add -A
 git -C "$TEST_GIT_REPO" commit --no-verify -q -m "initial commit"
-WIP_SQUASH_BASE=$(git -C "$TEST_GIT_REPO" rev-parse HEAD)
-git -C "$TEST_GIT_REPO" commit --allow-empty --no-verify -q -m "wip: test WIP squash"
 
 run_auto_in_repo() {
     local command="$1"
@@ -959,31 +958,21 @@ run_apply_patch_in_repo() {
             bash -c "cd '$TEST_GIT_REPO' && bash '$AUTO_HOOK'"
 }
 
-# Only the exact soft reset that folds the current first-parent WIP range into
-# its preceding non-WIP commit is safe without a session grant.
-output=$(run_auto_in_repo "git reset --soft ${WIP_SQUASH_BASE}")
-assert_json_decision "$output" "approve"
+# A reset moves the branch, so no shape of it is approved without a grant.
+output=$(run_auto_in_repo "git reset --soft $(git -C "$TEST_GIT_REPO" rev-parse HEAD)")
+assert_no_output "$output"
 
-for command in \
-    'git reset --soft HEAD' \
-    "git reset --soft ${WIP_SQUASH_BASE} --no-refresh" \
-    "git reset --mixed ${WIP_SQUASH_BASE}" \
-    'git reset --soft $WIP_SQUASH_BASE'; do
-    output=$(run_auto_in_repo "$command")
-    assert_no_output "$output"
-done
-
-# On main and detached HEAD, every dynamic-defense entry point must leave
-# both the index and working tree untouched, including existing staged files.
-git -C "$TEST_GIT_REPO" switch -q -c main
+# On every kind of branch, approving a file operation must leave HEAD, the
+# index and the working tree untouched, including existing staged files.
 echo "staged" > "${TEST_GIT_REPO}/staged.txt"
 git -C "$TEST_GIT_REPO" add staged.txt
 echo "unstaged" >> "${TEST_GIT_REPO}/initial.txt"
 echo "untracked" > "${TEST_GIT_REPO}/untracked.txt"
-for state in main detached; do
-    if [ "$state" = detached ]; then
-        git -C "$TEST_GIT_REPO" switch -q --detach
-    fi
+for state in feature main detached; do
+    case "$state" in
+        main) git -C "$TEST_GIT_REPO" switch -q -c main ;;
+        detached) git -C "$TEST_GIT_REPO" switch -q --detach ;;
+    esac
     head_before=$(git -C "$TEST_GIT_REPO" rev-parse HEAD)
     status_before=$(git -C "$TEST_GIT_REPO" status --porcelain)
     index_before=$(git -C "$TEST_GIT_REPO" write-tree)
@@ -1000,9 +989,9 @@ for state in main detached; do
         [ "$(git -C "$TEST_GIT_REPO" write-tree)" = "$index_before" ] || { printf 'Unexpected index change on %s for %s\n' "$state" "$action" >&2; exit 1; }
     done
 done
-git -C "$TEST_GIT_REPO" switch -q wip-test
+git -C "$TEST_GIT_REPO" switch -q feature-test
 git -C "$TEST_GIT_REPO" add -A
-git -C "$TEST_GIT_REPO" commit --no-verify -q -m 'prepare dynamic defense tests'
+git -C "$TEST_GIT_REPO" commit --no-verify -q -m 'prepare file operation tests'
 
 # Write on repo-internal path → approved
 output=$(run_file_tool_in_repo "Write" "${TEST_GIT_REPO}/new.txt")
@@ -1034,30 +1023,11 @@ output=$(jq -cn '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"apply_patch",tool
         bash -c "cd /tmp && bash '$AUTO_HOOK'")
 assert_no_output "$output"
 
-# make dirty state for WIP commit tests
-echo "modified" >> "${TEST_GIT_REPO}/initial.txt"
-
-# rm -rf on repo-internal subdir → approved + WIP commit created
-mkdir -p "${TEST_GIT_REPO}/subdir"
-commits_before=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-output=$(run_auto_in_repo "rm -rf ${TEST_GIT_REPO}/subdir")
-assert_json_decision "$output" "approve"
-commits_after=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-if [ "$commits_after" -le "$commits_before" ]; then
-    printf 'Expected WIP commit to be created for rm -rf, got %s (before %s)\n' \
-        "$commits_after" "$commits_before" >&2
-    exit 1
-fi
-if ! git -C "$TEST_GIT_REPO" log --oneline -1 | grep -q "wip:"; then
-    printf 'Expected latest commit to be a wip: commit\n' >&2
-    exit 1
-fi
-
 # rm -rf on system directory → blocked (static defense, unaffected by repo check)
 output=$(run_auto_in_repo "rm -rf /usr")
 assert_json_decision "$output" "block"
 
-# rm -rf on repo root itself → NOT approved by dynamic defense (defeats safety net)
+# rm -rf on repo root itself → NOT approved (would destroy the history)
 output=$(run_auto_in_repo "rm -rf ${TEST_GIT_REPO}")
 assert_no_output "$output"
 
@@ -1085,26 +1055,7 @@ assert_no_output "$output"
 output=$(run_auto_in_repo "rm ${SESSION_FILE}")
 assert_no_output "$output"
 
-# rm -f on a repo-internal literal path → approved + WIP commit created
-echo "to be removed" > "${TEST_GIT_REPO}/to-delete.txt"
-git -C "$TEST_GIT_REPO" add -A
-git -C "$TEST_GIT_REPO" commit --no-verify -q -m "add to-delete.txt"
-echo "dirty again" >> "${TEST_GIT_REPO}/initial.txt"
-commits_before=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-output=$(run_auto_in_repo "rm -f ${TEST_GIT_REPO}/to-delete.txt")
-assert_json_decision "$output" "approve"
-commits_after=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-if [ "$commits_after" -le "$commits_before" ]; then
-    printf 'Expected WIP commit to be created for literal rm -f, got %s (before %s)\n' \
-        "$commits_after" "$commits_before" >&2
-    exit 1
-fi
-if ! git -C "$TEST_GIT_REPO" log --oneline -1 | grep -q "wip:"; then
-    printf 'Expected latest commit to be a wip: commit\n' >&2
-    exit 1
-fi
-
-# rm -f on repo root itself → NOT approved (defeats safety net)
+# rm -f on repo root itself → NOT approved (would destroy the history)
 output=$(run_auto_in_repo "rm -f ${TEST_GIT_REPO}")
 assert_no_output "$output"
 
@@ -1130,33 +1081,9 @@ assert_no_output "$output"
 
 # rm -rf (recursive) on the session-approved file → NOT approved by the
 # literal-path branch (only plain rm/-f is in scope; -rf stays on the
-# separate working-repo-only dynamic defense, which this path doesn't match)
+# separate working-repo-only rule, which this path doesn't match)
 output=$(run_auto_in_repo "rm -rf ${SESSION_FILE}")
 assert_no_output "$output"
-
-# Write on repo-internal path with dirty tree → WIP commit is created
-echo "more changes" >> "${TEST_GIT_REPO}/initial.txt"
-commits_before=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-output=$(run_file_tool_in_repo "Write" "${TEST_GIT_REPO}/initial.txt")
-assert_json_decision "$output" "approve"
-commits_after=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-if [ "$commits_after" -le "$commits_before" ]; then
-    printf 'Expected WIP commit for Write with dirty tree, got %s (before %s)\n' \
-        "$commits_after" "$commits_before" >&2
-    exit 1
-fi
-
-# Write on repo-internal path with clean tree → still approved (no WIP commit needed)
-# The WIP commit above captured all dirty changes, so tree is now clean
-commits_before=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-output=$(run_file_tool_in_repo "Write" "${TEST_GIT_REPO}/initial.txt")
-assert_json_decision "$output" "approve"
-commits_after=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-if [ "$commits_after" -ne "$commits_before" ]; then
-    printf 'Expected no WIP commit for Write on clean tree, got %s (before %s)\n' \
-        "$commits_after" "$commits_before" >&2
-    exit 1
-fi
 
 # --- Multibyte log line regression test ---
 # log_decision() no longer truncates (issue #280): a multibyte Bash command

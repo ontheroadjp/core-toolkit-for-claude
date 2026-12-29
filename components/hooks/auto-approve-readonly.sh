@@ -1764,21 +1764,8 @@ _patch_touches_protected_config() {
     return 1
 }
 
-# Best-effort safety net (callers ignore failure via `|| true` so git/disk errors never block
-# normal editing). On main or detached HEAD no WIP recovery point is created.
-do_wip_commit() {
-    local detail="${1:-write}"
-    local repo_root branch
-    repo_root=$(detect_working_repo_root) || return 1
-    # Never stage or commit on main or when HEAD is not a named branch.
-    branch=$(git -C "$repo_root" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 0
-    [ "$branch" != "main" ] || return 0
-    git -C "$repo_root" status --porcelain 2>/dev/null | grep -q . || return 0
-    git -C "$repo_root" add -A >/dev/null 2>&1 &&
-        git -C "$repo_root" commit --no-verify \
-            -m "wip: $(date '+%Y-%m-%d %H:%M:%S') before $detail" >/dev/null 2>&1
-}
-
+# Working-repo deletes are approved without a recovery point: committed files can be restored
+# from git, and losing uncommitted or untracked ones is accepted (issue #727).
 is_rm_rf_on_working_repo_path() {
     local cmd="$1"
     printf '%s' "$cmd" | grep -qE '^rm[[:space:]]+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*[[:space:]]+\S' || \
@@ -1800,7 +1787,7 @@ is_rm_rf_on_working_repo_path() {
     repo_root=$(detect_working_repo_root) || return 1
     norm_abs=$(realpath -m "$abs_path" 2>/dev/null || printf '%s' "$abs_path")
     norm_root=$(realpath -m "$repo_root" 2>/dev/null || printf '%s' "$repo_root")
-    # Exclude repo root and .git so working-repo rm approval cannot destroy the repo/WIP safety net.
+    # Exclude repo root and .git so working-repo rm approval cannot destroy the repo or its history.
     [ "$norm_abs" = "$norm_root" ] && return 1
     case "$norm_abs" in
         "$norm_root/.git"|"$norm_root/.git/"*) return 1 ;;
@@ -1813,8 +1800,8 @@ is_rm_rf_on_working_repo_path() {
 
 # Paths that must never be auto-approved for rm, even when they would
 # otherwise match a safe rm target category. The session's own
-# session-approved file is a security-control state file, not disposable or
-# WIP-commit-recoverable data — deleting it without a real human
+# session-approved file is a security-control state file, not disposable
+# data — deleting it without a real human
 # confirmation lets an agent silently reset the Write scope-expansion
 # guard's baseline (see the guard in the Write tool handler below). Add
 # future per-session control/state files here rather than special-casing
@@ -1849,39 +1836,12 @@ is_rm_f_on_safe_literal_path() {
     repo_root=$(detect_working_repo_root) || return 1
     norm_path=$(realpath -m "$path" 2>/dev/null || printf '%s' "$path")
     norm_root=$(realpath -m "$repo_root" 2>/dev/null || printf '%s' "$repo_root")
-    # Exclude repo root and .git so working-repo rm approval cannot destroy the repo/WIP safety net.
+    # Exclude repo root and .git so working-repo rm approval cannot destroy the repo or its history.
     [ "$norm_path" = "$norm_root" ] && return 1
     case "$norm_path" in
         "$norm_root/.git"|"$norm_root/.git/"*) return 1 ;;
     esac
     return 0
-}
-
-# Approve only the soft reset used by /git-commit to squash the WIP commits
-# created by this hook's working-repository defense. The command shape alone
-# is not sufficient: verify the current first-parent history so that the
-# target is exactly the first non-WIP commit before HEAD's WIP range.
-is_wip_squash_soft_reset() {
-    local cmd="$1"
-    local target repo_root resolved_target commit subject expected_target=""
-
-    printf '%s' "$cmd" | grep -qE '^git[[:space:]]+reset[[:space:]]+--soft[[:space:]]+[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$' || return 1
-    target=$(printf '%s' "$cmd" | awk '{print $4}')
-    repo_root=$(detect_working_repo_root) || return 1
-    resolved_target=$(git -C "$repo_root" rev-parse --verify "${target}^{commit}" 2>/dev/null) || return 1
-
-    while IFS= read -r commit; do
-        subject=$(git -C "$repo_root" log -1 --format='%s' "$commit" 2>/dev/null) || return 1
-        case "$subject" in
-            wip:*) ;;
-            *)
-                expected_target="$commit"
-                break
-                ;;
-        esac
-    done < <(git -C "$repo_root" rev-list --first-parent HEAD 2>/dev/null)
-
-    [ -n "$expected_target" ] && [ "$resolved_target" = "$expected_target" ]
 }
 
 # Each is_safe_<name>_command function below is a self-contained allow-shape
@@ -2259,7 +2219,6 @@ is_safe_segment() {
     is_blocked_tee_command "$seg" && return 1
 
     is_safe_git_read_command "$seg" && return 0
-    is_wip_squash_soft_reset "$seg" && return 0
     is_safe_local_git_write_command "$seg" && return 0
     is_safe_gh_command "$seg" && return 0
     is_safe_cd_command "$seg" && return 0
@@ -2446,11 +2405,11 @@ _explain_segment() {
 
 # --explain "<command>" report (issue #283). Re-derives command_for_analysis
 # and command_normalized the same way the real Bash decision path does
-# (below), then reports the session fast path / dynamic-defense / destructive
+# (below), then reports the session fast path / working-repo rm / destructive
 # guard / write-redirect checks and, for each segment, which named
 # allow-shape function (if any) matched via _explain_segment. Read-only: it
-# calls do_wip_commit nowhere and never touches SESSION_APPROVED_FILE or the
-# decision log, so running it has no side effects on real session state.
+# never touches SESSION_APPROVED_FILE or the decision log, so running it has
+# no side effects on real session state.
 run_explain() {
     local raw_command="$1"
     if [ -z "$raw_command" ]; then
@@ -2484,13 +2443,13 @@ run_explain() {
         fi
     fi
 
-    # Step 2: rm -rf / rm -f on a working-repo path — dynamic defense
+    # Step 2: rm -rf / rm -f on a working-repo path
     if is_rm_rf_on_working_repo_path "$command_for_analysis"; then
-        printf 'verdict: approve (rm -rf on a working-repo path — dynamic defense: WIP commit then approve)\n'
+        printf 'verdict: approve (rm -rf on a working-repo path)\n'
         return 0
     fi
     if is_rm_f_on_safe_literal_path "$command_for_analysis"; then
-        printf 'verdict: approve (rm [-f] on a literal working-repo path — dynamic defense: WIP commit then approve)\n'
+        printf 'verdict: approve (rm [-f] on a literal working-repo path)\n'
         return 0
     fi
 
@@ -2612,7 +2571,6 @@ if [ "$tool_name" = "Write" ]; then
         exit 0
     fi
     if is_in_working_repo "$file_path" && ! is_protected_config_path "$file_path"; then
-        do_wip_commit "Write $(basename "$file_path")" 2>/dev/null || true
         log_decision "approved" "Write" "$file_path (working-repo)"
         emit_approval
         exit 0
@@ -2641,7 +2599,6 @@ if [ "$tool_name" = "Edit" ]; then
         exit 0
     fi
     if is_in_working_repo "$file_path" && ! is_protected_config_path "$file_path"; then
-        do_wip_commit "Edit $(basename "$file_path")" 2>/dev/null || true
         log_decision "approved" "Edit" "$file_path (working-repo)"
         emit_approval
         exit 0
@@ -2651,10 +2608,9 @@ if [ "$tool_name" = "Edit" ]; then
     exit 0
 fi
 
-# apply_patch tool: approve if PWD is within a git repo (working repo dynamic defense)
+# apply_patch tool: approve if PWD is within a git repo
 if [ "$tool_name" = "apply_patch" ]; then
     if detect_working_repo_root > /dev/null 2>&1 && ! _patch_touches_protected_config "$payload"; then
-        do_wip_commit "apply_patch" 2>/dev/null || true
         log_decision "approved" "apply_patch" "(working-repo)"
         emit_approval
         exit 0
@@ -2709,10 +2665,8 @@ if [ "$SESSION_ID_IS_FALLBACK" = "0" ] && [ -f "$SESSION_APPROVED_FILE" ]; then
     fi
 fi
 
-# Step 2: in-repo rm -rf → dynamic defense (before approval_safety)
+# Step 2: in-repo rm -rf → approve (before approval_safety)
 if is_rm_rf_on_working_repo_path "$command_for_analysis"; then
-    _rm_path=$(printf '%s' "$command_for_analysis" | sed 's/^rm[[:space:]]*-[a-zA-Z]*[[:space:]]*//' | cut -c1-40)
-    do_wip_commit "rm $_rm_path" 2>/dev/null || true
     log_decision "approved" "Bash" "$command (working-repo rm)"
     emit_approval
     exit 0
@@ -2722,8 +2676,6 @@ fi
 # (see is_rm_f_on_safe_literal_path; session-approved is excluded via
 # is_rm_protected_path and falls through to the normal confirmation flow)
 if is_rm_f_on_safe_literal_path "$command_for_analysis"; then
-    _rmf_path=$(printf '%s' "$command_for_analysis" | sed -E 's/^rm([[:space:]]+-f)?[[:space:]]+//' | cut -c1-80)
-    do_wip_commit "rm $_rmf_path" 2>/dev/null || true
     log_decision "approved" "Bash" "$command (working-repo literal rm)"
     emit_approval
     exit 0
