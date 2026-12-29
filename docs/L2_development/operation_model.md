@@ -18,7 +18,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
   - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
   - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:60-210`, `components/commands/work-multi.md:1-134`
+根拠: `components/commands/work.md:60-212`, `components/commands/work-multi.md:1-134`
 
 ## 各ワークフローの役割
 
@@ -43,13 +43,13 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 上流の制約により範囲内の実装が回避策にしかならない場合は、質問が「中断して上流を先に直すか、範囲内の案で進めるか」に変わる。中断を選ぶと、何も変更せずに終了する。範囲内の案を選ぶと、merge までの承認になる。
 
-根拠: `components/commands/task.md:154-247`, `components/skills/second-opinion/SKILL.md`
+根拠: `components/commands/task.md:163-256`, `components/skills/second-opinion/SKILL.md`
 
 ## State continuity の現状
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
 
-根拠: `components/commands/work.md:165-210`, `components/commands/task-manager.md:225-229`
+根拠: `components/commands/work.md:165-212`, `components/commands/task-manager.md:225-229`
 
 ## インストール・ローカル開発コマンド
 

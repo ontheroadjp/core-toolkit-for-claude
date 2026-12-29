@@ -81,7 +81,6 @@
     "components/commands/coding-sh.md",
     "components/commands/coding-react.md",
     "components/commands/coding-nextjs.md",
-    "components/commands/git-commit.md",
     "components/commands/git-pr.md"
   ],
   "templates": [
@@ -212,7 +211,6 @@
     "components/skills/coding-sh/SKILL.md",
     "components/skills/coding-react/SKILL.md",
     "components/skills/coding-nextjs/SKILL.md",
-    "components/skills/git-commit/SKILL.md",
     "components/skills/git-pr/SKILL.md"
   ],
   "primary_docs": {
