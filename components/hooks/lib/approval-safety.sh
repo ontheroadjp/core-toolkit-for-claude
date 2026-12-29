@@ -174,39 +174,40 @@ approval_safety_dumps_environment() {
 # The hook runs before the command, so cd, git -C and switch/checkout inside the command are followed
 # in order. What only exists at run time (variables, aliases, scripts) is not followed: such a commit
 # is `unknown`, which callers must neither block nor approve on their own.
+#
+# A subshell restores only the directory. A switch changes the worktree on disk, so it stays in effect
+# for every later command in that worktree, from any directory. worktrees[i] is on branches[i]; the
+# last entry of a worktree counts.
 approval_safety_commit_target() {
     local command="$1" dir="$2" result=none depth=0
-    local event target name kind branch="" branch_dir="" commit_branch
-    local -a saved_dir saved_branch saved_branch_dir
+    local event target name kind worktree i commit_branch
+    local -a saved_dir worktrees=() branches=()
     case "$command" in *git*commit*) ;; *) printf 'none\n'; return 0 ;; esac
     while IFS=$'\037' read -r event target name kind; do
         case "$event" in
-            enter)
-                depth=$((depth + 1))
-                saved_dir[depth]=$dir; saved_branch[depth]=$branch; saved_branch_dir[depth]=$branch_dir
-                ;;
-            leave)
-                dir=${saved_dir[depth]}; branch=${saved_branch[depth]}; branch_dir=${saved_branch_dir[depth]}
-                depth=$((depth - 1))
-                ;;
+            enter) depth=$((depth + 1)); saved_dir[depth]=$dir ;;
+            leave) dir=${saved_dir[depth]}; depth=$((depth - 1)) ;;
             cd) dir=$(_approval_safety_join_dir "$dir" "$target") ;;
             switch)
                 target=$(_approval_safety_join_dir "$dir" "$target")
                 if [ "$kind" = checkout ]; then
                     name=$(_approval_safety_checkout_branch "$target" "$name") || continue
                 fi
-                branch=$name; branch_dir=$target
+                worktrees+=("$(_approval_safety_worktree_id "$target")"); branches+=("$name")
                 ;;
             commit)
                 target=$(_approval_safety_join_dir "$dir" "$target")
-                if [ -n "$branch" ] && [ "$branch_dir" = "$target" ]; then
-                    commit_branch=$branch
-                else
+                worktree=$(_approval_safety_worktree_id "$target")
+                commit_branch=""
+                for ((i = ${#worktrees[@]} - 1; i >= 0; i--)); do
+                    if [ "${worktrees[i]}" = "$worktree" ]; then commit_branch=${branches[i]}; break; fi
+                done
+                if [ -z "$commit_branch" ]; then
                     commit_branch=$(_approval_safety_current_branch "$target") || commit_branch="-"
                 fi
                 case "$commit_branch" in
                     main) printf 'main\n'; return 0 ;;
-                    -|*[\$\`]*) result=unknown ;;
+                    -|*[\$\`]*|*@\{*) result=unknown ;; # @{-1} is the previous branch, not a name
                     *) [ "$result" != none ] || result=named ;;
                 esac
                 ;;
@@ -227,10 +228,20 @@ _approval_safety_join_dir() {
     esac
 }
 
+# Print the same identifier for every directory of a worktree: its own git directory. A path that git
+# cannot resolve stands for itself.
+_approval_safety_worktree_id() {
+    case "$1" in ''|*[\$\`]*) printf '%s' "$1"; return 0 ;; esac
+    git -C "$1" rev-parse --absolute-git-dir 2>/dev/null || printf '%s' "$1"
+}
+
 _approval_safety_current_branch() {
+    local ref
     # `git -C ""` would silently use the directory of the hook process.
     case "$1" in ''|*[\$\`]*) return 1 ;; esac
-    git -C "$1" symbolic-ref --quiet --short HEAD 2>/dev/null
+    # The full ref: --short prints heads/main when a tag named main exists.
+    ref=$(git -C "$1" symbolic-ref --quiet HEAD 2>/dev/null) || return 1
+    case "$ref" in refs/heads/?*) printf '%s' "${ref#refs/heads/}" ;; *) return 1 ;; esac
 }
 
 # `git checkout <word>` takes a branch, a commit or a path. Print the resulting branch (`-` = detached);

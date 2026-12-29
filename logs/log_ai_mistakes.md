@@ -563,3 +563,48 @@ impact: push 前に Base SHA へ soft reset し、symlink を外して commit �
 preventable_by: hook
 improvement: commit 前に `git log -1 --format=%s` で `wip:` を確認する。自動 `wip:` コミットの処理で、worktree 用の manifest に記録された symlink を除外する。
 status: open
+
+### 2026-12-29-02 ブランチ不明のコミットを自動承認しない条件を、承認経路の1つにしか入れなかった
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #727 / PR #728
+category: plan_deviation
+detected_by: reviewer
+what_happened: 完了条件は、detached HEAD とブランチ取得失敗時に `git commit` を自動承認しないことだった。条件を `is_safe_local_git_write_command` だけに入れ、先に動く `check_session_approved` の `tool:git_write` には入れなかった。テストも承認記録なしの場合しか確かめず、handoff では完了条件を達成と報告した。
+root_cause: 仕様に従わなかった
+impact: 1回目のレビューで blocking 指摘となり、hook とテストを修正した。
+preventable_by: skill_change
+improvement: 「自動承認しない」という条件は、承認を返す経路をすべて列挙し、`tool:git_write` の承認記録がある場合とない場合の両方をテストする。
+status: open
+
+### 2026-12-29-03 コミット先のブランチを、ディレクトリの文字列と短縮名で判定した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #727 / PR #728
+category: wrong_assumption
+detected_by: reviewer
+what_happened: コマンド内のブランチ切替を、ディレクトリの文字列が完全に一致する場合だけ引き継いだ。`git switch main && cd sub && git commit` を止められなかった。また `git symbolic-ref --short` が常に `main` を返すとみなし、同名のタグがあると `heads/main` になる場合を見落とした。修正中に、サブシェルの終了で切替を巻き戻す同じ種類の漏れも見つけた。
+root_cause: 文脈不足
+impact: `main` へのコミットを自動承認する場合があった。1回目のレビューで blocking 指摘となり、hook とテストを修正した。
+preventable_by: skill_change
+improvement: Git の状態は worktree の git ディレクトリと完全な ref で識別する。テストには、サブディレクトリ、サブシェル、別の worktree、同名のタグを含める。
+status: open
+
+### 2026-12-29-04 docs に open issue への参照を追加した
+date: 2026-12-29
+agent: container worker
+workflow: docs-sync
+step: init-docs Phase 3（documentation-only mode）
+issue_pr: #727 / PR #728
+category: other
+detected_by: reviewer
+what_happened: `docs/L3_implementation/specification_summary.md` の9か所に、作業中で open の issue への参照を追加した。`docs/` の純度ルールは open issue の参照を禁止している。Phase 4 の整合性検証でも検出しなかった。
+root_cause: 仕様に従わなかった
+impact: 1回目のレビューで blocking 指摘となり、参照を削除した。
+preventable_by: hook
+improvement: 契約テストか `/docs-sync` の検証に、作業中の issue 番号が `docs/` の差分にないことの検査を加える。
+status: open

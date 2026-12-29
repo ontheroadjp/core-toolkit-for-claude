@@ -1659,7 +1659,10 @@ check_session_approved() {
             ''|\#*) continue ;;
             tool:git_write)
                 printf '%s' "$seg" | grep -qE '^git[[:space:]]+add(\s|$)' && return 0
-                printf '%s' "$seg" | grep -qE '^git[[:space:]]+commit(\s|$)' && return 0
+                # The grant covers named work branches: not a detached HEAD or an unknown branch.
+                if printf '%s' "$seg" | grep -qE '^git[[:space:]]+commit(\s|$)'; then
+                    [ "$COMMIT_TARGET" = named ] && return 0
+                fi
                 printf '%s' "$seg" | grep -qE '^git[[:space:]]+merge(\s|$)' && return 0
                 printf '%s' "$seg" | grep -qE '^git[[:space:]]+fetch(\s|$)' && return 0
                 if printf '%s' "$seg" | grep -qE '^git[[:space:]]+pull(\s|$)'; then
@@ -2434,6 +2437,9 @@ run_explain() {
     if [ "$COMMIT_TARGET" = main ]; then
         printf 'verdict: block (git commit on main)\n'
         return 0
+    fi
+    if [ "$COMMIT_TARGET" = unknown ]; then
+        printf 'commit branch: unknown (detached HEAD or undetermined) — git commit is not auto-approved\n\n'
     fi
 
     # Step 1 (fast path): every segment already covered by a session-approved category

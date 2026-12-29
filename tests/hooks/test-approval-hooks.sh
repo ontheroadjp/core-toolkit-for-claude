@@ -1096,6 +1096,11 @@ done
 git -C "${COMMIT_ROOT}/detached" switch -q --detach
 git -C "${COMMIT_ROOT}/feature" branch main
 git -C "${COMMIT_ROOT}/main" branch existing
+mkdir "${COMMIT_ROOT}/main/sub" "${COMMIT_ROOT}/feature/sub"
+# A second worktree of the feature repository, and a repository whose tag main hides the short branch name.
+git -C "${COMMIT_ROOT}/feature" worktree add -q -b linked "${COMMIT_ROOT}/linked"
+git clone -q "${COMMIT_ROOT}/main" "${COMMIT_ROOT}/tagged"
+git -C "${COMMIT_ROOT}/tagged" tag main
 NO_GRANT="${COMMIT_ROOT}/no-grant"
 GIT_GRANT="${COMMIT_ROOT}/git-grant"
 printf 'tool:git_write\n' > "$GIT_GRANT"
@@ -1129,13 +1134,24 @@ expect_commit block main "$NO_GRANT" $'git commit -m "$(cat <<\'EOF\'\nfix: don\
 expect_commit approve feature "$NO_GRANT" 'git commit -m "feat: x"'
 expect_commit approve feature "$NO_GRANT" 'git add file.txt && git commit -m "feat: x"'
 
-# Without a known branch there is no automatic approval, and no block either.
-expect_commit prompt detached "$NO_GRANT" 'git commit -m "feat: x"'
-expect_commit prompt plain "$NO_GRANT" 'git commit -m "feat: x"'
-expect_commit prompt missing "$NO_GRANT" 'git commit -m "feat: x"'
-expect_commit prompt feature "$NO_GRANT" "cd ${COMMIT_ROOT}/detached && git commit -m \"feat: x\""
-expect_commit prompt feature "$NO_GRANT" "git -C ${COMMIT_ROOT}/detached commit -m \"feat: x\""
-expect_commit prompt main "$NO_GRANT" 'cd "$SOMEWHERE" && git commit -m "feat: x"'
+expect_commit approve feature "$GIT_GRANT" 'git commit --amend --no-edit'
+expect_commit block tagged "$NO_GRANT" 'git commit -m "feat: x"'
+expect_commit block tagged "$GIT_GRANT" 'git commit -m "feat: x"'
+
+# Without a known branch there is no automatic approval, not even with a grant, and no block either.
+for grant in "$NO_GRANT" "$GIT_GRANT"; do
+    expect_commit prompt detached "$grant" 'git commit -m "feat: x"'
+    expect_commit prompt detached "$grant" 'git add file.txt && git commit -m "feat: x"'
+    expect_commit prompt plain "$grant" 'git commit -m "feat: x"'
+    expect_commit prompt missing "$grant" 'git commit -m "feat: x"'
+    expect_commit prompt feature "$grant" "cd ${COMMIT_ROOT}/detached && git commit -m \"feat: x\""
+    expect_commit prompt feature "$grant" "git -C ${COMMIT_ROOT}/detached commit -m \"feat: x\""
+    expect_commit prompt main "$grant" 'cd "$SOMEWHERE" && git commit -m "feat: x"'
+    expect_commit prompt feature "$grant" "cd ${COMMIT_ROOT}/plain && git commit -m \"feat: x\""
+    expect_commit prompt feature "$grant" "git -C ${COMMIT_ROOT}/missing commit -m \"feat: x\""
+    expect_commit prompt feature "$grant" 'git switch --detach && git commit -m "feat: x"'
+    expect_commit prompt feature "$grant" 'git switch "@{-1}" && git commit -m "feat: x"'
+done
 
 # The branch and directory at the time of the commit count, not those at the start.
 expect_commit block feature "$GIT_GRANT" "git -C ${COMMIT_ROOT}/main commit -m \"feat: x\""
@@ -1149,8 +1165,20 @@ expect_commit approve main "$GIT_GRANT" 'git checkout -b new && git commit -m "f
 expect_commit approve main "$GIT_GRANT" 'git checkout existing && git commit -m "feat: x"'
 expect_commit block main "$GIT_GRANT" 'git checkout file.txt && git commit -m "feat: x"'
 expect_commit block main "$GIT_GRANT" 'git checkout -- existing && git commit -m "feat: x"'
-# A directory change inside a subshell ends with it.
+# A directory change inside a subshell ends with it; a branch switch does not.
 expect_commit block main "$GIT_GRANT" "(cd ${COMMIT_ROOT}/feature && git status); git commit -m \"feat: x\""
+expect_commit block feature "$GIT_GRANT" '(git switch main) && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" '(cd sub && git switch main); git commit -m "feat: x"'
+# A switch applies to the whole worktree, whatever directory the commit starts from.
+expect_commit block feature "$GIT_GRANT" 'git switch main && cd sub && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'cd sub && git switch main && cd .. && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'git switch main && git -C sub commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'git switch main && (cd sub && git commit -m "feat: x")'
+expect_commit approve main "$GIT_GRANT" 'git switch -c new && git -C sub commit -m "feat: x"'
+# Other worktrees and repositories keep their own branch.
+expect_commit approve linked "$GIT_GRANT" "git -C ${COMMIT_ROOT}/feature switch main && git commit -m \"feat: x\""
+expect_commit block linked "$GIT_GRANT" "git switch -c new && git -C ${COMMIT_ROOT}/main commit -m \"feat: x\""
+expect_commit block linked "$GIT_GRANT" "git -C ${COMMIT_ROOT}/feature switch main && git switch -c new && git -C ${COMMIT_ROOT}/feature/sub commit -m \"feat: x\""
 
 # Text that mentions a commit is not one.
 expect_commit approve main "$NO_GRANT" 'echo "git commit -m x"'
@@ -1472,6 +1500,15 @@ mark_verified "$EXPLAIN_SESSION_FILE"
 output=$(run_auto_explain 'git checkout foo')
 assert_contains "$output" 'session-approved fast path'
 assert_contains "$output" 'verdict: approve'
+
+# The grant covers a commit only when its branch is known.
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/feature commit -m \"feat: x\"")
+assert_contains "$output" 'session-approved fast path'
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/detached commit -m \"feat: x\"")
+assert_contains "$output" 'commit branch: unknown'
+assert_contains "$output" 'verdict: user_prompt'
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/tagged commit -m \"feat: x\"")
+assert_contains "$output" 'verdict: block (git commit on main)'
 
 # Compound command where the fast path does NOT apply (git status is not a
 # tool:git_write category shape), but each segment is independently safe:

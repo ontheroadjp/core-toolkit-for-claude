@@ -123,3 +123,17 @@ avoidance_idea: 配送先の固定と照合を同じ接続環境で行う。
 user_action: なし
 resumed: no
 status: open
+
+### 2026-12-29-02 コミットの Co-Authored-By 行がレビューの観点 6 で指摘され、hold で停止した
+date: 2026-12-29
+workflow: task-manager
+stopped_at: Phase 3 の1回目のレビュー後の指摘の分類
+issue_pr: #727 / PR #728
+stop_type: other
+stop_reason: 作業ブランチの4件のコミットに、メールアドレスを含む `Co-Authored-By` 行があった。観点 6（セキュリティ・プライバシー）の指摘は反証できず、解消には push 済みの履歴の書き換えが必要なため、`hold` として停止した。
+was_necessary: yes
+could_avoid_by: skill_change
+avoidance_idea: `task.md` の「コミットの規則」に、メールアドレスを含む trailer を付けるかどうかを明記し、push 前に確認する。
+user_action: 既存のコミットからの行の削除と、force-with-lease による push を承認した。
+resumed: yes
+status: open
