@@ -327,7 +327,7 @@ Step 1 の完了後、追加変更の有無などをユーザーに確認せず�
 #### Step 3. PR の作成（`/git-pr` の実行）
 
 承認の範囲内なら、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。`/git-pr` は Step 5 の push 直前に `check-delivery-snapshot.sh` を実行して連続する push・PR 作成を検証し、`OK` 以外なら書き込み前に停止して報告する（再承認は求めない）。スナップショットは session dir の非公開ファイルで、issue・PR・コミット・ログには転記しない。
-PR の作成直後に、`/git-pr` を実行した担当が `pending-log.sh link "#<N> / PR #<P>"` を実行する。PR 作成前の記録を発生元の PR に紐付けるためで、すでに push したログのためだけに commit・push はしない（共有契約 5・7）。
+PR の作成直後に、`/git-pr` を実行した担当が `pending-log.sh link "#<N> / PR #<P>"` を実行する。PR 作成前の記録を発生元の PR に紐付けるためで、すでに push したログのためだけに commit・push はしない（共有契約 5・7）。`unlinked` の扱いも共有契約 5 に従う。
 Phase 3 へ進む。
 
 delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups（Phase 2 で `task-phase2: auto stash` を作成した場合は stash 名と復元方法 `git stash pop` も含む）を implementation handoff として `/task-manager` へ返し、merge せず待機する。

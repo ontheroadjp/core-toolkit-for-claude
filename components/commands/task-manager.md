@@ -85,7 +85,7 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 
 1. 現在の branch・HEAD が handoff と一致し、`Base SHA` を祖先に含み、ローカル `main` が動いておらず、作業ツリーが clean であることを確認する。一致しなければ push せず停止する。
 2. 本文の `Plan Second Opinion` が渡した記録と同じことを確認し、違えば渡した記録に直す。`log_entries` に別作業の記録があれば、本文の `Changed Files` と `Notes for Reviewers` に明記されていることも確認する（共有契約 9）。handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
-3. push 後の remote head が handoff の `head_sha` と一致することを確認し、`pending-log.sh link "#<N> / PR #<P>"` を実行して、Phase 3 へ進む。
+3. push 後の remote head が handoff の `head_sha` と一致することを確認し、`pending-log.sh link "#<N> / PR #<P>"` を実行して、Phase 3 へ進む。`unlinked` と出力された記録のうち、親自身が保存したものと worker の `log_entries` に本作業としてあるものは、ID を指定して補完する。
 4. Phase 3 の修正は worker に `resume --approved` で行わせる。worker は PR 番号を知らないため、指示に `#<N> / PR #<P>` を含める。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
 
 **失敗と中断**

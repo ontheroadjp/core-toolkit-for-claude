@@ -8,6 +8,8 @@ TMP_DIR="$(mktemp -d)"
 TMP_DIR="$(cd "$TMP_DIR" && pwd -P)"
 trap 'rm -rf "${TMP_DIR:?}"' EXIT
 export GIT_CONFIG_GLOBAL="$TMP_DIR/gitconfig" CLAUDE_CODE_KIT_SESSION_ID=pending-log-test CLAUDE_CODE_KIT_TMP_ROOT="$TMP_DIR/kit-tmp"
+# The tests act as an agent on the host, also when they run in a container worker.
+unset CLAUDE_CODE_KIT_CONTAINER_WORKER
 git config --global user.name tester
 git config --global user.email test-fixture.invalid
 git config --global init.defaultBranch main
@@ -72,7 +74,7 @@ status: open
 ENTRY
     printf '%s' "$TMP_DIR/entry"
 }
-saved_id() { cut -f2 <<<"$OUT"; }
+saved_id() { cut -f2 <<<"$OUT" | cut -d' ' -f1; }
 
 MISTAKES=logs/log_ai_mistakes.md
 STOPS=logs/log_workflow_stops.md
@@ -105,10 +107,10 @@ printf '==> add\n'
 new_repo
 run add mistakes pre-pr "$(mistake first '#1')"
 check 'add saves an entry on main' [ "$CODE" -eq 0 ]
-check 'add prints the ID and the issue_pr' row $'^saved\t2026-12-29-[0-9]{9}\t#1$'
-first_id="$(saved_id)"
+check 'add prints the final heading and the issue_pr' row $'^saved\t2026-12-29-[0-9]{9} first\t#1$'
+first_output=$OUT
 run add mistakes pre-pr "$(mistake first '#1')"
-check 'a repeated add returns the same entry' [ "$(saved_id) $(pending)" = "$first_id 1" ]
+check 'a repeated add prints the same heading and saves nothing' [ "$OUT $(pending)" = "$first_output 1" ]
 check 'add does not touch the working tree' [ -z "$(git status --porcelain)" ]
 
 git worktree add -q --detach "$TMP_DIR/worktree"
@@ -138,6 +140,11 @@ check 'a missing key is refused' refused
 sed -i.bak 's/^impact: .*/impact: one\ntwo/' "$(mistake 'two lines' '#1')"
 run add mistakes pre-pr "$TMP_DIR/entry"
 check 'a value on two lines is refused' refused
+for line in impact impact: 'impact:  '; do
+    sed -i.bak "s/^impact: .*/$line/" "$(mistake 'no value' '#1')"
+    run add mistakes pre-pr "$TMP_DIR/entry"
+    check "a key without a value is refused: '$line'" refused
+done
 sed -i.bak -e '/^date:/d' -e 's/^agent: .*/&\ndate: 2026-12-29/' "$(mistake 'wrong order' '#1')"
 run add mistakes pre-pr "$TMP_DIR/entry"
 check 'keys in another order are refused' refused
@@ -150,6 +157,22 @@ for value in '#1' 'PR #2'; do
     run add mistakes post-pr "$(mistake "after $value" "#1 / PR #2")"
 done
 check 'after the PR was created, a PR number is accepted' [ "$CODE" -eq 0 ]
+
+new_repo
+git worktree add -q --detach "$TMP_DIR/same-event"
+entry="$(mistake 'same event' '#1')"
+pids=()
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    (cd "$([ $((i % 2)) = 0 ] && echo "$REPO" || echo "$TMP_DIR/same-event")" \
+        && bash "$SCRIPT" add mistakes pre-pr "$entry" >"$TMP_DIR/same-$i.out" 2>&1) &
+    pids+=("$!")
+done
+parallel=ok
+for pid in "${pids[@]}"; do wait "$pid" || parallel=failed; done
+OUT="$(cat "$TMP_DIR"/same-*.out)"
+check 'parallel adds of one event all succeed' [ "$parallel" = ok ]
+check 'parallel adds of one event save it once and print the same heading' \
+    [ "$(sort -u <<<"$OUT" | wc -l | tr -d ' ') $(pending)" = '1 1' ]
 
 printf '==> absorb\n'
 new_repo
@@ -172,6 +195,7 @@ check 'both logs are created from the templates' [ "$(count own) $(count foreign
 check 'the placeholder of the template is removed' not grep -q '^（まだありません' "$MISTAKES"
 # shellcheck disable=SC2016 # literal text of the entry
 check 'special characters survive' grep -qF 'what_happened: `a & b` と \1 が "残る": own' "$MISTAKES"
+check 'only the entry reaches the log' not grep -q origin: "$MISTAKES"
 commit_logs
 first_output=$OUT
 run absorb '#1'
@@ -182,8 +206,12 @@ check 'entries stay pending until they are in main' [ "$(pending)" = 3 ]
 merge feat/1-a%b
 branch feat/2
 run absorb '#2'
-check 'entries in main are dropped' [ "$(pending)" = 0 ]
+check 'numbered entries in main are dropped, the others wait for their number' [ "$(pending)" = 1 ]
 check 'entries in main are not added again' [ -z "$(git status --porcelain)$OUT" ]
+# The work that saved the entry never got a PR.
+find .git/claude-code-kit/pending-logs -name '*.md' -exec touch -t 2601010000 {} +
+run absorb '#2'
+check 'an entry in main does not wait for a number forever' [ "$CODE $(pending)" = '0 0' ]
 
 printf '==> interruption, other branches and abandoned work\n'
 new_repo
@@ -225,7 +253,7 @@ new_repo
 run add mistakes pre-pr "$(mistake planning none)"
 planning="$(saved_id)"
 run link '#1' "$planning"
-check 'link sets the issue of a named entry' row $'^linked\t'"$planning"$'\t#1$'
+check 'link sets the issue of a named entry' row $'^linked\t'"$planning"$' planning\t#1$'
 run add mistakes pre-pr "$(mistake planning none)"
 check 'a repeated add after link returns the same entry' [ "$(saved_id) $(pending)" = "$planning 1" ]
 branch feat/1
@@ -248,6 +276,51 @@ check 'a fix commit brings in own entries' [ "$(count late)" = 1 ]
 check 'no further other work is taken once the PR exists' row $'^held\t.* elsewhere\tother work, left for the next PR$'
 check 'the held entry is not in the log' [ "$(count elsewhere)" = 0 ]
 
+printf '==> an entry that another branch took before the PR of its own work\n'
+# saved_by <session> <arguments...>: the script as another session runs it.
+saved_by() { local session=$1; shift; CLAUDE_CODE_KIT_SESSION_ID=$session run "$@"; }
+new_repo
+git worktree add -q -b feat/1-a "$TMP_DIR/work-a"
+git worktree add -q -b feat/1-b "$TMP_DIR/work-b"
+saved_by a add mistakes pre-pr "$(mistake 'a before its branch' '#1')"
+saved_by b add mistakes pre-pr "$(mistake 'b before its branch' '#1')"
+b_id="$(saved_id)"
+cd "$TMP_DIR/work-a"
+saved_by a add mistakes pre-pr "$(mistake 'a on its branch' '#1')"
+cd "$TMP_DIR/work-b"
+saved_by b absorb '#1'
+commit_logs
+cd "$TMP_DIR/work-a"
+saved_by a link '#1 / PR #2'
+check 'link completes the own entries that another branch took' \
+    [ "$(grep '^linked' <<<"$OUT" | sed 's/^linked.[^ ]* //' | sort | tr '\t\n' '|,')" \
+    = 'a before its branch|#1 / PR #2,a on its branch|#1 / PR #2,' ]
+check 'link reports an entry of other work on the same issue and leaves it alone' \
+    row $'^unlinked\t'"$b_id"$' b before its branch\t'
+
+cd "$REPO"
+git merge -q --squash feat/1-b >/dev/null
+git commit -q -m b
+git push -q origin main
+git worktree remove "$TMP_DIR/work-b"
+git branch -q -D feat/1-b
+branch feat/9
+run absorb '#9'
+check 'the next PR brings the numbers of both entries into the log' \
+    [ "$(grep -cx 'issue_pr: #1 / PR #2' "$MISTAKES") $(grep -cx 'issue_pr: #1' "$MISTAKES")" = '2 1' ]
+check 'the entry of the other work still waits for its number' [ "$(pending)" = 3 ]
+run link '#1 / PR #3' "$b_id"
+check 'a number can be completed by ID after the entry reached main' [ "$CODE" -eq 0 ]
+run absorb '#9'
+check 'every entry ends with the PR of its own work' \
+    [ "$(grep '^issue_pr: #1 / PR' "$MISTAKES" | sort | uniq -c | tr -s ' ' | tr '\n' ,)" \
+    = ' 2 issue_pr: #1 / PR #2, 1 issue_pr: #1 / PR #3,' ]
+commit_logs
+merge feat/9
+branch feat/10
+run absorb '#10'
+check 'entries with their numbers in main are dropped' [ "$(pending)" = 0 ]
+
 printf '==> a PR that is merged before its number is in the log\n'
 new_repo
 run add mistakes pre-pr "$(mistake unnumbered '#1')"
@@ -269,19 +342,47 @@ branch feat/4
 run absorb '#4'
 check 'the entry is dropped once the number is in main' [ "$(pending)" = 0 ]
 
-printf '==> a number that was corrected in the branch\n'
+printf '==> a log that differs from the pending entry\n'
+# Each case: saved issue_pr, edit of the log in the branch, expected reason.
+while IFS='|' read -r saved_as edit reason; do
+    new_repo
+    run add mistakes pre-pr "$(mistake edited "$saved_as")"
+    branch feat/1
+    run absorb "$saved_as"
+    sed -i.bak "$edit" "$MISTAKES" && rm "$MISTAKES.bak"
+    commit_logs
+    run absorb "$saved_as"
+    check "the difference is reported in the branch: $edit" row $'^held\t.* edited\t.*'"$reason"
+    check 'the entry in the branch is still listed' row $'^(this|other)-work\tadded\t'
+    check 'the edited log is not overwritten' [ -z "$(git status --porcelain)" ]
+    merge feat/1
+    branch feat/2
+    run absorb '#2'
+    check 'an entry that differs from main stays pending' [ "$(pending)" = 1 ]
+    check 'the difference from main is reported' row $'^held\t.* edited\t.*'"$reason"
+    check 'the log in main is not overwritten' [ -z "$(git status --porcelain)" ]
+    run add mistakes pre-pr "$(mistake edited "$saved_as")"
+    check 'the pending entry keeps its origin' row $'\t'"$saved_as\$"
+done <<'CASES'
+#1 / PR #2|s/^issue_pr: #1 .*/issue_pr: #1 \/ PR #3/|issue_pr
+PR #2|s/^issue_pr: PR #2/issue_pr: #1/|issue_pr
+#1 / PR #2|s/^\(### [0-9-]*\) edited/\1 reworded/|heading
+CASES
+
 new_repo
-run add mistakes pre-pr "$(mistake corrected '#1')"
+run add mistakes pre-pr "$(mistake completed '#1')"
+completed="$(saved_id)"
 branch feat/1
 run absorb '#1'
 sed -i.bak 's/^issue_pr: #1$/issue_pr: #1 \/ PR #2/' "$MISTAKES" && rm "$MISTAKES.bak"
-run absorb '#1'
-check 'a more detailed issue_pr in the log is kept' grep -qxF 'issue_pr: #1 / PR #2' "$MISTAKES"
 commit_logs
 merge feat/1
 branch feat/2
 run absorb '#2'
-check 'the corrected entry is dropped' [ "$(pending)" = 0 ]
+check 'a number that only the log has does not drop the entry' [ "$(pending)" = 1 ]
+run link '#1 / PR #2' "$completed"
+run absorb '#2'
+check 'the entry is dropped once both have the same number' [ "$(pending)" = 0 ]
 
 printf '==> logs that cannot take entries\n'
 new_repo
@@ -291,6 +392,35 @@ printf 'logs/\n' >.gitignore
 run absorb '#1'
 check 'an ignored log is reported' row $'^held\t.* ignored\t.*ignored by Git'
 check 'the entry stays pending and is not written' [ "$(pending) $([ -e logs ] || echo absent)" = '1 absent' ]
+
+printf 'untouched\n' >"$TMP_DIR/outside"
+for link in logs "$MISTAKES"; do
+    new_repo
+    run add mistakes pre-pr "$(mistake linked '#1')"
+    branch feat/1
+    [ "$link" = logs ] || mkdir logs
+    target="$TMP_DIR/outside"
+    if [ "$link" = logs ]; then target="$TMP_DIR/outside-dir"; mkdir "$target"; fi
+    ln -s "$target" "$link"
+    run absorb '#1'
+    check "a symbolic link is reported: $link" row $'^held\t.* linked\t.*symbolic link'
+    check 'nothing is written through the link' \
+        [ "$(cat "$TMP_DIR/outside") $(ls "$TMP_DIR/outside-dir") $(pending)" = 'untouched  1' ]
+done
+new_repo
+run add mistakes pre-pr "$(mistake planted '#1')"
+branch feat/1
+mkdir logs
+ln -s "$TMP_DIR/outside" "$MISTAKES.pending-log-tmp"
+run absorb '#1'
+check 'a planted link at a guessable temporary path is not followed' \
+    [ "$(cat "$TMP_DIR/outside") $(count planted)" = 'untouched 1' ]
+check 'the new log has the usual permissions' [ -n "$(find "$MISTAKES" -perm "$(printf '%o' $((0666 & ~$(umask))))")" ]
+chmod 664 "$MISTAKES"
+run add mistakes pre-pr "$(mistake 'second planted' '#1')"
+run absorb '#1'
+check 'an existing log keeps its permissions' [ -n "$(find "$MISTAKES" -perm 664)" ]
+check 'no temporary file is left' [ "$(find logs -type f | wc -l | tr -d ' ')" = 1 ]
 
 printf '==> a read-only git directory\n'
 new_repo

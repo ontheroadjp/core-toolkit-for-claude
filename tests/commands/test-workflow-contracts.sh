@@ -221,6 +221,7 @@ for case_name in '`rebut` のみの回' '`hold`' '3回の上限到達' '修正�
 done
 assert_contains "$WORK" 'スクリプトが成功を出力していなければ、記録済みと報告しない' 'a failed recording is never reported as recorded'
 assert_contains "$WORK" '記録処理自体の失敗は、新しいミスや停止として記録しない' 'recording failures are not recorded recursively'
+assert_contains "$WORK" '`unlinked` と出力された記録は、この作業で保存したと確認できるものだけ' 'an entry of unknown origin is linked only by ID'
 assert_contains "$TASK" '#### 修正時のログ' 'task owns the log steps of a fix'
 assert_contains "$TASK" '修正と同じ push に含める' 'task puts log entries into the fix push'
 assert_contains "$TASK" 'の作成直後に、`/git-pr` を実行した担当が `pending-log.sh link' 'task links entries to the PR once it exists'
