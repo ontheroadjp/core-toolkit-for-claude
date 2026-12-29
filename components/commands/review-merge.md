@@ -308,7 +308,19 @@ findings:   # 指摘がある場合のみ
 3. 投稿前に、個人情報・秘密情報の値が含まれないことを親が確認する。該当箇所（ファイルと行）だけを残し、値は除く。
 4. `task` / `task-manager` では、投稿とリトライの直前に毎回 `check-delivery-snapshot.sh` を実行し、`OK` 以外なら投稿せず `status: stopped` とする。スナップショットのない `standalone` では、Step 1 で検証した PR の URL にだけ投稿する。
 5. `gh pr comment <PR> --body-file "<SESSION_TMP_DIR>/review-result.md"` で投稿する。
-6. 失敗した場合は、最大3回までリトライする。応答だけが失われた場合に重複させないため、各リトライの前に「前回のレビュー結果と修正差分」のコマンドで最新の結果コメントを取り直し（出力先は `<SESSION_TMP_DIR>/posted-review.md`）、同じ内容があれば投稿済みとして進む。確認自体の失敗も、リトライ1回の失敗と数える。
+6. 失敗した場合は、最大3回までリトライする。応答だけが失われた場合に重複させないため、各リトライの前に次を実行する。
+    ```bash
+    gh pr view <PR> --json comments > "<SESSION_TMP_DIR>/posted-comments.json"
+    jq -r --slurpfile before "<SESSION_TMP_DIR>/pr-comments.json" --rawfile result "<SESSION_TMP_DIR>/review-result.md" '
+      def text: gsub("\r"; "") | sub("\\s+\\z"; "");
+      [.comments[] | select(.viewerDidAuthor == true)
+        | select(.id | IN($before[0].comments[].id) | not)
+        | select((.body | text) == ($result | text)) | .id]
+      | first // empty' "<SESSION_TMP_DIR>/posted-comments.json"
+    ```
+    - ID が出力されれば、今回の投稿は届いているので、投稿済みとして進む。空なら投稿し直す。
+    - `pr-comments.json` は、「前回のレビュー結果と修正差分」で今回の投稿前に取得したものを使い、上書きしない。同じ head の再実行では前回と本文が同じになり得るため、本文の一致だけで投稿済みとみなさない。
+    - どちらかのコマンドが失敗した場合は、投稿せず、リトライ1回の失敗と数える。
 7. 3回のリトライがすべて失敗した場合は、`approve` でも merge せず `status: stopped` とし、`review_result` と理由を返す。履歴が欠けると、次のレビューの範囲を正しく決められないためである。
 
 呼び出し元が投稿する disposition（`fix` / `rebut` / `hold`）のコメントは実装側の対応ログであり、このコメントとは別に残す。

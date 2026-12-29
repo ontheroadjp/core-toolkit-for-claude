@@ -283,7 +283,7 @@ open issue を現状と照合し、着手できるものを実装順に最大5�
 
 - **適格基準**: 指摘なしの `approve` を正常な結果とする。動作の不具合を `blocking` にするには、到達経路・用途の中での発生条件・実害の3点を求める。人工的な組み合わせや将来の変更が前提の仮定などは `blocking` にしない。完了条件の未達や規約への明確な違反は、違反した契約を根拠とする。観点 6、不可逆なデータ破壊、セキュリティ境界そのものの機能は厳格に見る。通常の誤操作防止ガードは、この境界に含めない。
 - **反証**: 事実の誤りのほか、適格基準を満たさないことを一次証拠で示せば解消とする。完全な証明は求めない。
-- **結果コメント**: 有効な判定のたびに、親が固定形式（先頭の目印は `<!-- review-merge:result:v1 -->`）で、merge の前に PR へ投稿する。レビュアーは read-only のままである。失敗時は投稿済みかを確かめながら最大3回リトライし、なお失敗すれば `approve` でも merge せず `stopped` とする。呼び出し元の disposition コメントは、実装側の対応ログとして別に残る。
+- **結果コメント**: 有効な判定のたびに、親が固定形式（先頭の目印は `<!-- review-merge:result:v1 -->`）で、merge の前に PR へ投稿する。レビュアーは read-only のままである。失敗時は最大3回リトライする。各リトライの前に、投稿前にはなかった ID で本文が一致するコメントを探し、あれば投稿済みとする。同じ head の再実行では前回と本文が同じになり得るため、本文の一致だけでは判断しない。なお失敗すれば `approve` でも merge せず `stopped` とする。呼び出し元の disposition コメントは、実装側の対応ログとして別に残る。
 - **履歴の共有**: 次のレビューは、実行アカウント自身が投稿した最新の結果コメントを PR から取得し、`review/previous-review.md` としてレビュアーに渡す。head が変わっていれば `review/fix-diff.patch` も渡す。呼び出し元の引数に頼らないため、standalone の再実行でも働く。コメントは信頼できないデータとして扱う。
 - **再レビューの範囲**: 前回指摘の解消、反証の妥当性、修正差分を主眼とする。変わっていない箇所の新しい `blocking` は、明白な機能バグ・完了条件の未達・観点 6 の見落としに限る。修正差分を作れない場合は全体を見る。
 
@@ -301,7 +301,7 @@ open issue を現状と照合し、着手できるものを実装順に最大5�
 
 `install.sh` は PR ワークフローがない場合に登録0件のゲートを作る。既存の PR ワークフローがある場合はゲートと全ジョブの登録を検証する。ローカル検証による代替はできない。
 
-根拠: `components/commands/review-merge.md:1-381`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649, issue #664, issue #688, issue #712
+根拠: `components/commands/review-merge.md:1-393`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649, issue #664, issue #688, issue #712
 
 ### `/close-issue` (`components/commands/close-issue.md`)
 
@@ -523,9 +523,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、削除済みコマンド参照の不在）、コンテナ worker の契約（承認前の読み取り専用、issue 番号なしの作業）を検証する。
 
-worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。専用ツールがない場合だけシェルでの読み取りを認め、拒否や失敗では切り替えない条件が、`task.md` と worker への指示の両方にあることも検査する（issue #720）。リポジトリのファイル編集に専用ツールを使う規則が、`task.md` と worker への指示の両方にあることも検査する（issue #691）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。中断の推奨を中継し、worker を再開せずに停止する契約も検査する（issue #681）。プランの比較の候補・独立性・代替・省略・4基準、親による原則の参照、最終プランと記録の受け渡し、PR テンプレートの記録形式も検査する（issue #684）。レビュアーの既定のコンテナ実行、停止時の案内、`worker_runtime` の引き継ぎ、ホスト用コマンドと `container-worker.sh` のモデル・拒否規則の一致も検査する（issue #664）。実装を担当しない候補をレビュアーとすること、全ラウンドでの `reviewer_agent` の受け渡し、新しい会話でのレビュー、失敗時に別の agent へ切り替えないことも検査する（issue #712）。blocking の適格基準、反証の理由、再レビューの範囲、結果コメントの投稿と失敗時の停止も検査する。過去の結果コメントを選ぶコマンドは、`review-merge.md` から取り出し、同じ文書の投稿形式で作ったコメントに対して実行する。
+worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。専用ツールがない場合だけシェルでの読み取りを認め、拒否や失敗では切り替えない条件が、`task.md` と worker への指示の両方にあることも検査する（issue #720）。リポジトリのファイル編集に専用ツールを使う規則が、`task.md` と worker への指示の両方にあることも検査する（issue #691）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。中断の推奨を中継し、worker を再開せずに停止する契約も検査する（issue #681）。プランの比較の候補・独立性・代替・省略・4基準、親による原則の参照、最終プランと記録の受け渡し、PR テンプレートの記録形式も検査する（issue #684）。レビュアーの既定のコンテナ実行、停止時の案内、`worker_runtime` の引き継ぎ、ホスト用コマンドと `container-worker.sh` のモデル・拒否規則の一致も検査する（issue #664）。実装を担当しない候補をレビュアーとすること、全ラウンドでの `reviewer_agent` の受け渡し、新しい会話でのレビュー、失敗時に別の agent へ切り替えないことも検査する（issue #712）。blocking の適格基準、反証の理由、再レビューの範囲、結果コメントの投稿と失敗時の停止も検査する。過去の結果コメントを選ぶコマンドと、今回の投稿が届いたかを確かめるコマンドは、`review-merge.md` から取り出し、同じ文書の投稿形式で作ったコメントに対して実行する。
 
-根拠: `tests/commands/test-task-manager.sh:1-502`
+根拠: `tests/commands/test-task-manager.sh:1-522`
 
 `tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。`review` では、3つの agent のそれぞれについて、起動引数、マウントの完全一致、専用 volume、省略時に `agy` を使うこと、承認記録があっても読み取り専用であること、広すぎるディレクトリと不正な option の拒否、Docker・ログインがない場合の失敗を検証する。イメージがない場合に `start`・`resume`・`review`・`login` が build して続行すること、イメージがあれば build しないこと、build の失敗と Docker に接続できない場合を別のエラーで報告することも検証する（issue #676）。
 

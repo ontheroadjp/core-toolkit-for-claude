@@ -59,9 +59,9 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 | `pr-docs-sync-result.md` | `/docs-sync` Phase 3 | `/git-pr`（`/concept-maker` からの呼び出しでは参照しない） |
 | `pr-view.full.json` | `/review-merge` Step 2 | `/review-merge`（`review/pr-view.json` の作成元） |
 | `review/` | `/review-merge` Step 2（原則の記録を除いた `pr-view.json`、プライマリレビュアー用の差分・CI 結果、再レビュー時の `previous-review.md`・`fix-diff.patch`） | プライマリレビュアー・サブエージェント（コンテナには読み取り専用でマウント） |
-| `pr-comments.json` | `/review-merge` Step 2 | `/review-merge`（`review/previous-review.md` と `posted-review.md` の作成元） |
+| `pr-comments.json` | `/review-merge` Step 2（投稿前の PR コメント） | `/review-merge`（`review/previous-review.md` の作成元。リトライ時は、投稿前からあったコメントの判別） |
 | `review-result.md` | `/review-merge` Step 2（結果コメントの本文） | `gh pr comment` |
-| `posted-review.md` | `/review-merge` Step 2（投稿のリトライ時） | `/review-merge`（投稿済みかの確認） |
+| `posted-comments.json` | `/review-merge` Step 2（投稿のリトライ時の PR コメント） | `/review-merge`（今回の投稿が届いたかの確認） |
 | `review-prompt.md` | `/review-merge` Step 2（レビュアーへの指示） | `container-worker.sh review`、ホスト実行の `agy` |
 | `review/principles/` | `/review-merge` Step 2（プライマリレビュアーを使う場合。インストール済みの原則の実体コピー） | プライマリレビュアー |
 | `merge-pr.sh` | `/review-merge` の「main 版スクリプトの取り出し」 | `/review-merge`・`/concept-maker` |
