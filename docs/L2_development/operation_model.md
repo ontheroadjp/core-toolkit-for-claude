@@ -43,7 +43,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 上流の制約により範囲内の実装が回避策にしかならない場合は、質問が「中断して上流を先に直すか、範囲内の案で進めるか」に変わる。中断を選ぶと、何も変更せずに終了する。範囲内の案を選ぶと、merge までの承認になる。
 
-根拠: `components/commands/task.md:152-245`, `components/skills/second-opinion/SKILL.md`
+根拠: `components/commands/task.md:153-246`, `components/skills/second-opinion/SKILL.md`
 
 ## State continuity の現状
 
