@@ -699,3 +699,18 @@ impact: 1回目のレビューで blocking 指摘となり、修正コミット�
 preventable_by: skill_change
 improvement: 拒否すべき入力と書き込み先のリンクをテストに含める。一時ファイルは `mktemp` で作る。
 status: open
+
+### 2026-12-29-235550294 発生元の判定を番号の補完にだけ使い、取り込みの分類は issue 番号のまま残した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 3 の1回目の修正
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: 1回目の修正で、`pending-log.sh link` は保存した作業を照合するようにした。`absorb` の分類は issue 番号の一致だけで `this-work` とするままにし、親にはその分類を根拠に ID を指定して補完するよう指示した。同じ issue の並行作業の記録に、別の PR 番号が付き得た。
+root_cause: 文脈不足
+impact: 2回目のレビューで blocking 指摘となり、再度の修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 識別の基準を変えたら、同じ識別をしている箇所を、スクリプトと契約の両方で検索してすべて揃える。並行作業のテストは、どちらが先に進む順序でも行う。
+status: open
