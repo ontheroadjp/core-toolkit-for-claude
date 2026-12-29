@@ -1429,6 +1429,7 @@ is_safe_git_read_command() {
 # session-approved state. Each branch is a positive allow-shape (not a
 # denylist of dangerous flags), per docs/L0_concept/policy.md's
 # allowlist-shape design principle.
+COMMIT_TARGET=unknown # approval_safety_commit_target of the whole command, set before any check runs
 is_safe_local_git_write_command() {
     local seg
     # See is_safe_git_read_command for why this must run on the raw,
@@ -1453,8 +1454,10 @@ is_safe_local_git_write_command() {
     # git commit: exact "-m/--message <single quoted message>" shape only, no
     # other flag — excludes --amend (rewrites history), --no-verify/-n (skips
     # commit hooks such as secret scanning), -a/--all (implicit staging), and
-    # any other combination.
+    # any other combination. COMMIT_TARGET covers the whole command: a commit
+    # on a detached HEAD, or one whose branch is not known, needs a prompt.
     if printf '%s' "$seg" | grep -qE '^git[[:space:]]+commit(\s|$)'; then
+        [ "$COMMIT_TARGET" = named ] || return 1
         printf '%s' "$seg" | grep -qE '^git[[:space:]]+commit[[:space:]]+(-m|--message)[[:space:]]+"[^"]*"[[:space:]]*$' && return 0
         printf '%s' "$seg" | grep -qE "^git[[:space:]]+commit[[:space:]]+(-m|--message)[[:space:]]+'[^']*'[[:space:]]*\$" && return 0
         return 1
@@ -2427,6 +2430,12 @@ run_explain() {
         printf 'command_for_analysis (after heredoc-body masking): %s\n\n' "$command_for_analysis"
     fi
 
+    COMMIT_TARGET=$(approval_safety_commit_target "$raw_command" "$HOOK_CWD")
+    if [ "$COMMIT_TARGET" = main ]; then
+        printf 'verdict: block (git commit on main)\n'
+        return 0
+    fi
+
     # Step 1 (fast path): every segment already covered by a session-approved category
     if [ "$SESSION_ID_IS_FALLBACK" = "0" ] && [ -f "$SESSION_APPROVED_FILE" ]; then
         local _sa_norm _sa_all=1 _sa_seg
@@ -2647,6 +2656,14 @@ command=$(echo "$payload" | jq -r '.tool_input.command // ""')
 # text-based classification below; log_decision always logs the original
 # $command so log output stays human-readable.
 command_for_analysis=$(_mask_quoted_heredoc_bodies "$command")
+
+# Before the fast path: a tool:git_write grant covers the work branch, never main (issue #727).
+COMMIT_TARGET=$(approval_safety_commit_target "$command" "$HOOK_CWD")
+if [ "$COMMIT_TARGET" = main ]; then
+    log_decision "blocked" "Bash" "$command (git commit on main)"
+    approval_safety_emit_main_commit_block
+    exit 0
+fi
 
 # Step 1: session-approved fast path — all segments must match a session-approved category
 if [ "$SESSION_ID_IS_FALLBACK" = "0" ] && [ -f "$SESSION_APPROVED_FILE" ]; then

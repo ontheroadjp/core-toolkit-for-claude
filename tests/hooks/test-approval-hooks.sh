@@ -1085,6 +1085,78 @@ assert_no_output "$output"
 output=$(run_auto_in_repo "rm -rf ${SESSION_FILE}")
 assert_no_output "$output"
 
+# --- git commit is judged by the branch it goes to (issue #727) ---
+COMMIT_ROOT="${TMP_DIR}/commit-repos"
+mkdir -p "${COMMIT_ROOT}/plain/sub"
+for branch in main feature detached; do
+    git init -q -b "$branch" "${COMMIT_ROOT}/${branch}"
+    git -C "${COMMIT_ROOT}/${branch}" -c user.email=ci-test-noreply -c user.name=Test commit --allow-empty --no-verify -q -m init
+    echo x > "${COMMIT_ROOT}/${branch}/file.txt"
+done
+git -C "${COMMIT_ROOT}/detached" switch -q --detach
+git -C "${COMMIT_ROOT}/feature" branch main
+git -C "${COMMIT_ROOT}/main" branch existing
+NO_GRANT="${COMMIT_ROOT}/no-grant"
+GIT_GRANT="${COMMIT_ROOT}/git-grant"
+printf 'tool:git_write\n' > "$GIT_GRANT"
+mark_verified "$GIT_GRANT"
+
+# <expected: block|approve|prompt> <start directory below COMMIT_ROOT> <session file> <command>
+expect_commit() {
+    local expected="$1" dir="$2" grant="$3" command="$4" output actual guard_expected=""
+    output=$(TEST_PAYLOAD_CWD="${COMMIT_ROOT}/${dir}" SESSION_FILE="$grant" run_auto "$command")
+    actual=$(printf '%s' "${output:-{\}}" | jq -r '.decision // "prompt"')
+    if [ "$actual" != "$expected" ]; then
+        printf 'Expected %s in %s, got %s: %s\n' "$expected" "$dir" "$actual" "$command" >&2
+        exit 1
+    fi
+    # The guard hook only blocks; it must agree on exactly the commands that go to main.
+    [ "$expected" != block ] || guard_expected=block
+    output=$(TEST_PAYLOAD_CWD="${COMMIT_ROOT}/${dir}" run_guard "$command")
+    actual=$(printf '%s' "${output:-{\}}" | jq -r '.decision // ""')
+    if [ "$actual" != "$guard_expected" ]; then
+        printf 'Expected guard decision "%s" in %s, got "%s": %s\n' "$guard_expected" "$dir" "$actual" "$command" >&2
+        exit 1
+    fi
+}
+
+expect_commit block main "$NO_GRANT" 'git commit -m "feat: x"'
+expect_commit block main "$GIT_GRANT" 'git commit -m "feat: x"'
+expect_commit block main "$GIT_GRANT" 'git commit --amend --no-edit'
+expect_commit block main "$GIT_GRANT" 'git -c user.name=x commit -a -F -'
+expect_commit block main "$GIT_GRANT" 'git add file.txt && git commit -m "feat: x"'
+expect_commit block main "$NO_GRANT" $'git commit -m "$(cat <<\'EOF\'\nfix: don\'t\nEOF\n)"'
+expect_commit approve feature "$NO_GRANT" 'git commit -m "feat: x"'
+expect_commit approve feature "$NO_GRANT" 'git add file.txt && git commit -m "feat: x"'
+
+# Without a known branch there is no automatic approval, and no block either.
+expect_commit prompt detached "$NO_GRANT" 'git commit -m "feat: x"'
+expect_commit prompt plain "$NO_GRANT" 'git commit -m "feat: x"'
+expect_commit prompt missing "$NO_GRANT" 'git commit -m "feat: x"'
+expect_commit prompt feature "$NO_GRANT" "cd ${COMMIT_ROOT}/detached && git commit -m \"feat: x\""
+expect_commit prompt feature "$NO_GRANT" "git -C ${COMMIT_ROOT}/detached commit -m \"feat: x\""
+expect_commit prompt main "$NO_GRANT" 'cd "$SOMEWHERE" && git commit -m "feat: x"'
+
+# The branch and directory at the time of the commit count, not those at the start.
+expect_commit block feature "$GIT_GRANT" "git -C ${COMMIT_ROOT}/main commit -m \"feat: x\""
+expect_commit block feature "$GIT_GRANT" "cd ${COMMIT_ROOT}/main && git commit -m \"feat: x\""
+expect_commit block feature "$GIT_GRANT" 'cd ../main && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'git switch main && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'git checkout main && git commit -m "feat: x"'
+expect_commit approve main "$NO_GRANT" "git -C ${COMMIT_ROOT}/feature commit -m \"feat: x\""
+expect_commit approve main "$GIT_GRANT" 'git switch -c new && git commit -m "feat: x"'
+expect_commit approve main "$GIT_GRANT" 'git checkout -b new && git commit -m "feat: x"'
+expect_commit approve main "$GIT_GRANT" 'git checkout existing && git commit -m "feat: x"'
+expect_commit block main "$GIT_GRANT" 'git checkout file.txt && git commit -m "feat: x"'
+expect_commit block main "$GIT_GRANT" 'git checkout -- existing && git commit -m "feat: x"'
+# A directory change inside a subshell ends with it.
+expect_commit block main "$GIT_GRANT" "(cd ${COMMIT_ROOT}/feature && git status); git commit -m \"feat: x\""
+
+# Text that mentions a commit is not one.
+expect_commit approve main "$NO_GRANT" 'echo "git commit -m x"'
+expect_commit approve main "$NO_GRANT" 'git log --grep "git commit"'
+expect_commit prompt main "$NO_GRANT" $'gh issue comment 1 --body-file - <<\'EOF\'\ngit commit -m "x"\nEOF'
+
 # --- Multibyte log line regression test ---
 # log_decision() no longer truncates (issue #280): a multibyte Bash command
 # must still produce a valid UTF-8, grep-matchable log line end to end.
@@ -1379,6 +1451,14 @@ assert_contains "$output" 'verdict: user_prompt'
 # Destructive guard short-circuits before segmentation.
 output=$(run_auto_explain 'git push --force')
 assert_contains "$output" 'verdict: block'
+
+# A commit is reported by the branch it goes to.
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/main commit -m \"feat: x\"")
+assert_contains "$output" 'verdict: block (git commit on main)'
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/feature commit -m \"feat: x\"")
+assert_contains "$output" 'verdict: approve'
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/detached commit -m \"feat: x\"")
+assert_contains "$output" 'verdict: user_prompt'
 
 # usage message when no command is given.
 output=$(run_auto_explain '')

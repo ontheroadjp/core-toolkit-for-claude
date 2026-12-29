@@ -166,9 +166,97 @@ approval_safety_dumps_environment() {
     [ -n "$(printf '%s\n' "$command" | _approval_safety_scan env)" ]
 }
 
+# --- Commits on main (issue #727) ---
+# Print where the git commits of command $1 go when it starts in directory $2: none (no commit),
+# main (at least one goes to main), named (all go to other named branches) or unknown (detached HEAD,
+# or the directory or branch cannot be determined).
+#
+# The hook runs before the command, so cd, git -C and switch/checkout inside the command are followed
+# in order. What only exists at run time (variables, aliases, scripts) is not followed: such a commit
+# is `unknown`, which callers must neither block nor approve on their own.
+approval_safety_commit_target() {
+    local command="$1" dir="$2" result=none depth=0
+    local event target name kind branch="" branch_dir="" commit_branch
+    local -a saved_dir saved_branch saved_branch_dir
+    case "$command" in *git*commit*) ;; *) printf 'none\n'; return 0 ;; esac
+    while IFS=$'\037' read -r event target name kind; do
+        case "$event" in
+            enter)
+                depth=$((depth + 1))
+                saved_dir[depth]=$dir; saved_branch[depth]=$branch; saved_branch_dir[depth]=$branch_dir
+                ;;
+            leave)
+                dir=${saved_dir[depth]}; branch=${saved_branch[depth]}; branch_dir=${saved_branch_dir[depth]}
+                depth=$((depth - 1))
+                ;;
+            cd) dir=$(_approval_safety_join_dir "$dir" "$target") ;;
+            switch)
+                target=$(_approval_safety_join_dir "$dir" "$target")
+                if [ "$kind" = checkout ]; then
+                    name=$(_approval_safety_checkout_branch "$target" "$name") || continue
+                fi
+                branch=$name; branch_dir=$target
+                ;;
+            commit)
+                target=$(_approval_safety_join_dir "$dir" "$target")
+                if [ -n "$branch" ] && [ "$branch_dir" = "$target" ]; then
+                    commit_branch=$branch
+                else
+                    commit_branch=$(_approval_safety_current_branch "$target") || commit_branch="-"
+                fi
+                case "$commit_branch" in
+                    main) printf 'main\n'; return 0 ;;
+                    -|*[\$\`]*) result=unknown ;;
+                    *) [ "$result" != none ] || result=named ;;
+                esac
+                ;;
+        esac
+    done < <(printf '%s\n' "$command" | _approval_safety_scan git)
+    printf '%s\n' "$result"
+}
+
+# An unresolvable path keeps its literal $ or backquote, which _approval_safety_current_branch rejects.
+_approval_safety_join_dir() {
+    local dir="$1" target="$2"
+    case "$target" in
+        '') printf '%s' "$dir" ;;
+        # shellcheck disable=SC2088 # The literal text of the command, expanded here by hand.
+        '~'|'~/'*) printf '%s' "${HOME}${target#\~}" ;;
+        /*|\$*) printf '%s' "$target" ;;
+        *) printf '%s' "${dir:-\$PWD}/${target}" ;;
+    esac
+}
+
+_approval_safety_current_branch() {
+    # `git -C ""` would silently use the directory of the hook process.
+    case "$1" in ''|*[\$\`]*) return 1 ;; esac
+    git -C "$1" symbolic-ref --quiet --short HEAD 2>/dev/null
+}
+
+# `git checkout <word>` takes a branch, a commit or a path. Print the resulting branch (`-` = detached);
+# fail if it only restores a path.
+_approval_safety_checkout_branch() {
+    local dir="$1" word="$2"
+    if git -C "$dir" show-ref --verify --quiet "refs/heads/$word" 2>/dev/null; then
+        printf '%s' "$word"
+    elif git -C "$dir" rev-parse --verify --quiet "${word}^{commit}" >/dev/null 2>&1; then
+        printf '%s' '-'
+    elif [ -e "$dir/$word" ]; then
+        return 1
+    else
+        printf '%s' "$word"
+    fi
+}
+
+approval_safety_emit_main_commit_block() {
+    printf '%s' 'Blocked git commit on main: changes reach main only through a pull request. Switch to a work branch first (git switch -c <branch>), then commit.' \
+        | jq -Rs '{"decision": "block", "reason": .}'
+}
+
 # Scan the shell command on stdin. With $1 = write, print its write targets (redirections and operands
 # of common file-creating commands), one per line; with $1 = env, print the name of each command that
-# dumps the environment. Quoted text, comments and heredoc bodies are data, so a command that
+# dumps the environment; with $1 = git, print the events that approval_safety_commit_target follows
+# (fields separated by \037). Quoted text, comments and heredoc bodies are data, so a command that
 # merely mentions a path is not reported. This catches ordinary mistakes and is not a sandbox: paths
 # built at run time, `bash -c` strings and writes inside other programs are not seen.
 #
@@ -180,6 +268,7 @@ _approval_safety_scan() {
     function push(close_char) {
         sp++; closer[sp] = close_char
         argc[sp] = 0; word[sp] = ""; in_word[sp] = 0; pending[sp] = ""; dquote[sp] = 0
+        if (mode == "git" && sp > 1) print "enter"
     }
     function add(text) { word[sp] = word[sp] text; in_word[sp] = 1 }
     function end_word() {
@@ -193,10 +282,15 @@ _approval_safety_scan() {
     function end_command() {
         end_word(); pending[sp] = ""
         if (mode == "env") check_env_dump()
+        else if (mode == "git") check_git()
         else check_write()
         argc[sp] = 0
     }
-    function pop() { end_command(); sp-- }
+    function pop() {
+        end_command()
+        if (mode == "git" && sp > 1) print "leave"
+        sp--
+    }
 
     function is_environ_file(path) { return path ~ /^\/proc\/[^\/]+\/environ$/ }
     function is_prefix(arg) {
@@ -234,6 +328,44 @@ _approval_safety_scan() {
         }
         if (name ~ /^(echo|printf|ls|stat|test|\[|\[\[)$/) return # do not read the file
         for (j = i + 1; j < n; j++) if (is_environ_file(argv[sp, j])) { report(name); return }
+    }
+
+    function event(name, dir, branch, kind,    line) {
+        line = name "\037" dir "\037" branch "\037" kind
+        gsub(/\n/, " ", line); print line
+    }
+    function check_git(    i, n, name, arg, dir, sub_name, operands, first) {
+        n = argc[sp]
+        for (i = 0; i < n; i++) if (!is_prefix(argv[sp, i])) break
+        if (i >= n) return
+        name = argv[sp, i]; sub(/^.*\//, "", name)
+        if (name == "cd") {
+            arg = i < n - 1 ? argv[sp, n - 1] : "~"
+            event("cd", arg == "-" ? "$OLDPWD" : arg)
+            return
+        }
+        if (name != "git") return
+        for (i++; i < n; i++) {
+            arg = argv[sp, i]
+            if (arg == "-C") { arg = argv[sp, ++i]; dir = (dir == "" || arg ~ /^\//) ? arg : dir "/" arg }
+            else if (arg ~ /^--(git-dir|work-tree)/) { dir = "$GIT_DIR"; if (arg !~ /=/) i++ }
+            else if (arg ~ /^(-c|--namespace|--config-env)$/) i++
+            else if (arg !~ /^-/) break
+        }
+        if (i >= n) return
+        sub_name = argv[sp, i]
+        if (sub_name == "commit") { event("commit", dir); return }
+        if (sub_name !~ /^(switch|checkout)$/) return
+        for (i++; i < n; i++) {
+            arg = argv[sp, i]
+            if (arg == "--") return # only paths follow
+            if (arg ~ /^(-[a-z]*[bBcC]|--create|--force-create|--orphan)$/) { event("switch", dir, argv[sp, i + 1]); return }
+            if (arg ~ /^--(create|force-create|orphan)=/) { sub(/^[^=]*=/, "", arg); event("switch", dir, arg); return }
+            if (arg ~ /^(--detach|-d)$/) { event("switch", dir, "-"); return }
+            if (arg == "-" || arg !~ /^-/) { if (!operands++) first = arg }
+        }
+        # With more operands, checkout restores paths and stays on the branch.
+        if (operands == 1) event("switch", dir, first, first == "-" ? "" : sub_name)
     }
 
     function check_write(    i, n, name, arg, operands, last, all, has_target, options_end) {
