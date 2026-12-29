@@ -70,7 +70,7 @@ changed_files:
 validation: <実行した関連テストごとの結果>
 deviations: <逸脱・未達 | none>
 stash: <task-phase2: auto stash の名前と復元方法 | none>
-log_entries: <`absorb` の出力（本作業・別作業の別、見出し、`issue_pr`、`held` の理由）と、保存できなかった事象の事実 | none>
+log_entries: <`absorb` の出力（本作業・別作業の別、見出し、`issue_pr`、`held` の理由）と、自分が `add` で保存した記録の ID、保存できなかった事象の事実 | none>
 pr_title:
 pr_body:
 ```
@@ -254,7 +254,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
       branch_name=$(git branch --show-current)
       bash .claude/scripts/rename-thread.sh "$branch_name" || true
       ```
-    - 作業ブランチの作成直後に、どの実行モードでも `pending-log.sh absorb "#<N>"` を実行し、変更があればログだけを commit する（`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」5・6）
+    - 作業ブランチの作成直後に、どの実行モードでも `pending-log.sh absorb "#<N>"` を実行し（親から記録の ID を渡されていれば、先に `pending-log.sh link "#<N>" <ID>...` で引き継ぐ）、変更があればログだけを commit する（`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」5・6）
     - Step 3 へ進む
 
 ユーザーから質問や変更があった場合:

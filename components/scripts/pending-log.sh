@@ -9,7 +9,9 @@
 #   pending-log.sh link <issue_pr> [<entry-id>...]
 #       Complete the issue_pr of entries saved before the issue or the PR existed. Without IDs,
 #       "#N / PR #P" completes the "#N" entries that the current work saved, also when another branch
-#       has taken them. "#N" entries of unknown or other work are only reported.
+#       has taken them. "#N" entries of unknown or other work are only reported. Naming an ID states
+#       that the entry belongs to the current work, for example when a parent hands it to its worker;
+#       an entry that another living branch saved is refused.
 #   pending-log.sh absorb <issue_pr>
 #       Bring entries into logs/ of the current work branch. <issue_pr> names the current work: "#N"
 #       before its PR exists, "#N / PR #P" afterwards. With a PR number no further entries of other
@@ -22,7 +24,8 @@
 #   linked <heading> <issue_pr>
 #   unlinked <heading> <reason>
 #   this-work|other-work <added|issue_pr-completed> <log file> <heading> <issue_pr>
-#       absorb prints every pending entry that this branch contains, also when it is run again
+#       absorb prints every pending entry that this branch contains, also when it is run again.
+#       An entry without a PR number is this-work only if the current work is known to have saved it.
 #   held <heading> <reason>
 # Exit codes: 0 ok, 2 refused or failed (message on stderr).
 #
@@ -34,6 +37,7 @@
 #   new/<kind>-<id>.md                entry that no branch has taken; its last line names its origin
 #   claimed/<branch>/<kind>-<id>.md   entry taken by a branch
 #   issue-pr/<kind>-<id>              completed issue_pr; it overrides the one in the entry
+#   origin/<kind>-<id>                work that an entry was handed to; it overrides the last line
 #   lock                              one command at a time works on the store
 # Entries are never rewritten, only moved, so a repeated add still finds the text it was given.
 set -euo pipefail
@@ -98,7 +102,7 @@ resolve_repository() {
     BRANCH="$(git -C "$REPO_ROOT" branch --show-current)"
     STORE="$common/claude-code-kit/pending-logs"
     # Before the plan approval, the git directory is read-only for a container worker.
-    if ! mkdir -p "$STORE/new" "$STORE/claimed" "$STORE/issue-pr" "$STORE/tmp" 2>/dev/null \
+    if ! mkdir -p "$STORE/new" "$STORE/claimed" "$STORE/issue-pr" "$STORE/origin" "$STORE/tmp" 2>/dev/null \
         || ! TMP="$(mktemp -d "$STORE/tmp/XXXXXX" 2>/dev/null)"; then
         die 'cannot write to the pending store in the git directory'
     fi
@@ -150,7 +154,6 @@ all_entries() { find "$STORE/new" "$STORE/claimed" -type f -name '*.md' | sort; 
 entry_name() { basename "$1" .md; }                         # <kind>-<id>
 entry_id() { local name; name="$(entry_name "$1")"; printf '%s' "${name#*-}"; }
 entry_title() { sed -n '1s/^### //p' "$1"; }
-entry_origin() { sed -n "s/^$ORIGIN_PREFIX\(.*\) -->\$/\1/p" "$1"; }
 entry_text() { grep -v "^$ORIGIN_PREFIX" "$1"; }            # as it goes into the log
 log_of() { log_name "$(entry_name "$1" | cut -d- -f1)"; }
 
@@ -160,9 +163,15 @@ entry_issue_pr() {
     if [ -f "$completed" ]; then cat "$completed"; else sed -n 's/^issue_pr: *//p' "$1"; fi
 }
 
-complete_issue_pr() { # <entry> <issue_pr>
-    printf '%s\n' "$2" >"$TMP/issue-pr"
-    mv -f "$TMP/issue-pr" "$STORE/issue-pr/$(entry_name "$1")"
+entry_origin() {
+    local handed_over
+    handed_over="$STORE/origin/$(entry_name "$1")"
+    if [ -f "$handed_over" ]; then cat "$handed_over"; else sed -n "s/^$ORIGIN_PREFIX\(.*\) -->\$/\1/p" "$1"; fi
+}
+
+override() { # <issue-pr|origin> <entry> <value>
+    printf '%s\n' "$3" >"$TMP/override"
+    mv -f "$TMP/override" "$STORE/$1/$(entry_name "$2")"
 }
 
 has_pr() { [[ "$1" == *'PR #'* ]]; }
@@ -249,9 +258,22 @@ link_entry() { # <entry> <issue_pr>
     current="$(entry_issue_pr "$1")"
     if [ "$current" != "$2" ]; then
         completes "$current" "$2" || die "$(entry_id "$1") has the issue_pr $current, which $2 would replace"
-        complete_issue_pr "$1" "$2"
+        override issue-pr "$1" "$2"
     fi
     printf 'linked\t%s\t%s\n' "$(entry_title "$1")" "$2"
+}
+
+# Links an entry that the caller named, and hands it to the current work: from here on the branch
+# identifies the work, also for a caller in another session.
+link_named_entry() { # <entry> <issue_pr>
+    local origin current
+    origin="$(entry_origin "$1")"
+    current="$(current_origin)"
+    if [ "$origin" != "$current" ] && [[ "$origin" == 'branch '* ]] && branch_exists "${origin#branch }"; then
+        die "$(entry_id "$1") was saved by the work on ${origin#branch }"
+    fi
+    link_entry "$1" "$2"
+    if [ "$origin" != "$current" ] && [[ "$current" == 'branch '* ]]; then override origin "$1" "$current"; fi
 }
 
 link_entries() {
@@ -263,7 +285,7 @@ link_entries() {
             while IFS= read -r file; do
                 [ "$(entry_id "$file")" = "$id" ] || continue
                 found=yes
-                link_entry "$file" "$issue_pr"
+                link_named_entry "$file" "$issue_pr"
             done < <(all_entries)
             [ "$found" = yes ] || die "no pending entry with the ID $id"
         done
@@ -285,9 +307,12 @@ link_entries() {
 
 # --- absorb ---
 
-# this-work: the same PR, or the same issue without a PR number.
-relation() { # <issue_pr of the entry> <issue_pr of the current work>
-    if [ "$1" = "$2" ] || [ "$1" = "${2%% / PR #*}" ] || [ "$1" = "${2#* / }" ]; then
+# A PR number identifies a work, an issue number does not: several works can share an issue. Without a
+# PR number, the work that saved the entry decides, as in link.
+relation() { # <entry> <its issue_pr> <issue_pr of the current work>
+    if has_pr "$2"; then
+        if [ "$2" = "$3" ] || [ "$2" = "${3#* / }" ]; then echo this-work; else echo other-work; fi
+    elif [ "$2" = "${3%% / PR #*}" ] && saved_by_current_work "$1"; then
         echo this-work
     else
         echo other-work
@@ -318,7 +343,7 @@ awaits_number() {
     esac
 }
 
-drop() { rm -f "$1" "$STORE/issue-pr/$(entry_name "$1")"; }
+drop() { rm -f "$1" "$STORE/issue-pr/$(entry_name "$1")" "$STORE/origin/$(entry_name "$1")"; }
 
 # Prints why the log cannot take entries, or nothing.
 log_problem() {
@@ -376,7 +401,7 @@ claim() { # <entry> <issue_pr of the current work>
             fi
             ;;
     esac
-    if has_pr "$2" && [ "$(relation "$(entry_issue_pr "$file")" "$2")" = other-work ]; then
+    if has_pr "$2" && [ "$(relation "$file" "$(entry_issue_pr "$file")" "$2")" = other-work ]; then
         held "$file" 'other work, left for the next PR'
         return 0
     fi
@@ -421,7 +446,7 @@ bring_in() { # <entry> <issue_pr of the current work>
 
     # An entry that this branch adds is always listed, as the log has it: the PR body depends on it.
     if [ -z "$difference" ] || [ "$action" = added ]; then
-        printf '%s\t%s\tlogs/%s\t%s\t%s\n' "$(relation "$current" "$2")" "$action" "$(basename "$log")" \
+        printf '%s\t%s\tlogs/%s\t%s\t%s\n' "$(relation "$file" "$current" "$2")" "$action" "$(basename "$log")" \
             "$heading" "$current"
     fi
     [ -z "$difference" ] || held "$file" "$difference"

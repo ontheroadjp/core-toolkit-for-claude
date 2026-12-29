@@ -276,27 +276,36 @@ check 'a fix commit brings in own entries' [ "$(count late)" = 1 ]
 check 'no further other work is taken once the PR exists' row $'^held\t.* elsewhere\tother work, left for the next PR$'
 check 'the held entry is not in the log' [ "$(count elsewhere)" = 0 ]
 
-printf '==> an entry that another branch took before the PR of its own work\n'
+printf '==> parallel works on one issue\n'
 # saved_by <session> <arguments...>: the script as another session runs it.
 saved_by() { local session=$1; shift; CLAUDE_CODE_KIT_SESSION_ID=$session run "$@"; }
+# rows <type>: "<summary>|<issue_pr>" of the output lines of this type, without the IDs.
+rows() { grep "^$1"$'\t' <<<"$OUT" | sed -E 's/^.*[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+ //' | sort | tr '\t\n' '|,'; }
 new_repo
 git worktree add -q -b feat/1-a "$TMP_DIR/work-a"
 git worktree add -q -b feat/1-b "$TMP_DIR/work-b"
 saved_by a add mistakes pre-pr "$(mistake 'a before its branch' '#1')"
 saved_by b add mistakes pre-pr "$(mistake 'b before its branch' '#1')"
-b_id="$(saved_id)"
 cd "$TMP_DIR/work-a"
 saved_by a add mistakes pre-pr "$(mistake 'a on its branch' '#1')"
+a_id="$(saved_id)"
 cd "$TMP_DIR/work-b"
 saved_by b absorb '#1'
+check 'only entries that this work saved are this-work' [ "$(rows this-work)" = 'b before its branch|#1,' ]
+check 'entries of a parallel work on the same issue are other-work' \
+    [ "$(rows other-work)" = 'a before its branch|#1,a on its branch|#1,' ]
 commit_logs
-cd "$TMP_DIR/work-a"
-saved_by a link '#1 / PR #2'
-check 'link completes the own entries that another branch took' \
-    [ "$(grep '^linked' <<<"$OUT" | sed 's/^linked.[^ ]* //' | sort | tr '\t\n' '|,')" \
-    = 'a before its branch|#1 / PR #2,a on its branch|#1 / PR #2,' ]
-check 'link reports an entry of other work on the same issue and leaves it alone' \
-    row $'^unlinked\t'"$b_id"$' b before its branch\t'
+
+# B gets its PR first.
+saved_by b link '#1 / PR #3'
+check 'link completes only the own entry' [ "$(rows linked)" = 'b before its branch|#1 / PR #3,' ]
+check 'link reports the entries of the other work' [ "$(grep -c '^unlinked' <<<"$OUT")" = 2 ]
+saved_by b link '#1 / PR #3' "$a_id"
+check 'an entry of another living branch is refused also by its ID' refused
+saved_by b absorb '#1 / PR #3'
+check 'the entries of the other work stay without a number' \
+    [ "$(rows other-work)" = 'a before its branch|#1,a on its branch|#1,' ]
+commit_logs
 
 cd "$REPO"
 git merge -q --squash feat/1-b >/dev/null
@@ -306,20 +315,44 @@ git worktree remove "$TMP_DIR/work-b"
 git branch -q -D feat/1-b
 branch feat/9
 run absorb '#9'
-check 'the next PR brings the numbers of both entries into the log' \
-    [ "$(grep -cx 'issue_pr: #1 / PR #2' "$MISTAKES") $(grep -cx 'issue_pr: #1' "$MISTAKES")" = '2 1' ]
-check 'the entry of the other work still waits for its number' [ "$(pending)" = 3 ]
-run link '#1 / PR #3' "$b_id"
-check 'a number can be completed by ID after the entry reached main' [ "$CODE" -eq 0 ]
+check 'entries in main wait for the number of their own work' [ "$(pending) $OUT" = '2 ' ]
+
+cd "$TMP_DIR/work-a"
+saved_by a link '#1 / PR #2'
+check 'link completes the own entries that another branch took and merged' \
+    [ "$(rows linked)" = 'a before its branch|#1 / PR #2,a on its branch|#1 / PR #2,' ]
+cd "$REPO"
 run absorb '#9'
 check 'every entry ends with the PR of its own work' \
-    [ "$(grep '^issue_pr: #1 / PR' "$MISTAKES" | sort | uniq -c | tr -s ' ' | tr '\n' ,)" \
-    = ' 2 issue_pr: #1 / PR #2, 1 issue_pr: #1 / PR #3,' ]
+    [ "$(sed -nE -e 's/^### [0-9-]+ (. .* branch)$/\1/p' -e 's/^issue_pr: (#1.*)/\1/p' "$MISTAKES" \
+        | paste -d'|' - - | sort | tr '\n' ,)" \
+    = 'a before its branch|#1 / PR #2,a on its branch|#1 / PR #2,b before its branch|#1 / PR #3,' ]
 commit_logs
 merge feat/9
 branch feat/10
 run absorb '#10'
 check 'entries with their numbers in main are dropped' [ "$(pending)" = 0 ]
+
+printf '==> entries that the parent of a container worker saved\n'
+new_repo
+saved_by parent add mistakes pre-pr "$(mistake 'by the parent' none)"
+parent_id="$(saved_id)"
+saved_by parent link '#1' "$parent_id"
+saved_by stranger add mistakes pre-pr "$(mistake 'by a stranger' '#1')"
+stranger_id="$(saved_id)"
+branch feat/1
+# worker <arguments...>: the script as a container worker runs it, without the session of its parent.
+worker() { CLAUDE_CODE_KIT_CONTAINER_WORKER=1 saved_by container-worker "$@"; }
+worker link '#1' "$parent_id"
+worker absorb '#1'
+check 'a handed-over entry is this-work' [ "$(rows this-work)" = 'by the parent|#1,' ]
+check 'an entry that was not handed over is other-work' [ "$(rows other-work)" = 'by a stranger|#1,' ]
+worker add mistakes pre-pr "$(mistake 'by the worker' '#1')"
+saved_by resumed-parent link '#1 / PR #2'
+check 'the parent completes both, also from a new session' \
+    [ "$(rows linked)" = 'by the parent|#1 / PR #2,by the worker|#1 / PR #2,' ]
+saved_by stranger link '#1 / PR #3' "$stranger_id"
+check 'a number can still be completed by ID' [ "$(rows linked)" = 'by a stranger|#1 / PR #3,' ]
 
 printf '==> a PR that is merged before its number is in the log\n'
 new_repo

@@ -227,6 +227,8 @@ assert_contains "$REVIEW_MERGE" 'log_events:' 'review-merge defines log_events o
 assert_contains "$REVIEW_MERGE" '保存は呼び出し元だけが行う' 'review-merge leaves saving log events to its caller'
 assert_contains "$TASK_MANAGER" '`/review-merge` が返した `log_events` を、その時点で pending に保存する' 'task-manager saves the returned log events'
 assert_contains "$TASK_MANAGER" 'pending-log.sh link "#<N> / PR #<P>"' 'task-manager links entries to the PR it created'
+assert_contains "$TASK_MANAGER" '`this-work` の分類や issue 番号の一致を根拠にしない' 'task-manager names only IDs that this work saved'
+assert_contains "$TASK_MANAGER" 'pending へ保存した記録があれば、その ID も渡す' 'task-manager hands its own entries to the worker'
 assert_contains "$REVIEW_MERGE" '毎回**サブエージェントを新規コンテキストで起動**する' 'review-merge launches a fresh reviewer sub-agent'
 assert_contains "$REVIEW_MERGE" 'verdict: approve | changes_requested' 'review-merge defines verdict format'
 assert_contains "$REVIEW_MERGE" '6観点すべてについて1行ずつ' 'review-merge requires per-criterion results'

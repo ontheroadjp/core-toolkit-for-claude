@@ -78,14 +78,14 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 1. `${SESSION_TMP_DIR}/approved-scope.txt` に、承認された plan の承認範囲を `commands/task.md` Step 2 の形式で Write する。
 2. `verify-session-approved.sh` を実行し、配送先スナップショットを固定する。同じ session に以前の作業の `session-approved` が既にある場合は、この作業の plan 承認に基づき `verify-session-approved.sh amend` を実行する。`OK` 以外なら worker を再開せず停止して報告する。
 3. `OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する。親は実装ファイルを編集しないため Phase 1 のガードは不要で、残すと自動承認が続く。配送先スナップショットは残る。失敗した場合は停止して報告する。
-4. もう一方の候補の実行が残っていないことを確かめ、承認結果を `resume --approved` で worker へ渡す。スクリプトは、現在の承認範囲に対する承認記録を確認できなければ、コンテナを起動せず終了コード 2 で拒否する。
+4. もう一方の候補の実行が残っていないことを確かめ、承認結果を `resume --approved` で worker へ渡す。親がこの issue のために pending へ保存した記録があれば、その ID も渡す。worker は親のセッションを知らず、渡さないと別作業の記録に分類するためである。スクリプトは、現在の承認範囲に対する承認記録を確認できなければ、コンテナを起動せず終了コード 2 で拒否する。
 5. worker が `state: needs_decision` で停止した場合、再承認までの再開には `--approved` を付けない。再承認後に 1〜3（2 は `amend`）を行い、`--approved` を付けて再開する。
 
 **container handoff 後（親が行う）**
 
 1. 現在の branch・HEAD が handoff と一致し、`Base SHA` を祖先に含み、ローカル `main` が動いておらず、作業ツリーが clean であることを確認する。一致しなければ push せず停止する。
 2. 本文の `Plan Second Opinion` が渡した記録と同じことを確認し、違えば渡した記録に直す。`log_entries` に別作業の記録があれば、本文の `Changed Files` と `Notes for Reviewers` に明記されていることも確認する（共有契約 9）。handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
-3. push 後の remote head が handoff の `head_sha` と一致することを確認し、`pending-log.sh link "#<N> / PR #<P>"` を実行して、Phase 3 へ進む。`unlinked` と出力された記録のうち、親自身が保存したものと worker の `log_entries` に本作業としてあるものは、ID を指定して補完する。
+3. push 後の remote head が handoff の `head_sha` と一致することを確認し、`pending-log.sh link "#<N> / PR #<P>"` を実行して、Phase 3 へ進む。`unlinked` と出力された記録のうち、ID を指定して補完してよいのは、親自身がこの issue のために `add` で保存したものと、worker が自分で保存した ID として `log_entries` に書いたものだけである。`this-work` の分類や issue 番号の一致を根拠にしない（共有契約 5）。
 4. Phase 3 の修正は worker に `resume --approved` で行わせる。worker は PR 番号を知らないため、指示に `#<N> / PR #<P>` を含める。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
 
 **失敗と中断**
