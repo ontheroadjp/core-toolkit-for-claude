@@ -143,6 +143,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 - work.md の現状調査結果を引き継ぐ
 - `docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md` は、`/work` または自分の調査（container worker mode）で読んだ範囲を再利用する（「ファイルの読み方」）
 - Step 2（プラン案策定）に必要な情報が不足している場合のみ、差分を調査・補完する
+- issue の `Current Behavior` は、根拠（`path:symbol`）を現在のコードで確認できれば再利用し、不足分だけ調べる
 - 未確認事項が残る場合はユーザーに報告し、確定するまで Step 2 に進まない
 - delegated worker mode では project-wide handoff を引き継ぎ、issue-specific な不足だけを補完する。再読理由と supplemental evidence を plan に記録する
 - 対象 repository が詳細 docs の配置やディレクトリ内 README の扱いを定めている場合は、その方針と正本を変更対象の調査・プランに含める。

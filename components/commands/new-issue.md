@@ -3,7 +3,7 @@
 漠然としたアイデアを 1 件または複数件の整形された GitHub issue に変換する、`/work` の前段に置く任意のエントリポイントです。実装は行いません（実装はユーザーが作成された issue 番号に対して別途 `/work` を呼びます）。
 
 - `/work` と独立した任意の pre-step です。`/work` 単独利用は従来通りサポートされます
-- 起点情報は全てユーザーから引き出します。AI による補完・推測は禁止
+- 起点情報は全てユーザーから引き出します。ただし、AI がコードを読んで確認した事実は、根拠付きで `Current Behavior` に書けます（Step 4 参照）。AI による補完・推測は禁止
 - 作成する issue は `${TEMPLATES_DIR}/issue.md` の構成に従います
 - **issue のタイトル・本文は英語で記述する**
 - issue の形態（分割しない / Phase 分割 / 親子issue / 単体分割）は AI が事実に基づいて決定し、ユーザーには選択させません。決定した形態と理由は作成前の単一承認で提示します（Step 3・Step 4 参照）
@@ -64,7 +64,9 @@ issue の形態は **AI が決定する**。ユーザーに選択肢を提示し
 
 - タイトル: 英語、簡潔に what + 主目的を表現する
 - 本文の各セクション（Overview / Background / Scope (initial estimate) / Done Criteria）を埋める
-- 埋められない箇所は推測せず、ユーザーに確認する
+- 上記4項目で埋められない箇所は推測せず、ユーザーに確認する
+- テンプレートで `(optional)` と示した項目（Current Behavior / Reproduction / Decisions / Open Questions、Scope の In / Out、Done Criteria の確認方法）は任意とする。該当がなければ省略し、それを埋めるためだけの質問はしない
+- AI がコードを読んで確認した事実は、根拠（`path:symbol`）と調べた時点の base commit を付けて `Current Behavior` に書いてよい。確認していないことは書かない
 
 #### 親子issue化（Step 3 で [3] に決定した場合）
 

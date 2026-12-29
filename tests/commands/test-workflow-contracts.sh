@@ -154,6 +154,30 @@ assert_contains "$TASK_MANAGER" '`commands/review-merge.md` を完全に Read' '
 assert_contains "$PR_TEMPLATE" '## Deviations from the approved plan' 'PR template has a deviations section'
 assert_contains "$SHARED_AGENTS" '承認済みプランからの逸脱' 'shared AGENTS.md carries the deviation principle'
 
+# Optional issue sections carry verified facts into planning (issue #723).
+ISSUE_TEMPLATE="$REPO_DIR/components/templates/issue.md"
+for heading in '## Overview' '## Background' '## Scope (initial estimate)' '## Done Criteria'; do
+  if grep -qxF -- "$heading" "$ISSUE_TEMPLATE"; then
+    printf 'PASS: issue template keeps the heading %s\n' "$heading"
+  else
+    printf 'FAIL: issue template keeps the heading %s\n' "$heading"
+    failures=$((failures + 1))
+  fi
+done
+assert_contains "$ISSUE_TEMPLATE" '## Current Behavior (optional)' 'issue template offers optional current behavior'
+assert_contains "$ISSUE_TEMPLATE" '`path:symbol`' 'current behavior facts carry code evidence'
+assert_contains "$ISSUE_TEMPLATE" '- Base commit: ' 'current behavior records the investigated commit'
+assert_contains "$ISSUE_TEMPLATE" '## Reproduction (optional, bugs only)' 'issue template offers optional reproduction for bugs'
+assert_contains "$ISSUE_TEMPLATE" '## Decisions (optional)' 'issue template offers optional decisions'
+assert_contains "$ISSUE_TEMPLATE" '## Open Questions (optional)' 'issue template offers optional open questions'
+assert_contains "$ISSUE_TEMPLATE" '- In (optional): ' 'scope can list what is included'
+assert_contains "$ISSUE_TEMPLATE" '- Out (optional): [what must not change]' 'scope can list what must not change'
+assert_contains "$ISSUE_TEMPLATE" '(optional — verify: test / browser / command)' 'done criteria can name a verification method'
+assert_contains "$NEW_ISSUE" 'AI による補完・推測は禁止' 'new-issue still forbids guessing'
+assert_contains "$NEW_ISSUE" '該当がなければ省略し、それを埋めるためだけの質問はしない' 'new-issue omits optional items without asking'
+assert_contains "$NEW_ISSUE" 'AI がコードを読んで確認した事実は、根拠（`path:symbol`）と調べた時点の base commit を付けて' 'new-issue allows code-verified facts with evidence'
+assert_contains "$TASK" '根拠（`path:symbol`）を現在のコードで確認できれば再利用し、不足分だけ調べる' 'task reuses issue facts verified against the current code'
+
 # Plan approval shows a summary; the internal plan stays complete (issue #610, #638).
 assert_contains "$TASK" '##### ユーザーへの提示（`/task`・`/task-manager` 共通の正本）' 'task owns the shared plan presentation rule'
 assert_contains "$TASK" '- 変更前と変更後: ' 'the approval request shows before and after'
