@@ -237,6 +237,22 @@ def test_log_entries_are_linked_to_one_pr_or_reported(runner: Runner) -> None:
     assert report["stops"]["by_kind"]["hook_block"]["entries"] == [{"entry": "2026-12-10-01 stop", "status": "open"}]
 
 
+def test_pr_number_links_a_pending_entry_when_the_issue_has_several_prs(runner: Runner) -> None:
+    """pending-log.sh writes 9-digit numbers and completes issue_pr with the PR number."""
+    runner.logs(
+        mistakes=entry("2026-12-10-123456789 completed", "category", "tool_misuse", "#60 / PR #3")
+        + entry("2026-12-10-123456790 not completed", "category", "other", "#60"),
+        stops=entry("2026-12-10-123456789 completed", "stop_type", "hook_block", "#60 / PR #4"),
+    )
+    report = runner.report(
+        [pull(3, body("feature"), title="fix(#60): b"), pull(4, body("bugfix"), title="fix(#60): c")]
+    )
+    counts = {row["name"]: (row["mistakes"], row["stops"]) for row in report["playbooks"]}
+    assert (counts["feature"], counts["bugfix"]) == ((1, 0), (0, 1))
+    assert (report["mistakes"]["entries"], report["mistakes"]["unlinked"]) == (2, 1)
+    assert (report["mistakes"]["malformed"], report["stops"]["malformed"]) == ([], [])
+
+
 def test_since_limits_prs_and_log_entries(runner: Runner) -> None:
     runner.logs(
         mistakes=entry("2026-12-01-01 old", "category", "other", "PR #1")
