@@ -15,7 +15,9 @@
 - `Read` ツールを常に自動承認
 - 読み取り専用 `Bash` コマンドを自動承認: `git status/log/diff`、`ls`、`cat`、`grep`、`fd`、`curl`（ファイルダウンロードなし）など
 - `npm` は、`npm view` や `npm ls` など情報を表示するコマンドだけを自動承認
-- 作業中のリポジトリ内のファイル編集を自動承認。ただし保護対象のパスは除く: `.git`、`.claude/settings.json`、`.claude/settings.local.json`、`.codex/hooks.json`、`.codex/config.toml`、`.mcp.json`。`main` 以外のブランチでは、先に未コミットの変更を `wip:` コミットに保存
+- 作業中のリポジトリ内のファイル編集を自動承認。ただし保護対象のパスは除く: `.git`、`.claude/settings.json`、`.claude/settings.local.json`、`.codex/hooks.json`、`.codex/config.toml`、`.mcp.json`
+- 作業中のリポジトリ内のパスを1つだけ指定した `rm` と `rm -rf` を自動承認。未コミットの変更や未追跡のファイルは、消すと元に戻せない
+- 作業ブランチでの `git commit -m "<メッセージ>"` を自動承認し、`main` での `git commit` はすべてブロック
 - 現在の `session-approved` ファイルに列挙された操作を自動承認。ただし、ワークフローがファイルを検証した後、内容が変わっていない間だけ有効
 - 複合コマンド（`&&`、`||`、`;`、`|`）は分割評価 — 全セグメントが安全な場合のみ承認
 - `pytest`、`npm install`、書き込みリダイレクト（`>`）など、安全と判定できないコマンドは通常の許可フローへ
@@ -25,7 +27,7 @@
 破壊的なコマンドを、エージェントが実行する前にブロックします。検出したコマンドはすべてブロックします。本当に必要な場合は、自分の端末で実行してください。
 
 - **システム:** システムディレクトリへの `rm -rf`、デバイスへの `dd`、`mkfs`、`wipefs`、fork bomb
-- **Git の履歴とブランチ:** `git push --force`、`git filter-branch`、`git filter-repo`、`git branch -D`
+- **Git の履歴とブランチ:** `git push --force`、`git filter-branch`、`git filter-repo`、`git branch -D`、`main` での `git commit`
 - **未コミットの作業:** `git reset --hard`、`git clean -fd`、`git checkout .`、`git restore .`、`git stash drop`、`git stash clear`
 
 ### cleanup-session.sh

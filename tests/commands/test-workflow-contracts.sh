@@ -73,8 +73,20 @@ assert_contains "$INIT_DOCS" 'このモードが明示された場合' 'init-doc
 assert_contains "$INIT_DOCS" '呼び出し時の現在ブランチを維持する' 'delegated init-docs preserves the task branch'
 assert_contains "$INIT_DOCS" 'commit・push・PR 作成を行わない' 'delegated init-docs does not publish changes'
 assert_contains "$INIT_DOCS" 'このフェーズは standalone mode でのみ実行する' 'init-docs skips Phase 7 outside standalone mode'
-assert_contains "$INIT_DOCS" '`/git-commit` を実行する' 'init-docs delegates final commit creation to /git-commit'
-assert_contains "$INIT_DOCS" 'fixed_message="<上記で組み立てたメッセージ>"' 'init-docs passes the fixed init-docs commit message to /git-commit'
+assert_contains "$INIT_DOCS" 'git commit -m "docs: initialize project documentation (init-docs)"' 'init-docs commits with its fixed message'
+
+# Agents commit directly and whenever they want; a final commit is only needed for what is left (issue #727).
+assert_contains "$TASK" '作業ブランチでは、区切りのよい時点で、自分の判断で `git commit` してよい' 'task lets agents commit at their own discretion'
+assert_contains "$TASK" '未コミットの変更が残っていれば、「コミットの規則」に従ってコミットする。すべてコミット済みなら何もしない' 'task skips the final commit when everything is committed'
+assert_contains "$DOCS_SYNC" '`git commit -m "docs: sync documentation"` を実行する。すべてコミット済みなら何もしない' 'docs-sync commits directly and only when needed'
+assert_contains "$WORK" 'コミット済みであることは実装完了を意味しない' 'work checks the done criteria before resuming at Phase 2'
+# The brackets keep this check from matching itself.
+if removed_references=$(grep -rnE 'git[-]commit(\.md|`|/)|/git[-]commit|wip[:]' "$REPO_DIR/components" "$REPO_DIR/tests" "$REPO_DIR/site/guide" "$REPO_DIR/site/ja" "$REPO_DIR/site/zh" "$REPO_DIR/docs" "$REPO_DIR/README.md"); then
+  printf 'FAIL: the removed commit command and automatic commits are not referenced\n%s\n' "$removed_references"
+  failures=$((failures + 1))
+else
+  printf 'PASS: the removed commit command and automatic commits are not referenced\n'
+fi
 
 assert_contains "$TASK" '`/docs-sync` が停止または失敗として返った場合' 'task stops only when docs-sync reports failure or stop'
 assert_contains "$TASK" 'HARD STOP 時の `/init-docs` documentation-only mode によるドキュメント同期は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される' 'docs-sync owns documentation sync on hard stop and it always runs'

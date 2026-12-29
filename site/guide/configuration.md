@@ -15,7 +15,9 @@ Skips the permission prompt for tool calls that are read-only or easy to undo.
 - Auto-approves the `Read` tool (all inputs)
 - Auto-approves read-only `Bash` commands: `git status/log/diff`, `ls`, `cat`, `grep`, `fd`, `curl` (no file download), and more
 - Auto-approves `npm` only for commands that show information, such as `npm view` and `npm ls`
-- Auto-approves file edits inside the working repository, except for protected paths: `.git`, `.claude/settings.json`, `.claude/settings.local.json`, `.codex/hooks.json`, `.codex/config.toml`, and `.mcp.json`. On a branch other than `main`, uncommitted changes are saved in a `wip:` commit first
+- Auto-approves file edits inside the working repository, except for protected paths: `.git`, `.claude/settings.json`, `.claude/settings.local.json`, `.codex/hooks.json`, `.codex/config.toml`, and `.mcp.json`
+- Auto-approves deleting a single path inside the working repository with `rm` or `rm -rf`. Uncommitted and untracked files deleted this way cannot be restored
+- Auto-approves `git commit -m "<message>"` on a work branch and blocks every `git commit` on `main`
 - Auto-approves operations listed in the current `session-approved` file, but only after the workflow has verified that file and while it stays unchanged
 - Compound commands (`&&`, `||`, `;`, `|`) are split — approved only if every segment is safe
 - Commands it does not recognize as safe, including `pytest`, `npm install`, and write redirections (`>`), go through the normal permission flow
@@ -25,7 +27,7 @@ Skips the permission prompt for tool calls that are read-only or easy to undo.
 Blocks destructive commands before the agent runs them. Every command it detects is blocked. If you really need one, run it yourself in a terminal.
 
 - **System:** `rm -rf` on system directories, `dd` to a device, `mkfs`, `wipefs`, fork bombs
-- **Git history and branches:** `git push --force`, `git filter-branch`, `git filter-repo`, `git branch -D`
+- **Git history and branches:** `git push --force`, `git filter-branch`, `git filter-repo`, `git branch -D`, `git commit` on `main`
 - **Uncommitted work:** `git reset --hard`, `git clean -fd`, `git checkout .`, `git restore .`, `git stash drop`, `git stash clear`
 
 ### cleanup-session.sh

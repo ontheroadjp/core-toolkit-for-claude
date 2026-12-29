@@ -103,6 +103,15 @@ pr_body:
 - 例外は、フォーマッタや生成コマンドによる更新、`git mv`・`git rm` などのファイル操作、承認済みプランに書いた多数ファイルへの機械的な一括置換だけである。
 - 専用ツールがガードや権限で止められても、シェルで迂回しない。
 
+## コミットの規則（正本）
+
+どの実行モードでも、Phase 1 から Phase 3 まで従う。PR は squash merge されるため、途中のコミットの数や粒度は問わない。
+
+- 作業ブランチでは、区切りのよい時点で、自分の判断で `git commit` してよい。戻せる地点を残すためである。`main` へのコミットは hook が拒否する。
+- 変更したファイルを個別に `git add` する。`git add -A` と `git add .` は使わない。
+- メッセージは `<type>(#<issue番号>): <英語の短い説明>` とする。type は `feat` / `fix` / `refactor` / `chore` / `style` / `test` / `docs` から選ぶ。
+- git hook が失敗したら、内容を確認して直す。`--no-verify` は、ユーザーが認めた場合だけ使う。
+
 ## ソースコード修正時の注意点
 ソースコードを修正する場合は、修正前に対象ファイルの言語に応じたコマンドを Read し、記載された原則を適用すること:
 - Python (.py): `commands/coding-py.md`
@@ -139,7 +148,7 @@ issue・label・PR の書き込みと push は、通常モード・delegated mod
 
 - `principles/INDEX.md` を Read し、その規則に従って Playbook を1つと該当する原則を選び、全文 Read する。以降の調査・計画・実装・検証は、選んだ Playbook の該当する節に沿って進める
     - `INDEX.md` がない場合は、対象リポジトリで `install.sh` の再実行が必要なことを内部プランと最終報告に書き、Playbook と原則なしで続ける
-    - Playbook と原則は、Phase 1 では Step 1〜3 の進め方だけを補う（Phase 3 の修正での原則の使い方は「修正時の原則」に従う）。承認ゲート、`approved-scope.txt`、ブランチ作成、Step 3.0、`/git-commit`、Phase 2 以降はこのファイルが所有する
+    - Playbook と原則は、Phase 1 では Step 1〜3 の進め方だけを補う（Phase 3 の修正での原則の使い方は「修正時の原則」に従う）。承認ゲート、`approved-scope.txt`、ブランチ作成、Step 3.0、コミットの規則、Phase 2 以降はこのファイルが所有する
 - work.md の現状調査結果を引き継ぐ
 - `docs/.ai/repo.profile.json` および `docs/L3_implementation/specification_summary.md` は、`/work` または自分の調査（container worker mode）で読んだ範囲を再利用する（「ファイルの読み方」）
 - Step 2（プラン案策定）に必要な情報が不足している場合のみ、差分を調査・補完する
@@ -265,8 +274,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - 選んだ Playbook の「検証」を行う。ローカルで実行する範囲は「テスト実行の規則」に従う。
     - 承認済みプランの関連テストを実行する。完了条件を1項目ずつ「達成 / 未達 / 代替」に分類し、各項目の根拠（実行したコマンドと結果、対応する diff 箇所など）を記録する。CI の結果を根拠とする項目は、CI の成功後に確定する。未達・代替があれば Step 3.0 に従い停止して再承認を得る。生成物を出力するスクリプトを変更した場合は、生成物が最新かも確認する。実行できないことが分かっている検証コマンドは、理由を記録して「未達」または「代替」として扱う。
     - 実装レビューの確認を待たずに以下を実行する（`docs/*` および `README.md` は一切更新しない）。追加修正が必要になった場合は同じ PR にコミットを追加する。
-        - `/git-commit` を実行する
-            - パラメータ: `issue_number=<Step 0 で確定した issue 番号>`, `allowed_types=[feat, fix, refactor, chore, style, test, docs]`
+        - 未コミットの変更が残っていれば、「コミットの規則」に従ってコミットする。すべてコミット済みなら何もしない
         - ユーザー確認なしに即座に Phase 2 へ進む（GitHub Issue への自動コメントは投稿せず、PR 本文とコミット履歴に集約する）
 
 ---
@@ -359,16 +367,16 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
 3. `status: changes_requested`（1〜2回目）:
    - 形式不正（`review_result.malformed_or_retry_note`）による `changes_requested` はコード修正・disposition 分類を行わず次回の呼び出しへ進む（1回として数える）。
    - それ以外の blocking 指摘は、1件ごとに一次証拠に基づいて次の3種の disposition に分類する:
-     - `fix`: 承認済み契約・プラン・既存挙動に照らして確認された不具合。「修正時の原則」に従って修正し（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）、`/git-commit` を実行する。
+     - `fix`: 承認済み契約・プラン・既存挙動に照らして確認された不具合。「修正時の原則」に従って修正し（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）、コミットする。
      - `rebut`: 一次証拠（承認済み仕様・呼び出し元・テスト）で反証可能な指摘。一次証拠を添えて `rebuttals` に載せ、`commands/review-merge.md` で**1つの blocking 指摘につき最大1回**の再評価を依頼する（最大3回の上限に含む）。観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）。既に1回 `rebut` して再評価を受けた指摘がなお blocking のまま（未解消の対立）であれば、merge せず停止して人間へエスカレーションする。
      - `hold`: 証拠不足、または承認済み設計・プランの変更が必要な指摘。merge せず停止して人間へエスカレーションする。
    - PR コメントへの1行 disposition ログ記録: 各 blocking 指摘の disposition と理由を1行ずつ（例: `- [fix|rebut|hold] <file>:<line> <理由・一次証拠>`）まとめ、merge 前（次回の `commands/review-merge.md` 呼び出し前）または停止時（`hold`・再評価後の未解消対立）に PR コメント（`gh pr comment <PR>`）として記録する。書き込み直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら停止して報告する。個人情報・秘密情報の値そのものはコメントに含めない。
    - 同一ラウンドの遷移:
      - 1件でも `hold` または再評価後も未解消の `rebut` がある場合は、上記 PR コメントを記録したうえで **merge せず**停止し、人間へエスカレーションする。
-     - `fix` がある場合は修正・`/git-commit` の後、push の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら push せず停止して報告する。同じ PR ブランチへ push し（`/work` に由来する実行では、承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いを `/git-pr` Step 5 と同様に明示する）、`rebut` が混在する場合はそれも `rebuttals` に渡して次回の `commands/review-merge.md` 呼び出しへ戻る。
+     - `fix` がある場合は修正・コミットの後、push の直前に `check-delivery-snapshot.sh` を実行し、`OK` 以外なら push せず停止して報告する。同じ PR ブランチへ push し（`/work` に由来する実行では、承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いを `/git-pr` Step 5 と同様に明示する）、`rebut` が混在する場合はそれも `rebuttals` に渡して次回の `commands/review-merge.md` 呼び出しへ戻る。
      - 初回 `rebut` のみの場合はコード修正・push を行わず、`rebuttals` を渡して次回の `commands/review-merge.md` 呼び出しへ戻る。
 4. `status: ci_failed`（1〜2回目）:
-   - `stop_reason` の失敗 check がコード・テスト・設定の修正で解消可能（fixable）であれば、「修正時の原則」に従った修正・`/git-commit`・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行い、次回の `commands/review-merge.md` 呼び出しへ戻る。
+   - `stop_reason` の失敗 check がコード・テスト・設定の修正で解消可能（fixable）であれば、「修正時の原則」に従った修正・コミット・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行い、次回の `commands/review-merge.md` 呼び出しへ戻る。
    - 「修正時の原則」により `hold` となる場合、または修正不能な外部障害等の場合は **merge せず**停止して報告する。
 5. `status: stopped` または 3回目でも `merged` にならなければ、**merge せず**終了する:
    - 3回目に `changes_requested` で終了した場合も、最終回の blocking 指摘の disposition（未解消・`hold` 等）と理由を1行ずつ PR コメント（`gh pr comment <PR>`、直前に `check-delivery-snapshot.sh` 検証）に記録する。

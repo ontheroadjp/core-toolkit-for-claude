@@ -37,7 +37,7 @@ core-toolkit-for-claude/
 
 Claude Code / Codex CLI が読む Markdown command 仕様の正本を置く。`work.md` が単一・複数 issue の統一実装入口、`task.md` が唯一の実装フロー、`task-manager.md` が 2〜3 issue の直列オーケストレーター、`review-merge.md` が単発 read-only PR レビューと共通の merge 手順の正本を担う。全量一覧は `docs/.ai/repo.profile.json:active_commands` を正本とする。
 
-根拠: `components/commands/work.md:1-210`, `components/commands/task.md:1-406`, `components/commands/task-manager.md:1-229`, `components/commands/review-merge.md:1-281`
+根拠: `components/commands/work.md:1-212`, `components/commands/task.md:1-414`, `components/commands/task-manager.md:1-229`, `components/commands/review-merge.md:1-281`
 
 ### `components/skills/`
 

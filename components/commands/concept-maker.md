@@ -59,7 +59,7 @@
 1. `git checkout -b concept/<YYYYMMDD>-<HHMMSS>` でブランチを作成する（`<YYYYMMDD>-<HHMMSS>` は実行時の日付・時刻。同名ブランチが既に存在する場合はユーザーに確認する）
 2. Step 2 で承認された候補がある場合のみ、対応する L0 ファイル（`concept.md` または `policy.md`）の末尾に追記する。各追記に `根拠: <source>` を添える（承認された候補が 0 件の場合は L0 ファイルを変更しない）
 3. 追記した候補および Step 2 で削除が確定した見送り候補を `docs/.ai/l0_candidates.md` から削除する。キューが空になった場合はファイル自体を削除する
-4. `/git-commit` を実行する（パラメータ: `issue_number=none`, `allowed_types=[docs]`）
+4. 変更ファイルを個別に `git add` し、`git commit -m "docs: <英語の短い説明>"` を実行する
 
 ### Step 4: PR 作成と merge
 

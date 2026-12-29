@@ -402,10 +402,13 @@ docs: initialize project documentation (init-docs)
 
 実際の変更内容に合わせて箇条書きを調整する。
 
-`/git-commit` を実行する:
-- パラメータ: `fixed_message="<上記で組み立てたメッセージ>"`
+1行目を件名、箇条書きを本文にして commit する:
 
-これにより、既存の `docs/init-docs-<YYYYMMDD>-<HHMMSS>` ブランチを再開した際に HEAD から連続する `wip:` commit があれば `/git-commit` の WIP 正規化（Step 2）で自動的に squash されてから、この固定メッセージで commit される。non-WIP commit には一切触れない。
+```bash
+git commit -m "docs: initialize project documentation (init-docs)" -m "<上記の箇条書き>"
+```
+
+既存の `docs/init-docs-<YYYYMMDD>-<HHMMSS>` ブランチの再開などで、変更がすべて commit 済みなら、この手順を飛ばして 7-4 へ進む。
 
 #### 7-4. Ready PR 作成
 
@@ -423,7 +426,7 @@ PR body には以下を含める:
 - 作成 / 更新ファイル一覧（Phase 6 報告と同じ内容）
 - 未確認事項一覧
 
-push 前に `origin/main` を再取得し、base SHA、commit 後の PR 差分、公開する既存 commit が承認時と一致することを確認する。7-3 による WIP 正規化と承認済み差分の新規 commit のみを許容する。一致しなければ 7-1 に戻る。push が成功してから PR を作成し、PR の番号・URL と、push した commit の full SHA を記録する。
+push 前に `origin/main` を再取得し、base SHA、commit 後の PR 差分、公開する既存 commit が承認時と一致することを確認する。7-3 による承認済み差分の新規 commit のみを許容する。一致しなければ 7-1 に戻る。push が成功してから PR を作成し、PR の番号・URL と、push した commit の full SHA を記録する。
 
 #### 7-5. Squash merge
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse compatibility wrapper for blocking destructive Bash commands and environment dumps.
+# PreToolUse compatibility wrapper for blocking destructive Bash commands, environment dumps and commits on main.
 set -euo pipefail
 
 payload=$(cat)
@@ -23,6 +23,12 @@ fi
 
 if approval_safety_dumps_environment "$command"; then
     approval_safety_emit_env_block
+    exit 0
+fi
+
+# Codex CLI runs auto-approve-readonly.sh only when it asks for permission, so main is protected here too.
+if [ "$(approval_safety_commit_target "$command" "$(echo "$payload" | jq -r '.cwd // ""')")" = main ]; then
+    approval_safety_emit_main_commit_block
     exit 0
 fi
 

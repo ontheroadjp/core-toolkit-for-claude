@@ -9,7 +9,7 @@ SOURCE_NAME='worktree-untracked-source.txt'
 # What a worker cannot do without. principles/ and playbooks/ are left out, because task.md continues
 # without them (issue #719).
 readonly REQUIRED_ASSETS=(
-    commands/task.md commands/git-commit.md commands/docs-sync.md
+    commands/task.md commands/docs-sync.md
     templates/pr.md
     hooks/lib/session-paths.sh
     scripts/worktree-status.sh scripts/verify-session-approved.sh

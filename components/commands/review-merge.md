@@ -12,7 +12,7 @@ PR に対する単発（single-shot）の read-only レビュー・判定検証�
 ## 責務と禁止事項（全モード共通）
 
 - この command が所有するのは **1 回分のレビュー実行、判定フォーマット検証、CI/merge 前検証、squash merge、ローカル `main` 同期、`close-issue` 呼び出し** のみである。
-- **全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・`/git-commit`・commit・`git push`・PR ブランチへの checkout による修正・リトライループの実行を明示的に禁止する。**
+- **全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・commit・`git push`・PR ブランチへの checkout による修正・リトライループの実行を明示的に禁止する。**
 - PR の作り直し、`/git-pr` の再実行、force push、branch protection の回避、最新 `main` の自動 conflict 解決、共通の merge 手順以外での作業ブランチの削除、新規 worktree 作成、stash の作成・操作も全モードで禁止する。
 - `changes_requested` や修正可能な `ci_failed` に対するコード修正・commit・delivery-snapshot 検証・push・最大3回のリトライループは、呼び出し元（`commands/task.md` Phase 3 / `commands/task-manager.md` Phase 3）の責務である。`standalone` モードでは blocking 指摘や失敗理由を報告して未 merge のまま終了する。
 - この command を実行しているエージェントが「親エージェント」である。プライマリレビュアー（呼び出し元が渡した `reviewer_agent`。なければ Antigravity CLI `agy`）を、既定では読み取り専用のコンテナで起動する。`worker_runtime: host` では `agy` をホストの read-only サンドボックスで起動する。フォールバック条件（`reviewer_agent` がなく親自身が AGY、`host` での `agy` 未導入・起動失敗等）に該当する場合だけ新規コンテキストの read-only サブエージェントへフォールバックする。この command 自身がサブエージェントとして起動された場合、またはフォールバック条件に該当してもサブエージェントを起動できない環境では、レビューも merge も行わず、`status: stopped`（`standalone` ではその旨を報告）で終了する。

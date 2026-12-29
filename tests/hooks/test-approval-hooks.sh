@@ -26,7 +26,8 @@ TMP_ROOT="${TMP_DIR}/tmp-root"
 # throwaway git repo so the hook resolves a repo-key.
 WORK_REPO="${TMP_DIR}/work-repo"
 mkdir -p "$WORK_REPO"
-git -C "$WORK_REPO" init -q
+# A fixed branch name: git commit is judged by branch, and the git default differs per machine.
+git -C "$WORK_REPO" init -q -b work
 # shellcheck source=components/hooks/lib/session-id.sh
 . "${REPO_DIR}/components/hooks/lib/session-id.sh"
 REPO_KEY="$(repo_key_resolve "$WORK_REPO")"
@@ -742,7 +743,7 @@ assert_json_decision "$output" "approve"
 output=$(run_auto 'test -d . && git branch --show-current && test -f README.md')
 assert_json_decision "$output" "approve"
 
-output=$(run_auto $'if [ -f ~/.config/claude-code-kit/partials/git-commit.md ]; then\n  sed -n '\''1,280p'\'' ~/.config/claude-code-kit/partials/git-commit.md\nelse\n  sed -n '\''1,280p'\'' partials/git-commit.md\nfi\ngit add docs/L3_implementation/specification_summary.md\ngit diff --staged\ngit commit -m "docs: sync documentation"\ngit push origin feature\ngit status --porcelain')
+output=$(run_auto $'if [ -f ~/.config/claude-code-kit/partials/git-pr.md ]; then\n  sed -n '\''1,280p'\'' ~/.config/claude-code-kit/partials/git-pr.md\nelse\n  sed -n '\''1,280p'\'' partials/git-pr.md\nfi\ngit add docs/L3_implementation/specification_summary.md\ngit diff --staged\ngit commit -m "docs: sync documentation"\ngit push origin feature\ngit status --porcelain')
 assert_json_decision "$output" "approve"
 
 for command in \
@@ -913,18 +914,16 @@ assert_no_output "$output"
 
 run_cleanup "$SESSION_ID"
 
-# --- Working repo dynamic defense tests ---
+# --- Working repo file operation tests ---
 
 TEST_GIT_REPO="${TMP_DIR}/test-git-repo"
 mkdir -p "$TEST_GIT_REPO"
-git -C "$TEST_GIT_REPO" init -q -b wip-test
+git -C "$TEST_GIT_REPO" init -q -b feature-test
 git -C "$TEST_GIT_REPO" config user.email "ci-test-noreply"
 git -C "$TEST_GIT_REPO" config user.name "Test"
 echo "initial" > "${TEST_GIT_REPO}/initial.txt"
 git -C "$TEST_GIT_REPO" add -A
 git -C "$TEST_GIT_REPO" commit --no-verify -q -m "initial commit"
-WIP_SQUASH_BASE=$(git -C "$TEST_GIT_REPO" rev-parse HEAD)
-git -C "$TEST_GIT_REPO" commit --allow-empty --no-verify -q -m "wip: test WIP squash"
 
 run_auto_in_repo() {
     local command="$1"
@@ -959,31 +958,21 @@ run_apply_patch_in_repo() {
             bash -c "cd '$TEST_GIT_REPO' && bash '$AUTO_HOOK'"
 }
 
-# Only the exact soft reset that folds the current first-parent WIP range into
-# its preceding non-WIP commit is safe without a session grant.
-output=$(run_auto_in_repo "git reset --soft ${WIP_SQUASH_BASE}")
-assert_json_decision "$output" "approve"
+# A reset moves the branch, so no shape of it is approved without a grant.
+output=$(run_auto_in_repo "git reset --soft $(git -C "$TEST_GIT_REPO" rev-parse HEAD)")
+assert_no_output "$output"
 
-for command in \
-    'git reset --soft HEAD' \
-    "git reset --soft ${WIP_SQUASH_BASE} --no-refresh" \
-    "git reset --mixed ${WIP_SQUASH_BASE}" \
-    'git reset --soft $WIP_SQUASH_BASE'; do
-    output=$(run_auto_in_repo "$command")
-    assert_no_output "$output"
-done
-
-# On main and detached HEAD, every dynamic-defense entry point must leave
-# both the index and working tree untouched, including existing staged files.
-git -C "$TEST_GIT_REPO" switch -q -c main
+# On every kind of branch, approving a file operation must leave HEAD, the
+# index and the working tree untouched, including existing staged files.
 echo "staged" > "${TEST_GIT_REPO}/staged.txt"
 git -C "$TEST_GIT_REPO" add staged.txt
 echo "unstaged" >> "${TEST_GIT_REPO}/initial.txt"
 echo "untracked" > "${TEST_GIT_REPO}/untracked.txt"
-for state in main detached; do
-    if [ "$state" = detached ]; then
-        git -C "$TEST_GIT_REPO" switch -q --detach
-    fi
+for state in feature main detached; do
+    case "$state" in
+        main) git -C "$TEST_GIT_REPO" switch -q -c main ;;
+        detached) git -C "$TEST_GIT_REPO" switch -q --detach ;;
+    esac
     head_before=$(git -C "$TEST_GIT_REPO" rev-parse HEAD)
     status_before=$(git -C "$TEST_GIT_REPO" status --porcelain)
     index_before=$(git -C "$TEST_GIT_REPO" write-tree)
@@ -1000,9 +989,9 @@ for state in main detached; do
         [ "$(git -C "$TEST_GIT_REPO" write-tree)" = "$index_before" ] || { printf 'Unexpected index change on %s for %s\n' "$state" "$action" >&2; exit 1; }
     done
 done
-git -C "$TEST_GIT_REPO" switch -q wip-test
+git -C "$TEST_GIT_REPO" switch -q feature-test
 git -C "$TEST_GIT_REPO" add -A
-git -C "$TEST_GIT_REPO" commit --no-verify -q -m 'prepare dynamic defense tests'
+git -C "$TEST_GIT_REPO" commit --no-verify -q -m 'prepare file operation tests'
 
 # Write on repo-internal path → approved
 output=$(run_file_tool_in_repo "Write" "${TEST_GIT_REPO}/new.txt")
@@ -1034,30 +1023,11 @@ output=$(jq -cn '{cwd:($ENV.TEST_PAYLOAD_CWD // ""),tool_name:"apply_patch",tool
         bash -c "cd /tmp && bash '$AUTO_HOOK'")
 assert_no_output "$output"
 
-# make dirty state for WIP commit tests
-echo "modified" >> "${TEST_GIT_REPO}/initial.txt"
-
-# rm -rf on repo-internal subdir → approved + WIP commit created
-mkdir -p "${TEST_GIT_REPO}/subdir"
-commits_before=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-output=$(run_auto_in_repo "rm -rf ${TEST_GIT_REPO}/subdir")
-assert_json_decision "$output" "approve"
-commits_after=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-if [ "$commits_after" -le "$commits_before" ]; then
-    printf 'Expected WIP commit to be created for rm -rf, got %s (before %s)\n' \
-        "$commits_after" "$commits_before" >&2
-    exit 1
-fi
-if ! git -C "$TEST_GIT_REPO" log --oneline -1 | grep -q "wip:"; then
-    printf 'Expected latest commit to be a wip: commit\n' >&2
-    exit 1
-fi
-
 # rm -rf on system directory → blocked (static defense, unaffected by repo check)
 output=$(run_auto_in_repo "rm -rf /usr")
 assert_json_decision "$output" "block"
 
-# rm -rf on repo root itself → NOT approved by dynamic defense (defeats safety net)
+# rm -rf on repo root itself → NOT approved (would destroy the history)
 output=$(run_auto_in_repo "rm -rf ${TEST_GIT_REPO}")
 assert_no_output "$output"
 
@@ -1085,26 +1055,7 @@ assert_no_output "$output"
 output=$(run_auto_in_repo "rm ${SESSION_FILE}")
 assert_no_output "$output"
 
-# rm -f on a repo-internal literal path → approved + WIP commit created
-echo "to be removed" > "${TEST_GIT_REPO}/to-delete.txt"
-git -C "$TEST_GIT_REPO" add -A
-git -C "$TEST_GIT_REPO" commit --no-verify -q -m "add to-delete.txt"
-echo "dirty again" >> "${TEST_GIT_REPO}/initial.txt"
-commits_before=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-output=$(run_auto_in_repo "rm -f ${TEST_GIT_REPO}/to-delete.txt")
-assert_json_decision "$output" "approve"
-commits_after=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-if [ "$commits_after" -le "$commits_before" ]; then
-    printf 'Expected WIP commit to be created for literal rm -f, got %s (before %s)\n' \
-        "$commits_after" "$commits_before" >&2
-    exit 1
-fi
-if ! git -C "$TEST_GIT_REPO" log --oneline -1 | grep -q "wip:"; then
-    printf 'Expected latest commit to be a wip: commit\n' >&2
-    exit 1
-fi
-
-# rm -f on repo root itself → NOT approved (defeats safety net)
+# rm -f on repo root itself → NOT approved (would destroy the history)
 output=$(run_auto_in_repo "rm -f ${TEST_GIT_REPO}")
 assert_no_output "$output"
 
@@ -1130,33 +1081,159 @@ assert_no_output "$output"
 
 # rm -rf (recursive) on the session-approved file → NOT approved by the
 # literal-path branch (only plain rm/-f is in scope; -rf stays on the
-# separate working-repo-only dynamic defense, which this path doesn't match)
+# separate working-repo-only rule, which this path doesn't match)
 output=$(run_auto_in_repo "rm -rf ${SESSION_FILE}")
 assert_no_output "$output"
 
-# Write on repo-internal path with dirty tree → WIP commit is created
-echo "more changes" >> "${TEST_GIT_REPO}/initial.txt"
-commits_before=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-output=$(run_file_tool_in_repo "Write" "${TEST_GIT_REPO}/initial.txt")
-assert_json_decision "$output" "approve"
-commits_after=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-if [ "$commits_after" -le "$commits_before" ]; then
-    printf 'Expected WIP commit for Write with dirty tree, got %s (before %s)\n' \
-        "$commits_after" "$commits_before" >&2
-    exit 1
-fi
+# --- git commit is judged by the branch it goes to (issue #727) ---
+COMMIT_ROOT="${TMP_DIR}/commit-repos"
+mkdir -p "${COMMIT_ROOT}/plain/sub"
+for branch in main feature detached; do
+    git init -q -b "$branch" "${COMMIT_ROOT}/${branch}"
+    git -C "${COMMIT_ROOT}/${branch}" -c user.email=ci-test-noreply -c user.name=Test commit --allow-empty --no-verify -q -m init
+    echo x > "${COMMIT_ROOT}/${branch}/file.txt"
+done
+git -C "${COMMIT_ROOT}/detached" switch -q --detach
+git -C "${COMMIT_ROOT}/feature" branch main
+git -C "${COMMIT_ROOT}/main" branch existing
+mkdir "${COMMIT_ROOT}/main/sub" "${COMMIT_ROOT}/feature/sub"
+# A second worktree of the feature repository, and a repository whose tag main hides the short branch name.
+git -C "${COMMIT_ROOT}/feature" worktree add -q -b linked "${COMMIT_ROOT}/linked"
+git clone -q "${COMMIT_ROOT}/main" "${COMMIT_ROOT}/tagged"
+git -C "${COMMIT_ROOT}/tagged" tag main
+NO_GRANT="${COMMIT_ROOT}/no-grant"
+GIT_GRANT="${COMMIT_ROOT}/git-grant"
+printf 'tool:git_write\n' > "$GIT_GRANT"
+mark_verified "$GIT_GRANT"
 
-# Write on repo-internal path with clean tree → still approved (no WIP commit needed)
-# The WIP commit above captured all dirty changes, so tree is now clean
-commits_before=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-output=$(run_file_tool_in_repo "Write" "${TEST_GIT_REPO}/initial.txt")
-assert_json_decision "$output" "approve"
-commits_after=$(git -C "$TEST_GIT_REPO" log --oneline | wc -l | tr -d ' ')
-if [ "$commits_after" -ne "$commits_before" ]; then
-    printf 'Expected no WIP commit for Write on clean tree, got %s (before %s)\n' \
-        "$commits_after" "$commits_before" >&2
-    exit 1
-fi
+# <expected: block|approve|prompt> <start directory below COMMIT_ROOT> <session file> <command>
+expect_commit() {
+    local expected="$1" dir="$2" grant="$3" command="$4" output actual guard_expected=""
+    output=$(TEST_PAYLOAD_CWD="${COMMIT_ROOT}/${dir}" SESSION_FILE="$grant" run_auto "$command")
+    actual=$(printf '%s' "${output:-{\}}" | jq -r '.decision // "prompt"')
+    if [ "$actual" != "$expected" ]; then
+        printf 'Expected %s in %s, got %s: %s\n' "$expected" "$dir" "$actual" "$command" >&2
+        exit 1
+    fi
+    # The guard hook only blocks; it must agree on exactly the commands that go to main.
+    [ "$expected" != block ] || guard_expected=block
+    output=$(TEST_PAYLOAD_CWD="${COMMIT_ROOT}/${dir}" run_guard "$command")
+    actual=$(printf '%s' "${output:-{\}}" | jq -r '.decision // ""')
+    if [ "$actual" != "$guard_expected" ]; then
+        printf 'Expected guard decision "%s" in %s, got "%s": %s\n' "$guard_expected" "$dir" "$actual" "$command" >&2
+        exit 1
+    fi
+}
+
+expect_commit block main "$NO_GRANT" 'git commit -m "feat: x"'
+expect_commit block main "$GIT_GRANT" 'git commit -m "feat: x"'
+expect_commit block main "$GIT_GRANT" 'git commit --amend --no-edit'
+expect_commit block main "$GIT_GRANT" 'git -c user.name=x commit -a -F -'
+expect_commit block main "$GIT_GRANT" 'git add file.txt && git commit -m "feat: x"'
+expect_commit block main "$NO_GRANT" $'git commit -m "$(cat <<\'EOF\'\nfix: don\'t\nEOF\n)"'
+expect_commit approve feature "$NO_GRANT" 'git commit -m "feat: x"'
+expect_commit approve feature "$NO_GRANT" 'git add file.txt && git commit -m "feat: x"'
+
+expect_commit approve feature "$GIT_GRANT" 'git commit --amend --no-edit'
+expect_commit block tagged "$NO_GRANT" 'git commit -m "feat: x"'
+expect_commit block tagged "$GIT_GRANT" 'git commit -m "feat: x"'
+
+# Without a known branch there is no automatic approval, not even with a grant, and no block either.
+for grant in "$NO_GRANT" "$GIT_GRANT"; do
+    expect_commit prompt detached "$grant" 'git commit -m "feat: x"'
+    expect_commit prompt detached "$grant" 'git add file.txt && git commit -m "feat: x"'
+    expect_commit prompt plain "$grant" 'git commit -m "feat: x"'
+    expect_commit prompt missing "$grant" 'git commit -m "feat: x"'
+    expect_commit prompt feature "$grant" "cd ${COMMIT_ROOT}/detached && git commit -m \"feat: x\""
+    expect_commit prompt feature "$grant" "git -C ${COMMIT_ROOT}/detached commit -m \"feat: x\""
+    expect_commit prompt main "$grant" 'cd "$SOMEWHERE" && git commit -m "feat: x"'
+    expect_commit prompt feature "$grant" "cd ${COMMIT_ROOT}/plain && git commit -m \"feat: x\""
+    expect_commit prompt feature "$grant" "git -C ${COMMIT_ROOT}/missing commit -m \"feat: x\""
+    expect_commit prompt feature "$grant" 'git switch --detach && git commit -m "feat: x"'
+    expect_commit prompt feature "$grant" 'git checkout --detach && git switch feature && git checkout - && git commit -m "feat: x"'
+done
+
+# The branch and directory at the time of the commit count, not those at the start.
+expect_commit block feature "$GIT_GRANT" "git -C ${COMMIT_ROOT}/main commit -m \"feat: x\""
+expect_commit block feature "$GIT_GRANT" "cd ${COMMIT_ROOT}/main && git commit -m \"feat: x\""
+expect_commit block feature "$GIT_GRANT" 'cd ../main && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'git switch main && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'git checkout main && git commit -m "feat: x"'
+expect_commit approve main "$NO_GRANT" "git -C ${COMMIT_ROOT}/feature commit -m \"feat: x\""
+expect_commit approve main "$GIT_GRANT" 'git switch -c new && git commit -m "feat: x"'
+expect_commit approve main "$GIT_GRANT" 'git checkout -b new && git commit -m "feat: x"'
+expect_commit approve main "$GIT_GRANT" 'git checkout existing && git commit -m "feat: x"'
+expect_commit block main "$GIT_GRANT" 'git checkout file.txt && git commit -m "feat: x"'
+expect_commit block main "$GIT_GRANT" 'git checkout -- existing && git commit -m "feat: x"'
+
+# A switch counts only if git would really change the branch; anything else stays on the current one.
+# `switched` has a tracked file deleted from the working tree, the previous branch `existing` and a
+# branch `remote-only` that exists only in origin; `back` is on `existing` and came from main.
+git init -q -b main "${COMMIT_ROOT}/origin"
+printf 'x\n' > "${COMMIT_ROOT}/origin/deleted.txt"
+git -C "${COMMIT_ROOT}/origin" add deleted.txt
+git -C "${COMMIT_ROOT}/origin" -c user.email=ci-test-noreply -c user.name=Test commit --no-verify -q -m init
+git -C "${COMMIT_ROOT}/origin" branch remote-only
+for dir in switched back; do
+    git clone -q "${COMMIT_ROOT}/origin" "${COMMIT_ROOT}/${dir}"
+    git -C "${COMMIT_ROOT}/${dir}" switch -q -c existing
+done
+git -C "${COMMIT_ROOT}/switched" switch -q main
+rm "${COMMIT_ROOT}/switched/deleted.txt" "${COMMIT_ROOT}/back/deleted.txt"
+
+expect_commit_after_switch() {
+    local grant="$1" operand
+    for operand in HEAD @ '-q HEAD' deleted.txt no-such-name '-b existing' '--orphan existing' \
+        '-p existing' 'HEAD deleted.txt' '-- deleted.txt' '-t origin/existing'; do
+        expect_commit block switched "$grant" "git checkout ${operand} && git commit -m \"feat: x\""
+    done
+    for operand in HEAD no-such-name origin/remote-only '-c existing'; do
+        expect_commit block switched "$grant" "git switch ${operand}; git commit -m \"feat: x\""
+    done
+    for operand in - '"@{-1}"' 'main --' '--conflict merge main' -Bmain; do
+        expect_commit block back "$grant" "git checkout ${operand} && git commit -m \"feat: x\""
+    done
+    expect_commit block back "$grant" 'git switch -- main && git commit -m "feat: x"'
+    expect_commit block switched "$grant" 'git switch existing && git switch - && git commit -m "feat: x"'
+    expect_commit block switched "$grant" 'git checkout --detach; git switch main; git switch -; git commit -m "feat: x"'
+    # These leave every branch, so the commit needs a prompt.
+    for operand in '--detach HEAD' '-d' 'HEAD~0' origin/remote-only refs/heads/main '"$BRANCH"'; do
+        expect_commit prompt switched "$grant" "git checkout ${operand} && git commit -m \"feat: x\""
+    done
+    expect_commit prompt detached "$grant" 'git checkout HEAD && git commit -m "feat: x"'
+    expect_commit prompt back "$grant" 'git checkout "$BRANCH" && git commit -m "feat: x"'
+}
+expect_commit_after_switch "$NO_GRANT" &
+no_grant_pid=$!
+expect_commit_after_switch "$GIT_GRANT"
+wait "$no_grant_pid"
+# Without a grant, the checkout itself is what needs the prompt.
+expect_commit prompt back "$NO_GRANT" 'git checkout HEAD && git commit -m "feat: x"'
+for operand in HEAD deleted.txt no-such-name; do
+    expect_commit approve back "$GIT_GRANT" "git checkout ${operand} && git commit -m \"feat: x\""
+done
+for operand in - existing remote-only '-t origin/remote-only' -bnew '--orphan new' '-B existing'; do
+    expect_commit approve switched "$GIT_GRANT" "git checkout ${operand} && git commit -m \"feat: x\""
+done
+# A directory change inside a subshell ends with it; a branch switch does not.
+expect_commit block main "$GIT_GRANT" "(cd ${COMMIT_ROOT}/feature && git status); git commit -m \"feat: x\""
+expect_commit block feature "$GIT_GRANT" '(git switch main) && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" '(cd sub && git switch main); git commit -m "feat: x"'
+# A switch applies to the whole worktree, whatever directory the commit starts from.
+expect_commit block feature "$GIT_GRANT" 'git switch main && cd sub && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'cd sub && git switch main && cd .. && git commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'git switch main && git -C sub commit -m "feat: x"'
+expect_commit block feature "$GIT_GRANT" 'git switch main && (cd sub && git commit -m "feat: x")'
+expect_commit approve main "$GIT_GRANT" 'git switch -c new && git -C sub commit -m "feat: x"'
+# Other worktrees and repositories keep their own branch.
+expect_commit approve linked "$GIT_GRANT" "git -C ${COMMIT_ROOT}/feature switch main && git commit -m \"feat: x\""
+expect_commit block linked "$GIT_GRANT" "git switch -c new && git -C ${COMMIT_ROOT}/main commit -m \"feat: x\""
+expect_commit block linked "$GIT_GRANT" "git -C ${COMMIT_ROOT}/feature switch main && git switch -c new && git -C ${COMMIT_ROOT}/feature/sub commit -m \"feat: x\""
+
+# Text that mentions a commit is not one.
+expect_commit approve main "$NO_GRANT" 'echo "git commit -m x"'
+expect_commit approve main "$NO_GRANT" 'git log --grep "git commit"'
+expect_commit prompt main "$NO_GRANT" $'gh issue comment 1 --body-file - <<\'EOF\'\ngit commit -m "x"\nEOF'
 
 # --- Multibyte log line regression test ---
 # log_decision() no longer truncates (issue #280): a multibyte Bash command
@@ -1453,6 +1530,14 @@ assert_contains "$output" 'verdict: user_prompt'
 output=$(run_auto_explain 'git push --force')
 assert_contains "$output" 'verdict: block'
 
+# A commit is reported by the branch it goes to.
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/main commit -m \"feat: x\"")
+assert_contains "$output" 'verdict: block (git commit on main)'
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/feature commit -m \"feat: x\"")
+assert_contains "$output" 'verdict: approve'
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/detached commit -m \"feat: x\"")
+assert_contains "$output" 'verdict: user_prompt'
+
 # usage message when no command is given.
 output=$(run_auto_explain '')
 assert_contains "$output" 'usage:'
@@ -1465,6 +1550,15 @@ mark_verified "$EXPLAIN_SESSION_FILE"
 output=$(run_auto_explain 'git checkout foo')
 assert_contains "$output" 'session-approved fast path'
 assert_contains "$output" 'verdict: approve'
+
+# The grant covers a commit only when its branch is known.
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/feature commit -m \"feat: x\"")
+assert_contains "$output" 'session-approved fast path'
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/detached commit -m \"feat: x\"")
+assert_contains "$output" 'commit branch: unknown'
+assert_contains "$output" 'verdict: user_prompt'
+output=$(run_auto_explain "git -C ${COMMIT_ROOT}/tagged commit -m \"feat: x\"")
+assert_contains "$output" 'verdict: block (git commit on main)'
 
 # Compound command where the fast path does NOT apply (git status is not a
 # tool:git_write category shape), but each segment is independently safe:

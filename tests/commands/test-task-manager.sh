@@ -214,7 +214,7 @@ assert_absent "$REVIEW_MERGE_SKILL" 'task.md Phase 3' 'review-merge skill no lon
 assert_absent "$REVIEW_MERGE" '「Phase 3: 親エージェントによる Ready PR レビュー・merge」' 'review-merge does not treat task.md Phase 3 as source of truth'
 assert_absent "$REVIEW_MERGE" 'task.md を優先' 'review-merge does not defer to task.md'
 assert_absent "$REVIEW_MERGE" 'gh pr checkout' 'review-merge does not checkout PR branches for editing'
-assert_contains "$REVIEW_MERGE" '全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・`/git-commit`・commit・`git push`' 'review-merge explicitly prohibits edits, commits, and pushes in all modes'
+assert_contains "$REVIEW_MERGE" '全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・commit・`git push`' 'review-merge explicitly prohibits edits, commits, and pushes in all modes'
 assert_contains "$REVIEW_MERGE" 'caller_mode: standalone | task | task-manager' 'review-merge defines caller_mode input contract'
 assert_contains "$REVIEW_MERGE" 'status: merged | changes_requested | ci_failed | stopped' 'review-merge defines status output contract'
 assert_contains "$REVIEW_MERGE" 'pr_url:' 'review-merge defines pr_url output field'
