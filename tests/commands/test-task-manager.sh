@@ -75,6 +75,13 @@ assert_contains "$TASK_MANAGER" 'completely with the dedicated file-reading tool
 assert_contains "$TASK_MANAGER" 'rereading files already read in this conversation' 'the payload forbids rereading files'
 assert_contains "$TASK" '専用のファイル読み取りツールを使い、シェルの `cat`・`sed`・`head` では読まない' 'task requires the dedicated file-reading tool'
 assert_contains "$TASK" '出力の上限に収まる範囲に分け、重複なく読む' 'task covers agents without a dedicated file-reading tool'
+# The fallback must be in the payload: a worker without the tool cannot open task.md to find it (issue #720).
+assert_contains "$TASK_MANAGER" 'Only if your environment provides no such tool (for example Codex CLI), use read-only shell commands (cat/sed/head included) without asking for permission' 'the payload allows shell reads only when the tool is absent'
+assert_contains "$TASK_MANAGER" 'in non-overlapping chunks that fit the output limit' 'the payload bounds the shell reads'
+assert_contains "$TASK_MANAGER" 'A denied or failed call to a dedicated tool is not a missing tool: do not switch to the shell; report it' 'the payload does not treat a denial as a missing tool'
+assert_contains "$TASK_MANAGER" 'These rules (task.md "ファイルの読み方") apply to every spec, playbook, principle and doc' 'the payload applies the fallback to all required reading'
+assert_contains "$TASK" '専用ツールがない環境だけは、許可を求めずにシェルの読み取り専用コマンドを使い' 'task allows shell reads only when the tool is absent'
+assert_contains "$TASK" '専用ツールがガードや権限で止められた場合や失敗した場合は、「専用ツールがない」に当たらない。シェルに切り替えず報告する' 'task does not treat a denial as a missing tool'
 
 # Workers edit repository files with dedicated tools, not shell scripts (issue #691).
 assert_contains "$TASK" '## ファイルの書き方（正本）' 'task owns the file-writing rule'

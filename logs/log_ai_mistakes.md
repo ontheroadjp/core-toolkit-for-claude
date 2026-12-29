@@ -548,3 +548,18 @@ impact: 値は出力されていない。調査コマンドを1回やり直し�
 preventable_by: none
 improvement: 環境変数を確認するときは、必要な名前を指定した `printenv <NAME>` を使う。一覧を出力してから絞り込まない。
 status: open
+
+### 2026-12-29-01 wip コミットの squash を飛ばして commit し、追跡対象外の symlink を履歴に入れた
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3.2（/git-commit）
+issue_pr: #720
+category: wrong_branch_or_git_state
+detected_by: self
+what_happened: `/git-commit` の手順2（直前の `wip:` コミットの squash）を確認せずに commit した。編集前に自動で作られた `wip:` コミットが3件残り、その中に worktree の `.claude` と `.codex` の symlink が入っていた。commit 後の差分一覧で気付いた。
+root_cause: 仕様に従わなかった
+impact: push 前に Base SHA へ soft reset し、symlink を外して commit し直した。リモートへの影響はない。
+preventable_by: hook
+improvement: commit 前に `git log -1 --format=%s` で `wip:` を確認する。自動 `wip:` コミットの処理で、worktree 用の manifest に記録された symlink を除外する。
+status: open
