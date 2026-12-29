@@ -184,7 +184,9 @@ issue token がない場合は、P-0 で確認した作業内容を `work_reques
 非 main branch の再開は次で開始位置を決める。
 
 1. 未コミット変更がある: task Phase 1 から継続
-2. `git log main..HEAD --oneline` が1件以上かつ clean: PR body または commit `(#N)` から issue を特定し、Step 3 を飛ばして Phase 2 へ進む（Phase 1 のガードはすでに終了しているため、session-approved は再作成しない）
+2. `git log main..HEAD --oneline` が1件以上かつ clean: PR body または commit `(#N)` から issue を特定する。作業の途中でもコミットするため、コミット済みであることは実装完了を意味しない。issue の完了条件を `git diff main...HEAD` と1項目ずつ照合する
+   - すべて満たす: Step 3 を飛ばして Phase 2 へ進む（Phase 1 のガードはすでに終了しているため、session-approved は再作成しない）
+   - 未達または判定できない項目がある: その項目を示し、task Phase 1 から継続
 3. その他: task Phase 1 から継続
 
 開始 phase と理由を報告し、再開時はユーザー許可を得てから続ける。

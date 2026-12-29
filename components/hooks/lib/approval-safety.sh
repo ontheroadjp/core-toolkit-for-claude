@@ -218,9 +218,9 @@ approval_safety_commit_target() {
 # An unresolvable path keeps its literal $ or backquote, which _approval_safety_current_branch rejects.
 _approval_safety_join_dir() {
     local dir="$1" target="$2"
+    # shellcheck disable=SC2088 # ~ is the literal text of the command and is expanded here by hand
     case "$target" in
         '') printf '%s' "$dir" ;;
-        # shellcheck disable=SC2088 # The literal text of the command, expanded here by hand.
         '~'|'~/'*) printf '%s' "${HOME}${target#\~}" ;;
         /*|\$*) printf '%s' "$target" ;;
         *) printf '%s' "${dir:-\$PWD}/${target}" ;;

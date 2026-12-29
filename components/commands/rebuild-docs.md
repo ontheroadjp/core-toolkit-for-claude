@@ -132,9 +132,11 @@ Phase 4〜5 完了後、`origin` の fetch URL と push URL が同じ GitHub rep
 
 #### 6-2. commit
 
-現在ブランチが `docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>` であることを確認する（`main` 上なら中止する）。変更ファイルを個別にステージしたうえで、`/git-commit` を実行する:
+現在ブランチが `docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>` であることを確認する（`main` 上なら中止する）。未コミットの変更が残っていれば、変更ファイルを個別に `git add` して commit する。すべて commit 済みなら 6-3 へ進む:
 
-- パラメータ: `fixed_message="docs: rebuild and re-normalize project documentation (rebuild-docs)"`
+```bash
+git commit -m "docs: rebuild and re-normalize project documentation (rebuild-docs)"
+```
 
 #### 6-3. Ready PR 作成・squash merge・ローカル main 取り込み
 

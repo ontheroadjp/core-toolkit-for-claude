@@ -254,7 +254,7 @@ HARD STOP に該当しない場合だけ判定する（HARD STOP の自動同期
 #### Step 3: コミットと結果書き出し
 
 **docs 変更があった場合:**
-- `/git-commit` を実行する（パラメータ: `fixed_message="docs: sync documentation"`）
+- 未コミットの docs 変更が残っていれば、変更ファイルを個別に `git add` し、`git commit -m "docs: sync documentation"` を実行する。すべてコミット済みなら何もしない
 
 **セッション temp への書き出し（常に実行）:**
 

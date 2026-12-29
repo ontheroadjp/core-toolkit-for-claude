@@ -15,7 +15,9 @@
 - 自动批准 `Read` 工具（所有输入）
 - 自动批准只读 `Bash` 命令：`git status/log/diff`、`ls`、`cat`、`grep`、`fd`、`curl`（无文件下载）等
 - 对于 `npm`，仅自动批准显示信息的命令，例如 `npm view` 和 `npm ls`
-- 自动批准工作仓库内的文件编辑，但受保护的路径除外：`.git`、`.claude/settings.json`、`.claude/settings.local.json`、`.codex/hooks.json`、`.codex/config.toml` 和 `.mcp.json`。在 `main` 以外的分支上，会先将未提交的更改保存到 `wip:` 提交
+- 自动批准工作仓库内的文件编辑，但受保护的路径除外：`.git`、`.claude/settings.json`、`.claude/settings.local.json`、`.codex/hooks.json`、`.codex/config.toml` 和 `.mcp.json`
+- 自动批准只指定工作仓库内一个路径的 `rm` 和 `rm -rf`。以这种方式删除的未提交更改和未跟踪文件无法恢复
+- 自动批准工作分支上的 `git commit -m "<消息>"`，并阻止在 `main` 上执行任何 `git commit`
 - 自动批准当前 `session-approved` 文件中列出的操作，但仅在工作流验证该文件之后，且内容未改变时有效
 - 复合命令（`&&`、`||`、`;`、`|`）会被拆分——只有每个部分都安全才会批准
 - 无法判定为安全的命令，包括 `pytest`、`npm install` 和写入重定向（`>`），按正常权限流程处理
@@ -25,7 +27,7 @@
 在代理执行破坏性命令之前将其阻止。检测到的命令一律阻止。如果确实需要执行，请在自己的终端中运行。
 
 - **系统：** 对系统目录执行 `rm -rf`、向设备写入的 `dd`、`mkfs`、`wipefs`、fork bomb
-- **Git 历史与分支：** `git push --force`、`git filter-branch`、`git filter-repo`、`git branch -D`
+- **Git 历史与分支：** `git push --force`、`git filter-branch`、`git filter-repo`、`git branch -D`、在 `main` 上执行 `git commit`
 - **未提交的工作：** `git reset --hard`、`git clean -fd`、`git checkout .`、`git restore .`、`git stash drop`、`git stash clear`
 
 ### cleanup-session.sh

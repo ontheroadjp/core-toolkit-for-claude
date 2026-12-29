@@ -21,4 +21,4 @@
 - 参照切れと、古い名前の残りを検索する。
 
 ## `/task` が所有すること
-この Playbook は `task.md` の Phase 1 Step 1〜3 の内側だけで働く。承認ゲート、`approved-scope.txt`、ブランチ作成、Step 3.0 の逸脱停止、`/git-commit`、Phase 2 以降（`/docs-sync`・`/git-pr`・`/review-merge`）は `task.md` に従い、ここでは変えない。
+この Playbook は `task.md` の Phase 1 Step 1〜3 の内側だけで働く。承認ゲート、`approved-scope.txt`、ブランチ作成、Step 3.0 の逸脱停止、コミットの規則、Phase 2 以降（`/docs-sync`・`/git-pr`・`/review-merge`）は `task.md` に従い、ここでは変えない。
