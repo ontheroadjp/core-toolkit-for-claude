@@ -349,9 +349,11 @@ check_selected() {
 }
 old_result=$(result_comment "$(printf 'a%.0s' {1..40})" changes_requested)
 new_result=$(result_comment "$(printf 'b%.0s' {1..40})" approve)
+# The newest one is in the middle, so that taking the first or the last entry unsorted fails.
 check_selected 'the newest own result is selected regardless of order' "$new_result" < <(
-  comment true 2026-01-02T00:00:00Z "$new_result"
   comment true 2026-01-01T00:00:00Z "$old_result"
+  comment true 2026-01-03T00:00:00Z "$new_result"
+  comment true 2026-01-02T00:00:00Z "$old_result"
 )
 check_selected 'a result stored with CRLF is selected' "$old_result" < <(comment true 2026-01-01T00:00:00Z "${old_result//$'\n'/$'\r\n'}")
 check_selected 'newer comments that are not valid own results are ignored' "$old_result" < <(
