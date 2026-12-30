@@ -11,10 +11,7 @@ This skill owns when to run, whom to ask, how to compare, and what to record. `c
 
 ## Decide Whether To Run
 
-Judge from the issue text alone; do not investigate the code for this decision. Skip when either is clearly true:
-
-- The task meets the conditions of `playbooks/trivial.md`.
-- Only one approach is reasonable, and no contract, boundary, or data shape changes.
+Judge from the issue text alone; do not investigate the code for this decision. Skip only when one approach is clearly reasonable and no contract, boundary, or data shape changes.
 
 When in doubt, run it. After a skip, plan with `worker_agent` alone and record the reason.
 

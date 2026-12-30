@@ -22,8 +22,12 @@ check() { # <description> <command...>
 PLAYBOOKS='bugfix.md
 feature.md
 general.md
-refactoring.md
-trivial.md'
+refactoring.md'
+# The base ToDo of task.md Phase 1. A playbook inserts its steps into one or more of these items (issue #747).
+TODO_ITEMS='現状確認
+プラン案策定
+実装
+検証とコミット'
 PRINCIPLES='attack-the-premise.md
 boundary-discipline.md
 build-the-lever.md
@@ -49,7 +53,7 @@ indexed() { sed -nE "s/^\| \[[^]]*\]\($2([a-z-]+\.md)\) \|.*/\1/p" "$1/principle
 
 # Prints one line per problem in <components dir>; prints nothing when it is consistent.
 problems() {
-  local root=$1 file lines heading reference
+  local root=$1 file lines heading items item reference
   [ "$(markdown_files "$root/playbooks")" = "$PLAYBOOKS" ] || echo 'the playbook files differ from the agreed set'
   [ "$(markdown_files "$root/principles" | grep -vx 'INDEX.md')" = "$PRINCIPLES" ] || echo 'the principle files differ from the agreed set'
   [ "$(indexed "$root" '')" = "$PRINCIPLES" ] || echo 'INDEX.md does not list each principle exactly once'
@@ -63,9 +67,15 @@ problems() {
     done
   done
   for file in "$root"/playbooks/*.md; do
-    for heading in '## 調査と計画（Step 1〜2）' '## 実装（Step 3）' '## 検証（Step 3）' '## `/task` が所有すること'; do
+    for heading in '## 発動条件' '## 差し込む手順' '## 完了の証拠' '## `/task` が所有すること'; do
       grep -qxF -- "$heading" "$file" || echo "$(basename "$file") lacks $heading"
     done
+    items=$(awk '/^## / { inside = ($0 == "## 差し込む手順") } inside && sub(/^### /, "")' "$file")
+    [ -n "$items" ] || echo "$(basename "$file") inserts no step"
+    [ -z "$(sort <<<"$items" | uniq -d)" ] || echo "$(basename "$file") names a ToDo item twice"
+    while IFS= read -r item; do
+      [ -z "$item" ] || grep -qxF -- "$item" <<<"$TODO_ITEMS" || echo "$(basename "$file") inserts into an unknown ToDo item: $item"
+    done <<<"$items"
   done
   # Every *.md name that a playbook or principle mentions must be a principle, a playbook, a command
   # or a file directly under components/ (AGENTS.md, issue #630).
@@ -79,16 +89,21 @@ problems() {
 found=$(problems "$REPO_DIR/components")
 check "playbooks and principles are consistent${found:+: $found}" [ -z "$found" ]
 
-# The check itself must notice each kind of drift.
-detects() { # <description> <expected problem> <command run inside a copy of components/>
-  local description=$1 expected=$2 copy="$TMP_DIR/copy"
-  shift 2
+# Prints the problems of a copy of components/ after the given command has changed it.
+problems_after() { # <command run inside the copy>
+  local copy="$TMP_DIR/copy"
   rm -rf "$copy"
   mkdir -p "$copy"
   cp -R "$REPO_DIR/components/playbooks" "$REPO_DIR/components/principles" "$REPO_DIR/components/commands" \
     "$REPO_DIR/components/AGENTS.md" "$copy/"
   (cd "$copy" && "$@")
-  check "$description" grep -qF -- "$expected" <<<"$(problems "$copy")"
+  problems "$copy"
+}
+# The check itself must notice each kind of drift.
+detects() { # <description> <expected problem> <command run inside a copy of components/>
+  local description=$1 expected=$2
+  shift 2
+  check "$description" grep -qF -- "$expected" <<<"$(problems_after "$@")"
 }
 detects 'a principle missing from the index is noticed' 'INDEX.md does not list each principle' sed -i '/^| \[.*(prove-it-works\.md)/d' principles/INDEX.md
 detects 'a playbook missing from the index is noticed' 'INDEX.md does not list each playbook' sed -i '/playbooks\/bugfix\.md/d' principles/INDEX.md
@@ -96,6 +111,14 @@ detects 'a missing principle file is noticed' 'the principle files differ' rm pr
 detects 'an unlisted principle file is noticed' 'the principle files differ' cp principles/prove-it-works.md principles/extra.md
 detects 'a missing judgement test is noticed' 'lacks ## 判断テスト' sed -i '/^## 判断テスト$/d' principles/prove-it-works.md
 detects 'a broken reference is noticed' 'broken reference: gone.md' sed -i '$a `gone.md`' playbooks/general.md
+detects 'an unlisted playbook file is noticed' 'the playbook files differ' cp playbooks/general.md playbooks/extra.md
+detects 'a playbook without a trigger is noticed' 'general.md lacks ## 発動条件' sed -i '/^## 発動条件$/d' playbooks/general.md
+detects 'a playbook that inserts nothing is noticed' 'general.md inserts no step' sed -i '/^### /d' playbooks/general.md
+detects 'an unknown ToDo item is noticed' 'unknown ToDo item: 公開' sed -i 's/^### 実装$/### 公開/' playbooks/general.md
+detects 'a repeated ToDo item is noticed' 'general.md names a ToDo item twice' sed -i 's/^### プラン案策定$/### 実装/' playbooks/general.md
+# A module may serve only some steps, such as investigation before the plan.
+partial=$(problems_after sed -i -e '/^### 実装$/,/^## /{/^## /!d}' playbooks/general.md)
+check "a playbook may insert into only some ToDo items${partial:+: $partial}" [ -z "$partial" ]
 
 # The site describes every principle in each language, so a new principle must reach all three pages (issue #630).
 site_lists_principles() { # <page>
@@ -128,14 +151,12 @@ has "$INDEX" '変えた判断' 'the index asks for the decisions a principle cha
 has "$INDEX" 'Step 3.0' 'the index sends scope changes to re-approval'
 has "$INDEX" 'backnotprop/pstack' 'the index credits the source'
 
-# trivial.md lightens Phase 1, so it must stay hard to choose by mistake and must not weaken the gates (issue #641).
-TRIVIAL="$REPO_DIR/components/playbooks/trivial.md"
-has "$TRIVIAL" '次をすべて満たす場合だけ使う' 'trivial.md requires every eligibility condition'
-has "$TRIVIAL" '迷ったら使わない' 'trivial.md is not used when in doubt'
-has "$INDEX" '`trivial.md` は、条件を1つでも満たさない場合や迷う場合は選ばず' 'the index falls back when trivial.md is in doubt'
-# The upper row wins, and general.md accepts anything, so trivial.md must come after the specific playbooks and before general.md.
-playbook_order=$(sed -nE 's/^\| \[[^]]*\]\(\.\.\/playbooks\/([a-z-]+)\.md\) \|.*/\1/p' "$INDEX" | tr '\n' ' ')
-check 'the index prefers specific playbooks, then trivial.md, then general.md' [ "$playbook_order" = 'bugfix feature refactoring trivial general ' ]
+# Playbooks are equal modules that can be combined; only general.md is a fallback (issue #747).
+has "$INDEX" '当てはまる Playbook をすべて選び、組み合わせて使う' 'the index combines every playbook that applies'
+has "$INDEX" '`general.md` は、`bugfix.md`・`feature.md`・`refactoring.md` のどれにも当てはまらない場合だけ選ぶ' 'general.md is only the fallback'
+has "$INDEX" '探索のためのモジュールは、どの Playbook とも自由に組み合わせられる' 'exploration modules combine freely'
+stale=$(grep -rlE --include='*.md' --exclude-dir=node_modules 'trivial\.md|`trivial`|Playbook を1つ|picks one playbook|选择一个 Playbook|Playbook: `\[' "$REPO_DIR/components" "$REPO_DIR/site" || true)
+check "no asset refers to the removed trivial playbook or a single choice${stale:+: $stale}" [ -z "$stale" ]
 
 # Deficient upstream data shapes are questioned before planning around them (issue #681).
 FOUNDATIONAL="$REPO_DIR/components/principles/foundational-thinking.md"
@@ -152,20 +173,17 @@ has "$LICENSE" 'Copyright (c) 2026 Lauren Tan' 'the source copyright notice is k
 has "$LICENSE" 'Permission is hereby granted, free of charge' 'the source permission notice is kept'
 
 TASK="$REPO_DIR/components/commands/task.md"
-has "$TASK" '`principles/INDEX.md` を Read し、その規則に従って Playbook を1つと該当する原則を選び、全文 Read する' 'task Phase 1 reads the index, one playbook and the applicable principles'
-has "$TASK" '選んだ Playbook と、適用した原則ごとに変えた判断' 'the internal plan records the playbook and the changed decisions'
+has "$TASK" '`principles/INDEX.md` を Read し、その規則に従って該当する Playbook と原則を選び、全文 Read する' 'task Phase 1 reads the index and the applicable playbooks and principles'
+has "$TASK" '選んだ Playbook それぞれの理由（1行）と、適用した原則ごとに変えた判断' 'the internal plan records why each playbook applies and the changed decisions'
 has "$TASK" '<Command root>/../principles/INDEX.md' 'workers resolve the index from the command root'
 has "$TASK" '`install.sh` の再実行が必要なことを内部プランと最終報告に書き' 'task continues and reports when the assets are not installed'
 has "$TASK" 'Phase 2 以降はこのファイルが所有する' 'task keeps ownership of its gates and later phases'
 has "$TASK" '当てはまる原則（特に「不具合と検証」）を選び直す' 'Phase 3 fixes select the applicable principles again'
 has "$TASK" '`INDEX.md` と選んだ原則は、内容が会話に残っていれば再読せず' 'Phase 3 selection reuses the index already read'
 has "$TASK" '承認済みの方法・範囲・完了条件を変える必要がある場合は、修正も push もせず `hold`' 'Phase 3 holds when a principle would change the approved plan'
-has "$TASK" '`trivial.md` を選んだ場合だけ、各項目を1行で書いてよく' 'only trivial.md allows a concise internal plan'
-has "$TASK" '完了条件・変更対象・検証方法・利用ツール・ファイル一覧・タスクリストは `N/A` にしない' 'a concise plan still fixes the approved scope'
-has "$TASK" '短くしてよいのは記載だけで、ユーザーへの提示と承認' 'a concise plan still needs approval and the later gates'
 # The PR body is the durable record that scripts/analyze_playbook_principles.py aggregates (issue #651).
 PR_TEMPLATE="$REPO_DIR/components/templates/pr.md"
-for line in '## Playbook and principles' 'Playbook: `[playbook name]`' 'Principles that changed a decision:' '- `[principle name]`: [the decision it changed, in one line]'; do
+for line in '## Playbook and principles' 'Playbooks:' '- `[playbook name]`: [why it applied, in one line]' 'Principles that changed a decision:' '- `[principle name]`: [the decision it changed, in one line]'; do
   check "the PR template has the record line: $line" grep -qxF -- "$line" "$PR_TEMPLATE"
 done
 has "$INDEX" 'PR テンプレートの「Playbook and principles」の形式で残す' 'the index sends the record to the PR body'

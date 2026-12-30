@@ -109,7 +109,7 @@ python3 scripts/analyze_playbook_principles.py --window-hours 24   # 後続 PR �
 |---|---|
 | `prs` | merge 済み PR の数と、記録あり・記録なし・形式不正・未知の名前の内訳 |
 | `principles` | 原則ごとの、判断を変えた PR の数と、変えた判断。使われていない原則も0回で出る |
-| `playbooks` | Playbook ごとの PR 数、手戻りのあった PR と率、ミス件数、停止件数。PR がなければ率は `null` |
+| `playbooks` | Playbook ごとの PR 数、手戻りのあった PR と率、ミス件数、停止件数と、PR ごとの選んだ理由（`uses`）。PR がなければ率は `null` |
 | `mistakes`・`stops` | ログの件数、紐付けできなかった件数、種類ごとの一覧。ログファイルがなければ、Playbook ごとの件数も含めて `null`（0件ではなく未計測） |
 | `missing_logs` | `--repo` 指定時のみ。ログファイルがなく、全体の件数に含まれないリポジトリ |
 | `by_repo` | `--repo` 指定時のみ。上の項目（`missing_logs` を除く）と下の2項目の、リポジトリ別の内訳 |
@@ -118,13 +118,15 @@ python3 scripts/analyze_playbook_principles.py --window-hours 24   # 後続 PR �
 
 後続 PR とみなすのは、タイトルが `fix`・`test` の PR（`kind` は `fix`・`test`）と、`docs/`・`README.md` 以外の変更がすべて `principles/`・`playbooks/` 配下の PR（`kind` は `rule`）である。`origins` に元の PR、経過時間、共通のファイルを示す。`docs/` と `README.md` だけが重なる PR は、ほとんどの PR が変更するため弱い候補とし、`docs_only_origins` に分ける。`--since` は後続 PR に適用し、元の PR はそれより前でもよい。変更ファイルは PR ごとに GitHub へ問い合わせるため、期間が長いほど時間がかかる。
 
-`--repo` を指定すると指定先だけを集計する。大文字小文字だけが違う指定は最初の表記にまとめ、PR は `owner/name#N` で示す。ログはローカルのものを一度だけ読み、複数リポジトリの集計では全件を `unlinked` に数える。
+`--repo` を指定すると指定先だけを集計する。大文字小文字だけが違う指定は最初の表記にまとめ、PR は `owner/name#N` で示す。
 
 手戻りは、PR の作成より後に commit が追加されたことを指す。ログは `issue_pr` で PR に紐付ける。
 
 読むときの注意:
 
 - 記録の形式は `components/templates/pr.md` で定める。この節を持たない PR は「記録なし」に数える。
+- 複数の Playbook を使った PR は、それぞれに1件ずつ数える。Playbook 別の件数を足しても PR 数にはならない。
+- Playbook を1つだけ書く旧形式の PR も集計する。理由の記録がないため、`uses` の `reason` は `null` になる。
 - PR 本文は Phase 3 より前に作るため、レビュー指摘や CI 失敗の修正だけで使った原則は含まれない。
 - `followup_candidates` は候補であり、元の PR の欠陥を示すとは限らない。ファイルが重ならない連鎖は検出できない。
 - 数字は相関であり、Playbook や原則の良し悪しを証明しない。手戻りやミスは、作業の難しさにも左右される。

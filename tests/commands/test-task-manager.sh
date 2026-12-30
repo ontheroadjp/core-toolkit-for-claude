@@ -494,7 +494,7 @@ assert_contains "$SECOND_OPINION" 'That agent, whichever plan is the base' 'an e
 assert_contains "$SECOND_OPINION" 'Do not mention the other candidate, the comparison, or your own view' 'the candidates stay independent'
 assert_contains "$SECOND_OPINION" 'Never pass `--approved` before the user approves' 'the candidates stay read-only'
 assert_contains "$SECOND_OPINION" 'do not stop the task. Replace it in this order' 'an unavailable candidate is replaced'
-assert_contains "$SECOND_OPINION" 'playbooks/trivial.md' 'trivial tasks skip the comparison'
+assert_contains "$SECOND_OPINION" 'Skip only when one approach is clearly reasonable and no contract, boundary, or data shape changes' 'only a task without a design choice skips the comparison'
 for criterion in 'Goal fit and factual grounding' 'Simplicity and maintainability' 'Risks, boundaries, and edge cases' 'Concrete verifiability'; do
   assert_contains "$SECOND_OPINION" "**$criterion**" "the comparison uses the criterion: $criterion"
 done

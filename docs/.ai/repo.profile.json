@@ -98,8 +98,7 @@
     "components/playbooks/bugfix.md",
     "components/playbooks/feature.md",
     "components/playbooks/general.md",
-    "components/playbooks/refactoring.md",
-    "components/playbooks/trivial.md"
+    "components/playbooks/refactoring.md"
   ],
   "principles": [
     "components/principles/INDEX.md",

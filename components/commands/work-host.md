@@ -27,7 +27,9 @@ Phase 3: 独立レビュー・修正（最大3回）→ CI・merge・close → �
 | 共有資産の記述 | 読み替え先 |
 |---|---|
 | 呼び出し元としての `/task`・`/work`、`/task` が所有すること | `/work-host` とこの文書 |
-| `task.md` の Phase 1 Step 1〜3、`trivial.md` 用の規則 | Phase 1 |
+| `task.md` の Phase 1 Step 1〜3 | Phase 1 |
+| 基本 ToDo の `現状確認`・`プラン案策定`・`実装`と`検証とコミット` | 1.1・1.2・1.4。ToDo ファイルは作らず、プランのタスクリストに手順を書く |
+| Playbook の `$TMPDIR` | `<SESSION_TMP_DIR>` |
 | `task.md` の Step 3.0 | 「逸脱時の停止」 |
 | `task.md` の「Phase 2 以降・リポジトリ外操作の異常時」 | 「異常時の停止」 |
 | `task.md` の Phase 3、`review-merge.md` の判定フォーマット | Phase 3 |
@@ -189,7 +191,7 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
 
 1. 新しい作業で `main` にいる場合は、`git pull --ff-only origin main` を実行する。linked worktree では `git fetch origin main` だけを行い、HEAD を変えない。
 2. `docs/.ai/repo.profile.json` を読み、`primary_docs.investigation` は見出しを検索して必要な範囲だけを読む。読んだ範囲に期待した見出しや名前がなければ、検索し直す。
-3. `<TOOLKIT>/principles/INDEX.md` の規則に従って、Playbook を1つと該当する原則を選び、全文を読む。
+3. `<TOOLKIT>/principles/INDEX.md` の規則に従って、該当する Playbook と原則を選び、全文を読む。
 4. 影響するコード・呼び出し元・テストを調べる。issue に書かれた事実は、現在のコードで確認してから使う。
 5. 結果を大きく変える不明点が残る場合は、プランを作る前にユーザーへ尋ねる。
 
@@ -199,17 +201,15 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
 
 **内部プラン**に次をすべて書く。
 
-- 完了条件、ユーザー決定事項（なければ `none`）、Playbook、適用した原則と変えた判断
+- 完了条件、ユーザー決定事項（なければ `none`）、使う Playbook とそれぞれの理由（1行）、適用した原則と変えた判断
 - 変更前と変更後、変更対象、影響とリスク、検証方法、ロールバック方針
 - 利用ツール（`tool:git_write`、`tool:gh_label_write`）
 - 新規作成ファイルと編集ファイルの絶対パス（実装とテストだけ。`docs/*` と `README.md` は Phase 2 の docs-sync が担う）
 - 順序付きのタスクリスト（ブランチの作成、実装、テストの作成と実行）
 
-`trivial.md` を選んだ場合だけ、各項目を1行で書き、該当しない項目を `N/A` にしてよい。完了条件・変更対象・検証方法・利用ツール・ファイル一覧・タスクリストは `N/A` にしない。
-
 **ユーザーへの提示**は、次だけにする。求められたら内部プランの全文を見せる。
 
-- 変更前と変更後、使用する Playbook、適用した原則と変えた判断、タスクリスト
+- 変更前と変更後、使用するすべての Playbook とその理由、適用した原則と変えた判断、タスクリスト
 - 該当する場合だけ: ユーザーの判断が必要な点（推奨案つき）、承認後にユーザーが行う作業、取り消せない影響や副作用
 - 承認の質問を1つ。承認後は merge・close まで続けて進めることを明記する
 
@@ -247,7 +247,7 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
 2. `pending-log.sh absorb "#<N>"` を実行する。
 3. `<TOOLKIT>/templates/pr.md` をもとに、英語で次を `<SESSION_TMP_DIR>` に書く。
     - `pr-title.txt`: `<type>(#<N>): <description>`。type は主要な実装コミットに合わせる。
-    - `pr-body.md`: `Closes #<N>` で始める。`Deviations from the approved plan` には、逸脱・未達・代替を事実だけで書く（なければ `none`）。`Playbook and principles` は固定形式のまま、判断を変えた原則だけを書く。`Plan Second Opinion` は `Not run: /work-host does not compare plans` の1行にする。
+    - `pr-body.md`: `Closes #<N>` で始める。`Deviations from the approved plan` には、逸脱・未達・代替を事実だけで書く（なければ `none`）。`Playbook and principles` は固定形式のまま、使ったすべての Playbook とその理由、判断を変えた原則だけを書く。`Plan Second Opinion` は `Not run: /work-host does not compare plans` の1行にする。
     - `docs-sync-handoff.md`: `## Handoff Notes for /docs-sync` の下に、`Design intent / background`・`Side effects not visible in git diff`・`Potential misreads by docs-sync`・`Specific docs sections to update` の4項目を書く。
 4. `<TOOLKIT>/commands/docs-sync.md` を読んで、必ず実行する。停止・失敗した場合は、PR を作らずに停止する。
 5. `<TOOLKIT>/commands/git-pr.md` を読み、`/work-host` の呼び出し契約に従って実行する。Ready PR を作成し、完全な PR URL を記録する。

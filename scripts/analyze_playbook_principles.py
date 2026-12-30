@@ -9,6 +9,9 @@ Without --repo, the logs are the local files. With --repo, each repository's own
 from its default branch, and entries are linked only to PRs of the same repository (issue #708).
 
 - changed_decisions: number of PRs whose record says the principle changed a decision.
+- playbooks: a PR counts once for each playbook it used, and so do its rework, mistakes, and stops,
+  so these columns can add up to more than the number of PRs. A null reason in `uses` means that the
+  PR was recorded in the older format, which named one playbook without a reason (issue #747).
 - rework: a PR with at least one commit made after the PR was opened (review or CI fixes).
 - mistakes / stops: log entries whose issue_pr resolves to exactly one PR in the period.
   null means that no log file exists, so nothing was measured; it does not mean zero.
@@ -43,9 +46,11 @@ CORRECTIVE_TITLE = re.compile(r"(fix|test)(?:\([^)]*\))?!?:")
 RULE_FILE = re.compile(r"(?:^|/)(?:principles|playbooks)/")
 NONE = "none"
 SECTION_HEADING = "## Playbook and principles"
+PLAYBOOKS_LABEL = "Playbooks:"
 PRINCIPLES_LABEL = "Principles that changed a decision:"
-PLAYBOOK_LINE = re.compile(r"Playbook: `([a-z0-9-]+)`")
-PRINCIPLE_LINE = re.compile(r"- `([a-z0-9-]+)`: (\S.*)")
+# Merged PR bodies are never rewritten, so the older format has to stay readable (issue #747).
+LEGACY_PLAYBOOK_LINE = re.compile(r"Playbook: `([a-z0-9-]+)`")
+RECORD_ITEM = re.compile(r"- `([a-z0-9-]+)`: (\S.*)")
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 TITLE_ISSUE = re.compile(r"[a-z]+\(#(\d+)\)!?:")
 LOG_ENTRIES_HEADING = "## エントリ"
@@ -74,7 +79,7 @@ class AnalysisError(Exception):
 
 @dataclass(frozen=True)
 class Record:
-    playbook: str
+    playbooks: dict[str, str | None]  # playbook name -> why it applied; {NONE: None} = no playbook was used
     changes: dict[str, str]  # principle name -> the decision it changed
 
 
@@ -133,6 +138,31 @@ def log_ref(repo: str | None, heading: str) -> str:
     return f"{repo}: {heading}" if repo else heading
 
 
+def parse_items(items: list[str], kind: str) -> dict[str, str]:
+    if items == [f"- {NONE}"]:
+        return {}
+    if not items:
+        raise ValueError(f"no {kind} line and no '- {NONE}'")
+    parsed: dict[str, str] = {}
+    for item in items:
+        match = RECORD_ITEM.fullmatch(item)
+        if match is None or match[1] == NONE:
+            raise ValueError(f"a {kind} line is malformed")
+        if match[1] in parsed:
+            raise ValueError(f"a {kind} appears more than once")
+        parsed[match[1]] = match[2]
+    return parsed
+
+
+def parse_playbooks(lines: list[str]) -> dict[str, str | None]:
+    """Read the lines above the principles label, in the current or the older format."""
+    if len(lines) == 1 and (legacy := LEGACY_PLAYBOOK_LINE.fullmatch(lines[0])):
+        return {legacy[1]: None}
+    if lines[:1] != [PLAYBOOKS_LABEL]:
+        raise ValueError("the playbooks label is missing or malformed")
+    return {**parse_items(lines[1:], "playbook")} or {NONE: None}
+
+
 def parse_record(body: str) -> Record | InvalidRecord | None:
     sections: list[list[str]] = []
     inside = False
@@ -148,25 +178,13 @@ def parse_record(body: str) -> Record | InvalidRecord | None:
     if len(sections) > 1:
         return InvalidRecord("the section appears more than once")
     lines = sections[0]
-    playbook = PLAYBOOK_LINE.fullmatch(lines[0]) if lines else None
-    if playbook is None:
-        return InvalidRecord("the Playbook line is missing or malformed")
-    if lines[1:2] != [PRINCIPLES_LABEL]:
+    if PRINCIPLES_LABEL not in lines:
         return InvalidRecord("the principles label is missing or malformed")
-    items = lines[2:]
-    if items == [f"- {NONE}"]:
-        return Record(playbook[1], {})
-    if not items:
-        return InvalidRecord("no principle line and no '- none'")
-    changes: dict[str, str] = {}
-    for item in items:
-        match = PRINCIPLE_LINE.fullmatch(item)
-        if match is None or match[1] == NONE:
-            return InvalidRecord("a principle line is malformed")
-        if match[1] in changes:
-            return InvalidRecord("a principle appears more than once")
-        changes[match[1]] = match[2]
-    return Record(playbook[1], changes)
+    split = lines.index(PRINCIPLES_LABEL)
+    try:
+        return Record(parse_playbooks(lines[:split]), parse_items(lines[split + 1 :], "principle"))
+    except ValueError as exc:
+        return InvalidRecord(str(exc))
 
 
 def parse_timestamp(value: str) -> datetime:
@@ -388,7 +406,8 @@ def summarize_log(
         if pr is None:
             unlinked += 1
         elif isinstance(pr.record, Record):
-            by_playbook[pr.record.playbook] += 1
+            for playbook in pr.record.playbooks:
+                by_playbook[playbook] += 1
         else:
             without_record += 1
     summary: dict[str, object] = {
@@ -438,8 +457,9 @@ def summarize(
     principles.sort(key=lambda row: (-len(row["changes"]), row["name"]))
 
     playbooks = []
-    for name in sorted(playbook_names | {record.playbook for _, record in recorded}):
-        numbers = [number for number, record in recorded if record.playbook == name]
+    for name in sorted(playbook_names | {used for _, record in recorded for used in record.playbooks}):
+        uses = [{"pr": number, "reason": record.playbooks[name]} for number, record in recorded if name in record.playbooks]
+        numbers = [number for number, record in recorded if name in record.playbooks]
         reworked = [number for number in numbers if number in rework]
         playbooks.append(
             {
@@ -449,6 +469,7 @@ def summarize(
                 "rework_rate": round(len(reworked) / len(numbers), 3) if numbers else None,
                 "mistakes": None if mistake_counts is None else mistake_counts.get(name, 0),
                 "stops": None if stop_counts is None else stop_counts.get(name, 0),
+                "uses": uses,
             }
         )
 
@@ -457,7 +478,7 @@ def summarize(
         {"pr": number, "name": name}
         for number, record in recorded
         for name in [
-            *({record.playbook} - playbook_names - {NONE}),
+            *(name for name in record.playbooks if name not in playbook_names and name != NONE),
             *(name for name in record.changes if name not in principle_names),
         ]
     ]

@@ -60,12 +60,21 @@ BEFORE = "2026-12-10T09:00:00Z"
 AFTER = "2026-12-10T11:00:00Z"
 
 
-def body(playbook: str = "feature", *lines: str) -> str:
+def section(playbooks: str, *lines: str) -> str:
     items = "\n".join(lines or ["- none"])
     return (
         "Closes #1\n\n## Playbook and principles\n<!-- a comment -->\n"
-        f"Playbook: `{playbook}`\nPrinciples that changed a decision:\n{items}\n\n## Summary\n- `x`: y\n"
+        f"{playbooks}\nPrinciples that changed a decision:\n{items}\n\n## Summary\n- `x`: y\n"
     )
+
+
+def body(playbook: str = "feature", *lines: str) -> str:
+    return section(f"Playbooks:\n- `{playbook}`: it applies", *lines)
+
+
+def legacy_body(playbook: str, *lines: str) -> str:
+    """The format of the PRs merged before several playbooks could be combined (issue #747)."""
+    return section(f"Playbook: `{playbook}`", *lines)
 
 
 def pull(number: int, text: str, *, title: str = "feat: x", merged: str = "2026-12-11T00:00:00Z") -> dict[str, object]:
@@ -170,7 +179,8 @@ def test_missing_invalid_and_unknown_records_are_reported_separately(runner: Run
             pull(1, "Closes #1\n"),
             pull(2, body("feature", "- prove-it-works")),
             pull(3, body("retired-playbook", "- `retired-principle`: chose A")),
-            pull(4, body("none")),
+            pull(4, section("Playbooks:\n- none")),
+            pull(5, legacy_body("none")),
         ]
     )
     assert report["prs"]["without_record"] == 1
@@ -179,7 +189,41 @@ def test_missing_invalid_and_unknown_records_are_reported_separately(runner: Run
         {"pr": 3, "name": "retired-playbook"},
         {"pr": 3, "name": "retired-principle"},
     ]
-    assert report["prs"]["recorded"] == 2
+    assert report["prs"]["recorded"] == 3
+    # "No playbook" is one row, whichever format recorded it.
+    assert named(report["playbooks"], "none")["prs"] == 2
+
+
+def test_a_pr_counts_for_each_of_its_playbooks(runner: Runner) -> None:
+    runner.logs(
+        mistakes=entry("2026-12-10-01 item", "category", "other", "PR #1"),
+        stops=entry("2026-12-10-01 stop", "stop_type", "hook_block", "PR #1"),
+    )
+    both = section("Playbooks:\n- `bugfix`: the count was wrong\n- `refactoring`: split the parser first")
+    report = runner.report([pull(1, both), pull(2, body("bugfix"))], commits={"1": [AFTER]})
+    assert (report["prs"]["merged"], report["prs"]["recorded"], report["mistakes"]["entries"]) == (2, 2, 1)
+    bugfix, refactoring = named(report["playbooks"], "bugfix"), named(report["playbooks"], "refactoring")
+    assert (bugfix["prs"], bugfix["rework_prs"], bugfix["mistakes"], bugfix["stops"]) == (2, [1], 1, 1)
+    assert (refactoring["prs"], refactoring["rework_prs"], refactoring["mistakes"], refactoring["stops"]) == (1, [1], 1, 1)
+    assert bugfix["uses"] == [{"pr": 1, "reason": "the count was wrong"}, {"pr": 2, "reason": "it applies"}]
+    assert refactoring["uses"] == [{"pr": 1, "reason": "split the parser first"}]
+
+
+def test_legacy_single_playbook_records_are_still_counted(runner: Runner) -> None:
+    """Merged PR bodies are not rewritten, so removed playbooks such as `trivial` stay readable."""
+    report = runner.report(
+        [
+            pull(1, legacy_body("feature", "- `prove-it-works`: ran the CLI")),
+            pull(2, legacy_body("trivial")),
+            pull(3, body("feature")),
+        ]
+    )
+    assert (report["prs"]["recorded"], report["prs"]["invalid_records"]) == (3, [])
+    feature = named(report["playbooks"], "feature")
+    assert feature["uses"] == [{"pr": 1, "reason": None}, {"pr": 3, "reason": "it applies"}]
+    assert named(report["principles"], "prove-it-works")["changed_decisions"] == 1
+    assert named(report["playbooks"], "trivial")["prs"] == 1
+    assert report["prs"]["unknown_names"] == [{"pr": 2, "name": "trivial"}]
 
 
 @pytest.mark.parametrize(
@@ -192,6 +236,15 @@ def test_missing_invalid_and_unknown_records_are_reported_separately(runner: Run
         body("feature", "- none", "- `prove-it-works`: x"),
         body("feature", "- `prove-it-works`: x", "- `prove-it-works`: y"),
         body("feature", "- `prove-it-works`: "),
+        section("Playbooks:"),
+        section("Playbooks:\n- `feature`"),
+        section("Playbooks:\n- `feature`: "),
+        section("Playbooks:\n- `feature`: a\n- `feature`: b"),
+        section("Playbooks:\n- none\n- `feature`: a"),
+        section("Playbooks:\n- `none`: a"),
+        section("Playbooks:\n- `feature`: a\nPlaybook: `bugfix`"),
+        section("Playbook: `bugfix`\nPlaybooks:\n- `feature`: a"),
+        "## Playbook and principles\nPlaybooks:\n- `feature`: a\n",
     ],
 )
 def test_malformed_sections_are_invalid(text: str) -> None:
@@ -203,10 +256,11 @@ def test_pr_template_is_parseable_only_after_it_is_filled_in() -> None:
     assert isinstance(app.parse_record(template), app.InvalidRecord)
     filled = (
         template.replace("[playbook name]", "feature")
+        .replace("[why it applied, in one line]", "adds an option")
         .replace("[principle name]", "prove-it-works")
         .replace("[the decision it changed, in one line]", "ran the CLI")
     )
-    assert app.parse_record(filled) == app.Record("feature", {"prove-it-works": "ran the CLI"})
+    assert app.parse_record(filled) == app.Record({"feature": "adds an option"}, {"prove-it-works": "ran the CLI"})
 
 
 def test_log_entries_are_linked_to_one_pr_or_reported(runner: Runner) -> None:
