@@ -661,6 +661,8 @@ mv "$TMP_DIR/codex-aside" "$TARGET/.codex"
 # `--env GH_TOKEN` without a value makes Docker copy it from the environment of its client.
 got_token() { grep -xFA1 -- --env "$FAKE_STATE/args" | grep -qxF GH_TOKEN && [ "$(cat "$FAKE_STATE/client-gh-token")" = "$1" ]; }
 got_no_token() { [ -e "$FAKE_STATE/args" ] && lacks GH_TOKEN "$FAKE_STATE/args"; }
+# Docker would log the output of the worker before the token is replaced in it.
+docker_log_off() { grep -xFA1 -- --log-driver "$FAKE_STATE/args" | grep -qxF none; }
 gh_not_called() { [ ! -e "$FAKE_STATE/gh-calls" ]; }
 approve
 for agent in claude codex agy; do
@@ -672,10 +674,12 @@ for agent in claude codex agy; do
     check "$agent $arguments: the read-only token is preferred" got_token readonly-token
     check "$agent $arguments: the host login is not even read" gh_not_called
     check "$agent $arguments: no token value in the arguments" lacks -token "$FAKE_STATE/args"
+    check "$agent $arguments: Docker logs nothing with the read-only token" docker_log_off
     # shellcheck disable=SC2086 # split into arguments on purpose
     FAKE_GH_TOKEN=host-token run ok "$subcommand" --agent "$agent" $options "$TMP_DIR/prompt"
     check "$agent $arguments: the host login is the fallback" got_token host-token
     check "$agent $arguments: no host token value in the arguments" lacks -token "$FAKE_STATE/args"
+    check "$agent $arguments: Docker logs nothing with the host token" docker_log_off
   done
   CLAUDE_CODE_KIT_GH_READONLY_TOKEN=readonly-token GH_TOKEN=exported-token FAKE_GH_TOKEN=host-token \
     run ok review --agent "$agent" "$REVIEW" "$TMP_DIR/prompt"

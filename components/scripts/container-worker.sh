@@ -637,7 +637,7 @@ remove_container() {
 
 run_worker() {
     local access=$1 prompt_file=$2 exit_code=0 status removal started_at elapsed answer completed=no
-    local default_timeout=$DEFAULT_TIMEOUT_SECONDS timeout_seconds worker_tmp github_env=()
+    local default_timeout=$DEFAULT_TIMEOUT_SECONDS timeout_seconds worker_tmp github_options=()
     [ -z "$REVIEW_DIR" ] || default_timeout=$DEFAULT_REVIEW_TIMEOUT_SECONDS
     timeout_seconds="${CLAUDE_CODE_KIT_WORKER_TIMEOUT:-$default_timeout}"
 
@@ -665,7 +665,9 @@ run_worker() {
     require_free_slot "$access"
     # A review reads untrusted PR data, so it gets no token.
     [ -n "$REVIEW_DIR" ] || resolve_gh_token
-    [ -z "$WORKER_GH_TOKEN" ] || github_env=(--env GH_TOKEN)
+    # Docker's own log would keep the output from before the redaction, and may forward it to a log
+    # collector. The attached client still gets the output.
+    [ -z "$WORKER_GH_TOKEN" ] || github_options=(--env GH_TOKEN --log-driver none)
 
     WORK_DIR="$(mktemp -d)"
     trap on_signal INT TERM HUP
@@ -697,7 +699,7 @@ run_worker() {
         --env CLAUDE_CODE_KIT_CONTAINER_WORKER=1 \
         --env "CLAUDE_CODE_KIT_SESSION_ID=$WORKER_KIT_SESSION_ID" \
         --env "TMPDIR=$worker_tmp" \
-        ${github_env[@]+"${github_env[@]}"} \
+        ${github_options[@]+"${github_options[@]}"} \
         "$(image_name)" bash -c "$entry" worker "$timeout_seconds" "${AGENT_COMMAND[@]}" \
         <"$WORK_DIR/in" >"$WORK_DIR/out" 2>"$WORK_DIR/err" &
     DOCKER_PID=$!

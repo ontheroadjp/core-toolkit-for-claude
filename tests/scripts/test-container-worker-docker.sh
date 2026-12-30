@@ -320,6 +320,16 @@ DOCKERFILE
   printf '%s\n' "bind $SHARED false" "bind $TARGET false" "bind $TOOLKIT false" "volume $volume true" \
     | sort >"$TMP_DIR/expected-mounts"
   check 'Docker mounts only the expected paths' diff "$TMP_DIR/expected-mounts" "$TMP_DIR/mounts"
+  # The worker holds a token, and Docker would log its output before the token is replaced in it. That
+  # the output still reaches the script is proven by the answers of the runs above.
+  # shellcheck disable=SC2016 # expanded inside the container
+  check 'the running worker has the token' docker exec "$CONTAINER-$AGENT" \
+    sh -c '[ "$GH_TOKEN" = "$1" ]' _ "$CLAUDE_CODE_KIT_GH_READONLY_TOKEN"
+  check 'Docker does not log the output of a worker with a token' \
+    [ "$(docker inspect --format '{{.HostConfig.LogConfig.Type}}' "$CONTAINER-$AGENT")" = none ]
+  code=0
+  docker logs "$CONTAINER-$AGENT" >"$TMP_DIR/docker-logs" 2>&1 || code=$?
+  check 'the output of the worker cannot be read back from Docker' [ "$code" -ne 0 ]
   kill -TERM "$worker_pid"
   code=0
   wait "$worker_pid" || code=$?
