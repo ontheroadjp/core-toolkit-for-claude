@@ -64,6 +64,7 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 - 実行する場合は、候補ごとに指示ファイルを分け（`${SESSION_TMP_DIR}/worker-prompt-<agent>.md`）、2つの `start` を並行して実行する。候補には読み取り専用でしか触れさせない。`container-worker.sh` は、書き込みできる実行を他のどの実行とも同時に起動せず、同じ agent の読み取り専用の実行も重ねない。
 - 候補の起動失敗や `worker_status: failed` は、同スキルの代替に従う。「失敗と中断」を適用するのは、使えるプランが1つも得られない場合と、`--agent` で指定された agent が使えない場合だけである。`stop` はこのリポジトリの worker をすべて消すため、両方の実行が終わってから使う。
 - 統合した最終プランを、plan gate の内部プランとして扱う。承認範囲も最終プランから作る。
+- 同スキルが残すと定めた環境・導入の警告があれば、plan gate の要約（承認後にユーザーが行う必要がある作業）と Phase 4 の `manual_recovery` に含める。途中で停止した場合も同じである。
 - 以降の「同じ worker」は、同スキルが定める実装担当の `worker_agent` と `session_id` を指す。もう一方の会話は再開しない。
 - 同スキルが定めるレビュアーを `reviewer_agent` として記録し、Phase 3 で使う。比較を省略した場合や、同スキルがレビュアーを定めない場合は `agy` とする。親がどの agent でもレビュアーをコンテナで動かすため、`none` や省略のまま渡さない。プラン作成のコンテナは実行ごとに削除され、レビューは毎回、新しいコンテナと新しい会話で始まる。
 - 承認後の指示には、最終プランの全文と `Plan Second Opinion` の記録を必ず含める。省略した場合も記録（`Not run: <理由>`）は渡す。
@@ -246,7 +247,7 @@ validation_results:
 worker_stash: <worker が作成した task-phase2: auto stash の名前と復元方法 | none。/work の stash とは別物で、自動復元されない>
 log_entries: <共有契約 8 の形の記録結果 | none>
 remaining_worktrees:
-manual_recovery:
+manual_recovery: <手動での復旧手順と、未解消の環境・導入の警告（install.sh の再実行など） | none>
 ```
 
 parent workspace、stash、force cleanup を操作しない（Phase 3 は作業ツリーの状態を決めず、dirty を理由に停止しない。merge 後の main 取り込み失敗は想定外であり、停止せず「merge 済み・ローカル main 未同期」と実行コマンドを `/work` へ報告するだけで、当該 issue は `completed` のまま。batch は継続し、次 issue 起動前の fast-forward（Phase 1 手順1）が失敗した時点で既存の停止契約に従う）。完了済み merge は rollback しない。
