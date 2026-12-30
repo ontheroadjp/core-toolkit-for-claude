@@ -587,11 +587,15 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 `tests/scripts/test-link-worktree-untracked.sh` は lazy linker の functional test である。`prepare` が source と空 manifest だけを記録し、`link` が指定された untracked/ignored path だけを作成・manifest へ一度だけ記録すること、および `work-dir.txt` 経由でメインリポジトリから linked worktree へ link できることを確認する。tracked path、unsafe path、unavailable path は拒否する。`check-toolkit` は、本物の `install.sh` と `git worktree` で作った構成で、正常なリンクと実ディレクトリの受け入れ、追跡ファイルによる `.claude`・`.codex` の衝突と導入不足の検出、既存ファイルが変わらないことを確認する。`install.sh` が PyYAML を使うため、このテストにも PyYAML が必要である。
 
-根拠: `tests/scripts/test-link-worktree-untracked.sh:1-408`
+キャッシュが Git の無視対象なら、リンクを外した後もキャッシュを残したまま通常の worktree 削除が成功することを検証する。
+
+根拠: `tests/scripts/test-link-worktree-untracked.sh:1-411`
 
 `tests/scripts/test-check-delivery-snapshot.sh` は配送先スナップショットの取得（資格情報・ローカルパスを保存しない）・一致・新しいタグで停止しないこと・各種不一致の停止（キー名のみ出力）・`--scope` による承認記録だけの確認・親が Claude Code / Codex CLI / `agy` のいずれでも承認から `release` 後まで記録を確認でき、別セッションの承認は使えないこと（issue #658）・`work-dir.txt` 経由の linked worktree 解決と不正値拒否（issue #668）・hook による Write block を検証する（issue #517）。`tests/scripts/test-verify-session-approved.sh` は verifier の通過・拒否・STOP・マーカー・固定 entry、`work-dir.txt` 経由の対象 worktree 検証と不正値拒否、hook の参照可否を検証する。`tests/scripts/test-rename-thread.sh` は Claude transcript への custom title 追記、session ID 不在時の no-op、空 title の拒否を検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の untracked/modified path、`work-dir.txt` 経由の linked worktree 解決と不正値拒否、通常 worktree の status を保持する。
 
-根拠: `tests/scripts/test-rename-thread.sh:1-48`, `tests/scripts/test-worktree-status.sh:1-137`
+無視対象のキャッシュと記録済みのリンク・venv だけなら出力が空になり、追跡中の変更と未記録の未追跡ファイルを加えるとその2件だけが表示されることを検証する。
+
+根拠: `tests/scripts/test-rename-thread.sh:1-48`, `tests/scripts/test-worktree-status.sh:1-150`
 
 ## Install and Status Line
 
@@ -642,9 +646,9 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `components/scripts/verify-session-approved.sh:1-284`, `components/scripts/check-delivery-snapshot.sh:1-194`, issue #583, issue #668
 
-`components/scripts/link-worktree-untracked.sh` は `components/commands/work-multi.md` から呼ばれる lazy linker である。`${SESSION_TMP_DIR}/work-dir.txt` がある場合はその worktree を対象とする（不正値は exit 2、issue #668）。`prepare <source>` は source worktree と空 manifest を session tmp directory に記録する。`link-toolkit` は `.claude`・`.codex` を元リポジトリから worktree へリンクして manifest に記録する（既存の非 symlink ディレクトリは上書きせずスキップ、source の `.claude` 配下では拒否）。`check-toolkit <claude|codex|agy>...` は、指定した agent のディレクトリ（`claude` は `.claude`、`codex`・`agy` は `.codex`）に worker の必須資産（`REQUIRED_ASSETS`）が揃っているかを検査する（issue #719）。リンク切れも不足とみなし、不足資産、原因（source の導入不足、実ディレクトリとその追跡ファイル、未リンク）、対処を stderr に出す。ファイルは変更しない。終了コードは、揃っていれば 0、不足は 1、未知の agent は 2。`link <relative-path>` は `.git`・`.claude`・absolute path・parent traversal を拒否し、source 側が `??`/`!!` として報告する path だけを target worktree に link する。同じ source target は冪等に扱い、成功した path は manifest に一度だけ記録する。`unlink` は manifest に記録された自己作成シンボリックリンク（リンク先が source 配下と一致するもののみ）を worktree から外し、`/work` Phase 3 で `--force` なしの `git worktree remove` を成功させる。`components/scripts/worktree-status.sh` は `work-dir.txt` と git の linked worktree 判定（`--git-dir` と `--git-common-dir` の比較、レガシー `.claude/worktrees/` フォールバック付き）およびこの manifest を使い、`??`/`!!` の完全一致または親 directory の entry だけを除外して残りの porcelain status を返す。manifest が空または不在なら通常の status を返す。
+`components/scripts/link-worktree-untracked.sh` は `components/commands/work-multi.md` から呼ばれる lazy linker である。`${SESSION_TMP_DIR}/work-dir.txt` がある場合はその worktree を対象とする（不正値は exit 2、issue #668）。`prepare <source>` は source worktree と空 manifest を session tmp directory に記録する。`link-toolkit` は `.claude`・`.codex` を元リポジトリから worktree へリンクして manifest に記録する（既存の非 symlink ディレクトリは上書きせずスキップ、source の `.claude` 配下では拒否）。`check-toolkit <claude|codex|agy>...` は、指定した agent のディレクトリ（`claude` は `.claude`、`codex`・`agy` は `.codex`）に worker の必須資産（`REQUIRED_ASSETS`）が揃っているかを検査する（issue #719）。リンク切れも不足とみなし、不足資産、原因（source の導入不足、実ディレクトリとその追跡ファイル、未リンク）、対処を stderr に出す。ファイルは変更しない。終了コードは、揃っていれば 0、不足は 1、未知の agent は 2。`link <relative-path>` は `.git`・`.claude`・absolute path・parent traversal を拒否し、source 側が `??`/`!!` として報告する path だけを target worktree に link する。同じ source target は冪等に扱い、成功した path は manifest に一度だけ記録する。`unlink` は manifest に記録された自己作成シンボリックリンク（リンク先が source 配下と一致するもののみ）を worktree から外し、`/work` Phase 3 で `--force` なしの `git worktree remove` を成功させる。`components/scripts/worktree-status.sh` は `work-dir.txt` と git の linked worktree 判定（`--git-dir` と `--git-common-dir` の比較、レガシー `.claude/worktrees/` フォールバック付き）およびこの manifest を使い、`git status --porcelain -z` の未追跡項目（`??`）から記録済みのパスとその親ディレクトリの集約表示だけを除外する。追跡中の変更は保持する。Git が無視するファイルは manifest への記録にかかわらず表示されず、通常の worktree 削除時にその中のローカルファイルも消える。
 
-根拠: `components/scripts/link-worktree-untracked.sh:1-319`, `components/scripts/worktree-status.sh:1-100`
+根拠: `components/scripts/link-worktree-untracked.sh:1-319`, `components/scripts/worktree-status.sh:1-97`
 
 ## VitePress Site and CI
 

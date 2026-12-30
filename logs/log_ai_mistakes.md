@@ -765,7 +765,7 @@ date: 2026-12-30
 agent: 親
 workflow: work-multi
 step: Step 0 開始前
-issue_pr: #739
+issue_pr: #739 / PR #740
 category: wrong_assumption
 detected_by: self
 what_happened: コマンドの入力規則を確認する前に重複を統合すると案内した。work Phase 0 P-0 で規則を確認し、統合せず訂正した。
@@ -780,7 +780,7 @@ date: 2026-12-30
 agent: コンテナ worker（claude）
 workflow: task
 step: task Phase 1 Step 3.2
-issue_pr: #739
+issue_pr: #739 / PR #740
 category: tool_misuse
 detected_by: hook
 what_happened: 関連テストの出力を /tmp 直下のファイルへリダイレクトするコマンドを実行し、session temp の外への書き込みとして hook にブロックされた。ファイルは作られていない。変数に受け取る形に直して再実行した。
@@ -795,7 +795,7 @@ date: 2026-12-30
 agent: コンテナ worker（claude）
 workflow: task
 step: task Phase 2 Step 1
-issue_pr: #739
+issue_pr: #739 / PR #740
 category: other
 detected_by: self
 what_happened: Phase 2 Step 1 の pr-title.txt・pr-body.md・docs-sync-handoff.md を書く前に、Step 2 の /docs-sync の更新を始めた。更新後、コミット前に気付いて3ファイルを作成した。docs の更新には git diff と、同じ会話に残る調査結果を使った。
@@ -803,4 +803,49 @@ root_cause: 仕様に従わなかった
 impact: 手順の順序違い。docs の再作業はなし。
 preventable_by: skill_change
 improvement: docs-sync.md の Phase 1 Step 2 で、/task から呼ばれたのに docs-sync-handoff.md がない場合は、先に作成するよう促す。
+status: open
+
+### 2026-12-10-172320157 init-docs の push が承認範囲外の設定を引き継いだ
+date: 2026-12-10
+agent: 親
+workflow: task
+step: task Phase 3 レビュー
+issue_pr: #475 / PR #476
+category: wrong_assumption
+detected_by: reviewer
+what_happened: 作業ブランチの push にタグ・サブモジュールの設定が適用され得ることと、複数の push URL が設定され得ることをレビュアーが指摘した。
+root_cause: 不明
+impact: 第3回レビューで修正要求。停止記録「init-docs の公開範囲がレビューを通過しなかった」を参照。
+preventable_by: doc
+improvement: init-docs の push を承認済みブランチと検証済みの送信先に限定する。
+status: open
+
+### 2026-12-10-172320510 複数 issue の再承認後に中断した操作を再開する手順が欠けた
+date: 2026-12-10
+agent: 親
+workflow: task
+step: task Phase 3 レビュー
+issue_pr: #477 / PR #478
+category: ownership_violation
+detected_by: reviewer
+what_happened: 再承認にも初回プランの状態遷移が適用される記述と、親の完了コメントで送信先を明示する手順の欠落が指摘された。
+root_cause: 仕様の欠落
+impact: 第3回レビューで修正要求。停止記録「GitHub 操作範囲の承認がレビューを通過しなかった」を参照。
+preventable_by: doc
+improvement: 再承認後は既存の状態と担当へ戻し、親の完了コメントにも承認済みの送信先を適用する。
+status: open
+
+### 2026-12-30-172601616 /work-multi で container-worker.sh を worktree 側 CWD から呼び出し --approved が拒否された
+date: 2026-12-30
+agent: 親
+workflow: task-manager
+step: task-manager コンテナ worker 起動と再開
+issue_pr: #741
+category: tool_misuse
+detected_by: self
+what_happened: /work-multi で work-dir.txt に worktree パスを記録した後、container-worker.sh resume --approved を linked worktree へ cd してから実行したため、session-paths.sh が元リポジトリと別のリポジトリハッシュを解決し、delivery snapshot 未検出で終了コード 2 で拒否された。
+root_cause: 仕様の曖昧さ
+impact: コマンドの再実行1回
+preventable_by: doc
+improvement: components/commands/task-manager.md の「起動と再開」で、/work-multi 使用時は work-dir.txt を解決できるよう元リポジトリ（ORIGINAL_WORKDIR）の CWD から container-worker.sh を実行する旨を明記する。
 status: open
