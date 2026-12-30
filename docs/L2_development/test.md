@@ -52,7 +52,7 @@ bash tests/commands/test-close-issue.sh
 bash tests/commands/test-new-issue.sh
 ```
 
-`test-playbooks-principles.sh` は、`components/principles/INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、サイト3言語の原則一覧、PR テンプレートの記録形式を検証する。一覧やファイルを欠けさせた一時コピーで失敗することも確認する。
+`test-playbooks-principles.sh` は、`components/principles/INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、Playbook の差し込み先、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、サイト3言語の原則一覧、PR テンプレートの記録形式を検証する。一覧・ファイル・見出しなどを崩した一時コピーで失敗することも確認する。
 
 `test-work-host.sh` は、`work-host.md` の名前付きコードブロックを取り出して実行し、入力の検証、toolkit の資産の固定、レビュー用データの作成を確かめる。CI では、PyYAML がなければスキップせず失敗する。
 
@@ -108,7 +108,7 @@ bash tests/scripts/test-rename-thread.sh
 
 ## Python script tests（ローカル検証）
 
-`pyproject.toml` と `uv.lock` で開発用 pytest 依存を固定している。`tests/scripts/test_aggregate_native_logs.py` が合成ログ fixture で `scripts/aggregate_native_logs.py` のパース・集計・CLI 契約と、偽の `docker` を使ったコンテナ worker のログの取り込み、読めない場合の動作を検証する。`tests/scripts/test_analyze_playbook_principles.py` は偽の `gh` を使い、`scripts/analyze_playbook_principles.py` の記録の解析、集計、リポジトリごとのログの分離と紐付け、ログがない場合の扱い、後続 PR の検出、失敗時の終了コードを検証する。`tests/scripts/test_analyze_worker_friction.py` は合成した worker の実行ログと3つの CLI のログを使い、`scripts/analyze_worker_friction.py` の集計、期間の指定、不正な記録の扱い、会話ログとの二重計上がないこと、ログの本文が出力に含まれないことを検証する。`container-worker.sh` が書いたログを集計できることは、`tests/scripts/test-container-worker.sh` が検証する。
+`pyproject.toml` と `uv.lock` で開発用 pytest 依存を固定している。`tests/scripts/test_aggregate_native_logs.py` が合成ログ fixture で `scripts/aggregate_native_logs.py` のパース・集計・CLI 契約と、偽の `docker` を使ったコンテナ worker のログの取り込み、読めない場合の動作を検証する。`tests/scripts/test_analyze_playbook_principles.py` は偽の `gh` を使い、`scripts/analyze_playbook_principles.py` の新旧の形式の記録の解析、複数の Playbook を使った PR を含む集計、リポジトリごとのログの分離と紐付け、ログがない場合の扱い、後続 PR の検出、失敗時の終了コードを検証する。`tests/scripts/test_analyze_worker_friction.py` は合成した worker の実行ログと3つの CLI のログを使い、`scripts/analyze_worker_friction.py` の集計、期間の指定、不正な記録の扱い、会話ログとの二重計上がないこと、ログの本文が出力に含まれないことを検証する。`container-worker.sh` が書いたログを集計できることは、`tests/scripts/test-container-worker.sh` が検証する。
 
 ```bash
 uv sync --locked
