@@ -33,6 +33,7 @@ installer_tests() {
 workflow_tests() {
   run_tests \
     tests/commands/test-work-multi.sh \
+    tests/commands/test-work-host.sh \
     tests/commands/test-task-manager.sh \
     tests/commands/test-playbooks-principles.sh \
     tests/scripts/test-container-worker.sh \
