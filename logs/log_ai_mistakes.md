@@ -1005,7 +1005,7 @@ date: 2026-12-31
 agent: 親
 workflow: task-manager
 step: task-manager plan 承認後（手順 4）
-issue_pr: #750
+issue_pr: #750 / PR #755
 category: tool_misuse
 detected_by: self
 what_happened: /work-multi 実行時、元リポジトリ側で verify-session-approved.sh を実行して delivery snapshot を固定した後、linked worktree へ cd してから container-worker.sh resume --approved を実行した。session-paths.sh が worktree のパスから別 repo_key を計算したため、no delivery snapshot として終了コード 2 で拒否された。
