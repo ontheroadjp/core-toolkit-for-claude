@@ -1014,3 +1014,33 @@ impact: コンテナ起動前の1コマンド再実行のみ（リポジトリ�
 preventable_by: doc
 improvement: commands/task-manager.md の「起動と再開」で、/work-multi（work-dir.txt 使用時）は worktree へ cd せず元リポジトリで container-worker.sh を実行する旨を明記する。
 status: open
+
+### 2026-12-31-004246490 worktree へ cd してから verify-session-approved.sh を実行し approved-scope.txt の参照に失敗した
+date: 2026-12-31
+agent: 親
+workflow: task-manager
+step: task-manager plan 承認後（verify-session-approved.sh 実行）
+issue_pr: #756 / PR #757
+category: tool_misuse
+detected_by: self
+what_happened: /work-multi で隔離 worktree を作成した後、verify-session-approved.sh を worktree へ cd して実行したところ、session-paths.sh が worktree 側の別 SESSION_TMP_DIR を算出し approved-scope.txt が見つからず exit 2 となった。元リポジトリのルートから再実行して正常完了した。
+root_cause: 仕様に従わなかった
+impact: 軽微（コマンド再実行 1 回）
+preventable_by: doc
+improvement: commands/task-manager.md の plan 承認後手順と commands/work-multi.md で、work-dir.txt を使う親スクリプト（verify-session-approved.sh・container-worker.sh 等）は元リポジトリ（ORIGINAL_WORKDIR）から実行する旨を明記する。
+status: open
+
+### 2026-12-31-154347399 編集した gh label create のコマンド例に未対応の --name が残り、構文を確認しないまま PR に含めた
+date: 2026-12-31
+agent: サブエージェント（container task-worker）
+workflow: task
+step: task Phase 1 Step 3.1
+issue_pr: #756 / PR #757
+category: wrong_assumption
+detected_by: reviewer
+what_happened: components/commands/new-issue.md の新規ラベル作成コマンドを委譲用に書き換えた際、以前からあった `--name` をそのまま残し、`--repo` だけを加えた。`gh label create` はラベル名を位置引数で受け取り、`--name` では `unknown flag: --name` で失敗する。レビュー1回目で blocking として指摘された。
+root_cause: 仕様に従わなかった
+impact: 修正コミットと再レビューが1回増えた
+preventable_by: doc
+improvement: components/commands/coding-general.md の原則1（一次情報の確認）に、仕様の Markdown に書く外部 CLI のコマンド例も、編集時に `--help` で構文を確かめることを加える
+status: open
