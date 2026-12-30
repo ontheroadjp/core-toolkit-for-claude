@@ -100,7 +100,7 @@ issue の形態は **AI が決定する**。ユーザーに選択肢を提示し
 - 適切な既存ラベルがない場合、新規ラベルは呼び出し元で承認済みの場合に限り作成する:
 
 ```bash
-gh label create --repo <承認済み repository> --name "<name>" --description "<description>" --color "<color>"
+gh label create "<name>" --repo <承認済み repository> --description "<description>" --color "<color>"
 ```
 
 注: `/new-issue` は単独でも使えるため、session-approved を書き込まない・参照しない（session-approved は `/task` Phase 1 Step 3 のガードだけで、issue #550）。`gh issue create` と新規ラベル作成は通常の権限判定に従う（auto mode 運用では確認は出ない）。

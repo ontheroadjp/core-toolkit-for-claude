@@ -41,6 +41,13 @@ assert_absent "$CMD" '単一承認' 'the pre-creation approval section is gone'
 assert_absent "$CMD" '承認しますか' 'no approval question remains'
 assert_contains "$CMD" 'ラベルを付けずに issue を作成する' 'an unmatched label leads to an unlabeled issue'
 assert_contains "$CMD" '新規ラベルは呼び出し元で承認済みの場合に限り作成する' 'new labels need the approval of the delegating command'
+# gh takes the label name as a positional argument and rejects --name.
+assert_contains "$CMD" 'gh label create "<name>" --repo <承認済み repository> --description "<description>" --color "<color>"' 'new labels use the positional name and the approved repository'
+if grep -qE 'gh label create.* --name' "$CMD"; then
+  fail 'gh label create never uses the unsupported --name flag'
+else
+  pass 'gh label create never uses the unsupported --name flag'
+fi
 assert_contains "$CMD" '呼び出し元の承認を得てから Step 5 に進む' 'delegating commands keep their own approval gate'
 assert_contains "$CMD" 'issue を作成せずユーザーに確認する' 'a parent without verifiable Done Criteria is not created'
 
