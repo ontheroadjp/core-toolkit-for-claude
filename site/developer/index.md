@@ -15,7 +15,7 @@ Documentation follows a unidirectional projection model (`implementation code ->
 - `worktree-status.sh` / `link-worktree-untracked.sh`: inspect workspace state and manage lazy symlinks or isolated virtual environments for `/work-multi`.
 - `verify-session-approved.sh` / `check-delivery-snapshot.sh`: verify the Phase 1 approved scope, generate `session-approved`, and check the delivery snapshot before push or PR operations.
 - `merge-pr.sh`: execute the shared merge flow from `origin/main` (`ci-gate` verification, `--match-head-commit` squash merge, local `main` sync, and merged branch cleanup).
-- `container-worker.sh`: start, resume, and stop disposable Docker containers running Claude Code workers for `/work` (default; opt out with `--no-container`).
+- `container-worker.sh`: start, resume, and stop disposable Docker containers running the workers and reviewers of `/work`.
 - `rename-thread.sh`: update the Claude Code thread title to the active work branch name.
 - `require-pr-for-main.sh`: configure a default-branch ruleset requiring pull requests and `ci-gate` (run directly from the toolkit; not symlinked by `install.sh`).
 

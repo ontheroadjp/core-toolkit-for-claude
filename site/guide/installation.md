@@ -48,4 +48,4 @@ To remove the toolkit entries:
 - Git and the agent you use
 - `jq` for automatic hook configuration, the Antigravity installer, and container workers in [`/work`](./#container)
 - `gh` authentication for GitHub workflows
-- Docker for container workers in [`/work`](./#container) (default; pass `--no-container` to run on the host)
+- Docker for container workers in [`/work`](./#container) (required)

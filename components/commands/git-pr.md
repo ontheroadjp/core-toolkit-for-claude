@@ -74,4 +74,4 @@ EOF
 ### Step 7: 結果報告
 
 - PR URL を報告する
-- `/git-pr` の責務はここで完結する。以降の review・merge は呼び出し元（`/task` の Phase 3、`/concept-maker` Step 4）が担う。`/git-pr` は PR 作成までで、修正時の再実行（PR の作り直し）もしない
+- `/git-pr` の責務はここで完結する。以降の review・merge は呼び出し元（`/task-manager` の Phase 3、`/concept-maker` Step 4）が担う。`/git-pr` は PR 作成までで、修正時の再実行（PR の作り直し）もしない

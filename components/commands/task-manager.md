@@ -1,6 +1,6 @@
 # /task-manager
 
-`/work` から accepted implementation issue を受け取り、delegated `/task` worker を入力順に**完全直列で1件ずつ**実装し、親としてレビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。既定の `worker_runtime: container` では1〜3件の issue と issue 番号のない1件の作業（`work_request`）を受け取り、「コンテナ worker」節の差分を適用します。`worker_runtime: host`（`--no-container`）では2〜3件の accepted implementation issue を受け取ります。
+`/work` から accepted implementation issue を受け取り、コンテナ内の `/task` worker に入力順に**完全直列で1件ずつ**実装させ、親として push・PR 作成・レビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。1〜3件の issue、または issue 番号のない1件の作業（`work_request`）を受け取ります。
 
 ユーザーへのプラン提示や委譲結果の待機で応答を終える場合は、`commands/work.md` の「Slack 通知に渡す状態」に従う。batch の完了通知は最終 cleanup を担う `/work` の親が記載する。
 
@@ -10,18 +10,17 @@
 
 ```text
 accepted_issues: <input order, complete issue metadata and readiness result>
-project_context: <complete Phase 1 structured project-wide evidence>
+repository_root: <absolute path>
 base_sha: <validated base — 各 worker は起動時点の latest origin/main から branch を作る>
 workspace_owner: /work
+included_workspace_changes: <今回の作業に乗せる差分 | none>
 stash_state: <owned by /work>
-worker_runtime: container | host   # 省略時は container
-worker_agent: claude | codex | agy # container のときだけ。省略時は claude
+worker_agent: claude | codex | agy # 省略時は claude
 worker_agent_explicit: true | false # ユーザーが --agent を指定したか。省略時は false
-work_request: <issue 番号のない1件の作業内容>   # container のときだけ。accepted_issues の代わりに渡す
+work_request: <issue 番号のない1件の作業内容>   # accepted_issues の代わりに渡す
 ```
 
-- input validation、issue readiness、project-wide investigation を再実行しない。
-- handed-off evidence を routine reread しない。
+- input validation と issue readiness を再実行しない。project-wide な調査は worker が行うため、親は行わない。
 - parent workspace の checkout、stash、cleanup を行わない。
 - payload が欠ける場合は mutation せず `/work` へ failure を返す。
 
@@ -29,19 +28,19 @@ work_request: <issue 番号のない1件の作業内容>   # container のとき
 
 - membership、実装順、delivery order は `/work` が渡した入力順で固定する。
 - issue ごとに `investigating`、`awaiting_plan_approval`、`implementing`、`awaiting_pr_approval`（Ready PR のレビュー・merge 待ち）、`completed`、`failed` を管理するが、**同時に active な worker は常に1つ**であり、`#(k+1)` の worker は `#k` が `origin/main` に squash merge されて `completed` になってから起動する。
-- accepted issue ごとに real `task-worker` sub-agent を1つ、入力順に起動する。model override を指定しない。`MAX_TASK_WORKERS = 1`（同時実行数。1 batch の issue 数は2〜3）。例外は、同じ issue のプランを作る読み取り専用のコンテナ worker だけで、2つまで並行してよい（「プランの比較」）。実装する worker は常に1つである。
-- worker は共有 working tree 上で delegated `commands/task.md` を完全に Read し、同 workflow の delegated worker mode を実行する。
-- **per-issue worktree を作らない。** 同時に実装する issue が1件だけなので、delegated worker は ordinary `/task` と同じく共有 working tree 上で作業ブランチを切り替えて実装する。branch の付け替え（`reset` 等の rewriting 操作）はしない。
-- source/test/docs の調査・plan・実装・validation・PR 作成契約を親で複製しない。
-- delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。単発のレビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり、ここでは複製しない。`/task-manager` は最大3回のリトライループと修正時の worker 再開を所有する。worker は Ready PR handoff を返すだけで、レビュー・merge は行わない。
+- accepted issue ごとに実装するコンテナ worker を1つ、入力順に起動する。`MAX_TASK_WORKERS = 1`（同時実行数。1 batch の issue 数は1〜3）。例外は、同じ issue のプランを作る読み取り専用のコンテナ worker だけで、2つまで並行してよい（「プランの比較」）。実装する worker は常に1つである。
+- worker は共有 working tree 上で `commands/task.md` を完全に Read し、同 workflow を実行する。
+- **per-issue worktree を作らない。** 同時に実装する issue が1件だけなので、worker は共有 working tree 上で作業ブランチを切り替えて実装する。branch の付け替え（`reset` 等の rewriting 操作）はしない。
+- source/test/docs の調査・plan・実装・validation の契約を親で複製しない。
+- delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。単発のレビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり、ここでは複製しない。`/task-manager` は最大3回のリトライループと修正時の worker 再開を所有する。worker は container handoff を返すだけで、push・PR 作成・レビュー・merge は行わない。
 - 親も `principles/INDEX.md`（`commands/` と同じ階層）を Read し、作業に該当する原則だけを選んで全文 Read し、委譲とプランの比較・統合の判断に使う。選び方と読み方は `INDEX.md` に従う。
 - parent workspace と stash の cleanup owner は常に `/work`。
 - 親としてのファイルの読み書きは `commands/work.md` の「親のファイルの読み書き（共有契約）」に従う。仕様は `commands/task.md` の「ファイルの読み方（正本）」に従って読む。一時ファイルは専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'EOF'`）を使わない（本文中のコマンド例を、破壊的コマンドのガードが誤検知するため）。
 - ミス・想定外の停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従う。worker は、自分の作業ブランチで保存と取り込みを行う。`/task-manager` は、自分が検知した事象、worker が `log_entries` で返した未保存の事象、`/review-merge` が返した `log_events` を、その時点で pending に保存する。ログのためだけに worker を再開したり push したりしない（共有契約 7）。
 
-## コンテナ worker（`worker_runtime: container` のときだけ）
+## コンテナ worker
 
-worker をサブエージェントではなく、対象リポジトリだけが見えるコンテナ内の `worker_agent`（Claude Code、Codex CLI、Antigravity CLI `agy` のいずれか）として動かす。直列実行、plan gate、レビュー・merge は以降の Phase と同じで、次の点だけが異なる。起動スクリプトは、親自身の `.claude/scripts/container-worker.sh`（Claude Code）または `.codex/scripts/container-worker.sh`（それ以外）である。親がどの agent でも手順は変わらない。セッション ID は `commands/work.md` の「親のセッション ID（共有契約）」に従う。
+worker は、対象リポジトリだけが見えるコンテナ内の `worker_agent`（Claude Code、Codex CLI、Antigravity CLI `agy` のいずれか）として動かす。起動スクリプトは、親自身の `.claude/scripts/container-worker.sh`（Claude Code）または `.codex/scripts/container-worker.sh`（それ以外）である。親がどの agent でも手順は変わらない。セッション ID は `commands/work.md` の「親のセッション ID（共有契約）」に従う。
 
 **親が読む `task.md` の範囲**
 
@@ -54,7 +53,7 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 **起動と再開**
 
 1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、対象リポジトリで `container-worker.sh start --agent <worker_agent> <prompt-file>` を実行する。以降の質問への回答・修正指示・承認・レビュー指摘は、必ず `container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>` で同じ会話へ渡す。リポジトリは `start` と `resume` の既定で読み取り専用であり、書き込めるのは「plan 承認後」の手順を終えた `resume --agent <worker_agent> --approved <session_id> <prompt-file>` だけである。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。会話は開始した agent でだけ再開できるため、`--agent` は質問・承認・修正・失敗後の再開を含むすべての `resume` に付ける。以降の記述で省略していても同じである。
-2. 初回の指示は Phase 1 の worker payload を使い、`Role: container task-worker` とし、`Project-wide context` を `none (investigate by yourself)`、Required 2 を `Execute container worker mode`、`Command root` を worker の CLI に合わせた絶対パス（`claude` は `.claude/commands`、`codex` と `agy` は `.codex/commands`）、Required 6 を `Run related tests only, then return the container handoff` に置き換える。Forbidden に push と GitHub 操作を加える。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
+2. 初回の指示は Phase 1 の worker payload を使う。`Command root` は worker の CLI に合わせた絶対パス（`claude` は `.claude/commands`、`codex` と `agy` は `.codex/commands`）とする。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
 3. 出力は `worker_status`・`worker_agent`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。`start` のヘッダーの `worker_agent` と `session_id` を組で記録し、その `worker_agent` を以降の `resume` に渡す。指定した値と違う、または欠けている場合は、再開せず停止して報告する。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
 
 **プランの比較（second-opinion）**
@@ -66,7 +65,7 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 - 候補の起動失敗や `worker_status: failed` は、同スキルの代替に従う。「失敗と中断」を適用するのは、使えるプランが1つも得られない場合と、`--agent` で指定された agent が使えない場合だけである。`stop` はこのリポジトリの worker をすべて消すため、両方の実行が終わってから使う。
 - 統合した最終プランを、plan gate の内部プランとして扱う。承認範囲も最終プランから作る。
 - 以降の「同じ worker」は、同スキルが定める実装担当の `worker_agent` と `session_id` を指す。もう一方の会話は再開しない。
-- 同スキルが定めるレビュアーを `reviewer_agent` として記録し、Phase 3 で使う。比較を省略した場合や、同スキルがレビュアーを定めない場合は `none` とする。プラン作成のコンテナは実行ごとに削除され、レビューは毎回、新しいコンテナと新しい会話で始まる。
+- 同スキルが定めるレビュアーを `reviewer_agent` として記録し、Phase 3 で使う。比較を省略した場合や、同スキルがレビュアーを定めない場合は `agy` とする。親がどの agent でもレビュアーをコンテナで動かすため、`none` や省略のまま渡さない。プラン作成のコンテナは実行ごとに削除され、レビューは毎回、新しいコンテナと新しい会話で始まる。
 - 承認後の指示には、最終プランの全文と `Plan Second Opinion` の記録を必ず含める。省略した場合も記録（`Not run: <理由>`）は渡す。
 
 **plan 承認後（親が行う）**
@@ -86,27 +85,27 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 1. 現在の branch・HEAD が handoff と一致し、`Base SHA` を祖先に含み、ローカル `main` が動いておらず、作業ツリーが clean であることを確認する。一致しなければ push せず停止する。
 2. 本文の `Plan Second Opinion` が渡した記録と同じことを確認し、違えば渡した記録に直す。`log_entries` に別作業の記録があれば、本文の `Changed Files` と `Notes for Reviewers` に明記されていることも確認する（共有契約 9）。handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
 3. push 後の remote head が handoff の `head_sha` と一致することを確認し、`pending-log.sh link "#<N> / PR #<P>"` を実行して、Phase 3 へ進む。`unlinked` と出力された記録のうち、ID を指定して補完してよいのは、親自身がこの issue のために `add` で保存したものと、worker が自分で保存した ID として `log_entries` に書いたものだけである。`this-work` の分類や issue 番号の一致を根拠にしない（共有契約 5）。
-4. Phase 3 の修正は worker に `resume --approved` で行わせる。worker は PR 番号を知らないため、指示に `#<N> / PR #<P>` を含める。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
+4. Phase 3 の修正は worker に `resume --approved` で行わせる。worker は PR 番号を知らないため、指示に `#<N> / PR #<P>` を含める。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いは、`/git-pr` Step 5 と同様に明示する。`OK` 以外なら push せず停止して報告する。
 
 **失敗と中断**
 
-- `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、issue を `failed` とし、状態・`worker_agent`・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。Docker が使えないなどコンテナ実行の前提を満たせない場合は、理由とともに「`--no-container` を指定して実行してください」と案内する。ユーザーが続行を指示した場合は、同じ `worker_agent` と `session_id` で `resume` する。`session_id: unknown` の場合は再開できないため、その旨を報告する。`--approved` は、失敗した実行に付けていた場合だけ付ける。
+- `worker_status` が `ok` 以外、または終了コード 2 の場合は、自動で再実行もホスト実行への切り替えもせず、`/work-host` も自動で始めない。issue を `failed` とし、理由・状態・`worker_agent`・`session_id`・作業ツリーに残った変更を `/work` へ報告して batch を停止する。ユーザーが続行を指示した場合は、同じ `worker_agent` と `session_id` で `resume` する。`session_id: unknown` の場合は再開できないため、その旨を報告する。`--approved` は、失敗した実行に付けていた場合だけ付ける。
 - イメージがない場合（Dockerfile の変更後を含む）は、`container-worker.sh` が自動で build して続行する。その分だけ時間がかかるが、異常ではない。
-- 終了コード 2 のエラーが `cannot build the worker image` の場合は、表示された理由とともに `container-worker.sh build --agent <worker_agent>` での再試行を案内する。`Docker is unavailable` の場合は build を案内せず、Docker を使えるようにするか、上記のとおり `--no-container` を指定するよう案内する。
+- 終了コード 2 のエラーが `cannot build the worker image` の場合は、表示された理由とともに `container-worker.sh build --agent <worker_agent>` での再試行を案内する。`Docker is unavailable` の場合は build を案内せず、Docker を使えるようにしてから再実行するよう案内する。
 - 未ログインの場合は、別の端末での `container-worker.sh login --agent <worker_agent>` を案内する。
 - `container: LEFT BEHIND`・`UNKNOWN` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。`UNKNOWN` は Docker に確認できなかったことを示すため、`stop` が成功するまで削除済みとして扱わない。
 
 ## Phase 1: serial worker lifecycle
 
-accepted issue を入力順に**1件ずつ**処理する。`#k` の全ステップ（起動 → plan gate → 実装 → Ready PR handoff → サブエージェントレビュー・merge → `completed`）が終わるまで `#(k+1)` を起動しない。
+accepted issue を入力順に**1件ずつ**処理する。`#k` の全ステップ（起動 → plan gate → 実装 → container handoff → Ready PR → レビュー・merge → `completed`）が終わるまで `#(k+1)` を起動しない。
 
 各 issue `#k` について:
 
 1. 共有 working tree を `main` に置き、`git fetch origin` 後に latest `origin/main` へ fast-forward する（`#(k-1)` の squash commit を含む状態）。linked worktree では `main` を checkout できないため、代わりに `git fetch origin` 後に `git checkout --detach origin/main` を実行する。fast-forward または detach に失敗したら `#k` を起動せず、既存の停止契約（Phase 3 の停止条件）に従い理由を `/work` へ返す。この SHA を `Base SHA` として payload に載せる。
    - あわせて `#k` の native `blockedBy` の全 blocker が `CLOSED` であることを `gh issue view` で再確認する（read のみ）。入力集合内の先行 issue が blocker の場合、その merge 後に `CLOSED` になっている必要がある。open の blocker が残る場合は `#k` と以降の issue を起動せず、blocker 番号と理由を `/work` へ返して停止する。先行 issue が `completed` にならず停止した場合も、それに依存する後続 issue は起動しない。
-2. real `task-worker` sub-agent を1つ起動し、下記 payload を渡して `<Command root>/task.md` の delegated worker mode を実行させる。
-3. plan gate を Phase 2 に従って issue 単独で relay する。
-4. Ready PR handoff を受けたら、Phase 3 に従って親として `commands/review-merge.md` を呼び出す最大3回のレビュー・merge ループを実行する。
+2. 「起動と再開」と「プランの比較」に従い、下記 payload を渡して `<Command root>/task.md` を実行させる。
+3. plan gate を Phase 2 に従って issue 単独で relay し、承認後は「plan 承認後」の手順で worker を再開する。
+4. container handoff を受けたら、「container handoff 後」の手順で Ready PR を作成し、Phase 3 に従って親として `commands/review-merge.md` を呼び出す最大3回のレビュー・merge ループを実行する。
 5. `completed` を確認したら次の issue へ進む。
 
 ```text
@@ -116,35 +115,36 @@ branch: feat/<issue-number>-<short-slug>（worker が plan 承認後に共有 wo
 worker payload:
 
 ```text
-Role: delegated task-worker
+Role: container task-worker
 Repository root: <absolute path>
 Branch: <事前作成しない。worker が plan 承認後、共有 working tree の現在 HEAD（= Base SHA）から feat/<issue-number>-<slug> を作る>
 Issue: <complete accepted issue metadata>
 Base SHA: <full latest origin/main SHA at this worker's launch — worker の branch の根>
 Input position: <k>/<batch size>
-Project-wide context: <complete /work handoff>
+Included workspace changes: <今回の作業に乗せる差分 | none>
+Project-wide context: none (investigate by yourself)
 Command root: <absolute project-local commands dir for the executing agent: .claude/commands or .codex/commands>
 
 Required:
 1. Read <Command root>/task.md completely with the dedicated file-reading tool, not shell cat/sed/head. Only if your environment provides no such tool (for example Codex CLI), use read-only shell commands (cat/sed/head included) without asking for permission, in non-overlapping chunks that fit the output limit. A denied or failed call to a dedicated tool is not a missing tool: do not switch to the shell; report it. These rules (task.md "ファイルの読み方") apply to every spec, playbook, principle and doc. The coding-*.md siblings of task.md are in the same directory.
-2. Execute delegated worker mode without re-running /work gates.
+2. Execute that workflow as the container worker without re-running /work gates.
 3. Return the full internal plan and its user-facing summary before editing.
 4. After the plan is approved, create the work branch from the current shared working tree HEAD (latest origin/main = Base SHA), then implement, editing repository files with the dedicated file-writing/editing tools when available (task.md "ファイルの書き方").
 5. Continue as the same worker after approval.
-6. Run related tests only (task.md "テスト実行の規則"), then create one Ready PR and return its implementation handoff without merging it.
+6. Run related tests only (task.md "テスト実行の規則"), then return the container handoff.
 
 Forbidden:
-- routine reread of handed-off evidence
+- pushing, creating a PR, or any other GitHub operation
 - rereading files already read in this conversation, except as task.md "ファイルの読み方" allows
 - edit before issue-specific plan approval
 - editing repository files through Bash scripts, heredocs or sed -i, except as task.md "ファイルの書き方" allows
 - invoking /work or duplicating /task
 - filesystem-searching for task.md or coding-*.md instead of using the payload paths
 - creating a separate worktree — implementation happens in the shared working tree, one issue at a time
-- Draft-only delivery, merging or delivering its own PR, force push, history rewrite, destructive cleanup
+- history rewrite, destructive cleanup
 ```
 
-replacement worker には branch、project context、supplemental findings、approved plan、current state、failure evidence をすべて渡し、承認済み調査をやり直さない。
+会話を再開できず別の worker に引き継ぐ場合は、branch、approved plan、current state、failure evidence をすべて渡し、承認済み調査をやり直させない。
 
 ## Phase 2: independent approval relay
 
@@ -165,9 +165,9 @@ worker message の待機中は、状態遷移のない進捗ナレーション�
 
 ### plan gate
 
-delegated `/task` が返した内部プラン全文を保持し、到着後すぐ `commands/task.md` Step 2 の「ユーザーへの提示」の形式で要約だけをユーザーへ提示する。ホスト・コンテナとも同じである。内部プランは承認範囲の固定・範囲確認・レビューに使い、ユーザーが求めたら全文を表示する。要約への承認は、その issue の内部プラン全体への承認とする。提示・承認は常に1 issue ずつ行い、修正・拒否・approval reset は対象 issue だけに適用する。
+worker が返した内部プラン全文を保持し、到着後すぐ `commands/task.md` Step 2 の「ユーザーへの提示」の形式で要約だけをユーザーへ提示する。内部プランは承認範囲の固定・範囲確認・レビューに使い、ユーザーが求めたら全文を表示する。要約への承認は、その issue の内部プラン全体への承認とする。提示・承認は常に1 issue ずつ行い、修正・拒否・approval reset は対象 issue だけに適用する。
 
-要約に条件付きの行（ユーザーの判断・ユーザーの作業・取り消せない影響や副作用）が必要なのに欠けている場合は、内部プランに基づいて補う。GitHub・push の確認結果は plan 項目ではなく `/work` G-2 の実行直前確認の契約であり、worker または親のリモート書き込みが verifier の固定した配送先スナップショットから外れる場合（`check-delivery-snapshot.sh` が `OK` 以外）は書き込み前に停止して対象 issue の状況を報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。
+要約に条件付きの行（ユーザーの判断・ユーザーの作業・取り消せない影響や副作用）が必要なのに欠けている場合は、内部プランに基づいて補う。GitHub・push の確認結果は plan 項目ではなく `/work` G-2 の実行直前確認の契約であり、親のリモート書き込みが verifier の固定した配送先スナップショットから外れる場合（`check-delivery-snapshot.sh` が `OK` 以外）は書き込み前に停止して対象 issue の状況を報告する（`task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。
 
 worker が中断を勧めている場合は、`commands/task.md` Step 2 の「上流の見直しを勧める場合（中断の推奨）」に従い、その3点と「中断して上流を先に直すか、範囲内の案で進めるか」の質問を提示する。handoff は `awaiting_plan_approval` のまま扱い、`needs_decision` にしない。
 
@@ -178,28 +178,28 @@ worker が中断を勧めている場合は、`commands/task.md` Step 2 の「�
 
 ### PR handoff（ユーザー承認ゲートなし）
 
-worker が Ready PR handoff を返したら、remote head と handoff の整合（head SHA、PR 番号、validation）を確認し、ユーザー承認を待たずに Phase 3 のサブエージェントレビューへ進む。Ready PR の人間レビューゲートはサブエージェントレビューに置き換えられている（plan gate は維持）。`#k` の Ready PR の diff は `#k` の変更だけを含む（`#(k-1)` は既に `origin/main` にある）。
+「container handoff 後」の手順で Ready PR を作成したら、remote head と handoff の整合（head SHA、PR 番号、validation）を確認し、ユーザー承認を待たずに Phase 3 のレビューへ進む。Ready PR の人間レビューゲートは独立したレビュアーによるレビューに置き換えられている（plan gate は維持）。`#k` の Ready PR の diff は `#k` の変更だけを含む（`#(k-1)` は既に `origin/main` にある）。
 
 worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復元方法）の報告がある場合は保持し、`/work` への最終報告にそのまま含める。補完・推測・stash 操作は行わない。
 
 ## Phase 3: fixed-order review and delivery
 
-`commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する（最大3回の上限には `rebuttals` による再評価ラウンドも含む）。入力順の先行 issue がすべて `completed` で、対象 issue が Ready PR handoff 済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
+`commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する（最大3回の上限には `rebuttals` による再評価ラウンドも含む）。入力順の先行 issue がすべて `completed` で、対象 issue の Ready PR を作成済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
 
-- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・範囲・承認済みの方法・ユーザー決定事項>`（worker が選んだ Playbook・原則とその理由は渡さない）、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`、`worker_runtime: <受け取った値>`、`reviewer_agent: <「プランの比較」で記録した値。ホスト実行では none>`（取得済みなら `session_tmp_dir`・`parent_issue` も渡す）。`worker_runtime` は再評価を含む全ラウンドで変えない。`reviewer_agent` も同じである。
+- `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・範囲・承認済みの方法・ユーザー決定事項>`（worker が選んだ Playbook・原則とその理由は渡さない）、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`、`reviewer_agent: <「プランの比較」で記録した claude・codex・agy のいずれか>`（取得済みなら `session_tmp_dir`・`parent_issue` も渡す）。`reviewer_agent` は必ず渡し、再評価を含む全ラウンドで変えない。
 - worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は Phase 1 の実装中に逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
 - `status: merged`: `completed` へ遷移させ、`review_result`・`merge_result`・`close_issue_result`・`log_events` を `/work` への報告に保持する。
 - worker に修正させる場合（`fix`・`ci_failed` とも）は、`commands/task.md` Phase 3 の「修正時の原則」と「修正時のログ」に従い、その回の事象のログを修正コミットの push に必ず含めるよう再開時に伝える。親が検知した事象は、再開の前に pending へ保存しておく。worker が `hold` を返したら、下記の `hold` と同じく停止する。
 - `status: changes_requested`（1〜2回目）:
   - 形式不正による `changes_requested` は worker を再開せず1回消費して次回呼び出しへ進む。
   - それ以外の blocking 指摘は、1件ごとに一次証拠に基づいて `fix` / `rebut` / `hold` に分類する:
-    - `fix`: 承認済み契約・既存挙動に照らして確認された不具合。同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して修正（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）・コミット・関連テスト・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行わせる。worker は PR を作り直さず、新しい head SHA を返す。
+    - `fix`: 承認済み契約・既存挙動に照らして確認された不具合。同じ worker を `/task-manager` が resume し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して修正（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）・コミット・関連テストを行わせ、新しい head SHA を返させる。push は「container handoff 後」の手順4に従い親が行う。PR 番号・レビュー履歴・issue リンクを保つため、PR の作り直しや `/git-pr` の再実行はしない。
     - `rebut`: 一次証拠（issue の目的・完了条件・承認済み仕様・呼び出し経路・テスト）で反証可能な指摘。事実の誤りだけでなく、コード上は成立しても、対象機能の用途・脅威モデルの外か通常運用で起きない極低確率のケースで、実害も限定的なものを含む。基準は `commands/review-merge.md` の「blocking の適格基準」とし、到達経路・発生条件・実害を欠く指摘も、自動的に `fix` とせずこの基準に照らす。一次証拠を添えて `rebuttals` に載せ、`commands/review-merge.md` で**1つの blocking 指摘につき最大1回**の再評価を依頼する（最大3回の上限に含む）。観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）。既に1回 `rebut` して再評価を受けた指摘がなお blocking のまま（未解消の対立）であれば、merge せず `failed` とし、後続 issue を起動せず batch を停止して人間へエスカレーションする。
     - `hold`: 証拠不足、または承認済み設計の変更が必要な指摘。merge せず `failed` とし、後続 issue を起動せず batch を停止して人間へエスカレーションする。
   - PR コメントへの1行 disposition ログ記録: 各 blocking 指摘の disposition（`fix` / `rebut` / `hold` と理由の1行エントリ）を、merge 前（次回の `commands/review-merge.md` 呼び出し前）または停止時に PR コメント（`gh pr comment <PR>`、直前に `check-delivery-snapshot.sh` 検証）として記録する。個人情報・秘密情報の値そのものはコメントに含めない。これは実装側の対応ログであり、`commands/review-merge.md` が投稿するレビュー結果コメントとは別に残す。結果コメントの目印（`<!-- review-merge:result:v1 -->`）は付けない。前回のレビュー結果は `commands/review-merge.md` が PR から取得するため、呼び出し時に渡さない。
-  - 1件でも `hold` または再評価後も未解消の `rebut` がある場合は上記 PR コメントを記録して `failed` で停止する。`fix` と初回 `rebut` が混在する場合は `fix` を worker で修正・push したうえで `rebut` を `rebuttals` に渡して次回を呼び出し、初回 `rebut` のみの場合はコード修正・push を行わず `rebuttals` を渡して次回を呼び出す。
-- `status: ci_failed`（1〜2回目）: `stop_reason` の失敗 check が修正可能（fixable）であれば、同じ worker を `/task-manager` が resume して修正・コミット・関連テスト・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push を行わせ、次回の `commands/review-merge.md` 呼び出しへ戻る。修正不能な場合は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
-- `status: stopped`（1〜2回目の merge 前 head ずれは回数を1回消費して次回呼び出しへ戻ってよい）または 3回目でも `merged` にならなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す（3回目に `changes_requested` で終了した場合も最終回の disposition 1行ログを PR コメントへ記録する）。
+  - 1件でも `hold` または再評価後も未解消の `rebut` がある場合は上記 PR コメントを記録して `failed` で停止する。`fix` と初回 `rebut` が混在する場合は `fix` を worker が修正し、親が push したうえで `rebut` を `rebuttals` に渡して次回を呼び出し、初回 `rebut` のみの場合はコード修正・push を行わず `rebuttals` を渡して次回を呼び出す。
+- `status: ci_failed`（1〜2回目）: `stop_reason` の失敗 check が修正可能（fixable）であれば、同じ worker を `/task-manager` が resume して修正・コミット・関連テストを行わせ、親が同じ手順4で push し、次回の `commands/review-merge.md` 呼び出しへ戻る。修正不能な場合は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
+- `status: stopped`（1〜2回目の merge 前 head ずれは回数を1回消費して次回呼び出しへ戻ってよい）または 3回目でも `merged` にならなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止し、理由（最終回の blocking 指摘・`stop_reason`・各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を `/work` へ返す（3回目に `changes_requested` で終了した場合も最終回の disposition 1行ログを PR コメントへ記録する）。
 - `#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐しているため、通常は latest-main refresh は no-op か clean fast-forward である。conflict は `commands/review-merge.md` に従い merge せず報告する。
 
 merge 成功時は `completed`、merge 失敗・3回未通過は `failed` へ遷移させる。
@@ -209,13 +209,16 @@ merge 成功時は `completed`、merge 失敗・3回未通過は `failed` へ遷
 全 issue 完了時または途中停止時に、次を `/work` へ返す。
 
 ```text
+deviations: <承認済みプランからの逸脱・未達 | none。/work は最終報告の先頭に書く>
 issue_states:
 created_issue: <work_request の場合だけ: 作成した issue>
 reviewed_and_current_heads:
 review_results:
 ready_pr_urls:
 delivery_results:
+changed_files: <実装・テスト・docs>
 validation_results:
+worker_stash: <worker が作成した task-phase2: auto stash の名前と復元方法 | none。/work の stash とは別物で、自動復元されない>
 log_entries: <共有契約 8 の形の記録結果 | none>
 remaining_worktrees:
 manual_recovery:
@@ -225,6 +228,6 @@ parent workspace、stash、force cleanup を操作しない（Phase 3 は作業�
 
 ## 運用制約
 
-- user は通常 `/work #x #y` を使う。`/task-manager` の直接起動時は `/work` からの required handoff がないため、`/work` の利用を案内して終了する。
-- 1 batch は、既定のコンテナ worker では1〜3 issue（または `work_request` 1件）、`worker_runtime: host`（`--no-container`）では2〜3 issue。同時に active な worker は1つ。queue、自動 issue 選定、cross-session resume、distributed lock、batch state 永続化を持たない。
-- final batch documentation PR を作らない。各 delegated `/task` の Ready PR が required docs を含む。
+- user は通常 `/work` を使う。`/task-manager` の直接起動時は `/work` からの required handoff がないため、`/work` の利用を案内して終了する。
+- 1 batch は1〜3 issue（または `work_request` 1件）。同時に active な worker は1つ。queue、自動 issue 選定、cross-session resume、distributed lock、batch state 永続化を持たない。
+- final batch documentation PR を作らない。各 issue の Ready PR が required docs を含む。

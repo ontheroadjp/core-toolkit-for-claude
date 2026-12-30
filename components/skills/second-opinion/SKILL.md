@@ -16,7 +16,7 @@ Judge from the issue text alone; do not investigate the code for this decision. 
 - The task meets the conditions of `playbooks/trivial.md`.
 - Only one approach is reasonable, and no contract, boundary, or data shape changes.
 
-When in doubt, run it. Also skip with `worker_runtime: host`: a read-only repository cannot be enforced there. After a skip, plan with `worker_agent` alone and record the reason.
+When in doubt, run it. After a skip, plan with `worker_agent` alone and record the reason.
 
 ## Choose Two Candidates
 
@@ -25,7 +25,7 @@ When in doubt, run it. Also skip with `worker_runtime: host`: a read-only reposi
 | Not given | The two of `claude`, `codex`, `agy` that are not the parent | The agent whose plan is the base | The other candidate |
 | Given | That agent, and one other that is not the parent | That agent, whichever plan is the base | The other candidate, even if its plan is the base |
 
-The reviewer is always the candidate that does not implement, also after a replacement below. It reviews in a new container and a new conversation: never resume its planning conversation, and do not tell it that it wrote a plan. Name no reviewer when there is only one plan or both plans came from the same agent; `commands/review-merge.md` then uses its default.
+The reviewer is always the candidate that does not implement, also after a replacement below. It reviews in a new container and a new conversation: never resume its planning conversation, and do not tell it that it wrote a plan. Name no reviewer when there is only one plan or both plans came from the same agent; `commands/task-manager.md` then uses `agy`.
 
 If a candidate cannot start or fails, do not stop the task. Replace it in this order, and tell the user about the replacement in one line:
 

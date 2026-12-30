@@ -2,11 +2,15 @@
 
 `commands/work.md` と全く同じワークフローを、標準の `git worktree add` で作成した専用の linked worktree 内で実行するための、親エージェント非依存の並行セッション利用向けエントリポイントです（Claude Code・Codex CLI・Antigravity CLI `agy` のいずれでも同じ手順で動作します）。並行セッションが同じ working tree を共有すると、一方の `git checkout` がもう一方の作業中ファイルを書き換えてしまう衝突が起こり得ます（issue #296）。worktree で物理的に working tree を分離することでこれを防ぎます。
 
-`commands/work.md` 自体の判定ロジックは変更しません。ここで行うのは、`commands/work.md` を Read する前の専用 worktree の作成、`${SESSION_TMP_DIR}/work-dir.txt` への記録、および未追跡アセットのリンク準備だけです。親 issue の検出、未完了の子 issue の依存関係確認、次に実行すべき子 issue の報告と終了は、`commands/work.md` が一元的に担います。
+`commands/work.md` 自体の判定ロジックは変更しません。ここで行うのは、`commands/work.md` の option 規則の先行適用、専用 worktree の作成、`${SESSION_TMP_DIR}/work-dir.txt` への記録、および未追跡アセットのリンク準備だけです。親 issue の検出、未完了の子 issue の依存関係確認、次に実行すべき子 issue の報告と終了は、`commands/work.md` が一元的に担います。
 
 ---
 
 ## Step 0: 隔離 worktree の作成と `work-dir.txt` の記録
+
+### 0.0 option を確認する
+
+`commands/work.md` を Read し、P-0 の option の規則だけを先に適用する。受け付けない option（廃止した `--no-container` を含む）や不正な `--agent` があれば、worktree も一時ファイルも作らず、理由を報告して終了する。残骸の worktree を作らないためである。
 
 ### 0.1 セッション ID・セッション一時ディレクトリ・元リポジトリを記録する
 
@@ -86,9 +90,8 @@ Codex CLI / `agy` では `.codex/scripts/` を使う。`<agent>` は、`/work` �
 
 | option | `<agent>` |
 |---|---|
-| `--no-container` | 親自身の agent だけ |
 | `--agent <X>` | `<X>` だけ |
-| どちらもなし | `claude codex agy` |
+| なし | `claude codex agy` |
 
 `--agent <X>` でもう一方の候補を検査しないのは、候補が起動できなくても `skills/second-opinion/SKILL.md` の代替で続行できるためである。
 
@@ -118,9 +121,9 @@ Codex CLI / `agy` では `.codex/scripts/` を使う。`venv` サブコマンド
 
 ## Step 1: /work への委譲
 
-`/work-multi` で作成した linked worktree はコンテナ worker に対応している。`/work` と同じく既定でコンテナ worker（`worker_runtime: container`）が有効であり、`--no-container` や `--agent <claude|codex|agy>` も `/work` と同じ規則でそのまま引き継ぐ。
+`/work-multi` で作成した linked worktree はコンテナ worker に対応している。`/work` と同じく必ずコンテナ worker で実行し、`--agent <claude|codex|agy>` はそのまま引き継ぐ。
 
-1. `commands/work.md` を Read する。
+1. Step 0.0 で Read した `commands/work.md` を使う（読み直さない）。
 2. その内容を一字一句そのまま実行する。再解釈・簡略化・他ワークフローとの統合はしない。
 3. 指示が自分の想定と矛盾する場合は `commands/work.md` に従う。
 

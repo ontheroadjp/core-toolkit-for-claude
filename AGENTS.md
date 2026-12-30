@@ -5,7 +5,7 @@ site は `site/` 配下で npm を使う。npm を利用する際は最初に `n
 
 ## このリポジトリへの変更作業
 
-このリポジトリ自体をコンテナ worker（既定）で変更する場合は `/work-multi` を呼ぶ（本リポジトリは配布元のため、メイン checkout 上でのコンテナ実行は自己書き換え防止ガードで拒否される）。ホスト実行（`--no-container`）の場合は `/work` でもよい。作業時の注意:
+このリポジトリ自体を変更する場合は `/work-multi` を呼ぶ（本リポジトリは配布元のため、メイン checkout 上でのコンテナ実行は自己書き換え防止ガードで拒否される）。復旧のためにホストで変更するのは、ユーザーが `/work-host` を明示した場合だけである。作業時の注意:
 - コマンド仕様・hooks・skills は Markdown + Bash が中心
 - `site/` は VitePress + npm で、CI は `cd site && npm run docs:build` を実行する
 - 変更後は `docs/` の更新が必要になることが多い（/docs-sync を呼ぶ）
@@ -56,7 +56,7 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 
 | コマンド | 役割・呼び出し境界 |
 |---|---|
-| `/work` (`work.md`) | 1〜3 issue の唯一の実装入口。atomic preflight・context 取得・routing・最終 cleanup を所有。既定で worker をコンテナで動かし、`--no-container` 指定時だけホストで動かす（issue 番号は省略可） |
+| `/work` (`work.md`) | 1〜3 issue の唯一の実装入口。atomic preflight・routing・最終 cleanup を所有。worker とレビュアーは必ずコンテナで動かす（issue 番号は省略可） |
 | `/work-multi` (`work-multi.md`) | 並行セッション用の隔離 worktree 入口（全並行セッションで使用）。中身は `/work` と同一 |
 | `/work-multi-auto` (`work-multi-auto.md`) | `/triage-issues` が提示した上位5件からユーザーが選んだ1〜3件を、`/work-multi`（`--no-worktree` 指定時は `/work`）で実装して終了する入口 |
 | `/work-host` (`work-host.md`) | 復旧用。issue 1件を確認から merge・close までホストだけで完了する独立した入口（ユーザーの明示指示のみ。Docker と `/work` に依存しない） |
@@ -65,8 +65,8 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 | `/triage-issues` (`triage-issues.md`) | open issue を現状と照合し、着手できる上位5件を実装順に、不要な issue を別枠のクローズ候補として提示する入口（クローズは承認後のみ。実装は行わない） |
 | `/how` (`how.md`) | 仕組み・実行フロー・置き場所を実コードから解説する read-only 調査（`/work` 非経由） |
 | `/why` (`why.md`) | 設計理由・経緯を commit・PR などの記録から答える read-only 調査（`/work` 非経由） |
-| `/task-manager` (`task-manager.md`) | `/work` から accepted issue（既定のコンテナ実行では1〜3件または issue 番号のない1件の作業、`--no-container` では2〜3件）を受ける internal orchestrator（直接起動しない） |
-| `/task` (`task.md`) | すべての実装に使う唯一の実装フロー（ordinary / delegated 共通）。issue がなければ plan 承認後に作成。Ready PR 後に親が Phase 3 を実行 |
+| `/task-manager` (`task-manager.md`) | `/work` から accepted issue（1〜3件、または issue 番号のない1件の作業）を受け、承認の中継・push・PR 作成・レビュー・merge を行う internal orchestrator（直接起動しない） |
+| `/task` (`task.md`) | すべての実装に使う唯一の実装フロー。`/task-manager` が起動するコンテナ worker が実行し、handoff を返す |
 | `/review-merge` (`review-merge.md`) | 単発 read-only PR レビューと approve 後の squash merge・`close-issue` の正本。CI・merge・`main` 同期の共通手順も所有（`/work` 非経由） |
 | `/close-issue` (`close-issue.md`) | issue および全 sub-issue が closed な親 chain を close するスタンドアロン入口（`/work` 非経由） |
 | `/docs-sync` (`docs-sync.md`) | git diff を事実として docs を最小更新（HARD STOP 時は `/init-docs` doc-only を自動実行） |
