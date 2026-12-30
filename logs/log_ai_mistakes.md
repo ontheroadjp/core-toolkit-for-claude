@@ -879,3 +879,18 @@ impact: container-worker.sh resume --approved の初回呼び出しが失敗し�
 preventable_by: doc
 improvement: task-manager.md の「対象リポジトリで container-worker.sh ... を実行する」の記述に、/work-multi 時は元リポジトリ（CWD）から実行し work-dir.txt で対象 worktree を解決する旨を明記する。
 status: open
+
+### 2026-12-30-141639755 テスト用の偽トークンの代入が pre-commit の秘密情報チェックに一致し、コミットが1回拒否された
+date: 2026-12-30
+agent: container task-worker (claude)
+workflow: task
+step: task Phase 1 Step 3.2（実装コミット）
+issue_pr: #748
+category: other
+detected_by: hook
+what_happened: tests/scripts/test-container-worker-docker.sh に、変数名が TOKEN で終わり値が16文字以上の偽トークンの代入を書いた。pre-commit の秘密情報チェックに一致し、コミットが拒否された。値はテスト用の文字列で、本物の秘密情報ではない。--no-verify は使わず、短い偽の値に変えてコミットした。
+root_cause: 文脈不足
+impact: コミットのやり直しが1回発生した。漏洩や作業停止はなし。
+preventable_by: none
+improvement: トークンを扱うテストでは、チェックの条件（16文字以上）に一致しない短い偽の値を使う。
+status: open
