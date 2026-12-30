@@ -27,7 +27,7 @@ The `components/templates/` directory contains `issue.md`, `pr.md`, `readme.md`,
 
 ## Playbooks and principles {#playbooks-and-principles}
 
-`components/playbooks/` describes how to work on a feature (`feature`), a bug fix (`bugfix`), a refactoring (`refactoring`), or any change that is none of these (`general`). Each playbook is a module that inserts steps into the four-item ToDo of Phase 1 (check the current state, draft the plan, implement, verify and commit), so several can be combined. Approval gates stay the same whichever playbooks are used. `components/principles/` holds criteria for design decisions, one per file. In Phase 1, `/task` reads `principles/INDEX.md`, picks every playbook and principle that applies, and records why each playbook applied and which decisions the principles changed. The `/review-merge` reviewer picks principles from the PR diff on its own, and `/task` applies them again when it fixes review findings or CI failures. `/mtg` reads L0 and the principles that apply to the topic before it makes proposals.
+`components/playbooks/` describes how to work on a feature (`feature`), a bug fix (`bugfix`), a refactoring (`refactoring`), or any change that is none of these (`general`). Each playbook is a module that inserts steps into the four-item ToDo of Phase 1 (check the current state, draft the plan, implement, verify and commit), so several can be combined. Two exploration modules are used on top of these: `investigation` researches how something works and why it is that way before the plan is written, and `prototype` settles one design question with a throwaway experiment kept outside the repository. Approval gates stay the same whichever playbooks are used. `components/principles/` holds criteria for design decisions, one per file. In Phase 1, `/task` reads `principles/INDEX.md`, picks every playbook and principle that applies, and records why each playbook applied and which decisions the principles changed. The `/review-merge` reviewer picks principles from the PR diff on its own, and `/task` applies them again when it fixes review findings or CI failures. `/mtg` reads L0 and the principles that apply to the topic before it makes proposals.
 
 Instructions you have confirmed come first, then hard constraints (L0, security, and the `coding-*` rules), then the principles. Vague implementation notes and unwritten habits come last. If an instruction conflicts with a principle, the agent raises the concern and suggests an alternative, and follows the instruction only after you confirm it. This order never waives approval gates, the ban on direct L0 edits, or security and privacy findings.
 
@@ -44,6 +44,7 @@ The principles are listed below by the kind of decision they guide.
 | `boundary-discipline` | Validate external input once at the system boundary, convert it to internal types, and trust those types inside. |
 | `type-system-discipline` | Use types to make invalid states impossible to write. |
 | `redesign-from-first-principles` | Design a new requirement as if it had been there from the start, instead of bolting it on. |
+| `exhaust-the-design-space` | When a design has no precedent in the codebase, compare it with a genuinely different option before deciding. |
 | `make-operations-idempotent` | Make state-changing operations reach the same correct state however often they run or wherever they stopped. |
 | `least-privilege-and-separation` | Give each worker only the permissions it needs, start read-only, and keep delivery credentials away from whatever does the work. |
 
@@ -56,6 +57,8 @@ The principles are listed below by the kind of decision they guide.
 | `migrate-callers-then-delete-legacy-apis` | When replacing an internal API, move every caller and delete the old one in the same change. |
 | `minimize-reader-load` | Reduce the layers a reader must follow and the state they must remember. |
 | `build-the-lever` | Do non-trivial work with a rerunnable script, not by hand, even if it happens only once. |
+| `sequence-verifiable-units` | Split multi-step work into small units that can each be checked, and move on only when the current one passes. |
+| `guard-the-context-window` | Narrow down what to read, and keep conclusions and their sources instead of raw output. |
 | `curate-principles` | Add a rule only when real experience supports it, put it where it belongs, and refine an existing one if they overlap. |
 
 ### Defects and verification

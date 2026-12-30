@@ -268,9 +268,9 @@ Phase 2 では生成先を根拠から確認できる場合、repo profile の�
 
 設計意図、トレードオフ、回帰の経緯、閾値の根拠に答える read-only の独立した調査コマンド。コードは結果を示すだけで選んだ理由を示さないため、コードから推測せず記録から答える。対象を導入した commit と後続の変更、PR の議論の順に辿り、不足すれば issue、`docs/L0_concept/`、仕様書、`logs/` などを見る。答えでは、引用した記録、推測、「記録にはない」ことを分ける。`gh` を使えないなどで読めなかった記録は「未確認」とし、記録がないこととは区別する。
 
-`/task` の Playbook のうち、`bugfix.md` は変更履歴の辿り方として、`refactoring.md` は理由の分からないコードを消す前の確認として参照する。どちらのコマンドも backnotprop/pstack（MIT License）を参考に書き直したものである。
+`/task` の Playbook のうち、`bugfix.md` は変更履歴の辿り方として、`refactoring.md` は理由の分からないコードを消す前の確認として参照する。`investigation.md` は `/how` と `/why` の両方を調べ方として参照する。どちらのコマンドも backnotprop/pstack（MIT License）を参考に書き直したものである。
 
-根拠: `components/commands/why.md`, `components/skills/why/SKILL.md`, `components/playbooks/bugfix.md`, `components/playbooks/refactoring.md`, issue #634
+根拠: `components/commands/why.md`, `components/skills/why/SKILL.md`, `components/playbooks/bugfix.md`, `components/playbooks/refactoring.md`, `components/playbooks/investigation.md`, issue #634
 
 ### `/triage-issues` (`components/commands/triage-issues.md`)
 
@@ -526,10 +526,13 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 ## Playbooks と Principles
 
-`components/playbooks/` は、作業の種類（`feature` / `bugfix` / `refactoring` / `general`）ごとに進め方を置く。`components/principles/` は設計判断の基準を1原則1ファイルで置く。Playbook は `/task` Phase 1 の Step 1〜3 だけで使う。原則はそれに加えて、`/task` Phase 3 の修正と `/review-merge` のレビュー（issue #640）、`/mtg` の提案・見解（issue #661）、`/task-manager` のプランの比較・統合（issue #684）でも使う。
+`components/playbooks/` は、作業の種類（`feature` / `bugfix` / `refactoring` / `general`）ごとの進め方と、探索のためのモジュール（`investigation` / `prototype`）を置く。`components/principles/` は設計判断の基準を1原則1ファイルで置く。Playbook は `/task` Phase 1 の Step 1〜3 だけで使う。原則はそれに加えて、`/task` Phase 3 の修正と `/review-merge` のレビュー（issue #640）、`/mtg` の提案・見解（issue #661）、`/task-manager` のプランの比較・統合（issue #684）でも使う。
 
 - **索引**: 選び方、優先順位、発動条件の正本は `INDEX.md` だけである。発動条件に合う原則だけを全文 Read し、Phase 1 では当てはまる Playbook もすべて選ぶ。読み込み量を抑えつつ、一覧の1行だけを根拠にした適用を防ぐためである。同じ理由で、ワイルドカード指定などの一括読みと、同じ会話での再読を禁止する（issue #649）。
 - **Playbook の組み合わせ**: Playbook は `/task` の基本 ToDo に手順を差し込む同列のモジュールで、主と補助の区別はない。1つだけを選ばせると、不具合修正と構造の変更のような複数の性質を持つ作業を扱えないためである。`general.md` だけは受け皿で、`bugfix.md`・`feature.md`・`refactoring.md` のどれにも当てはまらない場合に選ぶ。
+- **探索のモジュール**: `investigation.md` と `prototype.md` は、変更の種類を表す Playbook に加えて使い、単独では選ばない。どちらも承認前の `現状確認` と `プラン案策定` に差し込み、上流の構造的な欠陥を証拠で示せた場合は、中断の推奨へ進む。
+  - `investigation.md` は、`/how` と `/why` の手順を複製せずに参照し、必要なだけ併用・反復する。確認した事実と未確認を分け、事実だけをプランの根拠にする。答えで判断が変わらなくなったら終える。
+  - `prototype.md` は、設計の分岐を1つ、多くても2案の使い捨ての実験で決める。書き込みは `$TMPDIR/proto/` の中だけとし、実験のためのリポジトリへの書き込み、新規パッケージの導入、外部との通信は、承認後も禁止する。承認前は読み取り専用マウントもリポジトリを守るが、承認後の制限は文書の規則だけである。持ち帰るのは観測した事実と判断の根拠で、試作コードは流用しない。
 - **Playbook の形式**: 見出しは「発動条件」「差し込む手順」「完了の証拠」「`/task` が所有すること」の4つに揃える。差し込み先は基本 ToDo の項目に限り、一部の項目だけに差し込んでもよい。
 - **優先順位**: 確認済みのユーザー指示、必ず守る制約（L0・セキュリティ・`coding-*.md`）、原則、曖昧な issue の実装メモ・暗黙の慣習の順である。曖昧な記述や慣習が原則を黙って上書きするのを防ぐ。承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されない。
 - **指示との衝突**: 指示や issue の記述が原則とぶつかる場合は、懸念と代案を示し、ユーザーが明示的に確認した場合だけ指示を優先して、ユーザー決定事項として記録する。
@@ -561,9 +564,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-workflow-contracts.sh:1-613`
 
-`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。Playbook については、4つの見出し、差し込み先が基本 ToDo の項目であること、組み合わせの規則、廃止した Playbook や単一選択の記述が残っていないことも検証する。一時コピーで一覧の行・ファイル・見出し・差し込み先を崩し、検査が失敗することも確認する。
+`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。Playbook については、4つの見出し、差し込み先が基本 ToDo の項目であること、組み合わせの規則、廃止した Playbook や単一選択の記述が残っていないことも検証する。`investigation.md` は `/how`・`/why` への参照と手順を複製していないこと、`prototype.md` は書き込み先と3つの禁止事項を検査する。一時コピーで一覧の行・ファイル・見出し・差し込み先・参照・隔離の指定を崩し、検査が失敗することも確認する。
 
-根拠: `tests/commands/test-playbooks-principles.sh:1-202`, issue #628, issue #630, issue #640, issue #649
+根拠: `tests/commands/test-playbooks-principles.sh:1-233`, issue #628, issue #630, issue #640, issue #649
 
 `tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` 直接管理・旧 `CLAUDE.md` 構成からの自動移行・shadowing 警告・冪等性に加え、Playbook と原則の両 agent への導入、廃止した資産の symlink の除去、ユーザー所有ファイルの保持を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 

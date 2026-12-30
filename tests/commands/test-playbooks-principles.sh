@@ -22,6 +22,8 @@ check() { # <description> <command...>
 PLAYBOOKS='bugfix.md
 feature.md
 general.md
+investigation.md
+prototype.md
 refactoring.md'
 # The base ToDo of task.md Phase 1. A playbook inserts its steps into one or more of these items (issue #747).
 TODO_ITEMS='現状確認
@@ -33,8 +35,10 @@ boundary-discipline.md
 build-the-lever.md
 curate-principles.md
 encode-lessons-in-structure.md
+exhaust-the-design-space.md
 fix-root-causes.md
 foundational-thinking.md
+guard-the-context-window.md
 laziness-protocol.md
 least-privilege-and-separation.md
 make-operations-idempotent.md
@@ -43,6 +47,7 @@ minimize-reader-load.md
 model-the-domain.md
 prove-it-works.md
 redesign-from-first-principles.md
+sequence-verifiable-units.md
 subtract-before-you-add.md
 test-behavior-not-implementation.md
 type-system-discipline.md'
@@ -50,6 +55,25 @@ type-system-discipline.md'
 markdown_files() { find "$1" -mindepth 1 -maxdepth 1 -name '*.md' -exec basename {} \; | LC_ALL=C sort; }
 # File names in the first column of the INDEX.md table rows; duplicates are kept so they fail the comparison.
 indexed() { sed -nE "s/^\| \[[^]]*\]\($2([a-z-]+\.md)\) \|.*/\1/p" "$1/principles/INDEX.md" | LC_ALL=C sort; }
+
+# Prints one line per broken promise of the exploration modules in <components dir> (issue #749).
+exploration_problems() {
+  local root=$1 phrase
+  local investigation="$root/playbooks/investigation.md" prototype="$root/playbooks/prototype.md"
+  local upstream='「上流の見直しを勧める場合（中断の推奨）」'
+  for phrase in '`commands/how.md`' '`commands/why.md`' '「確認した事実」と「未確認」に分ける' "$upstream"; do
+    grep -qF -- "$phrase" "$investigation" || echo "investigation.md lacks $phrase"
+  done
+  # how.md and why.md own their procedures: neither their lines nor the commands they prescribe may be copied.
+  if grep -qE 'git (log|blame)|gh (pr|api|issue)' "$investigation" \
+    || grep -qxFf <(grep -hE '^([0-9]+\.|-) ' "$root/commands/how.md" "$root/commands/why.md") "$investigation"; then
+    echo 'investigation.md copies steps of how.md or why.md'
+  fi
+  # After approval the repository is writable, so these lines are the only limit on an experiment.
+  for phrase in '`$TMPDIR/proto/` の中だけに書く' 'リポジトリへの書き込み' '新規パッケージの導入' '外部との通信' '承認後も禁止する' "$upstream"; do
+    grep -qF -- "$phrase" "$prototype" || echo "prototype.md lacks $phrase"
+  done
+}
 
 # Prints one line per problem in <components dir>; prints nothing when it is consistent.
 problems() {
@@ -77,6 +101,7 @@ problems() {
       [ -z "$item" ] || grep -qxF -- "$item" <<<"$TODO_ITEMS" || echo "$(basename "$file") inserts into an unknown ToDo item: $item"
     done <<<"$items"
   done
+  exploration_problems "$root"
   # Every *.md name that a playbook or principle mentions must be a principle, a playbook, a command
   # or a file directly under components/ (AGENTS.md, issue #630).
   while IFS= read -r reference; do
@@ -116,6 +141,11 @@ detects 'a playbook without a trigger is noticed' 'general.md lacks ## 発動条
 detects 'a playbook that inserts nothing is noticed' 'general.md inserts no step' sed -i '/^### /d' playbooks/general.md
 detects 'an unknown ToDo item is noticed' 'unknown ToDo item: 公開' sed -i 's/^### 実装$/### 公開/' playbooks/general.md
 detects 'a repeated ToDo item is noticed' 'general.md names a ToDo item twice' sed -i 's/^### プラン案策定$/### 実装/' playbooks/general.md
+detects 'an investigation that drops why.md is noticed' 'investigation.md lacks `commands/why.md`' sed -i 's/`commands\/why\.md`//g' playbooks/investigation.md
+detects 'a command copied from why.md is noticed' 'investigation.md copies steps' sed -i '$a `git blame` で導入時点まで遡る。' playbooks/investigation.md
+detects 'a step copied from how.md is noticed' 'investigation.md copies steps' sh -c 'grep -F -- "- **一次情報**" commands/how.md >>playbooks/investigation.md'
+detects 'a prototype without its isolated directory is noticed' 'prototype.md lacks `$TMPDIR/proto/`' sed -i 's/\$TMPDIR\/proto\//$TMPDIR/g' playbooks/prototype.md
+detects 'a prototype that may use the network is noticed' 'prototype.md lacks 外部との通信' sed -i 's/外部との通信//g' playbooks/prototype.md
 # A module may serve only some steps, such as investigation before the plan.
 partial=$(problems_after sed -i -e '/^### 実装$/,/^## /{/^## /!d}' playbooks/general.md)
 check "a playbook may insert into only some ToDo items${partial:+: $partial}" [ -z "$partial" ]
@@ -155,6 +185,7 @@ has "$INDEX" 'backnotprop/pstack' 'the index credits the source'
 has "$INDEX" '当てはまる Playbook をすべて選び、組み合わせて使う' 'the index combines every playbook that applies'
 has "$INDEX" '`general.md` は、`bugfix.md`・`feature.md`・`refactoring.md` のどれにも当てはまらない場合だけ選ぶ' 'general.md is only the fallback'
 has "$INDEX" '探索のためのモジュールは、どの Playbook とも自由に組み合わせられる' 'exploration modules combine freely'
+has "$INDEX" '変更の種類を表す Playbook に加えて使い、単独では選ばない' 'exploration modules do not replace the playbook for the change'
 stale=$(grep -rlE --include='*.md' --exclude-dir=node_modules 'trivial\.md|`trivial`|Playbook を1つ|picks one playbook|选择一个 Playbook|Playbook: `\[' "$REPO_DIR/components" "$REPO_DIR/site" || true)
 check "no asset refers to the removed trivial playbook or a single choice${stale:+: $stale}" [ -z "$stale" ]
 
