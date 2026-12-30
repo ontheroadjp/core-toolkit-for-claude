@@ -157,12 +157,40 @@ status: open
 date: 2026-12-30
 workflow: work
 stopped_at: work Phase 0 P-0
-issue_pr: #739
+issue_pr: #739 / PR #740
 stop_type: preflight_gate
 stop_reason: #739/work-multi が P-0 の issue token の形式に一致せず、後続にも #739 があるため入力全体を終了した。
 was_necessary: yes
 could_avoid_by: none
 avoidance_idea: /work-multi #739 を一度だけ指定する。
 user_action: 未確認
+resumed: no
+status: open
+
+### 2026-12-10-172320756 init-docs の公開範囲がレビューを通過しなかった
+date: 2026-12-10
+workflow: task
+stopped_at: task Phase 3 第3回レビュー
+issue_pr: #475 / PR #476
+stop_type: review_limit_exceeded
+stop_reason: task Phase 3 のレビュー上限に到達した。ミス記録「init-docs の push が承認範囲外の設定を引き継いだ」を参照。
+was_necessary: yes
+could_avoid_by: doc
+avoidance_idea: push の送信先と ref を指定し、タグとサブモジュールの同時 push を無効にする。
+user_action: なし
+resumed: no
+status: open
+
+### 2026-12-10-172320887 GitHub 操作範囲の承認がレビューを通過しなかった
+date: 2026-12-10
+workflow: task
+stopped_at: task Phase 3 第3回レビュー
+issue_pr: #477 / PR #478
+stop_type: review_limit_exceeded
+stop_reason: task Phase 3 のレビュー上限に達した。ミス記録「複数 issue の再承認後に中断した操作を再開する手順が欠けた」を参照。
+was_necessary: yes
+could_avoid_by: doc
+avoidance_idea: 初回承認と再承認の状態遷移を明示し、親のリモート操作も承認済みの対象に固定する。
+user_action: なし
 resumed: no
 status: open
