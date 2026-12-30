@@ -44,15 +44,15 @@ Docker や通常の経路が使えないとき、または toolkit 自体を修�
 
 2つの agent がプランを作った場合も、見せるのは統合した1つのプランの要約だけである。どの案を採用したかは PR 本文に残る。
 
-上流の制約により範囲内の実装が回避策にしかならない場合は、質問が「中断して上流を先に直すか、範囲内の案で進めるか」に変わる。中断を選ぶと、何も変更せずに終了する。範囲内の案を選ぶと、merge までの承認になる。
+上流の制約により範囲内の実装が回避策にしかならない場合は、質問が「中断して上流を先に直すか、範囲内の案で進めるか」に変わる。中断を選ぶと、リポジトリを変更せずに終了する。その前に、上流 issue の作成と、元の issue への `blocked_by` の設定を1回の承認で行うかを尋ね、断れば GitHub も変更しない。範囲内の案を選ぶと、merge までの承認になる。
 
-根拠: `components/commands/task.md:171-261`, `components/skills/second-opinion/SKILL.md`
+根拠: `components/commands/task.md:171-263`, `components/commands/task-manager.md:166-200`, `components/skills/second-opinion/SKILL.md`
 
 ## State continuity の現状
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。`/work-host` は、issue の作業ブランチ上で再実行すると、ブランチと PR の状態から続ける位置を決める。承認記録と承認済みプランが同じ会話に残っていなければ、承認を取り直す。
 
-根拠: `components/commands/work.md:160-185`, `components/commands/task-manager.md:229-233`, `components/commands/work-host.md:173-186`
+根拠: `components/commands/work.md:160-185`, `components/commands/task-manager.md:252-256`, `components/commands/work-host.md:173-186`
 
 ## インストール・ローカル開発コマンド
 
