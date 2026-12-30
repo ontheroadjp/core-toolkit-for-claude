@@ -1044,3 +1044,18 @@ impact: 修正コミットと再レビューが1回増えた
 preventable_by: doc
 improvement: components/commands/coding-general.md の原則1（一次情報の確認）に、仕様の Markdown に書く外部 CLI のコマンド例も、編集時に `--help` で構文を確かめることを加える
 status: open
+
+### 2026-12-31-012415675 /work-multi 実行時に worktree へ cd して container-worker.sh を起動し delivery-snapshot 未検出で拒否された
+date: 2026-12-31
+agent: 親
+workflow: task-manager
+step: plan 承認後（container-worker.sh resume --approved の起動）
+issue_pr: #758
+category: tool_misuse
+detected_by: self
+what_happened: /work-multi で作成した worktree に対して verify-session-approved.sh を元リポジトリの CWD で実行して delivery-snapshot を固定した後、container-worker.sh resume --approved を worktree へ cd してから実行した。session-paths.sh が worktree のパスから別ハッシュを解決したため delivery-snapshot が見つからず、終了コード 2 で起動を拒否された。その後、元リポジトリの CWD から再実行した。
+root_cause: 仕様の曖昧さ
+impact: worker 再開コマンドの 1 回目の起動が失敗し、CWD を元リポジトリに戻してやり直した。
+preventable_by: doc
+improvement: commands/task-manager.md の「対象リポジトリで container-worker.sh を実行する」に、/work-multi 時は work-dir.txt と delivery-snapshot を解決するため元リポジトリ（ORIGINAL_WORKDIR）の CWD から実行する旨を明記する。
+status: open
