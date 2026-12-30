@@ -735,7 +735,7 @@ date: 2026-12-30
 agent: task-worker（claude、コンテナ）
 workflow: task
 step: task Phase 1 Step 3（最後のコミット）
-issue_pr: #735
+issue_pr: #735 / PR #736
 category: wrong_assumption
 detected_by: hook
 what_happened: tests/commands/test-work-host.sh の user.email に、`.invalid` ドメインのメールアドレス形式の値を書いた。実装の最初の git commit が pre-commit の機密情報検査で拒否された。既存テストの慣例である `test-fixture.invalid` に直した。
@@ -750,7 +750,7 @@ date: 2026-12-30
 agent: task-worker（claude、コンテナ）
 workflow: task
 step: task Phase 1 Step 3（最後のコミット）
-issue_pr: #735
+issue_pr: #735 / PR #736
 category: wrong_assumption
 detected_by: self
 what_happened: 実行環境の案内に従い、実装のコミットに `Co-Authored-By` 行を付けた。その後、同じ行がレビューの観点 6 で blocking になった記録（#727 / PR #728）と、作業の開始後に origin/main へ入った禁止の規則（#729）を確認した。push はしていない。以後のコミットには付けていない。

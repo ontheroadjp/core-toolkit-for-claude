@@ -69,6 +69,8 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 
 ## Slack 通知・tmux ステータス表示の運用設定
 
+コンテナで作業するときも、Slack 通知はホスト側の親エージェントが送る。通知用のトークンはホスト側にだけ配置すればよい。
+
 - **Slack 通知 (`components/hooks/notify-slack.sh`)**: 同一マシンで notify-server を起動し、共有トークンを `${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token` に配置する。既定送信先は `http://127.0.0.1:8787/notify`（ポート変更時は `NOTIFY_PORT` を設定）。ペイン詳細 URL を末尾に付与する場合は `TMUX_DASHBOARD_BASE_URL`（認証情報・クエリ・フラグメントなし）をエクスポートする。
 - **tmux ステータス表示 (`components/hooks/tmux-agent-status.sh`)**: `install.sh` が各 hook イベントへ自動登録する（Claude Code の `Notification` は `idle_prompt` を除外）。手動実行の例:
   ```bash
