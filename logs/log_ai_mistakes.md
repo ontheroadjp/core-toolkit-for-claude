@@ -759,3 +759,18 @@ impact: 未 push のコミット1件に行が残った。履歴の書き換え�
 preventable_by: skill_change
 improvement: #729 で task.md と container-worker.sh に対策済み。作業の開始後に入った規則は、開始済みの worker には届かない。
 status: open
+
+### 2026-12-30-141047391 入力検査前に重複を統合すると案内した
+date: 2026-12-30
+agent: 親
+workflow: work-multi
+step: Step 0 開始前
+issue_pr: #739
+category: wrong_assumption
+detected_by: self
+what_happened: コマンドの入力規則を確認する前に重複を統合すると案内した。work Phase 0 P-0 で規則を確認し、統合せず訂正した。
+root_cause: 文脈不足
+impact: 進捗案内を訂正した。実装への影響なし。
+preventable_by: skill_change
+improvement: work-multi の SKILL.md に、work の入力検査前に引数の補正を予告しない旨を追記する。
+status: open
