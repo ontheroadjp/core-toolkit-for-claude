@@ -130,7 +130,9 @@ select_agent() {
 # keep it out of reach of injected instructions; codex_review names the exception (issues #664, #712).
 
 CLAUDE_BASE=(claude -p --output-format json)
-CLAUDE_RUN=("${CLAUDE_BASE[@]}" --dangerously-skip-permissions)
+# By default Claude Code ends commit messages with a Co-Authored-By line. Its email address is a blocking
+# review finding that can only be fixed by rewriting pushed history (issue #729).
+CLAUDE_RUN=("${CLAUDE_BASE[@]}" --dangerously-skip-permissions --settings '{"attribution":{"commit":""}}')
 
 # The ID is chosen here, not by Claude Code, so that an interrupted first run can still be resumed.
 claude_start() {

@@ -169,6 +169,9 @@ temp_settings() {
     && grep -qxF 'CLAUDE_CODE_KIT_CONTAINER_WORKER=1' "$FAKE_STATE/args"
 }
 check 'start sets the session temp directory' temp_settings
+# An email address in a commit message blocks the review (issue #729).
+no_commit_attribution() { grep -xFA1 -- --settings "$FAKE_STATE/args" | grep -qxF '{"attribution":{"commit":""}}'; }
+check 'start turns off commit attribution' no_commit_attribution
 FAKE_ENTRY="$TMP_DIR/entry/tmp" run ok start "$TMP_DIR/prompt"
 check 'the temp directory exists before the agent starts' [ "$(dirname "$(cat "$FAKE_STATE/made")")" = "$TMP_DIR/entry/tmp" ]
 touch "$TMP_DIR/not-a-directory"
@@ -189,6 +192,7 @@ check 'an approved resume succeeds' [ "$code" -eq 0 ]
 check 'an approved resume continues the same session' grep -qxF -- "$session_id" "$FAKE_STATE/args"
 check 'an approved resume makes the repository writable' mounts "$TARGET"
 check 'resume sets the same session temp directory' temp_settings
+check 'resume turns off commit attribution' no_commit_attribution
 for path in "$TARGET"/{.git/config,.git/hooks,.claude,.codex,.agents,.agent,_agents,_agent,.gemini} "$REPO_DIR" "$SHARED"; do
   check "read-only mount: ${path##*/}" grep -qxF "type=bind,src=$path,dst=$path,readonly" "$FAKE_STATE/args"
 done

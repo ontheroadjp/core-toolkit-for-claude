@@ -714,3 +714,18 @@ impact: 2回目のレビューで blocking 指摘となり、再度の修正コ�
 preventable_by: skill_change
 improvement: 識別の基準を変えたら、同じ識別をしている箇所を、スクリプトと契約の両方で検索してすべて揃える。並行作業のテストは、どちらが先に進む順序でも行う。
 status: open
+
+### 2026-12-30-105054348 work-multi の linked worktree へ cd してから container-worker.sh resume --approved を実行し delivery-snapshot が見つからず拒否された
+date: 2026-12-30
+agent: 親
+workflow: task-manager
+step: task-manager コンテナ worker plan 承認後（resume --approved）
+issue_pr: #729
+category: tool_misuse
+detected_by: self
+what_happened: /work-multi で作成した linked worktree に cd した状態で container-worker.sh resume --approved を実行したため、session-paths.sh が元リポジトリではなく linked worktree の repo-key を解決し、元リポジトリ側のセッション領域に保存されていた delivery-snapshot を参照できず exit 2（no delivery snapshot）で拒否された。元リポジトリ（START_DIR）から実行し直すことで解消した。
+root_cause: 仕様の曖昧さ
+impact: worker 起動が 1 回失敗し、コマンドの再実行と原因確認が発生した（リポジトリ・コンテナへの副作用なし）。
+preventable_by: doc
+improvement: components/commands/task-manager.md の「コンテナ worker」節で、/work-multi 使用時は linked worktree へ cd せず元リポジトリ（work-dir.txt を作成したディレクトリ）から container-worker.sh を実行する旨を明記する。
+status: open
