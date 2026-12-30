@@ -27,7 +27,7 @@
 
 ## Playbook と原則 {#playbooks-and-principles}
 
-`components/playbooks/` には、機能追加（`feature`）・不具合修正（`bugfix`）・リファクタリング（`refactoring`）・どれにも当てはまらない変更（`general`）の進め方があります。各 Playbook は、Phase 1 の4項目の ToDo（現状確認、プラン案策定、実装、検証とコミット）に手順を差し込むモジュールで、複数を組み合わせられます。どの Playbook を使っても、承認ゲートは変わりません。`components/principles/` には、設計判断の基準が1ファイルに1つずつあります。`/task` は Phase 1 で `principles/INDEX.md` を読み、該当する Playbook と原則をすべて選び、Playbook ごとの理由と、原則によって変えた判断を記録します。`/review-merge` のレビュアーは、PR の差分から該当する原則を独立に選びます。`/task` は、レビュー指摘や CI 失敗を修正するときにも原則を適用します。`/mtg` は、提案の前に L0 と論点に該当する原則を読みます。
+`components/playbooks/` には、機能追加（`feature`）・不具合修正（`bugfix`）・リファクタリング（`refactoring`）・どれにも当てはまらない変更（`general`）の進め方があります。各 Playbook は、Phase 1 の4項目の ToDo（現状確認、プラン案策定、実装、検証とコミット）に手順を差し込むモジュールで、複数を組み合わせられます。これらに加えて使う、探索のためのモジュールも2つあります。`investigation` は、プランを書く前に仕組みや経緯を調べます。`prototype` は、リポジトリの外で行う使い捨ての実験で、設計の分岐を1つ決めます。どの Playbook を使っても、承認ゲートは変わりません。`components/principles/` には、設計判断の基準が1ファイルに1つずつあります。`/task` は Phase 1 で `principles/INDEX.md` を読み、該当する Playbook と原則をすべて選び、Playbook ごとの理由と、原則によって変えた判断を記録します。`/review-merge` のレビュアーは、PR の差分から該当する原則を独立に選びます。`/task` は、レビュー指摘や CI 失敗を修正するときにも原則を適用します。`/mtg` は、提案の前に L0 と論点に該当する原則を読みます。
 
 優先順位は、確認済みのユーザー指示、必ず守る制約（L0・セキュリティ・`coding-*`）、原則、曖昧な実装メモや暗黙の慣習の順です。指示が原則とぶつかる場合、エージェントは懸念と代案を示し、ユーザーが確認した場合だけ指示に従います。承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されません。
 
@@ -44,6 +44,7 @@
 | `boundary-discipline` | 外からの入力は境界で1度だけ検証して内側の型に変換し、内側ではその型を信頼する。 |
 | `type-system-discipline` | 不正な状態を、型で表現できなくする。 |
 | `redesign-from-first-principles` | 新しい要件は継ぎ足さず、最初からあった前提で設計し直す。 |
+| `exhaust-the-design-space` | コードベースに前例のない設計は、性質の違う案と比べてから決める。 |
 | `make-operations-idempotent` | 状態を変える操作は、何度実行しても、途中で止まっても、同じ正しい状態に収束させる。 |
 | `least-privilege-and-separation` | 実行主体には必要な権限だけを渡し、読み取り専用から始める。配送の認証情報は、作業の担当に渡さない。 |
 
@@ -56,6 +57,8 @@
 | `migrate-callers-then-delete-legacy-apis` | 内部 API を置き換えるときは、同じ変更の中で全呼び出し元を移し、古い API を消す。 |
 | `minimize-reader-load` | 読み手がたどる層の数と、覚えておく状態の量を減らす。 |
 | `build-the-lever` | 自明でない作業は、1回きりでも手で行わず、やり直せるスクリプトにやらせる。 |
+| `sequence-verifiable-units` | 複数の手順からなる作業は、確かめられる小さな単位に分け、今の単位が通ってから次へ進む。 |
+| `guard-the-context-window` | 読む範囲を絞り、生の出力ではなく、結論と根拠の場所を残す。 |
 | `curate-principles` | ルールは実際の経験を根拠に足し、正しい場所に置く。既存と重なるなら、増やさずに磨く。 |
 
 ### 不具合と検証

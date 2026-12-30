@@ -27,7 +27,7 @@
 
 ## Playbook 和原则 {#playbooks-and-principles}
 
-`components/playbooks/` 说明新增功能（`feature`）、修复缺陷（`bugfix`）、重构（`refactoring`）以及不属于以上任何一类的改动（`general`）的推进方式。每个 Playbook 都是一个模块，会把步骤插入 Phase 1 的四项 ToDo（确认现状、拟定方案、实现、验证并提交），因此可以组合使用多个。无论使用哪些 Playbook，审批关卡都保持不变。`components/principles/` 包含设计判断标准，每个文件一条。`/task` 在 Phase 1 读取 `principles/INDEX.md`，选择所有适用的 Playbook 和原则，并记录每个 Playbook 的适用理由以及原则所改变的判断。`/review-merge` 的审查者会根据 PR 差异独立选择适用的原则。`/task` 在修复审查意见或 CI 失败时也会再次应用原则。`/mtg` 在提出建议之前，会先阅读 L0 和与议题相关的原则。
+`components/playbooks/` 说明新增功能（`feature`）、修复缺陷（`bugfix`）、重构（`refactoring`）以及不属于以上任何一类的改动（`general`）的推进方式。每个 Playbook 都是一个模块，会把步骤插入 Phase 1 的四项 ToDo（确认现状、拟定方案、实现、验证并提交），因此可以组合使用多个。此外还有两个与它们搭配使用的探索模块：`investigation` 在编写方案之前调查运作方式和来龙去脉；`prototype` 在仓库之外进行一次性实验，确定一个设计分歧。无论使用哪些 Playbook，审批关卡都保持不变。`components/principles/` 包含设计判断标准，每个文件一条。`/task` 在 Phase 1 读取 `principles/INDEX.md`，选择所有适用的 Playbook 和原则，并记录每个 Playbook 的适用理由以及原则所改变的判断。`/review-merge` 的审查者会根据 PR 差异独立选择适用的原则。`/task` 在修复审查意见或 CI 失败时也会再次应用原则。`/mtg` 在提出建议之前，会先阅读 L0 和与议题相关的原则。
 
 优先顺序依次为：已确认的用户指示、必须遵守的约束（L0、安全、`coding-*`）、原则、含糊的实现备注和不成文的习惯。如果指示与原则冲突，代理会说明顾虑并提出替代方案，只有在用户确认后才按指示执行。此顺序不会解除审批关卡、禁止直接编辑 L0 的规定，也不会免除安全和隐私方面的审查意见。
 
@@ -44,6 +44,7 @@
 | `boundary-discipline` | 外部输入只在系统边界验证一次并转换为内部类型，内部信任该类型。 |
 | `type-system-discipline` | 用类型让非法状态无法被表达。 |
 | `redesign-from-first-principles` | 不要把新需求硬加上去，而是当作一开始就存在来重新设计。 |
+| `exhaust-the-design-space` | 对于代码库中没有先例的设计，先与思路不同的方案比较，再做决定。 |
 | `make-operations-idempotent` | 改变状态的操作，无论执行多少次、在哪里中断，都收敛到同一正确状态。 |
 | `least-privilege-and-separation` | 只授予执行主体必要的权限，默认只读；交付所需的凭据不交给执行工作的一方。 |
 
@@ -56,6 +57,8 @@
 | `migrate-callers-then-delete-legacy-apis` | 替换内部 API 时，在同一次变更中迁移所有调用方并删除旧 API。 |
 | `minimize-reader-load` | 减少读者需要追踪的层数和需要记住的状态。 |
 | `build-the-lever` | 对于并非显而易见的工作，即使只做一次，也用可重复运行的脚本完成，而不是手工操作。 |
+| `sequence-verifiable-units` | 把多步骤的工作拆成可以逐一验证的小单元，当前单元通过后再进入下一个。 |
+| `guard-the-context-window` | 缩小阅读范围，保留结论及其依据的位置，而不是原始输出。 |
 | `curate-principles` | 规则要以实际经验为依据来添加，并放在正确的位置；与现有规则重叠时，改进原有规则而不是新增。 |
 
 ### 缺陷与验证

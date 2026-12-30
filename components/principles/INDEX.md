@@ -32,9 +32,11 @@ Playbook は、`task.md` の基本 ToDo に手順を差し込むモジュール�
 | [`feature.md`](../playbooks/feature.md) | 新しい振る舞いを加える、または仕様を変える |
 | [`refactoring.md`](../playbooks/refactoring.md) | 振る舞いを変えずに構造を変える |
 | [`general.md`](../playbooks/general.md) | 上のどれにも当てはまらない（設定、CI、依存更新、指示文、文言など） |
+| [`investigation.md`](../playbooks/investigation.md) | 探索: 変更する仕組み、経緯、置き場所が不確かで、プランの根拠が足りない |
+| [`prototype.md`](../playbooks/prototype.md) | 探索: 設計の分岐が、コードや記録を読んでも決まらず、動かせば決まる |
 
 - `general.md` は、`bugfix.md`・`feature.md`・`refactoring.md` のどれにも当てはまらない場合だけ選ぶ。
-- 探索のためのモジュールは、どの Playbook とも自由に組み合わせられる。作業の途中で加えてもよい。
+- 探索のためのモジュールは、どの Playbook とも自由に組み合わせられる。作業の途中で加えてもよい。`investigation.md` と `prototype.md` がこれに当たり、変更の種類を表す Playbook に加えて使い、単独では選ばない。
 - 同じ手順が複数の Playbook にある場合は、ToDo に1度だけ書く。
 - 選んだファイルが未導入で読めない場合は、残りの Playbook で続け、`install.sh` の再実行が必要なことを内部プランと最終報告に書く。
 
@@ -49,6 +51,7 @@ Playbook は、`task.md` の基本 ToDo に手順を差し込むモジュール�
 | [`boundary-discipline.md`](boundary-discipline.md) | 入力検証、エラー処理、外部やフレームワークとの接続を書く |
 | [`type-system-discipline.md`](type-system-discipline.md) | 型や関数のシグネチャを決める |
 | [`redesign-from-first-principles.md`](redesign-from-first-principles.md) | 既存の設計に新しい要件を組み込む |
+| [`exhaust-the-design-space.md`](exhaust-the-design-space.md) | コードベースに前例のない設計や UI を決める |
 | [`make-operations-idempotent.md`](make-operations-idempotent.md) | 再実行、中断、再試行がありうる操作を作る |
 | [`least-privilege-and-separation.md`](least-privilege-and-separation.md) | ワーカー、サブエージェント、CLI、バッチ、API 連携など、副作用や認証情報を扱う境界を設計する |
 
@@ -61,6 +64,8 @@ Playbook は、`task.md` の基本 ToDo に手順を差し込むモジュール�
 | [`migrate-callers-then-delete-legacy-apis.md`](migrate-callers-then-delete-legacy-apis.md) | 呼び出し元が残っている内部 API や名前を置き換える |
 | [`minimize-reader-load.md`](minimize-reader-load.md) | 構造を整理する。処理の流れを追いにくい |
 | [`build-the-lever.md`](build-the-lever.md) | 自明でない一括編集、移行、分析、確認を行う |
+| [`sequence-verifiable-units.md`](sequence-verifiable-units.md) | 複数の手順からなる変更、移行、似た編集の繰り返しを進める |
+| [`guard-the-context-window.md`](guard-the-context-window.md) | 大きな出力や長いファイル、多数のファイルを読む |
 | [`curate-principles.md`](curate-principles.md) | 原則、ルール、ガイドライン、`AGENTS.md`、L0 などを追加・編集する |
 
 ### 不具合と検証
