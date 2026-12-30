@@ -253,7 +253,15 @@ done
 assert_contains "$TASK" '理想形との差があるだけなら、通常の提示を使う' 'a mere gap from the ideal does not trigger the pause exit'
 assert_contains "$TASK" '通常の承認の質問の代わりに' 'the pause question replaces the approve-to-merge question'
 assert_contains "$TASK" '範囲内の案を選んだ場合は、内部プラン全体と merge までの承認とみなし' 'choosing the in-scope option approves the plan'
-assert_contains "$TASK" 'ブランチ・issue・`approved-scope.txt` を作らず' 'choosing the pause changes nothing'
+assert_contains "$TASK" 'ブランチ・元の作業の issue・`approved-scope.txt` を作らず、リポジトリも変更しない' 'choosing the pause leaves the repository unchanged'
+# The parent may link an upstream issue after the pause, only with explicit approval (issue #750).
+assert_not_contains "$TASK" 'リポジトリも GitHub も変更しないまま' 'task has no unconditional no-GitHub-changes rule for the pause'
+assert_contains "$TASK" '元の issue を上流 issue にブロックさせる native `blocked_by`' 'the original issue is blocked by the upstream issue'
+assert_contains "$TASK" '中断の選択とは別に、ユーザーの明示的な承認を得た後にだけ、親だけが行う' 'only the parent writes, after a separate explicit approval'
+assert_contains "$TASK" '断られたら GitHub を変更しない' 'a declined proposal leaves GitHub unchanged'
+assert_contains "$TASK" '元の issue に `pending` ラベルは付けない' 'a paused issue gets no pending label'
+assert_contains "$TASK" '`commands/task-manager.md` の「中断後の上流 issue」' 'task points to the upstream issue procedure'
+assert_contains "$TASK_MANAGER" '### 中断後の上流 issue' 'task-manager owns the upstream issue procedure'
 
 # One test rule for every implementation: related tests locally, the full suite in CI (issue #609).
 assert_contains "$TASK" '## テスト実行の規則（正本）' 'task owns the shared test rule'

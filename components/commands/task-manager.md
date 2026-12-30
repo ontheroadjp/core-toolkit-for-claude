@@ -172,9 +172,32 @@ worker が返した内部プラン全文を保持し、到着後すぐ `commands
 worker が中断を勧めている場合は、`commands/task.md` Step 2 の「上流の見直しを勧める場合（中断の推奨）」に従い、その3点と「中断して上流を先に直すか、範囲内の案で進めるか」の質問を提示する。handoff は `awaiting_plan_approval` のまま扱い、`needs_decision` にしない。
 
 - 範囲内の案が選ばれたら、通常の plan 承認として扱い、選択をユーザー決定事項として worker へ渡す。
-- 中断が選ばれたら、worker を再開せず、リポジトリも GitHub も変更しないまま `/work` へ返す。issue の状態は `awaiting_plan_approval` のままとし、中断の決定と上流の理想形を添える。`completed` にならないため、後続の issue は起動しない。
+- 中断が選ばれたら、worker を再開せず、リポジトリも変更しない。親が「中断後の上流 issue」を行ってから `/work` へ返す。issue の状態は `awaiting_plan_approval` のままとし、中断の決定と上流の理想形を添える。`completed` にならないため、後続の issue は起動しない。
+
+通常の plan 承認の場合:
 
 - plan 承認で即 `implementing` に進め、同じ worker に approval を返す。worker は承認済み plan の base（`Base SHA` = latest `origin/main`）から作業ブランチを作成して実装する。
+
+### 中断後の上流 issue
+
+中断が選ばれた場合だけ、親が行う。上流の修正を issue にし、元の issue をそれにブロックさせて、`/work` が先に始めないようにする。中断の選択は、issue 作成の承認とはみなさない。
+
+1. `gh repo view` で書き込み先を確認し、以降の `gh` に `--repo <repository>` を付けて固定する。plan が未承認で、配送先スナップショットがないためである。
+2. 同じ内容の open issue を探す。あれば新しく作らず、それを上流 issue とする案を示す。再実行で重複させないためである。
+3. なければ `commands/new-issue.md` の Step 3〜5 に従う（Step 0〜2 と 6 は行わない）。worker が示した上流の理想形と証拠を入力とし、足りない事実は推測せずユーザーに尋ねる。
+4. 書き込みの前に、`new-issue.md` の「提示・単一承認」を省略せずに行う。元の issue をブロックする上流 issue の番号またはドラフトと、`blocked_by` を設定することも、同じ1回の承認に含める。既存の issue を使う場合も、設定の承認を得る。
+5. 承認されたら上流 issue を作成し、元の issue が上流 issue にブロックされる向きで設定する。
+
+   ```bash
+   gh issue edit <元の issue> --repo <repository> --add-blocked-by <上流 issue>
+   ```
+
+- 断られたら、GitHub を変更しない。
+- 元の issue に `pending` ラベルを付けない。`pending` は実装するか未定の提案を表し、上流を待つ issue とは意味が違う。中断は native `blocked_by` だけで表す。
+- 上流 issue の作成に失敗したら、`blocked_by` を設定せずに報告する。
+- `blocked_by` の設定に失敗しても、作成した上流 issue は close も削除もしない。本文やコメントで代用せず、両方の issue 番号、エラー、上の手動コマンドを報告する。
+- `work_request` の場合は元の issue がないため、上流 issue の作成だけを行い、`blocked_by` は設定しない。
+- 上流 issue の `/work` を自動で始めない。
 
 ### PR handoff（ユーザー承認ゲートなし）
 
@@ -211,7 +234,7 @@ merge 成功時は `completed`、merge 失敗・3回未通過は `failed` へ遷
 ```text
 deviations: <承認済みプランからの逸脱・未達 | none。/work は最終報告の先頭に書く>
 issue_states:
-created_issue: <work_request の場合だけ: 作成した issue>
+created_issue: <work_request で作成した issue、または中断後の上流 issue（既存を含む）と blocked_by の設定結果 | none。設定に失敗したら手動コマンドを manual_recovery に書く>
 reviewed_and_current_heads:
 review_results:
 ready_pr_urls:
