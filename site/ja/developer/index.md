@@ -27,11 +27,11 @@
 
 ## Playbook と原則 {#playbooks-and-principles}
 
-`components/playbooks/` には、機能追加（`feature`）・不具合修正（`bugfix`）・リファクタリング（`refactoring`）・動作に影響しない軽微な変更（`trivial`）・その他の変更（`general`）の進め方があります。`trivial` は誤字・コメント・文言・整形など適用条件をすべて満たす変更だけで Phase 1 の調査と記載を軽くしますが、承認ゲート・範囲固定・`/docs-sync`・`/review-merge` は変わりません。`components/principles/` には、設計判断の基準が1ファイルに1つずつあります。`/task` は Phase 1 で `principles/INDEX.md` を読み、Playbook を1つと該当する原則を選び、それによって変えた判断をプランに記録します。`/review-merge` のレビュアーは、PR の差分から該当する原則を独立に選びます。`/task` は、レビュー指摘や CI 失敗を修正するときにも原則を適用します。`/mtg` は、提案の前に L0 と論点に該当する原則を読みます。
+`components/playbooks/` には、機能追加（`feature`）・不具合修正（`bugfix`）・リファクタリング（`refactoring`）・どれにも当てはまらない変更（`general`）の進め方があります。各 Playbook は、Phase 1 の4項目の ToDo（現状確認、プラン案策定、実装、検証とコミット）に手順を差し込むモジュールで、複数を組み合わせられます。どの Playbook を使っても、承認ゲートは変わりません。`components/principles/` には、設計判断の基準が1ファイルに1つずつあります。`/task` は Phase 1 で `principles/INDEX.md` を読み、該当する Playbook と原則をすべて選び、Playbook ごとの理由と、原則によって変えた判断を記録します。`/review-merge` のレビュアーは、PR の差分から該当する原則を独立に選びます。`/task` は、レビュー指摘や CI 失敗を修正するときにも原則を適用します。`/mtg` は、提案の前に L0 と論点に該当する原則を読みます。
 
 優先順位は、確認済みのユーザー指示、必ず守る制約（L0・セキュリティ・`coding-*`）、原則、曖昧な実装メモや暗黙の慣習の順です。指示が原則とぶつかる場合、エージェントは懸念と代案を示し、ユーザーが確認した場合だけ指示に従います。承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されません。
 
-インストーラーは、両方のディレクトリを Claude Code と Codex CLI の両方に symlink します。内容は [pstack](https://github.com/backnotprop/pstack)（MIT License）を参考にしています。ただし、原則の `curate-principles` と `least-privilege-and-separation`、および Playbook の `trivial` はこの toolkit 独自のものです。
+インストーラーは、両方のディレクトリを Claude Code と Codex CLI の両方に symlink します。内容は [pstack](https://github.com/backnotprop/pstack)（MIT License）を参考にしています。ただし、原則の `curate-principles` と `least-privilege-and-separation` はこの toolkit 独自のものです。
 
 原則の一覧を、使う場面ごとに示します。
 

@@ -10,8 +10,9 @@ Closes #[issue number]
 - [deviation / unmet item: what was approved, what was done instead, re-approval status; "none" if N/A]
 
 ## Playbook and principles
-<!-- Fixed format, aggregated by script. Names are file names without ".md". One line per principle that changed a decision; leave out principles that were only read or changed nothing. Write "- none" if no principle changed a decision, and Playbook: `none` if no playbook was used -->
-Playbook: `[playbook name]`
+<!-- Fixed format, aggregated by script. Names are file names without ".md". One line per playbook that was used, including any added during implementation. One line per principle that changed a decision; leave out principles that were only read or changed nothing. Write "- none" under a label that has no entry -->
+Playbooks:
+- `[playbook name]`: [why it applied, in one line]
 Principles that changed a decision:
 - `[principle name]`: [the decision it changed, in one line]
 

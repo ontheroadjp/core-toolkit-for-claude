@@ -191,7 +191,7 @@ assert_contains "$TASK" '根拠（`path:symbol`）を現在のコードで確認
 # Plan approval shows a summary; the internal plan stays complete (issue #610, #638).
 assert_contains "$TASK" '##### ユーザーへの提示（`/task`・`/task-manager` 共通の正本）' 'task owns the shared plan presentation rule'
 assert_contains "$TASK" '- 変更前と変更後: ' 'the approval request shows before and after'
-assert_contains "$TASK" '- 使用する Playbook: ' 'the approval request shows the selected playbook'
+assert_contains "$TASK" '- 使用する Playbook: 選んだすべての Playbook 名と、当てはまる理由' 'the approval request shows every selected playbook with its reason'
 assert_contains "$TASK" '- 適用した原則と変えた判断: ' 'the approval request shows the decision each principle changed'
 assert_not_contains "$TASK" '参照予定の原則' 'the approval request does not list bare principle names'
 assert_contains "$TASK" '- タスクリスト: ' 'the approval request shows the task list'
@@ -203,6 +203,18 @@ assert_contains "$TASK" '内部プランは保持し、求められたら全文�
 assert_contains "$TASK" '項目や深さを減らさない' 'the internal plan keeps its content and depth'
 assert_contains "$TASK" '要約への承認は内部プラン全体への承認とする' 'summary approval covers the internal plan'
 assert_contains "$TASK" '方法・範囲・完了条件を変える場合は、Step 3.0 に従って再承認を得る' 'plan changes still require approval again'
+# Phase 1 follows a dynamic ToDo that playbooks insert steps into (issue #747).
+for item in '| `現状確認` | Step 1 |' '| `プラン案策定` | Step 2 |' '| `実装` | Step 3.1 |' '| `検証とコミット` | Step 3.2 |'; do
+  assert_contains "$TASK" "$item" "the base ToDo has the item: $item"
+done
+assert_contains "$TASK" '更新するのは、初期化、モジュールの差し込み、主要ステップの完了の3つの節目だけ' 'the ToDo is updated only at the milestones'
+assert_contains "$TASK" '`$TMPDIR/phase1-todo.md` を、最新の承認済み最終プランのタスクリストから丸ごと作り直す' 'the ToDo is rebuilt from the approved plan after the approval boundary'
+assert_contains "$TASK" '同じ手順は1度だけ書く' 'rebuilding the ToDo does not duplicate steps'
+assert_contains "$TASK" 'ToDo は進捗の控えであり、承認範囲の根拠にしない' 'the ToDo never widens the approved scope'
+assert_contains "$TASK" '承認後の差し込みで、承認済みの方法・範囲・完了条件が変わる場合は、差し込まずに Step 3.0 に従う' 'inserting a module after approval respects Step 3.0'
+assert_contains "$TASK" '書き込んでよいのは `$TMPDIR` の中だけ' 'writes before approval stay in the temporary directory'
+assert_contains "$TASK" 'リポジトリへの書き込みと、外部からの取得（パッケージの導入を含む）は行わない' 'repository writes and external fetches are forbidden before approval'
+assert_contains "$TASK" '回避策にしかならないと分かったら、Step 2 の「上流の見直しを勧める場合（中断の推奨）」に進む' 'findings lead to the upstream-redesign pause'
 assert_contains "$TASK_MANAGER" '`commands/task.md` Step 2 の「ユーザーへの提示」の形式で要約だけをユーザーへ提示する' 'task-manager relays only the summary'
 assert_contains "$WORK" 'ログ追記は `/work` の常設規則であり、プラン項目として毎回提示しない' 'log entries are a standing rule'
 for log_doc in "$LOG_MISTAKES_TEMPLATE" "$LOG_STOPS_TEMPLATE" "$REPO_DIR/logs/log_ai_mistakes.md" "$REPO_DIR/logs/log_workflow_stops.md"; do

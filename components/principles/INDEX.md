@@ -6,7 +6,7 @@
 
 | 場面 | 使うもの | 判断の残し方 |
 |---|---|---|
-| `/task` Phase 1（Step 1〜3） | Playbook 1つと、該当する原則 | 内部プランと PR 本文に書く（ルール4） |
+| `/task` Phase 1（Step 1〜3） | 該当する Playbook と原則 | 内部プランと PR 本文に書く（ルール4） |
 | `/task` Phase 3 の修正 | 指摘や CI 失敗の修正に該当する原則 | `task.md` の Phase 3 に従う |
 | `/task-manager` の委譲・プランの比較と統合 | 作業に該当する原則 | `second-opinion` スキルに従い、最終プランに反映する |
 | `/review-merge` のレビュー | PR の差分に該当する原則 | `review-merge.md` の判定フォーマットに従う |
@@ -15,26 +15,28 @@
 ## 運用ルール
 
 1. **優先順位**: 確認済みのユーザー指示 > 必ず守る制約（L0・セキュリティ・`commands/coding-*.md`） > 原則 > 曖昧な issue の実装メモ・暗黙の慣習。承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されない。issue の明確な完了条件と承認済みの範囲は「曖昧な実装メモ」ではなく、ルール5で守る。
-2. **選ぶ**: 発動条件に当てはまる原則だけを選ぶ。Phase 1 では Playbook も1つ選ぶ。すべてを読まない。`playbooks/*.md` や `principles/*.md` のようなワイルドカード指定や一括読みは禁止し、選んだファイルだけを名前で指定して読む。作業中に別の条件が当てはまったら、その時点で加える。
+2. **選ぶ**: 発動条件に当てはまる原則だけを選ぶ。Phase 1 では、当てはまる Playbook もすべて選ぶ。当てはまらないものは読まない。`playbooks/*.md` や `principles/*.md` のようなワイルドカード指定や一括読みは禁止し、選んだファイルだけを名前で指定して読む。作業中に別の条件が当てはまったら、その時点で加える。
 3. **全文 Read**: 選んだ Playbook と原則は、判断に使う前にファイルを全文 Read する。この一覧の1行だけを根拠にしない。同じ会話で読んだこの索引・Playbook・原則は再読しない（変更された場合と、内容が会話に残っていない場合を除く）。
-4. **記録**: Phase 1 では、内部プランに、Playbook 名、適用した原則、それぞれが変えた判断を書く。PR 本文にも同じ内容を、PR テンプレートの「Playbook and principles」の形式で残す。効果を後から集計し、見直すためである。どちらにも、読んだだけの原則や、判断を変えなかった原則は書かない。
+4. **記録**: Phase 1 では、内部プランに、使った Playbook とそれぞれの理由（1行）、適用した原則とそれぞれが変えた判断を書く。PR 本文にも同じ内容を、PR テンプレートの「Playbook and principles」の形式で残す。効果を後から集計し、見直すためである。どちらにも、読んだだけの原則や、判断を変えなかった原則は書かない。
 5. **範囲**: 原則は承認範囲を広げる理由にならない。承認済みの方法・範囲・完了条件を変える必要があれば、Phase 1 では `task.md` の Step 3.0 に従って再承認を得て、Phase 3 では `hold` として停止する。今回の目的に不要な改善は、別 issue として提案する。
 6. **原則どうしの衝突**: issue の完了条件を満たす最小の変更を選び、Phase 1 では理由を内部プランに残す。
 7. **指示との衝突**: ユーザーの指示や issue の記述が該当する原則とぶつかる場合は、黙って従わず、懸念と原則に基づく代案を示す。ユーザーがそれを踏まえて明示的に確認した場合だけ指示を優先し、ユーザー決定事項として記録する。確認済みの決定は蒸し返さない。ユーザーに直接確認できない worker は、親へ返して確認を待つ。
 
 ## Playbook の選択（Phase 1 のみ）
 
-変更の主目的で1つ選ぶ。複数の性質がある場合は、上の行を優先する。
+Playbook は、`task.md` の基本 ToDo に手順を差し込むモジュールである。主と補助の区別はない。当てはまる Playbook をすべて選び、組み合わせて使う。
 
-| Playbook | 選ぶ条件 |
+| Playbook | 発動条件 |
 |---|---|
 | [`bugfix.md`](../playbooks/bugfix.md) | 期待と違う既存の振る舞いを直す |
 | [`feature.md`](../playbooks/feature.md) | 新しい振る舞いを加える、または仕様を変える |
 | [`refactoring.md`](../playbooks/refactoring.md) | 振る舞いを変えずに構造を変える |
-| [`trivial.md`](../playbooks/trivial.md) | 動作に影響しない誤字・コメント・文言・整形だけを直し、`trivial.md` の適用条件をすべて満たす |
-| [`general.md`](../playbooks/general.md) | 上のどれでもない（設定、CI、依存更新、指示文、`trivial.md` の条件を満たさない文言など） |
+| [`general.md`](../playbooks/general.md) | 上のどれにも当てはまらない（設定、CI、依存更新、指示文、文言など） |
 
-`trivial.md` は、条件を1つでも満たさない場合や迷う場合は選ばず、`general.md` など別の Playbook を使う。ファイルが未導入で読めない場合も `general.md` を使い、`install.sh` の再実行が必要なことを内部プランと最終報告に書く。
+- `general.md` は、`bugfix.md`・`feature.md`・`refactoring.md` のどれにも当てはまらない場合だけ選ぶ。
+- 探索のためのモジュールは、どの Playbook とも自由に組み合わせられる。作業の途中で加えてもよい。
+- 同じ手順が複数の Playbook にある場合は、ToDo に1度だけ書く。
+- 選んだファイルが未導入で読めない場合は、残りの Playbook で続け、`install.sh` の再実行が必要なことを内部プランと最終報告に書く。
 
 ## 原則の発動条件
 
@@ -73,6 +75,6 @@
 
 ## 出典
 
-次の3つを除く Playbook と原則は [backnotprop/pstack](https://github.com/backnotprop/pstack)（上流は cursor/plugins の pstack、MIT License）を参考に、この toolkit の承認・工程の契約に合わせて書き直した。著作権表示とライセンス全文は同じディレクトリの `LICENSE-pstack` にある。
+次の2つの原則を除く Playbook と原則は [backnotprop/pstack](https://github.com/backnotprop/pstack)（上流は cursor/plugins の pstack、MIT License）を参考に、この toolkit の承認・工程の契約に合わせて書き直した。著作権表示とライセンス全文は同じディレクトリの `LICENSE-pstack` にある。
 
-原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない、この toolkit 独自のものである。
+`curate-principles.md` と `least-privilege-and-separation.md` は pstack に由来しない、この toolkit 独自のものである。
