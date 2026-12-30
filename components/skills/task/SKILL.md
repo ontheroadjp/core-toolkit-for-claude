@@ -17,7 +17,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 1. Read `commands/task.md`.
 2. Execute that workflow exactly as written.
 3. Investigate the project yourself, return the issue-specific plan for approval, and continue as the same worker after approval.
-4. Stop after the final commit and return the container handoff; never push or use GitHub.
+4. Stop after the final commit and return the container handoff; never push, create a PR, or write to GitHub. Use `gh` only for the read-only investigation that `commands/task.md` allows.
 5. Never rerun `/work` gates or take ownership of parent workspace cleanup or stash restoration. Never create, review, or merge the PR, or refresh local main (the parent does).
 6. Do not reinterpret, simplify, or merge it with other workflows unless `commands/task.md` explicitly instructs you to do so.
 7. If any instruction conflicts with your assumptions, follow `commands/task.md`.

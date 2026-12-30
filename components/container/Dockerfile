@@ -11,6 +11,17 @@ RUN apt-get update \
         ripgrep shellcheck \
     && rm -rf /var/lib/apt/lists/*
 
+# gh for read-only investigation (issue #748). It comes from GitHub's own apt repository, because the
+# version in Debian is too old for the current GitHub API.
+RUN curl -fsSL -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
+        https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+    && chmod 644 /usr/share/keyrings/githubcli-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+        >/etc/apt/sources.list.d/github-cli.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends gh \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=uv /uv /uvx /usr/local/bin/
 
 # The worker uses the host user's IDs so that files in the mounted repository keep their owner.

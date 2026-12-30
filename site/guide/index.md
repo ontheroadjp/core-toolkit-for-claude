@@ -34,7 +34,9 @@
 
 ## Run the worker in a container {#container}
 
-`/work`, `/work-multi`, and `/work-multi-auto` always run the implementation worker inside a Docker container. It is Claude Code by default; `--agent codex` or `--agent agy` selects another one. The worker can change the target repository but cannot see the rest of your home directory, and it has no GitHub credentials. Pushing, opening the PR, and merge stay on the host. The `/review-merge` reviewer also runs in a container, with the repository read-only. Outbound network access is not restricted.
+`/work`, `/work-multi`, and `/work-multi-auto` always run the implementation worker inside a Docker container. It is Claude Code by default; `--agent codex` or `--agent agy` selects another one. The worker can change the target repository but cannot see the rest of your home directory. Pushing, opening the PR, and merge stay on the host. The `/review-merge` reviewer also runs in a container, with the repository read-only and no GitHub credentials. Outbound network access is not restricted.
+
+The worker gets a GitHub token so that it can read PRs and issues while it investigates. Set `CLAUDE_CODE_KIT_GH_READONLY_TOKEN` to a read-only personal access token in the environment that runs `/work`. Without it, the worker gets the token of the host's `gh` login, with all of its permissions; the worker is told not to write to GitHub, but nothing enforces that. If neither is available, the worker runs without GitHub access.
 
 ```text
 /work #123
