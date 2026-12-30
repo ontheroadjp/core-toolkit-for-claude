@@ -969,3 +969,48 @@ impact: リポジトリへの実害なし（コンテナ終了時に消滅）。
 preventable_by: doc
 improvement: task.md Step 1 の承認前制約で $TMPDIR への書き込み可否と外部取得禁止の境界を明確化する（本 issue #747 で対応予定）。
 status: open
+
+### 2026-12-30-000024927 Phase 2 で docs-sync-handoff.md と PR 文面を /docs-sync の後に作成した
+date: 2026-12-30
+agent: claude（container worker）
+workflow: task
+step: task Phase 2 Step 1〜2
+issue_pr: #749 / PR #754
+category: other
+detected_by: self
+what_happened: task.md Phase 2 では Step 1 で docs-sync-handoff.md と PR 文面を準備してから Step 2 で /docs-sync を実行する規定だが、先に /docs-sync（HARD STOP により /init-docs doc-only）を実行した後に docs-sync-handoff.md と PR 文面を書いた。docs 同期自体は git diff と承認済みプランを根拠に完了した。
+root_cause: 仕様に従わなかった
+impact: docs 同期の成果物への実害なし（手順順序の逸脱のみ）。
+preventable_by: doc
+improvement: task.md Phase 2 Step 1 の先頭で Step 2 実行前に handoff ファイルを必ず書く順序チェックを強調する。
+status: open
+
+### 2026-12-30-000245209 レビュープロンプトで review-merge.md 観点 2 を誤って厳格に要約し不要な再レビューを発生させた
+date: 2026-12-30
+agent: 親
+workflow: review-merge
+step: review-merge Step 2（review-prompt.md 作成）
+issue_pr: #749 / PR #754
+category: other
+detected_by: reviewer
+what_happened: PR #754 の初回レビュープロンプトで review-merge.md の観点 2 を短縮要約した際、Notes for Reviewers のみの要件（別作業ログの見出し・issue_pr-completed 記載）を Changed Files にも必須であるかのように記述した。結果として PR 本文が正本契約を満たしているにもかかわらず changes_requested となり、rebut による再評価ラウンドが 1 回増えた。
+root_cause: 仕様に従わなかった
+impact: レビュー 1 ラウンド分の手戻り（コード変更なし）
+preventable_by: doc
+improvement: review-merge.md のレビュープロンプト作成時は 6 観点を独自に要約せず、正本の文面をそのまま転記する。
+status: open
+
+### 2026-12-31-001653350 worktree へ cd してから container-worker.sh resume --approved を実行し、承認スナップショット参照に失敗した
+date: 2026-12-31
+agent: 親
+workflow: task-manager
+step: task-manager plan 承認後（手順 4）
+issue_pr: #750
+category: tool_misuse
+detected_by: self
+what_happened: /work-multi 実行時、元リポジトリ側で verify-session-approved.sh を実行して delivery snapshot を固定した後、linked worktree へ cd してから container-worker.sh resume --approved を実行した。session-paths.sh が worktree のパスから別 repo_key を計算したため、no delivery snapshot として終了コード 2 で拒否された。
+root_cause: 仕様の曖昧さ
+impact: コンテナ起動前の1コマンド再実行のみ（リポジトリや GitHub への副作用なし）
+preventable_by: doc
+improvement: commands/task-manager.md の「起動と再開」で、/work-multi（work-dir.txt 使用時）は worktree へ cd せず元リポジトリで container-worker.sh を実行する旨を明記する。
+status: open
