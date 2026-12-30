@@ -92,10 +92,12 @@ session_repo_key_resolve() {
     local cwd="${1:-}" session_id="${2:-}" tmp_root="${3:-}" key root common_dir main_key record work_dir
     key=$(repo_key_resolve "$cwd") || return 1
     main_key=""
-    # .git is a file in a linked worktree, so a normal checkout needs no further git calls. A worker's
-    # TMPDIR is keyed by the worktree (issue #675), so its session never leaves that key.
-    if [ -n "$session_id" ] && [ "$session_id" != container-worker ] \
-        && root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) && [ -f "$root/.git" ] \
+    # .git is a file in a linked worktree. It is looked up without git, because the hook gets here on
+    # every tool call and a normal checkout must need no git call beyond the one above.
+    root=$(cd "$cwd" && pwd -P)
+    while [ -n "$root" ] && [ ! -e "$root/.git" ]; do root=${root%/*}; done
+    # A worker's TMPDIR is keyed by the worktree (issue #675), so its session never leaves that key.
+    if [ -n "$session_id" ] && [ "$session_id" != container-worker ] && [ -f "$root/.git" ] \
         && common_dir=$(git -C "$root" rev-parse --git-common-dir 2>/dev/null) \
         && [ "${common_dir##*/}" = .git ]; then
         # Fails for a bare repository, even one named .git: it has no checkout.
@@ -103,11 +105,15 @@ session_repo_key_resolve() {
     fi
     record="$tmp_root/$session_id/$main_key/work-dir.txt"
     if [ -n "$main_key" ] && [ -f "$record" ] && [ ! -L "$record" ]; then
-        work_dir=$(cat "$record")
+        # $(...) drops every final newline; the added character keeps them, so that only the one that
+        # ends the line is removed and a blank second line is still seen.
+        work_dir=$(cat "$record" && printf x)
+        work_dir=${work_dir%x}
+        work_dir=${work_dir%$'\n'}
         case "$work_dir" in
             *$'\n'*) ;;
             /*)
-                if [ -d "$work_dir" ] && [ "$(cd "$work_dir" && pwd -P)" = "$(cd "$root" && pwd -P)" ]; then
+                if [ -d "$work_dir" ] && [ "$(cd "$work_dir" && pwd -P)" = "$root" ]; then
                     key=$main_key
                 fi
                 ;;

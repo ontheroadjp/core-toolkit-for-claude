@@ -260,6 +260,11 @@ expect_own_state() { # <description>
 expect_own_state 'an empty work-dir.txt'
 printf '%s\n%s\n' "$WT_ONE" "$WT_TWO" > "$WT_RECORD"
 expect_own_state 'a multi-line work-dir.txt'
+printf '%s\n\n' "$WT_ONE" > "$WT_RECORD"
+expect_own_state 'a blank second line in work-dir.txt'
+printf '%s' "$WT_ONE" > "$WT_RECORD"
+assert_eq "$(wt_paths "$WT_ONE" wt-sid session-tmp-dir)" "$(wt_tmp_dir "$WT_MAIN" wt-sid)" \
+    'worktree: the line in work-dir.txt needs no final newline'
 printf '.\n' > "$WT_RECORD"
 expect_own_state 'a relative path in work-dir.txt'
 printf '%s\n' "${TMP_DIR}/no-such-dir" > "$WT_RECORD"
@@ -270,6 +275,21 @@ printf '%s\n' "$WT_ONE" > "${TMP_DIR}/work-dir-target"
 rm -f "$WT_RECORD"
 ln -s "${TMP_DIR}/work-dir-target" "$WT_RECORD"
 expect_own_state 'a symlinked work-dir.txt'
+
+# The hook resolves the key on every tool call, so a normal checkout must cost no git call beyond
+# those of repo_key_resolve.
+REAL_GIT="$(command -v git)"
+mkdir -p "${TMP_DIR}/git-bin" "${WT_MAIN}/sub/dir"
+# shellcheck disable=SC2016  # expanded by the wrapper itself
+printf '#!/usr/bin/env bash\necho call >> "$GIT_CALLS"\nexec "%s" "$@"\n' "$REAL_GIT" > "${TMP_DIR}/git-bin/git"
+chmod +x "${TMP_DIR}/git-bin/git"
+git_calls() { # <function> <argument>...
+    : > "${TMP_DIR}/git-calls"
+    (export GIT_CALLS="${TMP_DIR}/git-calls" PATH="${TMP_DIR}/git-bin:${PATH}"; "$@" >/dev/null)
+    wc -l < "${TMP_DIR}/git-calls" | tr -d ' '
+}
+assert_eq "$(git_calls session_repo_key_resolve "${WT_MAIN}/sub/dir" wt-sid "${TMP_DIR}/tmproot")" \
+    "$(git_calls repo_key_resolve "${WT_MAIN}/sub/dir")" 'a normal checkout needs no additional git call'
 
 # The container's TMPDIR contract is keyed by the worktree (issue #675).
 mkdir -p "$(wt_tmp_dir "$WT_MAIN" container-worker)"
