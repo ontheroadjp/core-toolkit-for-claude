@@ -885,7 +885,7 @@ date: 2026-12-30
 agent: container task-worker (claude)
 workflow: task
 step: task Phase 1 Step 3.2（実装コミット）
-issue_pr: #748
+issue_pr: #748 / PR #752
 category: other
 detected_by: hook
 what_happened: tests/scripts/test-container-worker-docker.sh に、変数名が TOKEN で終わり値が16文字以上の偽トークンの代入を書いた。pre-commit の秘密情報チェックに一致し、コミットが拒否された。値はテスト用の文字列で、本物の秘密情報ではない。--no-verify は使わず、短い偽の値に変えてコミットした。
@@ -893,4 +893,64 @@ root_cause: 文脈不足
 impact: コミットのやり直しが1回発生した。漏洩や作業停止はなし。
 preventable_by: none
 improvement: トークンを扱うテストでは、チェックの条件（16文字以上）に一致しない短い偽の値を使う。
+status: open
+
+### 2026-12-30-142220021 レビュー指摘の修正で docs を sed -i で編集した
+date: 2026-12-30
+agent: container task-worker (claude)
+workflow: task
+step: task Phase 3（レビュー指摘の修正）
+issue_pr: #748 / PR #752
+category: tool_misuse
+detected_by: self
+what_happened: docs/L3_implementation/specification_summary.md の issue 参照8か所を、専用の編集ツールではなく sed -i で除去した。task.md の「ファイルの書き方」は sed -i での編集を禁止しており、例外にも当たらない。直後に差分を確認し、意図した箇所だけが変わっていた。以降の編集は専用ツールで行った。
+root_cause: 仕様に従わなかった
+impact: 差分の追加確認が1回発生した。内容の誤りはなし。
+preventable_by: hook
+improvement: コンテナ worker で、リポジトリ内のファイルに対する sed -i を hook で拒否する。
+status: open
+
+### 2026-12-30-142220252 トークンを渡すコンテナで Docker のログ記録を止めず、伏せ字化前の出力が残る経路を見落とした
+date: 2026-12-30
+agent: container task-worker (claude)
+workflow: task
+step: task Phase 1 Step 3（実装）
+issue_pr: #748 / PR #752
+category: wrong_assumption
+detected_by: reviewer
+what_happened: container-worker.sh で worker の回答と失敗時の出力のトークンを伏せ字にしたが、Docker のログドライバーを指定しなかった。既定のドライバーは標準出力と標準エラーを伏せ字化の前に記録するため、worker がトークンを表示すると Docker のログに残る状態だった。初回レビューで blocking になり、--log-driver none を加えて修正した。
+root_cause: 文脈不足
+impact: レビュー1回分の手戻り。本物のトークンの漏洩は確認していない。
+preventable_by: doc
+improvement: 秘密情報を子プロセスやコンテナに渡す変更では、表示だけでなく、実行基盤が出力を記録する経路（Docker のログなど）もプランで列挙する。
+status: open
+
+### 2026-12-30-142220820 docs の同期で open issue への参照を仕様書に追加した
+date: 2026-12-30
+agent: container task-worker (claude)
+workflow: docs-sync
+step: docs-sync HARD STOP 時の init-docs Phase 3
+issue_pr: #748 / PR #752
+category: other
+detected_by: reviewer
+what_happened: docs/L3_implementation/specification_summary.md の本文と根拠欄に、作業中で open の #748 への参照を8か所追加した。docs 純度ルールは open issue の参照を禁止している。初回レビューで blocking になり、すべて除去した。
+root_cause: 仕様に従わなかった
+impact: レビュー1回分の手戻り。
+preventable_by: hook
+improvement: docs の差分に、作業中の issue 番号の参照が加わっていないかを、docs-sync のコミット前に機械的に検査する。
+status: open
+
+### 2026-12-30-232013517 worktree に移動してから verify-session-approved.sh を実行し approved-scope.txt 未検出で失敗した
+date: 2026-12-30
+agent: 親
+workflow: task-manager
+step: task-manager コンテナ worker plan 承認後（verify-session-approved.sh 実行）
+issue_pr: #748 / PR #752
+category: tool_misuse
+detected_by: self
+what_happened: /work-multi で作成した worktree へ cd してから verify-session-approved.sh を実行したため、リポジトリキーが worktree 側で計算され、元リポジトリのセッション一時ディレクトリに書いた approved-scope.txt が見つからず終了コード 2 で失敗した。直後に元リポジトリで実行し直して成功した。
+root_cause: 仕様に従わなかった
+impact: コマンド 1 回の再実行
+preventable_by: doc
+improvement: commands/task-manager.md の plan 承認後手順に、/work-multi 時は worktree に cd せず元リポジトリで verify-session-approved.sh と container-worker.sh を実行する旨を明記する。
 status: open
