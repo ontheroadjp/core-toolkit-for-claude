@@ -1645,6 +1645,23 @@ output=$(jq -cn --arg p "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}/x.txt" --arg cwd "$
         CLAUDE_CODE_KIT_TMP_ROOT="$TMP_ROOT" bash "$AUTO_HOOK")
 assert_no_output "$output"
 
+# A linked worktree uses the approval of the main checkout only while the session's work-dir.txt names it (issue #759).
+APPROVED_WT="${TMP_DIR}/approved-worktree"
+UNRELATED_WT="${TMP_DIR}/unrelated-worktree"
+git -C "$WORK_REPO" -c user.name=t -c user.email=test-fixture.invalid commit -q --allow-empty -m init
+git -C "$WORK_REPO" worktree add -q --detach "$APPROVED_WT"
+git -C "$WORK_REPO" worktree add -q --detach "$UNRELATED_WT"
+WORK_DIR_RECORD="${TMP_ROOT}/${REPO_SID}/${REPO_KEY}/work-dir.txt"
+mkdir -p "$(dirname "$WORK_DIR_RECORD")"
+output=$(run_auto_repo_state "$APPROVED_WT" 'git checkout -b feat/session-scoped')
+assert_no_output "$output"
+printf '%s\n' "$APPROVED_WT" > "$WORK_DIR_RECORD"
+output=$(run_auto_repo_state "$APPROVED_WT" 'git checkout -b feat/session-scoped')
+assert_json_decision "$output" "approve"
+output=$(run_auto_repo_state "$UNRELATED_WT" 'git checkout -b feat/session-scoped')
+assert_no_output "$output"
+rm -f "$WORK_DIR_RECORD"
+
 # cleanup removes the whole session state (all repos); tmp is left alone (#169), leaving other sessions alone
 mkdir -p "${REPO_STATE_ROOT}/sessions/${REPO_SID}/${OTHER_REPO_KEY}" \
     "${TMP_ROOT}/${REPO_SID}/${REPO_KEY}" \

@@ -1016,6 +1016,45 @@ check 'work-dir.txt conflict leaves container' [ -n "$(ls "$FAKE_STATE/container
 bash "$SCRIPT" stop >"$OUT" 2>&1
 check 'work-dir.txt stop removes the worktree container' no_container
 
+# From inside that worktree the same approval counts, while the container stays keyed by the worktree
+# (issue #759). Without its own record from above, the worktree has only the main checkout's.
+repo_key() { bash -c '. "$1"; repo_key_resolve "$2"' _ "$REPO_DIR/components/hooks/lib/session-id.sh" "$1"; }
+container_of() { grep -xA1 -- --name "$FAKE_STATE/args" | tail -n 1; }
+rm -f "$LINKED_SNAPSHOT"
+cd "$LINKED"
+run ok start "$TMP_DIR/prompt"
+check 'start from inside the recorded worktree succeeds' [ "$code" -eq 0 ]
+run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
+check 'approved resume from inside the recorded worktree uses the approval of the main checkout' [ "$code" -eq 0 ]
+check 'approved resume from inside the recorded worktree mounts it writable' mounts "$LINKED"
+check 'the container TMPDIR stays keyed by the worktree' \
+  grep -qxF "TMPDIR=/tmp/claude-code-kit/container-worker/$(repo_key "$LINKED")" "$FAKE_STATE/args"
+first_container=$(container_of)
+check 'the container name stays keyed by the worktree' [ "$first_container" = "claude-code-kit-worker-$(repo_key "$LINKED")" ]
+
+# A second session works in a second worktree of the same repository.
+LINKED_2="$TMP_DIR/linked-2"
+git -C "$TARGET" worktree add -q "$LINKED_2"
+ln -s "$TARGET/.claude" "$LINKED_2/.claude"
+cd "$LINKED_2"
+run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
+check 'an approval does not reach a worktree that work-dir.txt does not name' [ "$code" -eq 2 ]
+check 'the refused resume starts no container' never_ran
+export CLAUDE_CODE_KIT_SESSION_ID=worker-test-2
+cd "$TARGET"
+SECOND_TMP_DIR=$(bash "$REPO_DIR/components/hooks/lib/session-paths.sh" session-tmp-dir)
+SECOND_SNAPSHOT=$(bash "$REPO_DIR/components/hooks/lib/session-paths.sh" delivery-snapshot)
+mkdir -p "$SECOND_TMP_DIR" "$(dirname "$SECOND_SNAPSHOT")"
+cp "$SCOPE_FILE" "$SECOND_TMP_DIR/approved-scope.txt"
+cp "$SNAPSHOT_FILE" "$SECOND_SNAPSHOT"
+printf '%s\n' "$LINKED_2" >"$SECOND_TMP_DIR/work-dir.txt"
+cd "$LINKED_2"
+run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
+check 'a second session uses its own worktree' mounts "$LINKED_2"
+check 'concurrent sessions get distinct container names' [ "$(container_of)" != "$first_container" ]
+export CLAUDE_CODE_KIT_SESSION_ID=worker-test
+cd "$TARGET"
+
 : >"$TARGET_TMP_DIR/work-dir.txt"
 run ok start "$TMP_DIR/prompt"
 check 'empty work-dir.txt is refused' [ "$code" -eq 2 ]

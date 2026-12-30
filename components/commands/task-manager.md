@@ -40,7 +40,7 @@ work_request: <issue 番号のない1件の作業内容>   # accepted_issues の
 
 ## コンテナ worker
 
-worker は、対象リポジトリだけが見えるコンテナ内の `worker_agent`（Claude Code、Codex CLI、Antigravity CLI `agy` のいずれか）として動かす。起動スクリプトは、親自身の `.claude/scripts/container-worker.sh`（Claude Code）または `.codex/scripts/container-worker.sh`（それ以外）である。親がどの agent でも手順は変わらない。セッション ID は `commands/work.md` の「親のセッション ID（共有契約）」に従う。
+worker は、対象リポジトリだけが見えるコンテナ内の `worker_agent`（Claude Code、Codex CLI、Antigravity CLI `agy` のいずれか）として動かす。起動スクリプトは、親自身の `.claude/scripts/container-worker.sh`（Claude Code）または `.codex/scripts/container-worker.sh`（それ以外）である。親がどの agent でも手順は変わらない。セッション ID は `commands/work.md` の「親のセッション ID（共有契約）」に従う。親が使う toolkit のスクリプトは、通常は元の checkout（`/work-multi` では `ORIGINAL_WORKDIR`）で実行する。対象の worktree は `work-dir.txt` から決まる。worktree の中で実行した場合の扱いは `commands/work-multi.md` の 0.3 に従う。
 
 **親が読む `task.md` の範囲**
 
@@ -52,7 +52,7 @@ worker は、対象リポジトリだけが見えるコンテナ内の `worker_a
 
 **起動と再開**
 
-1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、対象リポジトリで `container-worker.sh start --agent <worker_agent> <prompt-file>` を実行する。以降の質問への回答・修正指示・承認・レビュー指摘は、必ず `container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>` で同じ会話へ渡す。リポジトリは `start` と `resume` の既定で読み取り専用であり、書き込めるのは「plan 承認後」の手順を終えた `resume --agent <worker_agent> --approved <session_id> <prompt-file>` だけである。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。会話は開始した agent でだけ再開できるため、`--agent` は質問・承認・修正・失敗後の再開を含むすべての `resume` に付ける。以降の記述で省略していても同じである。
+1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、`container-worker.sh start --agent <worker_agent> <prompt-file>` を実行する。以降の質問への回答・修正指示・承認・レビュー指摘は、必ず `container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>` で同じ会話へ渡す。リポジトリは `start` と `resume` の既定で読み取り専用であり、書き込めるのは「plan 承認後」の手順を終えた `resume --agent <worker_agent> --approved <session_id> <prompt-file>` だけである。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。会話は開始した agent でだけ再開できるため、`--agent` は質問・承認・修正・失敗後の再開を含むすべての `resume` に付ける。以降の記述で省略していても同じである。
 2. 初回の指示は Phase 1 の worker payload を使う。`Command root` は worker の CLI に合わせた絶対パス（`claude` は `.claude/commands`、`codex` と `agy` は `.codex/commands`）とする。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
 3. 出力は `worker_status`・`worker_agent`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。`start` のヘッダーの `worker_agent` と `session_id` を組で記録し、その `worker_agent` を以降の `resume` に渡す。指定した値と違う、または欠けている場合は、再開せず停止して報告する。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
 

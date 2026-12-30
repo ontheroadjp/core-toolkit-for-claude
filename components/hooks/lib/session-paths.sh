@@ -18,11 +18,16 @@ SCRIPT_DIR="$(cd "$(dirname "$_SCRIPT")" && pwd)"
 # shellcheck source=components/hooks/lib/session-id.sh
 . "${SCRIPT_DIR}/session-id.sh"
 
+SESSION_TMP_ROOT="${CLAUDE_CODE_KIT_TMP_ROOT:-/tmp/claude-code-kit}"
+SESSION_ID=""
+
 # Session state is per repository (issue #515): the repo is resolved from the
 # current directory. Outside a git repository there is no state path, so the
 # script exits 1 and callers skip the session-approved / tmp-dir step.
+# Call resolve_session_id first when the path contains the key: the key of a
+# linked worktree depends on the session (issue #759).
 resolve_repo_key() {
-    REPO_KEY="$(repo_key_resolve "$PWD" || true)"
+    REPO_KEY="$(session_repo_key_resolve "$PWD" "$SESSION_ID" "$SESSION_TMP_ROOT" || true)"
     if [ -z "$REPO_KEY" ]; then
         echo "session-paths.sh: current directory is not inside a git repository" >&2
         exit 1
@@ -46,10 +51,10 @@ case "${1:-}" in
         if [ -n "${CLAUDE_CODE_KIT_SESSION_APPROVED_FILE:-}" ]; then
             printf '%s\n' "$CLAUDE_CODE_KIT_SESSION_APPROVED_FILE"
         else
-            resolve_repo_key
             SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-}"
+            [ -n "$SESSION_DIR" ] || resolve_session_id
+            resolve_repo_key
             if [ -z "$SESSION_DIR" ]; then
-                resolve_session_id
                 STATE_ROOT="${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-${HOME}/.local/state}/claude-code-kit}"
                 SESSION_DIR="${STATE_ROOT}/sessions/${SESSION_ID}/${REPO_KEY}"
             fi
@@ -70,9 +75,8 @@ case "${1:-}" in
         "$0" session-tmp-dir | sed 's|$|/approved-scope.txt|'
         ;;
     session-tmp-dir)
-        resolve_repo_key
         resolve_session_id
-        SESSION_TMP_ROOT="${CLAUDE_CODE_KIT_TMP_ROOT:-/tmp/claude-code-kit}"
+        resolve_repo_key
         printf '%s\n' "${SESSION_TMP_ROOT}/${SESSION_ID}/${REPO_KEY}"
         ;;
     *)

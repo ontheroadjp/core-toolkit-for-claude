@@ -82,3 +82,36 @@ repo_key_resolve() {
     hash=$(session_id_hash_key "$root" | cut -c1-8)
     printf '%s-%s' "$base" "$hash"
 }
+
+# Resolves the key under which session $2 keeps its state for directory $1; $3 is the root of the
+# session tmp dirs. This is repo_key_resolve, except in the linked worktree that /work-multi made
+# for this session: its state belongs to the main checkout, where the parent wrote work-dir.txt
+# (issue #759). Without that exact match the worktree keeps its own key, so that an approval never
+# reaches an unrelated worktree. Fails like repo_key_resolve.
+session_repo_key_resolve() {
+    local cwd="${1:-}" session_id="${2:-}" tmp_root="${3:-}" key root common_dir main_key record work_dir
+    key=$(repo_key_resolve "$cwd") || return 1
+    main_key=""
+    # .git is a file in a linked worktree, so a normal checkout needs no further git calls. A worker's
+    # TMPDIR is keyed by the worktree (issue #675), so its session never leaves that key.
+    if [ -n "$session_id" ] && [ "$session_id" != container-worker ] \
+        && root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) && [ -f "$root/.git" ] \
+        && common_dir=$(git -C "$root" rev-parse --git-common-dir 2>/dev/null) \
+        && [ "${common_dir##*/}" = .git ]; then
+        # Fails for a bare repository, even one named .git: it has no checkout.
+        main_key=$(repo_key_resolve "${common_dir%/.git}") || main_key=""
+    fi
+    record="$tmp_root/$session_id/$main_key/work-dir.txt"
+    if [ -n "$main_key" ] && [ -f "$record" ] && [ ! -L "$record" ]; then
+        work_dir=$(cat "$record")
+        case "$work_dir" in
+            *$'\n'*) ;;
+            /*)
+                if [ -d "$work_dir" ] && [ "$(cd "$work_dir" && pwd -P)" = "$(cd "$root" && pwd -P)" ]; then
+                    key=$main_key
+                fi
+                ;;
+        esac
+    fi
+    printf '%s' "$key"
+}

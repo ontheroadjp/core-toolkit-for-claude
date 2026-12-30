@@ -432,6 +432,23 @@ verify
 assert_eq "$RC" "0" 'work-dir.txt: scope file inside linked worktree is accepted'
 assert_present "$MARKER" 'work-dir.txt: marker written in caller session state'
 
+# The parent may run the verifier from inside that worktree (issue #759).
+verify_in() { # <directory>
+    RC=0
+    OUT="$(cd "$1" && PATH="${FAKE_BIN}:${PATH}" bash "$SCRIPT" 2>/dev/null)" || RC=$?
+}
+OTHER_WT="${TMP_DIR}/work-repo-worktree-2"
+git -C "$WORK" worktree add -q --detach "$OTHER_WT"
+new_session
+printf '%s\n' "$WT_REAL" > "$(dirname "$SCOPE")/work-dir.txt"
+printf '%s\n' "$WT_PHASE1" > "$SCOPE"
+verify_in "$OTHER_WT"
+assert_eq "$RC" "2" 'work-dir.txt: another worktree does not find the approved scope'
+assert_absent "$MARKER" 'work-dir.txt: another worktree writes no marker'
+verify_in "$WT_DIR"
+assert_eq "$RC" "0" 'work-dir.txt: verification from inside the recorded worktree succeeds'
+assert_present "$MARKER" 'work-dir.txt: the marker is written in the state of the main checkout'
+
 # A file inside the main repository is outside the linked worktree target.
 new_session
 WT_TMP_DIR="$(dirname "$SCOPE")"
