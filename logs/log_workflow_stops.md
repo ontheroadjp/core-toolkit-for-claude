@@ -194,3 +194,17 @@ avoidance_idea: 初回承認と再承認の状態遷移を明示し、親のリ�
 user_action: なし
 resumed: no
 status: open
+
+### 2026-12-30-082740438 PyYAML 不在で linked worktree 統合テストが中断
+date: 2026-12-30
+workflow: task
+stopped_at: task Phase 1 Step 3 修正前の再現
+issue_pr: #741
+stop_type: environment_error
+stop_reason: test-link-worktree-untracked.sh の install.sh 実行で import yaml が失敗。task のテスト実行規則で依存導入は対象外のため Step 3.0 で停止。
+was_necessary: yes
+could_avoid_by: unknown
+avoidance_idea: CI と同じ PyYAML を worker 環境に用意する。
+user_action: 未回答
+resumed: no
+status: open
