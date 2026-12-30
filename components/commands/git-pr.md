@@ -14,6 +14,16 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 - `git log main..HEAD --oneline` の出力が 1 件以上あること（push するコミットが存在すること）
 - `/task` から呼ばれた場合は、Step 5（`git push`）の直前に `bash .claude/scripts/check-delivery-snapshot.sh`（Codex CLI は `.codex/scripts/...`）を 1 回実行し、連続する Step 5（push）〜Step 6（`gh pr create`）の配送先スナップショットを現在値と機械的に比較する（Step 5 と Step 6 の間に他操作や中断を挟まない。中断・他操作が入った場合のみ Step 6 直前に再実行する）。`OK` 以外（不一致・スナップショットなし・scope 不一致。出力はキー名のみ）は書き込み前に停止し、再承認を求めず呼び出し元へ報告する（`commands/task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。standalone と `/concept-maker` から呼ばれた場合は検証の対象となるスナップショットがないため、この比較は行わない。
 
+### `/work-host` から呼ばれた場合
+
+`/task` から呼ばれた場合と同じ契約を適用する。以下のうち1つでも満たせなければ、書き込まずに停止し、`/work-host` へ返す。
+
+- 渡された `SESSION_TMP_DIR` を再利用し、解決し直さない。スクリプトは `/work-host` が固定した資産を使う。
+- Step 5 の直前に、固定した `check-delivery-snapshot.sh` を実行し、`OK` を確認する。Step 5 と Step 6 の間に他の操作が入った場合は、Step 6 の直前にも実行する。
+- Step 5 は `git push --no-follow-tags --recurse-submodules=no -u <remote> HEAD:refs/heads/<作業ブランチ>` とする。省略形は使わない。
+- Step 6 では、承認済みの値を `--repo`・`--base`・`--head` に明示する。
+- 以降のレビューと merge は `/work-host` の Phase 3 が担う。
+
 ## ワークフロー
 
 ### Step 1: セッション temp ディレクトリの特定

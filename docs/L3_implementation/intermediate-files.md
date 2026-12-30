@@ -80,8 +80,11 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 | `review-prompt.md` | `/review-merge` Step 2（レビュアーへの指示） | `container-worker.sh review`、ホスト実行の `agy` |
 | `review/principles/` | `/review-merge` Step 2（プライマリレビュアーを使う場合。インストール済みの原則の実体コピー） | プライマリレビュアー |
 | `merge-pr.sh` | `/review-merge` の「main 版スクリプトの取り出し」 | `/review-merge`・`/concept-maker` |
+| `work-host/<commit>/components/` | `/work-host` Phase 0（toolkit の `origin/main` から取り出した資産。書き込み権限を外す） | `/work-host` の全工程（仕様・スクリプト・テンプレート・原則） |
 | `worktree-untracked-symlinks.txt` | `link-worktree-untracked.sh` | `worktree-status.sh` |
 | `work-dir.txt` | `/work-multi` Step 0.3（必要時） | `verify-session-approved.sh`・`check-delivery-snapshot.sh`・`merge-pr.sh`・`worktree-status.sh`・`link-worktree-untracked.sh`・`container-worker.sh`・`/work`（対象ディレクトリ解決） |
+
+`/work-host` は、承認範囲、PR 文面、docs-sync の引き継ぎ、PR の情報（`pr-view.full.json`・`pr-comments.json`）、`review/`、`review-result.md` を、表と同じ名前で自分で作る。原則は固定した資産を直接読ませるため、`review/principles/` と `merge-pr.sh` のコピーは作らない。
 
 ### 削除
 
@@ -107,4 +110,4 @@ EOF
 gh issue comment 123 --body-file /tmp/claude-code-kit/${SESSION_ID}/${REPO_KEY}/comment.md
 ```
 
-根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-84`, `components/hooks/lib/session-paths.sh:1-82`, `components/scripts/verify-session-approved.sh:1-284`, `components/scripts/pending-log.sh`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`, `components/commands/review-merge.md`
+根拠: `components/hooks/cleanup-session.sh:1-52`, `components/hooks/lib/session-id.sh:1-84`, `components/hooks/lib/session-paths.sh:1-82`, `components/scripts/verify-session-approved.sh:1-284`, `components/scripts/pending-log.sh`, `components/commands/task.md`, `components/commands/docs-sync.md`, `components/commands/git-pr.md`, `components/commands/review-merge.md`, `components/commands/work-host.md`

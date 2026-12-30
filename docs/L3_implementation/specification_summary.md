@@ -18,7 +18,7 @@
 
 ### `/work` (`components/commands/work.md`)
 
-単一 issue と2〜3 issue の唯一の implementation entry。Phase 0 は token、repository/auth/profile、全 issue の state・exact label・native dependency（入力順で先行する issue が blocker の場合は解決済みとみなし、集合外の open・順序矛盾・循環のみ停止）・management child・conflicting work を read-only で検証し、1件でも invalid なら project-wide investigation や mutation より前に invocation 全体を停止する。親 issue の扱いを判定した後、適格な単一 issue に完全一致の `agenda` label があれば Phase 0 で `/mtg` へ委譲する。複数入力で1件でも該当すれば、該当 issue を報告し、調査や変更操作の前にバッチ全体を停止する。
+単一 issue と2〜3 issue の通常の implementation entry（ユーザーが明示した場合だけ使う復旧用の入口は `/work-host`）。Phase 0 は token、repository/auth/profile、全 issue の state・exact label・native dependency（入力順で先行する issue が blocker の場合は解決済みとみなし、集合外の open・順序矛盾・循環のみ停止）・management child・conflicting work を read-only で検証し、1件でも invalid なら project-wide investigation や mutation より前に invocation 全体を停止する。親 issue の扱いを判定した後、適格な単一 issue に完全一致の `agenda` label があれば Phase 0 で `/mtg` へ委譲する。複数入力で1件でも該当すれば、該当 issue を報告し、調査や変更操作の前にバッチ全体を停止する。
 
 preflight 通過後だけ main/worktree branch（`${SESSION_TMP_DIR}/work-dir.txt` がある場合はその対象ディレクトリを linked worktree として扱い、`main` を checkout せず現在の HEAD を維持する）と dirty workspace を扱い、profile と primary investigation doc から project-wide context を一度だけ取得する（`README.md` は人間向け入口として両者で足りる場合は必須としない、issue #581）。単一 work は、規模や docs 変更の要否にかかわらず ordinary `/task`、2〜3 issue は complete context と workspace/stash ownership を internal `/task-manager` へ渡す。委譲後の Phase 3 cleanup では、全作業が merge 済みかつ `worktree-status.sh` で clean な owned worktree について、先に `link-worktree-untracked.sh unlink` で manifest 記録済みの自己作成シンボリックリンクを外してから、`--force` なしの `git worktree remove` で自動削除し（未完了・dirty な worktree は残してパスを報告）、自ら作成した stash の復元も `/work` が行う（issue #668）。新規作業とみなすのは、`main`、`worktree-` で始まるブランチ、`origin/main` にないコミットを持たない linked worktree の detached HEAD である。`branch_cleanup=kept` で残ったブランチは、理由と手動手順を最終報告に含める（issue #688）。queue、自動 issue 選定は扱わず、`/work-multi-auto` が担う（issue #693）。
 
@@ -161,7 +161,7 @@ worker の一時ファイルは、コンテナ内の `/tmp/claude-code-kit/conta
 
 ### `/task` (`components/commands/task.md`)
 
-すべての実装に使う唯一の issue-specific flow で、ordinary single issue と delegated worker が共有する。規模や docs 変更の要否では分岐しない（issue #628）。delegated mode は `/work` の complete evidence を再利用し、具体的な missing/stale/base-drift reason がある場合だけ shortest-path supplemental investigation を行う。plan approval 後は同じ worker が Step 3（実装・テスト・コード内 Why コメント）、Phase 2、`/docs-sync`、`/git-pr` まで進み Ready PR を作る。
+`/work` からのすべての実装に使う唯一の issue-specific flow で、ordinary single issue と delegated worker が共有する。規模や docs 変更の要否では分岐しない（issue #628）。delegated mode は `/work` の complete evidence を再利用し、具体的な missing/stale/base-drift reason がある場合だけ shortest-path supplemental investigation を行う。plan approval 後は同じ worker が Step 3（実装・テスト・コード内 Why コメント）、Phase 2、`/docs-sync`、`/git-pr` まで進み Ready PR を作る。
 
 ordinary modeはユーザーgateを直接扱い、Ready PR作成後にトップレベル agent が Phase 3（`commands/review-merge.md` を `caller_mode: task` で呼び出す最大3回（`rebuttals` による再評価を含む）のリトライループ。`changes_requested` の blocking 指摘は一次証拠に基づき `fix`（修正・コミット・`check-delivery-snapshot.sh` 検証・同じ PR ブランチへの push。PR の作り直しはしない）/ `rebut`（一次証拠を `rebuttals` に添えて1回限りの再評価を依頼。観点 6 は反証不可。未解消なら停止して人間へエスカレーション）/ `hold`（停止して人間へエスカレーション）に分類し、各指摘の1行 disposition ログを PR コメントに記録する（issue #574）。修正可能な `ci_failed` も修正・push で再試行し、3回不通過・`stopped` なら merge せず理由報告）を実行して終了する。単発レビューの観点・判定フォーマット・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり `task.md` には複製しない（issue #573）。delegated modeはplanとReady PR handoff（Phase 2 で `task-phase2: auto stash` を作成した場合はその stash 名と復元方法を含む）を `/task-manager`へ返し、レビュー・merge・parent workspace cleanup、stash restorationを行わない（これらは親の `/task-manager` が行う）。両 mode とも plan 承認後に worker が作業ブランチを作る（delegated mode は payload の `Base SHA` = 共有 working tree の現在 HEAD = latest `origin/main` を根にする。別 worktree は作らない）。Phase 2 の `/docs-sync` は必ず実行する。issue creation、session-approved、Conventional Commit、PR title/body の既存 contract は両 mode で共有する。
 
@@ -275,6 +275,22 @@ open issue を現状と照合し、着手できるものを実装順に最大5�
 
 根拠: `components/commands/work-multi-auto.md:1-130`, `components/skills/work-multi-auto/SKILL.md`, issue #693, issue #695, issue #700
 
+### `/work-host` (`components/commands/work-host.md`)
+
+issue 1件を、確認から merge・close まで、すべてホストで完了する復旧用の入口（issue #735）。Docker や通常の実装経路が使えないときと、toolkit 自体を修理するときに、ユーザーの明示指示でだけ使う。引数は `#` 付きの正の issue 番号1件だけで、それ以外は何も変更せずに停止する。
+
+- **独立性**: `work.md`・`work-multi.md`・`work-multi-auto.md`・`task.md`・`task-manager.md`・`review-merge.md`・`second-opinion`・`container-worker.sh` を読まず、呼ばない。通常の経路が壊れていても動くようにするためである。`docs-sync.md`・`git-pr.md`・`close-issue.md`・原則・テンプレートと各スクリプトは共用し、その中の通常経路への参照は `work-host.md` の対応表で読み替える。承認やレビューの規則は、独立性と引き換えに既存の仕様と重複する。
+- **資産の固定**: 開始時に、toolkit の `origin/main` から `components/` をセッション一時領域へ取り出し、以後の仕様・スクリプト・原則をすべてそこから使う。toolkit 自身を変更するとき、インストール済みの symlink は作業ツリーを指し、変更自身が検査や merge 条件を書き換えられるためである。toolkit はインストール済みのリンク先から特定し、対象リポジトリの `components/` は使わない。取り出せなければ停止する。
+- **固定の例外**: 登録済みの hook は固定できず、編集するとその場で有効になる。固定した資産自体が壊れている場合は、ユーザーがその差し替えを明示的に承認したときだけ、修正版のコミットで固定し直す。
+- **適格性**: issue が OPEN で、`agenda` でなく、open な blocker と未完了の子 issue がなく、競合するブランチ・worktree・PR がなく、作業ツリーが clean な場合だけ始める。`work-dir.txt` が残るセッションと、サブエージェントを起動できない環境でも始めない。
+- **承認と配送**: プランの承認、`verify-session-approved.sh` による範囲と配送先の固定、GitHub への書き込みと push の直前の `check-delivery-snapshot.sh`、逸脱時の再承認は、通常の経路と同じである。
+- **コミット**: `Co-Authored-By:` や、メールアドレスを含む trailer を書かない。`task.md` を読まないため、同じ規則を `work-host.md` 自身が持つ。
+- **レビュー**: 毎回新しいコンテキストのサブエージェントが、最大3回レビューする。読み取り専用をマウントで強制できないため、前後の HEAD と作業ツリーを比べ、変わっていれば結果を使わずに停止する。実装者が選んだ原則とプランの節は PR 本文から除いて渡し、除いた節の秘密情報は親が確認する。結果コメントは `/review-merge` と同じ形式で、互いの履歴を読める。
+- **merge**: 固定した `merge-pr.sh` を使い、対象 head の `ci-gate` 成功を必須とする。その後、`close-issue.md` を実行する。
+- **再開**: 同じ issue の作業ブランチで再実行すると、PR がなければプランから、open な PR があればレビューから続ける。作業が自分のものと確認できなければ停止する。前の承認を引き継ぐのは、配送先の照合が `OK` で、承認済みプランが会話に残っている場合だけである。
+
+根拠: `components/commands/work-host.md:1-408`, `components/skills/work-host/SKILL.md`, issue #735
+
 ### `/review-merge` (`components/commands/review-merge.md`)
 
 単発（single-shot）の read-only PR レビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの唯一の正本（issue #573）。standalone 入口（明示呼び出し自体が merge 承認）と、`task.md` / `task-manager.md` Phase 3 からの呼び出し（`caller_mode`: `standalone | task | task-manager`, `pr`, `issue`, `approved_plan`, `rebuttals`, 任意の `session_tmp_dir`・`parent_issue`・`worker_runtime`・`reviewer_agent` -> `status`: `merged | changes_requested | ci_failed | stopped`, `pr_url`, `reviewed_head_sha`, `review_result`（`reviewer_backend` を含む）, `merge_result`, `close_issue_result`, `stop_reason`, `log_events`）の両方を担う。プライマリレビュアーは、呼び出し元が渡した `reviewer_agent`、なければ Antigravity CLI（`agy`、`gemini-4-neon-medium` 固定、`--effort` 指定なし）で、既定では読み取り専用のコンテナで動かす（下記「レビュアーの実行場所」）。Step 1.2 で取得済みの `gh pr view` JSON を再利用して `pr-view.json`・`gh pr diff`・`gh pr checks` とレビュープロンプトを `/tmp/claude-code-kit/$SESSION_ID/` 配下（caller の `session_tmp_dir` 再利用可）経由で渡す（issue #575, #583）。`reviewer_agent` がなく親自身が AGY である場合と、ホスト実行での `agy` 未導入、または認証エラー・モデル利用不可・sandbox 制約・非ゼロ終了・タイムアウト・空出力・`verdict:` 行のない出力等の起動/実行失敗時だけ、新規コンテキストの read-only サブエージェントへフォールバックする（正常な `changes_requested` や判定フォーマット不正ではフォールバックしない）。使用したバックエンドは `review_result.reviewer_backend`（`claude`・`codex`・`agy` または `sub-agent (fallback: <理由>)`）と最終報告に記録する。過去の有効なレビュー結果がない初回は、実装者の会話履歴・推論・根拠を一切渡さず独立レビューさせ、再評価時に `rebuttals` が渡された場合は一次証拠（承認済み仕様・呼び出し元・テスト・実コード/diff）を直接 Read して各 blocking 指摘につき最大1回まで検証する（issue #574）。6観点（観点 6 のセキュリティ/個人情報・秘密情報は常に blocking かつ反証不可）と必須6行 `criteria` の判定フォーマット、無効判定再試行上限（連続2回）、approve 後だけ実行する共通の merge 手順（`merge-pr.sh`。CI 判定・`--match-head-commit` squash merge・ローカル `main` 取り込み・merge 済みブランチの削除を担う、issue #599）、解決済み親 chain を渡した `commands/close-issue.md` 呼び出し（`/parent` の重複走査を防止）を定義する。全モード（standalone を含む）でソースコード編集・commit・push・リトライループを明示的に禁止し、`changes_requested` や `ci_failed` 時は報告・構造化出力を返して未 merge で終了する。`/work` のルーティングには組み込まない。
@@ -351,7 +367,9 @@ Step 2 は個別の内容確認を求めず、Step 4 で決定した形態とそ
 
 `/task` が呼び出した場合は、プランで承認された push 先・ref と GitHub repository・PR base/head を指定する。
 
-根拠: `components/commands/git-pr.md:1-67`, issue #583
+`/work-host` から呼ばれた場合も、`SESSION_TMP_DIR` の再利用、push 直前の配送先の照合、push 先と PR の明示を必須とする。この契約は `git-pr.md` の専用の節にあり、`/task` からの呼び出しの動作は変わらない（issue #735）。
+
+根拠: `components/commands/git-pr.md:1-77`, issue #583, issue #735
 
 ## Skills
 
@@ -499,7 +517,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md`、Playbook の `trivial.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:148-162`, `components/commands/task.md:349-356`, `components/commands/review-merge.md:207-218`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661, issue #681
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:149-163`, `components/commands/task.md:350-357`, `components/commands/review-merge.md:207-218`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #641, issue #649, issue #661, issue #681
 
 ## Tests
 
@@ -536,6 +554,10 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 `tests/commands/test-work-multi.sh` は `components/commands/work-multi.md` が `EnterWorktree`/`ExitWorktree` に依存せず標準の `git worktree add --detach`（`<parent>/<repo>-worktree-N`、一時ブランチなし）・`${SESSION_TMP_DIR}/work-dir.txt`・`.claude`/`.codex` シンボリックリンク・コンテナ worker 有効化・`commands/work.md` への委譲で構成されゲート定義を重複していないこと、`components/skills/work-multi/SKILL.md` と `components/skills/work/SKILL.md` の契約、`components/commands/work.md` の `work-dir.txt`・linked worktree 検出・Phase 3 の clean merged owned worktree 自動削除、`AGENTS.md`（管理ブロック外）の `/work-multi` 案内、lazy linker と shared status helper の契約を静的検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の変更、`work-dir.txt` 経由の linked worktree 解決と不正値拒否、単体 `/work` 相当の通常 status を保持することを functional に検証する。
 
 根拠: `tests/commands/test-work-multi.sh:1-139`
+
+`tests/commands/test-work-host.sh` は、`work-host.md` に書かれたコマンドを取り出して実行する。入力の検証、toolkit の資産の固定（作業ツリーや対象リポジトリの偽の `components/` を使わないこと、取り出せない場合の停止）、レビュー用データから2つの節を除くこと、結果コメントを `/review-merge` のコマンドでも読めることを確かめる。通常経路の仕様に依存しないこと、参照する資産が実在すること、`git-pr.md` の呼び出し契約、`AGENTS.md` とサイト3言語への掲載も検査する。`install.sh` による両 agent への配布と再導入の確認には PyYAML が必要で、ローカルではなければその確認だけを省き、CI では失敗する。
+
+根拠: `tests/commands/test-work-host.sh:1-217`, issue #735
 
 `tests/commands/test-task-manager.sh` は `/review-merge` が単発 read-only レビュー・merge の唯一の正本であること（caller I/O 契約・任意の `rebuttals` 入力・初回レビューでの実装者根拠除外・一次証拠による最大1回再評価・観点 6 反証不可、全モードでの編集・commit・push 禁止、6観点・判定フォーマット・セキュリティ観点・無効判定上限・共通の merge 手順への委譲・stash 不在・`task.md` Phase 3 への正本依存の不在・実行環境固有ツール名の不在）、`task.md` Phase 3 と `task-manager.md` Phase 3 が `review-merge.md` へ委譲し重複定義を持たず最大3回（再評価を含む）のリトライループ・blocking 指摘の `fix`/`rebut`/`hold` 分類・1行 disposition の PR コメント記録・修正・push だけを所有すること（issue #574）、および input boundary、real task-worker、input-order、embedded delivery mechanics の absence、partial completion、直列モデル（完全直列で1件ずつ処理、`#(k+1)` は `#k` の squash merge 後に起動、per-issue worktree 不使用、共有 working tree でのブランチ作成、`MAX_TASK_WORKERS = 1`、`Predecessor` 系 payload の不在、削除済みコマンド参照の不在）、コンテナ worker の契約（承認前の読み取り専用、issue 番号なしの作業）を検証する。
 
@@ -632,4 +654,4 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 `.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。同 workflow の `ci-gate` は、pull request で他の全ジョブの結果を1つの check にまとめる。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしなら、Docker が必要な `docker-integration` を除く全グループをローカルで検証する。
 
-根拠: `site/package.json:1-15`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-80`
+根拠: `site/package.json:1-15`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-81`

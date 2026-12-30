@@ -138,3 +138,17 @@ avoidance_idea: `task.md` の「コミットの規則」に、メールアドレ
 user_action: 既存のコミットからの行の削除と、force-with-lease による push を承認した。
 resumed: yes
 status: open
+
+### 2026-12-30-110500464 未公開コミットのメールアドレスを含む trailer と main とのログ競合で push 前に停止
+date: 2026-12-30
+workflow: task-manager
+stopped_at: task-manager container handoff 後・git-pr 前
+issue_pr: #735
+stop_type: conflict
+stop_reason: log_ai_mistakes.md の 2026-12-30-020144177 に記録した trailer が未公開コミットに残り、さらに origin/main とのログの競合を git merge-tree で確認。task Phase 2 以降の異常時規則と履歴の書き換え禁止に従って停止した。
+was_necessary: yes
+could_avoid_by: hook
+avoidance_idea: commit-msg で禁止されている trailer をコミット作成前に検出する。
+user_action: なし
+resumed: no
+status: open

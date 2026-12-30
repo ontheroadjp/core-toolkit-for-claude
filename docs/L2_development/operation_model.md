@@ -18,12 +18,14 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
   - `--no-container` 指定時の単一作業: 規模や docs 変更の要否にかかわらず `components/commands/task.md`（通常モード）へ委譲する。issue がなければ、プラン承認後に作成する。
   - `--no-container` 指定時の 2〜3 件の issue: complete project context と workspace/stash ownership を `components/commands/task-manager.md` へ委譲する。
 
-根拠: `components/commands/work.md:71-223`, `components/commands/work-multi.md:1-134`
+Docker や通常の経路が使えないとき、または toolkit 自体を修理するときは、ユーザーの明示指示で `/work-host #N` を使う。エージェントが自分の判断で選ぶことも、他のコマンドの失敗時に自動で切り替えることもない。
+
+根拠: `components/commands/work.md:71-223`, `components/commands/work-multi.md:1-134`, `components/commands/work-host.md:1-19`
 
 ## 各ワークフローの役割
 
 - **mtg flow** (`components/commands/mtg.md`): `agenda` issue を起点に、方向性・フェーズ・スコープ・保留を非線形に検討する。AI は L0 と該当する原則を読み、リスクと代替案を比べてから見解を示す。決定・issue 起案・close は人間が明示的に行う。
-- **task flow** (`components/commands/task.md`): ordinary/delegated 共通の唯一の実装 workflow。Phase 1 は、作業の種類に合う Playbook と該当する原則（`components/principles/INDEX.md`）に沿って実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行 → `/git-pr` による Ready PR 作成を行う。通常モードでは親（トップレベル agent）が Phase 3 で `commands/review-merge.md`（`caller_mode: task`）を最大 3 回呼び出し、指摘や CI 失敗の修正にも該当する原則を適用し、approve 時に squash merge・ローカル `main` 同期・`/close-issue` まで完了する。
+- **task flow** (`components/commands/task.md`): `/work` から使う、ordinary/delegated 共通の唯一の実装 workflow。Phase 1 は、作業の種類に合う Playbook と該当する原則（`components/principles/INDEX.md`）に沿って実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行 → `/git-pr` による Ready PR 作成を行う。通常モードでは親（トップレベル agent）が Phase 3 で `commands/review-merge.md`（`caller_mode: task`）を最大 3 回呼び出し、指摘や CI 失敗の修正にも該当する原則を適用し、approve 時に squash merge・ローカル `main` 同期・`/close-issue` まで完了する。
 - **task-manager flow** (`components/commands/task-manager.md`): `/work` が検証した 2〜3 issue を入力順に完全直列で 1 件ずつ処理する internal orchestrator（`MAX_TASK_WORKERS = 1`）。コンテナ実行では、プランを作る読み取り専用の worker だけを2つまで並行させ、親が `second-opinion` スキルに従って比較・統合する。実装を担当しなかった方の agent が、新しいコンテナと新しい会話で PR をレビューする。各 worker は `origin/main` から共有 working tree 上で作業ブランチを作成し、Ready PR handoff を返す。親の `/task-manager` が `commands/review-merge.md`（`caller_mode: task-manager`）でレビュー・merge を行い、`#k` の merge 完了後に `#(k+1)` を起動する。
 - **docs-sync flow** (`components/commands/docs-sync.md`): 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新・孤立 doc 整理・`docs/.ai/l0_candidates.md` の整理を行う。`/task` から常に呼ばれ、更新不要と判断した場合は変更も commit もせず終了する。HARD STOP 時は `/init-docs` documentation-only mode を自動実行する。`docs/L0_concept/` には書き込まない。
 - **init-docs flow** (`components/commands/init-docs.md`): repo 再観測・local tooling 観測・repo profile 生成・L1〜L3 docs 再構築・整合性検証・README 検証・`AGENTS.md` 更新を行う。既存 `docs/L0_concept/` は変更しない。standalone mode はユーザー確認後に commit・Ready PR・squash merge・ローカル `main` 取り込みまで実施し、documentation-only mode は Phase 6 で制御を返す。
@@ -31,6 +33,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 - **how / why** (`components/commands/how.md`, `components/commands/why.md`): `/how` は仕組みと置き場所を実コードから解説し、`/why` は設計の理由を commit・PR などの記録から答える。どちらも read-only で、変更が必要になれば `/work` を案内する。
 - **triage-issues flow** (`components/commands/triage-issues.md`): open issue を現在のコードと docs に照合し、着手できるものを優先度と `blocked_by` の順に最大5件示す。不要と判断した issue は、根拠を付けて別枠のクローズ候補として示し、「OK」または番号で承認されたものだけをクローズする。単体実行では実装しない。
 - **work-multi-auto flow** (`components/commands/work-multi-auto.md`): `/triage-issues` を呼び、提示された候補からユーザーが選んだ1〜3件を `/work-multi`（`--no-worktree` では `/work`）へ渡して終了する。プランの承認は、これとは別に issue ごとに行う。着手前に止まったバッチは片付けて選択済みの残りを続け、エラーでは何も削除せず全体を止める。
+- **work-host flow** (`components/commands/work-host.md`): issue 1件を、適格性の確認、プラン承認、実装・関連テスト、`/docs-sync`、`/git-pr`、新しいコンテキストのサブエージェントによる独立レビュー（最大3回）、CI・merge・close まで、現在の checkout で完了する。worktree の作成、agent の選択、プランの比較はしない。承認・配送先の照合・`ci-gate`・ログ記録は通常経路と同じスクリプトを使い、開始時に toolkit の `origin/main` から取り出した版で動かす。
 - **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（プランを作り実装を担当しなかった agent、なければ `agy` を、既定では読み取り専用のコンテナで動かし、使えなければ対処を案内して停止する。`--no-container` ではホストで `agy` を動かし、使えなければサブエージェントが担当する。該当する原則はレビュアーが差分から独立に選ぶ）、レビュー結果の PR コメント投稿と次のレビューへの共有、CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチ削除の共通手順、`/close-issue` 呼び出しの正本。merge のスクリプトは toolkit の `origin/main` から取り出して実行する。`/concept-maker` も同じ手順を使う。
 
 根拠: `components/commands/*.md`, `docs/L3_implementation/specification_summary.md`
@@ -43,13 +46,13 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 上流の制約により範囲内の実装が回避策にしかならない場合は、質問が「中断して上流を先に直すか、範囲内の案で進めるか」に変わる。中断を選ぶと、何も変更せずに終了する。範囲内の案を選ぶと、merge までの承認になる。
 
-根拠: `components/commands/task.md:164-258`, `components/skills/second-opinion/SKILL.md`
+根拠: `components/commands/task.md:165-259`, `components/skills/second-opinion/SKILL.md`
 
 ## State continuity の現状
 
-branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。
+branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。`/work-host` は、issue の作業ブランチ上で再実行すると、ブランチと PR の状態から続ける位置を決める。承認記録と承認済みプランが同じ会話に残っていなければ、承認を取り直す。
 
-根拠: `components/commands/work.md:176-223`, `components/commands/task-manager.md:226-230`
+根拠: `components/commands/work.md:176-223`, `components/commands/task-manager.md:226-230`, `components/commands/work-host.md:171-184`
 
 ## インストール・ローカル開発コマンド
 
@@ -62,7 +65,7 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 - コンテナ worker の実行の集計: `python3 scripts/analyze_worker_friction.py`（詳細: 同上）
 - Playbook と原則の見直し: `principle-improvement` スキル（集計だけなら `python3 scripts/analyze_playbook_principles.py`）
 
-根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-80`
+根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-81`
 
 ## Slack 通知・tmux ステータス表示の運用設定
 

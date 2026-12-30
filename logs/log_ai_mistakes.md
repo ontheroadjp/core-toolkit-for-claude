@@ -720,7 +720,7 @@ date: 2026-12-30
 agent: 親
 workflow: task-manager
 step: task-manager コンテナ worker plan 承認後（resume --approved）
-issue_pr: #729
+issue_pr: #729 / PR #734
 category: tool_misuse
 detected_by: self
 what_happened: /work-multi で作成した linked worktree に cd した状態で container-worker.sh resume --approved を実行したため、session-paths.sh が元リポジトリではなく linked worktree の repo-key を解決し、元リポジトリ側のセッション領域に保存されていた delivery-snapshot を参照できず exit 2（no delivery snapshot）で拒否された。元リポジトリ（START_DIR）から実行し直すことで解消した。
@@ -728,4 +728,34 @@ root_cause: 仕様の曖昧さ
 impact: worker 起動が 1 回失敗し、コマンドの再実行と原因確認が発生した（リポジトリ・コンテナへの副作用なし）。
 preventable_by: doc
 improvement: components/commands/task-manager.md の「コンテナ worker」節で、/work-multi 使用時は linked worktree へ cd せず元リポジトリ（work-dir.txt を作成したディレクトリ）から container-worker.sh を実行する旨を明記する。
+status: open
+
+### 2026-12-30-020105303 新しいテストのダミーの Git 著者をメールアドレスの形で書き、pre-commit に拒否された
+date: 2026-12-30
+agent: task-worker（claude、コンテナ）
+workflow: task
+step: task Phase 1 Step 3（最後のコミット）
+issue_pr: #735
+category: wrong_assumption
+detected_by: hook
+what_happened: tests/commands/test-work-host.sh の user.email に、`.invalid` ドメインのメールアドレス形式の値を書いた。実装の最初の git commit が pre-commit の機密情報検査で拒否された。既存テストの慣例である `test-fixture.invalid` に直した。
+root_cause: 文脈不足
+impact: コミットのやり直し1回。誤ったコミットは発生していない。
+preventable_by: doc
+improvement: coding-sh.md かテストの規約に、テストの Git 著者には `@` を含まない `test-fixture.invalid` を使うと書く。
+status: open
+
+### 2026-12-30-020144177 過去の停止記録を確かめる前に、メールアドレスを含む Co-Authored-By 行を付けてコミットした
+date: 2026-12-30
+agent: task-worker（claude、コンテナ）
+workflow: task
+step: task Phase 1 Step 3（最後のコミット）
+issue_pr: #735
+category: wrong_assumption
+detected_by: self
+what_happened: 実行環境の案内に従い、実装のコミットに `Co-Authored-By` 行を付けた。その後、同じ行がレビューの観点 6 で blocking になった記録（#727 / PR #728）と、作業の開始後に origin/main へ入った禁止の規則（#729）を確認した。push はしていない。以後のコミットには付けていない。
+root_cause: 文脈不足
+impact: 未 push のコミット1件に行が残った。履歴の書き換えは worker に禁止されているため、親の判断が必要になった。
+preventable_by: skill_change
+improvement: #729 で task.md と container-worker.sh に対策済み。作業の開始後に入った規則は、開始済みの worker には届かない。
 status: open

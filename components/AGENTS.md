@@ -20,13 +20,14 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 
 ## Custom / Command の使い分け（AI向けルール）
 
-**方針や実装境界の対話的検討は `/mtg`、それ以外の単一・複数（1〜3件）issue 実装は直ちに `/work` を呼ぶこと。** 各コマンドの詳細仕様は該当 `commands/<name>.md` を正本とする。
+**方針や実装境界の対話的検討は `/mtg`、それ以外の単一・複数（1〜3件）issue 実装は直ちに `/work` を呼ぶこと。** ユーザーが `/work-host` を明示した場合を除く（AI の判断では選ばない）。各コマンドの詳細仕様は該当 `commands/<name>.md` を正本とする。
 
 | コマンド | 役割・呼び出し境界 |
 |---|---|
 | `/work` (`work.md`) | 1〜3 issue の唯一の実装入口。atomic preflight・context 取得・routing・最終 cleanup を所有。既定で worker をコンテナで動かし、`--no-container` 指定時だけホストで動かす（issue 番号は省略可） |
 | `/work-multi` (`work-multi.md`) | 並行セッション用の隔離 worktree 入口（全並行セッションで使用）。中身は `/work` と同一 |
 | `/work-multi-auto` (`work-multi-auto.md`) | `/triage-issues` が提示した上位5件からユーザーが選んだ1〜3件を、`/work-multi`（`--no-worktree` 指定時は `/work`）で実装して終了する入口 |
+| `/work-host` (`work-host.md`) | 復旧用。issue 1件を確認から merge・close までホストだけで完了する独立した入口（ユーザーの明示指示のみ。Docker と `/work` に依存しない） |
 | `/mtg` (`mtg.md`) | `agenda` issue の人間主導の対話・議事録。`/new-issue` や close は人間の明示指示のみ |
 | `/new-issue` (`new-issue.md`) | 任意の pre-`/work` 入口。アイデアから整形済み issue を作成（実装は行わない） |
 | `/triage-issues` (`triage-issues.md`) | open issue を現状と照合し、着手できる上位5件を実装順に、不要な issue を別枠のクローズ候補として提示する入口（クローズは承認後のみ。実装は行わない） |
@@ -45,7 +46,7 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 
 - **配布資産の原則**: 本リポジトリを SSOT とし、対象リポジトリへ symlink 配布する（ユーザー全体設定は `install_global.sh`）。
 - **L0（`docs/L0_concept/`）は 100% ユーザー管理**: AI の直接編集禁止。追記は `/concept-maker`（承認付き）のみ、`/init-docs` は未存在時の初回作成のみ。
-- **実装経路は1つ**: 規模や docs 変更の要否にかかわらず、実装は issue に紐づけて `/task` で行う（`agenda` → `/mtg`）。
+- **実装経路は1つ**: 規模や docs 変更の要否にかかわらず、実装は issue に紐づけて `/task` で行う（`agenda` → `/mtg`）。ユーザーが `/work-host` を明示した場合を除く。
 - **task のコミット形式**: `<type>(#<issue number>): <short description>`（Conventional Commits）。
 - **安全・事実優先**: ワークスペース退避は stash（破壊的操作禁止）。`git diff` が事実であり、AI の要約は補助情報。
 - **承認済みプランからの逸脱（Phase 1 の実装中のみ）**: 実装中に承認済みの方法・範囲・完了条件に従えない場合は、事後報告せず停止して再承認を得る。Phase 2 以降の異常とリポジトリ外操作は再承認ではなく停止して報告する（`commands/task.md` 参照）。規模・難しさ・リスクは黙って代替する理由にならない。ユーザー決定はプランと PR 本文に記録し、逸脱・未達は PR 本文と最終報告の先頭で事実どおり報告する。
@@ -53,7 +54,7 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 ## リポジトリへの操作ルール（必須）
 
 ### ファイル編集・追加・削除の操作
-**ファイルを編集・追加・削除する際は、必ず `/work` を実行すること。** 直接編集は禁止。
+**ファイルを編集・追加・削除する際は、必ず `/work` を実行すること。** 直接編集は禁止。ユーザーが `/work-host` を明示した場合は、その手順で編集する。
 
 ### 一時ファイルの作成
 一時ファイルは原則 `/tmp/claude-code-kit/$SESSION_ID/` 配下のみに作成する（`/tmp` 直下は禁止、削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する）。永続成果物は作業計画で明示したリポジトリ内パスに置く。
