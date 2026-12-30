@@ -54,6 +54,7 @@ Phase 3: 親エージェントによる Ready PR レビュー・merge → 最終
 - project-wide context は渡されない。`commands/work.md` G-2 の調査（`docs/.ai/repo.profile.json` と `primary_docs.investigation` の絞り込み読みなど）を自分で行う。`/work` の preflight と workspace/stash gate は行わない。
 - payload が `Issue: none` の場合は、`Work request` を作業の起点とする。issue は親が plan 承認後に作成し、番号を渡す。提示用の要約に、承認後に issue を作成することを書く。渡された番号をブランチ名・commit・PR 文面に使う。番号がないまま承認が届いた場合は、実装せず `state: needs_decision` で返す。
 - 各回答は1回の実行の最終出力として返す。質問や承認待ちでは、推測で進めずその時点で回答を終える。同じ会話が再開される。
+- plan の承認前は pending にも書き込めない。記録すべきミスや停止があれば、`log_entries` に事実を書いて返し、親に保存を任せる。
 - plan には Step 2 の内部プランの全項目と提示用の要約を含め、`state: awaiting_plan_approval` を付ける。Step 3.0 の停止は `state: needs_decision` とし、理由と選択肢を返す。
 - 承認の通知に最終プランが付いている場合は、それを承認済みプランとする。親が他の案の良い点を取り込んでいることや、土台が他の agent の案であることがある。自分が返した案との違いは逸脱ではない。最終プランどおりに実装できない場合だけ、Step 3.0 に従う。
 - `approved-scope.txt`・`verify-session-approved.sh`・配送先スナップショット・会話名の更新は行わない（承認範囲の固定は親が行う）。承認後は作業ブランチの作成から始める。編集は承認された plan のファイルに限り、Step 3.0 と `/docs-sync` の範囲規則は同じく適用する。
@@ -69,12 +70,12 @@ changed_files:
 validation: <実行した関連テストごとの結果>
 deviations: <逸脱・未達 | none>
 stash: <task-phase2: auto stash の名前と復元方法 | none>
-log_entries: <ログ追記の見出し | none>
+log_entries: <`absorb` の出力（本作業・別作業の別、見出し、`issue_pr`、`held` の理由）と、自分が `add` で保存した記録の ID、保存できなかった事象の事実 | none>
 pr_title:
 pr_body:
 ```
 
-- レビュー指摘や CI 失敗を渡されて再開した場合は、修正・関連テスト・commit を行い、更新した handoff（PR 文面は変更がある場合だけ）を返す。
+- レビュー指摘や CI 失敗を渡されて再開した場合は、修正・関連テスト・ログの取り込み（Phase 3 の「修正時のログ」）・commit を行い、更新した handoff（PR 文面は変更がある場合だけ）を返す。
 
 ## テスト実行の規則（正本）
 
@@ -232,7 +233,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 
 ユーザーから OK が出た場合、以下の順序で進める（対象 issue 番号 N は commit・PR で使う。session-approved には含めない）:
     - **issue が未作成の場合**（Step 0 で issue 番号がなかった場合）:
-        - `commands/new-issue.md` を Read し、**Step 4〜Step 5 のみ**実行して issue を作成する（Step 1〜3・Step 6・ユーザー確認はスキップ）。現在の GitHub repository（`gh repo view` で観測し `--repo` で固定）と新規ラベル作成の承認範囲を渡し、確定済みプランの内容を `${TEMPLATES_DIR}/issue.md` の各セクションに英語で埋める（`/work` G-2 の確認結果・根拠は除く）。作成した issue 番号を以降の起点（N）とする（`gh issue create` は session-approved の対象外）
+        - `commands/new-issue.md` を Read し、**Step 4〜Step 5 のみ**実行して issue を作成する（Step 1〜3・Step 6・ユーザー確認はスキップ）。現在の GitHub repository（`gh repo view` で観測し `--repo` で固定）と新規ラベル作成の承認範囲を渡し、確定済みプランの内容を `${TEMPLATES_DIR}/issue.md` の各セクションに英語で埋める（`/work` G-2 の確認結果・根拠は除く）。作成した issue 番号を以降の起点（N）とする（`gh issue create` は session-approved の対象外）。計画中に `issue_pr: none` で保存した記録があれば、共有契約 5 の `link` で番号を補完する
     - **issue が作成済みの場合**: Step 0 で確定した issue 番号を N とする
     - セッション temp ディレクトリを 1 回だけ解決する（`hooks/lib/session-paths.sh` が `session_id_resolve` を再利用して repository 別の絶対パスを 1 行で返す。brace expansion や代入への command substitution を避けるため単一コマンドで実行、issue #316/#515）:
         - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
@@ -253,6 +254,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
       branch_name=$(git branch --show-current)
       bash .claude/scripts/rename-thread.sh "$branch_name" || true
       ```
+    - 作業ブランチの作成直後に、どの実行モードでも `pending-log.sh absorb "#<N>"` を実行し（親から記録の ID を渡されていれば、先に `pending-log.sh link "#<N>" <ID>...` で引き継ぐ）、変更があればログだけを commit する（`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」5・6）
     - Step 3 へ進む
 
 ユーザーから質問や変更があった場合:
@@ -266,7 +268,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - ユーザー決定事項（Step 2）に反する方法への変更も同様に停止対象とする。
     - 作業の規模・検証の難しさ・リスクの高さは、方法を黙って変更・代替する理由にならない。困難ならそのまま報告して判断を仰ぐ。
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
-    - ログ追記: 実装中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、作業ブランチ上で該当ログへ追記する。merge 前の head は変えない。Phase 2 以降の異常は本規則ではなく「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
+    - ログ追記: 実装中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、その時点で保存し、作業ブランチのログへ取り込む。Phase 2 以降の異常は本規則ではなく「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
 
 3.1 作業プランと、選んだ Playbook の「実装」に従って実装を行う。作業中に別の原則の発動条件に当てはまったら、その原則を全文 Read して適用する。原則に従うために承認済みの方法・範囲・完了条件を変える場合は 3.0 に従う。非自明な設計判断・不変条件（invariant）・制約および関連 issue 参照は、ファイル単位の L3 doc を作成せず、`commands/coding-general.md` の原則に従って該当コードの近傍に簡潔な Why コメントとして残す
 
@@ -296,6 +298,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 
 Phase 1 Step 2 で解決済みの `SESSION_TMP_DIR` をそのまま再利用する（非 main ブランチ再開などで未解決の場合のみ、`bash .claude/hooks/lib/session-paths.sh session-tmp-dir` / Codex: `.codex/...` で解決し、resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する）。
 
+- 最初に `pending-log.sh absorb "#<N>"` を実行し、変更があればログだけを commit する。出力に `other-work` があれば、共有契約 9 に従い、別作業の pending ログの自動合流であることと各記録の `issue_pr` を、PR 本文の `Changed Files` の `logs/...` の行と `Notes for Reviewers` の両方に書く
 - `${TEMPLATES_DIR}/pr.md` をもとに公開用 PR 本文を作成する（内部用 `/docs-sync` 引き継ぎセクションは含めない）。冒頭の `Deviations from the approved plan` には、承認済みプランからの逸脱・未達・代替を事実のみで書く（再承認を得たものも、その旨とともに記載する）。なければ `none`
 - `Playbook and principles` には、使った Playbook と、判断を変えた原則だけを、テンプレートの固定形式のまま書く（`principles/INDEX.md` のルール4）。内部プランから写し、実装中に加えた原則も含める。集計スクリプトが読むため、見出しや行の形を変えない
 - `Plan Second Opinion` には、親から渡された記録をそのまま写す。自分で補ったり、評価を書き換えたりしない。渡されていない場合は `Not run: <理由>` の1行だけにする（通常モードと delegated worker mode では `Not run: host runtime`）
@@ -324,6 +327,7 @@ Step 1 の完了後、追加変更の有無などをユーザーに確認せず�
 #### Step 3. PR の作成（`/git-pr` の実行）
 
 承認の範囲内なら、ユーザー確認なしに即座に `/git-pr` を実行する（push → PR 作成まで完結）。`/git-pr` は Step 5 の push 直前に `check-delivery-snapshot.sh` を実行して連続する push・PR 作成を検証し、`OK` 以外なら書き込み前に停止して報告する（再承認は求めない）。スナップショットは session dir の非公開ファイルで、issue・PR・コミット・ログには転記しない。
+PR の作成直後に、`/git-pr` を実行した担当が `pending-log.sh link "#<N> / PR #<P>"` を実行する。PR 作成前の記録を発生元の PR に紐付けるためで、すでに push したログのためだけに commit・push はしない（共有契約 5・7）。`unlinked` の扱いも共有契約 5 に従う。
 Phase 3 へ進む。
 
 delegated worker mode では Ready PR 作成後、issue number、approved plan、branch、base/head SHA、PR number/URL、changed source/test/docs、observable changes、design decisions、tests、risks/followups（Phase 2 で `task-phase2: auto stash` を作成した場合は stash 名と復元方法 `git stash pop` も含む）を implementation handoff として `/task-manager` へ返し、merge せず待機する。
@@ -350,6 +354,15 @@ Ready PR 作成の通知を受けた**親エージェント**が、`commands/rev
 - 原因を特定してから直す。検査を緩める、例外を握りつぶすなど、指摘や失敗の表示だけを消す回避策で済ませない。
 - 原則に従うために承認済みの方法・範囲・完了条件を変える必要がある場合は、修正も push もせず `hold` として停止し、人間へエスカレーションする。`ci_failed` でも同じである。worker は変更せず、理由を親へ返す。
 - `INDEX.md` がない場合は、原則なしで続け、未導入を最終報告に書く。
+
+#### 修正時のログ
+
+`changes_requested` の `fix` と修正可能な `ci_failed` の両方で、修正を push する前に必ず行う。
+
+1. その回で発覚したミスや停止を、`issue_pr: #<N> / PR #<P>` で `pending-log.sh add <mistakes|stops> post-pr <ファイル>` により保存する。
+2. `pending-log.sh absorb "#<N> / PR #<P>"` を実行し、ログの変更を commit して、修正と同じ push に含める。
+
+修正コミットのない回（`rebut` のみ、`approve`）と停止（`hold`、3回の上限到達、修正不能な障害）では、1 だけを行い、ログのために push しない（共有契約 7）。`/review-merge` が返した `log_events` も、受け取った親が同じ規則で保存する。
 
 #### ループ（最大3回）
 
@@ -409,6 +422,6 @@ F. レビュー回数と各回の判定（non-blocking 指摘を含む）
 G. merge 結果（merge commit SHA とローカル main 取り込み結果）と close-issue の結果（close した issue（親を含む）、保留した親（open な兄弟、または未達・判定不能・なしの完了条件）、未 close とその理由）。未 merge の場合はその理由。ローカル main 取り込みが失敗した場合は「merge 済み・ローカル main 未同期」と実行すべきコマンド
 H. Phase 2 で `task-phase2: auto stash` を作成した場合のみ: stash 名と復元方法（`git stash pop`）。この stash は `/work` の stash（`work-gate: auto stash`）とは別物で、自動復元されない
 
-I. ログ追記: 今回の実行でミス・想定外の停止を `logs/log_ai_mistakes.md` / `logs/log_workflow_stops.md` に追記した場合は件数と見出し、追記できなかった事象（作業ブランチが無い場面など）は事実のまま。なければ `none`
+I. ログ追記: `logs/log_ai_mistakes.md` / `logs/log_workflow_stops.md` への記録を、共有契約 8 の形で事象ごとに書く（本 PR に同梱、またはローカル pending に保存済み・次回 PR で自動合流）。合流した別作業の記録と `held` の記録、保存に失敗した事象とその理由も書く。なければ `none`
 
 delegated worker mode の worker は A〜E（該当時は H を含む）を含む handoff を返して終了する。F・G は親エージェント（`/task-manager`）が報告する。

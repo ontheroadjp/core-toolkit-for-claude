@@ -6,12 +6,13 @@ AI エージェント（親・サブエージェント・レビュアー）が�
 
 ## 運用ルール
 
-- 末尾に追記するだけにする。既存エントリは編集も削除もしない。例外として、改善後に `status` だけは更新してよい。
+- 末尾に追記するだけにする。既存エントリは編集も削除もしない。例外は、改善後の `status` の更新と、スクリプトによる `issue_pr` への番号の補完だけである。
+- エントリは、発生した PR とは別の後続 PR に自動で合流することがある。発生元の作業は、差分の PR ではなく各エントリの `issue_pr:` で識別する。
 - ファイルを増やさない。このファイル 1 つに追記し続ける。
 - 観測した事実だけを書く。憶測は書かない。原因が分からない場合は `root_cause: 不明` とする。
 - 個人情報、秘密情報、ユーザー固有の絶対パス・ホームディレクトリ名は書かない。
 - 書き込むのは AI だけで、人間は読むだけにする。AI は `/work` の実行中に、常設規則に従って自動で追記する。追記の契約の正本は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」。
-- 雛形の「（まだありません…）」行は、最初の追記時に限り削除してよい。
+- 追記は `pending-log.sh` で行い、このファイルへ直接は書かない。雛形の「（まだありません…）」行は、最初の追記時にスクリプトが削除する。
 
 ## 記録対象
 
@@ -21,7 +22,7 @@ AI エージェント（親・サブエージェント・レビュアー）が�
 
 ## エントリ形式
 
-1 エントリは 1 つの `###` 見出しとし、下のキーを固定の順序で書く。見出しは `YYYY-MM-DD-NN <一行要約>`（NN は同日内の連番）。
+1 エントリは 1 つの `###` 見出しとし、下のキーを固定の順序で書く。見出しは `YYYY-MM-DD-NN <一行要約>`（NN は保存時にスクリプトが付ける9桁の番号。以前のエントリでは同日内の連番）。
 
 ```text
 ### YYYY-MM-DD-NN <一行要約>
@@ -29,7 +30,7 @@ date:
 agent:            # 親 / サブエージェント名 / レビュアー
 workflow:         # work / task / task-manager / docs-sync / git-pr / review-merge など
 step:             # command 仕様上の位置。例: task Phase 1 Step 2
-issue_pr:         # 例: #123 / PR #124 / none
+issue_pr:         # 発生元。#123 / PR #124 | PR #124 | #123（PR 作成前） | none（issue もない）
 category:         # 下記の語彙から 1 つ
 detected_by:      # self | user | reviewer | ci | hook
 what_happened:    # 事実のみ
@@ -622,4 +623,94 @@ root_cause: 文脈不足
 impact: 2回目のレビューで blocking 指摘となった。実際の Git で各形の結果を測り、確実に切り替わる形だけを切替とみなす判定へ作り直した。`-p`、`-t`、末尾の `--`、`--conflict`、`-B<name>`、`-` でも同じ種類の漏れが見つかった。
 preventable_by: skill_change
 improvement: 外部コマンドの結果を予測する判定は、実物で各形の結果を測ってから書く。分類できない入力は、保護が働く側に倒す。
+status: open
+
+### 2026-12-29-233245172 結果コメントの再投稿前の重複確認を本文一致だけで設計した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1（結果コメント投稿の契約の設計）
+issue_pr: #730 / PR #731
+category: wrong_assumption
+detected_by: reviewer
+what_happened: 結果コメント投稿のリトライ前の重複確認を、本文の一致だけで判定する設計にした。同じ head でレビューを再実行すると、前回のコメントを今回の投稿と誤認し得た。
+root_cause: 文脈不足
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。修正コミットにこのログを含めず、merge 後に別作業で記録することになった。
+preventable_by: skill_change
+improvement: 再実行し得る操作の重複確認は、内容の一致ではなく、その実行に固有の識別（投稿時刻や返された ID など）で判定する。
+status: open
+
+### 2026-12-29-234656370 重複の確認と保存を分けたまま並行実行で安全とみなした
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: `pending-log.sh add` は、既存の記録を探した後に、ランダムな ID で保存した。同じ内容を並行して保存すると、確認が両方とも通り、記録が重複した。`mv` が原子的なのでロックは不要と判断していた。
+root_cause: 文脈不足
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 「確認してから書く」処理は、排他するか1つの原子的な操作にまとめ、同じ入力の並行実行をテストする。
+status: open
+
+### 2026-12-29-234656481 並行作業が先に取り込んだ記録に PR 番号を補完できなかった
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: ID なしの `link` は、未取得の記録と現在のブランチの記録だけを探した。別ブランチが先に取り込んだ記録は、成功扱いのまま補完されなかった。記録を保存した作業を残していなかった。
+root_cause: 文脈不足
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 所有者が途中で変わる記録には、作成元を保存時に残す。対象から外したものは黙って飛ばさず出力する。
+status: open
+
+### 2026-12-29-234656787 記録の削除条件を完全一致ではなく情報量の比較で実装した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: `pending-log.sh absorb` は、ID が同じで `issue_pr` の情報量が同等以上なら、`origin/main` の値で pending を上書きして削除した。別の PR 番号が誤って `main` に入ると、正しい発生元が失われ得た。承認済みの完了条件7（見出しと `issue_pr` の一致）を満たしていなかった。
+root_cause: 仕様に従わなかった
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 削除の条件は完了条件の文言どおりに書き、値が食い違う場合のテストを必ず加える。
+status: open
+
+### 2026-12-29-234656990 記録の入力形式・出力・一時ファイルの境界を確かめずに実装した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: `pending-log.sh` は、コロンと値のない行を受け付けた。保存時に見出しの要約を出力しなかった。ログの隣の予測できる固定パスへ、シンボリックリンクをたどって書き込んだ。テストにもこれらの失敗経路がなかった。
+root_cause: 仕様に従わなかった
+impact: 1回目のレビューで blocking 指摘となり、修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 拒否すべき入力と書き込み先のリンクをテストに含める。一時ファイルは `mktemp` で作る。
+status: open
+
+### 2026-12-29-235550294 発生元の判定を番号の補完にだけ使い、取り込みの分類は issue 番号のまま残した
+date: 2026-12-29
+agent: container worker
+workflow: task
+step: task Phase 3 の1回目の修正
+issue_pr: #732 / PR #733
+category: wrong_assumption
+detected_by: reviewer
+what_happened: 1回目の修正で、`pending-log.sh link` は保存した作業を照合するようにした。`absorb` の分類は issue 番号の一致だけで `this-work` とするままにし、親にはその分類を根拠に ID を指定して補完するよう指示した。同じ issue の並行作業の記録に、別の PR 番号が付き得た。
+root_cause: 文脈不足
+impact: 2回目のレビューで blocking 指摘となり、再度の修正コミットと再レビューが必要になった。
+preventable_by: skill_change
+improvement: 識別の基準を変えたら、同じ識別をしている箇所を、スクリプトと契約の両方で検索してすべて揃える。並行作業のテストは、どちらが先に進む順序でも行う。
 status: open

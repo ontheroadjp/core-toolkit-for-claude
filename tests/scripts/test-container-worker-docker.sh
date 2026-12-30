@@ -502,9 +502,10 @@ check_mounts() {
 # in the main checkout, as /work-multi does, so the main repository and the toolkit are the same path.
 # One agent is enough: the mounts do not depend on the CLI.
 test_selfhost_worktree() {
-  local worktree="$TMP_DIR/toolkit-worktree-1" session_id label
+  local worktree="$TMP_DIR/toolkit-worktree-1" session_id label entry_id
   local link_script="$TOOLKIT/components/scripts/link-worktree-untracked.sh"
   local status_script="$TOOLKIT/components/scripts/worktree-status.sh"
+  local pending_log="$TOOLKIT/components/scripts/pending-log.sh"
   AGENT=claude
   printf '\n==> self-hosting in a linked worktree\n'
   git init -q -b main "$TOOLKIT"
@@ -541,10 +542,27 @@ test_selfhost_worktree() {
   for label in .claude .codex; do
     check "link-toolkit links $label" [ "$(readlink "$worktree/$label")" = "$TOOLKIT/$label" ]
   done
+  cat >"$worktree/entry" <<'ENTRY'
+### saved by the parent
+date: 2026-12-29
+agent: a
+workflow: task
+step: s
+issue_pr: #1
+category: other
+detected_by: self
+what_happened: w
+root_cause: r
+impact: i
+preventable_by: none
+improvement: m
+status: open
+ENTRY
 
   run start < <(
     printf '%s\n' "$PROBE"
     printf 'probe %q %q\n' file file new-file new common-git-dir "$TOOLKIT/.git/new" main-file "$TOOLKIT/file"
+    printf 'bash %q add mistakes pre-pr %q || echo "pending add: exit $?"\n' "$pending_log" "$worktree/entry"
     mounts_probe
     # shellcheck disable=SC2016 # expanded inside the container
     printf 'echo "workdir: $PWD"\n'
@@ -555,8 +573,12 @@ test_selfhost_worktree() {
     check "worktree before approval: $label is read-only" line "$label: read-only"
   done
   check_mounts 'worktree before approval' "$TOOLKIT ro" "$TOOLKIT/.git ro" "$worktree ro" "$SHARED ro"
+  check 'before approval, a worker cannot save a log entry and says so' line 'pending add: exit 2'
   check 'the worktree container is gone' no_container
   session_id=$(sed -n 's/^session_id: //p' "$OUT")
+  # The parent saves on the host; the approved worker brings the entry into its branch (issue #732).
+  entry_id=$(bash "$pending_log" add mistakes pre-pr "$worktree/entry" | cut -f2 | cut -d' ' -f1)
+  rm "$worktree/entry"
 
   run resume --approved "$session_id" < <(
     printf '%s\n' "$PROBE"
@@ -575,11 +597,17 @@ test_selfhost_worktree() {
     done
     mounts_probe
     printf 'set -e\ngit switch -q -c work-selfhost\necho selfhost >file\ngit commit -q -am worker\necho committed\n'
+    printf 'bash %q link "#1" %q\n' "$pending_log" "$entry_id"
+    printf 'bash %q absorb "#1"\ngit add logs\ngit commit -q -m logs\n' "$pending_log"
   )
   check 'an approved resume through work-dir.txt succeeds' [ "$code" -eq 0 ]
+  check 'the worker brings in the entry that the parent saved' grep -qE '^### [0-9-]+ saved by the parent$' "$worktree/logs/log_ai_mistakes.md"
+  check 'the worker sees the handed-over entry as its own work' has 'this-work'
+  check 'the entry stays pending until it is in main' \
+    [ "$(find "$TOOLKIT/.git/claude-code-kit/pending-logs/claimed" -name 'mistakes-*.md' | wc -l)" -eq 1 ]
   check 'the worker can edit and commit in the worktree' line committed
   check 'the worktree edit reaches the host' [ "$(cat "$worktree/file")" = selfhost ]
-  check 'the worktree commit reaches the host' [ "$(git log -1 --format=%s work-selfhost)" = worker ]
+  check 'the worktree commits reach the host' [ "$(git log -2 --format=%s work-selfhost | tr '\n' ' ')" = 'logs worker ' ]
   for label in git-pointer common-git-config common-git-hook new-common-git-hook main-file new-main-file \
     toolkit-file agent-file shared-hook \
     new-file-in-{.claude,.codex,.agents,.agent,_agents,_agent,.gemini}; do

@@ -163,7 +163,7 @@ cd site && npm run docs:preview
 The deployment workflow installs dependencies in `site/` and calls `bash tests/run-ci.sh site-build` on push to `main` and on manual workflow dispatch.
 The CI workflow runs ShellCheck against every `*.sh` file, `tests/hooks/test-approval-hooks.sh`, the notification and status hook tests (`test-notify-slack.sh`, `test-tmux-agent-status.sh`, `test-workflow-status.sh`), and the session-state and workflow-contract suites (`test-session-paths.sh`, `test-verify-session-approved.sh`, `test-check-delivery-snapshot.sh`, `test-workflow-contracts.sh`) on push and pull request.
 
-The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, playbook and principle, container worker, PR merge, backlog listing, and PR-only ruleset tests. A separate job tests the container worker's isolation with real Docker and fake agent CLIs. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
+The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, task-manager, playbook and principle, container worker, PR merge, backlog listing, PR-only ruleset, and pending log tests. A separate job tests the container worker's isolation with real Docker and fake agent CLIs. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
 
 `components/scripts/require-pr-for-main.sh` creates a GitHub ruleset that accepts changes to the default branch only through PRs and requires `ci-gate` where PRs report it. See the [project-local scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
 
@@ -192,6 +192,7 @@ bash tests/scripts/test-container-worker-docker.sh
 bash tests/scripts/test-merge-pr.sh
 bash tests/scripts/test-list-backlog.sh
 bash tests/scripts/test-require-pr-for-main.sh
+bash tests/scripts/test-pending-log.sh
 uv run --locked pytest tests/scripts/
 shellcheck -x $(find . -not -path "./node_modules/*" -not -path "./site/node_modules/*" -not -path "./.git/*" -iname "*.sh")
 ```
@@ -224,7 +225,7 @@ For Python tests, install `uv` and run `uv sync --locked` once to create the ign
 
 ## Documentation
 
-The project documentation is maintained under `docs/`, with `docs/.ai/repo.profile.json` as the machine-readable inventory and `docs/L3_implementation/specification_summary.md` as the primary cross-file implementation reference. Script usage guides cover [repository Python scripts](docs/L2_development/scripts/guides/python_scripts.md), [project-local scripts](docs/L2_development/scripts/guides/project_scripts.md), [global scripts](docs/L2_development/scripts/guides/global_scripts.md), and [Antigravity setup](docs/L2_development/scripts/guides/antigravity.md). AI operational logs live under repository-root `logs/` (`logs/log_ai_mistakes.md` and `logs/log_workflow_stops.md`).
+The project documentation is maintained under `docs/`, with `docs/.ai/repo.profile.json` as the machine-readable inventory and `docs/L3_implementation/specification_summary.md` as the primary cross-file implementation reference. Script usage guides cover [repository Python scripts](docs/L2_development/scripts/guides/python_scripts.md), [project-local scripts](docs/L2_development/scripts/guides/project_scripts.md), [global scripts](docs/L2_development/scripts/guides/global_scripts.md), and [Antigravity setup](docs/L2_development/scripts/guides/antigravity.md). AI operational logs live under repository-root `logs/` (`logs/log_ai_mistakes.md` and `logs/log_workflow_stops.md`). The agent saves each entry at once in the shared Git directory, and the next PR brings it into the logs, so a PR can contain entries from other work; `issue_pr:` in each entry names its origin.
 
 For cross-repository PR metrics, run `python3 scripts/analyze_playbook_principles.py` with one `--repo owner/name` per repository. It links the mistake and stop logs on each repository's default branch to that repository's PRs; without `--repo`, it reads the local logs. The report also flags repeated open mistakes, and fix, test, or rule PRs that quickly followed another PR on the same files. To summarize container worker outcomes and durations by agent and repository, and to count `--no-container` runs, run `python3 scripts/analyze_worker_friction.py` (add `--since YYYY-MM-DD` to limit the period). It reads the run log that `container-worker.sh` keeps on the host.
 

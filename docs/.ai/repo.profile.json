@@ -46,6 +46,7 @@
     "test:merge-pr": "bash tests/scripts/test-merge-pr.sh",
     "test:list-backlog": "bash tests/scripts/test-list-backlog.sh",
     "test:require-pr-for-main": "bash tests/scripts/test-require-pr-for-main.sh",
+    "test:pending-log": "bash tests/scripts/test-pending-log.sh",
     "container-worker:build": "bash components/scripts/container-worker.sh build",
     "container-worker:login": "bash components/scripts/container-worker.sh login",
     "container-worker:build:codex": "bash components/scripts/container-worker.sh build --agent codex",

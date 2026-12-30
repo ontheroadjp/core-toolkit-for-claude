@@ -37,7 +37,7 @@ work_request: <issue 番号のない1件の作業内容>   # container のとき
 - 親も `principles/INDEX.md`（`commands/` と同じ階層）を Read し、作業に該当する原則だけを選んで全文 Read し、委譲とプランの比較・統合の判断に使う。選び方と読み方は `INDEX.md` に従う。
 - parent workspace と stash の cleanup owner は常に `/work`。
 - 親としてのファイルの読み書きは `commands/work.md` の「親のファイルの読み書き（共有契約）」に従う。仕様は `commands/task.md` の「ファイルの読み方（正本）」に従って読む。一時ファイルは専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'EOF'`）を使わない（本文中のコマンド例を、破壊的コマンドのガードが誤検知するため）。
-- ミス・想定外の停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従う。各 worker は共有契約の常設規則に従い、追記を自分の作業ブランチ上で行い、`/task-manager` は自分が `main` 上で検知した事象を、ファイルに追記せず `/work` への最終報告に事実のまま含める（作業ブランチが無い場面の扱い。共有契約 7）。Phase 3 でレビューが通らず停止した issue は、PR ブランチへの追記・commit・push を共有契約 7 に従って同じ worker に行わせてよい。
+- ミス・想定外の停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従う。worker は、自分の作業ブランチで保存と取り込みを行う。`/task-manager` は、自分が検知した事象、worker が `log_entries` で返した未保存の事象、`/review-merge` が返した `log_events` を、その時点で pending に保存する。ログのためだけに worker を再開したり push したりしない（共有契約 7）。
 
 ## コンテナ worker（`worker_runtime: container` のときだけ）
 
@@ -49,7 +49,7 @@ worker をサブエージェントではなく、対象リポジトリだけが�
 
 - plan の提示: Step 2 の「ユーザーへの提示」（worker が中断を勧めている場合は「上流の見直しを勧める場合」も）
 - 承認後: Step 2 の「ユーザーから OK が出た場合」（issue の作成、`approved-scope.txt` の形式、検証結果の扱い）
-- レビュー指摘や CI 失敗の修正: Phase 3 の「修正時の原則」
+- レビュー指摘や CI 失敗の修正: Phase 3 の「修正時の原則」と「修正時のログ」
 
 **起動と再開**
 
@@ -73,20 +73,20 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 
 `work_request` の場合は、1 の前に次を行う。
 
-`commands/task.md` Step 2 の「issue が未作成の場合」に従って issue を作成し、番号を 4 で worker へ渡す。プランの承認が作成の承認を兼ねる。作成できなければ worker を再開せず停止して報告する。以降はこの issue を accepted issue と同じに扱う。
+`commands/task.md` Step 2 の「issue が未作成の場合」に従って issue を作成し、番号を 4 で worker へ渡す。計画中に `issue_pr: none` で保存した記録があれば、`pending-log.sh link` で番号を補完する。プランの承認が作成の承認を兼ねる。作成できなければ worker を再開せず停止して報告する。以降はこの issue を accepted issue と同じに扱う。
 
 1. `${SESSION_TMP_DIR}/approved-scope.txt` に、承認された plan の承認範囲を `commands/task.md` Step 2 の形式で Write する。
 2. `verify-session-approved.sh` を実行し、配送先スナップショットを固定する。同じ session に以前の作業の `session-approved` が既にある場合は、この作業の plan 承認に基づき `verify-session-approved.sh amend` を実行する。`OK` 以外なら worker を再開せず停止して報告する。
 3. `OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する。親は実装ファイルを編集しないため Phase 1 のガードは不要で、残すと自動承認が続く。配送先スナップショットは残る。失敗した場合は停止して報告する。
-4. もう一方の候補の実行が残っていないことを確かめ、承認結果を `resume --approved` で worker へ渡す。スクリプトは、現在の承認範囲に対する承認記録を確認できなければ、コンテナを起動せず終了コード 2 で拒否する。
+4. もう一方の候補の実行が残っていないことを確かめ、承認結果を `resume --approved` で worker へ渡す。親がこの issue のために pending へ保存した記録があれば、その ID も渡す。worker は親のセッションを知らず、渡さないと別作業の記録に分類するためである。スクリプトは、現在の承認範囲に対する承認記録を確認できなければ、コンテナを起動せず終了コード 2 で拒否する。
 5. worker が `state: needs_decision` で停止した場合、再承認までの再開には `--approved` を付けない。再承認後に 1〜3（2 は `amend`）を行い、`--approved` を付けて再開する。
 
 **container handoff 後（親が行う）**
 
 1. 現在の branch・HEAD が handoff と一致し、`Base SHA` を祖先に含み、ローカル `main` が動いておらず、作業ツリーが clean であることを確認する。一致しなければ push せず停止する。
-2. 本文の `Plan Second Opinion` が渡した記録と同じことを確認し、違えば渡した記録に直す。handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
-3. push 後の remote head が handoff の `head_sha` と一致することを確認し、Phase 3 へ進む。
-4. Phase 3 の修正は worker に `resume --approved` で行わせる。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
+2. 本文の `Plan Second Opinion` が渡した記録と同じことを確認し、違えば渡した記録に直す。`log_entries` に別作業の記録があれば、本文の `Changed Files` と `Notes for Reviewers` に明記されていることも確認する（共有契約 9）。handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
+3. push 後の remote head が handoff の `head_sha` と一致することを確認し、`pending-log.sh link "#<N> / PR #<P>"` を実行して、Phase 3 へ進む。`unlinked` と出力された記録のうち、ID を指定して補完してよいのは、親自身がこの issue のために `add` で保存したものと、worker が自分で保存した ID として `log_entries` に書いたものだけである。`this-work` の分類や issue 番号の一致を根拠にしない（共有契約 5）。
+4. Phase 3 の修正は worker に `resume --approved` で行わせる。worker は PR 番号を知らないため、指示に `#<N> / PR #<P>` を含める。worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。
 
 **失敗と中断**
 
@@ -189,7 +189,7 @@ worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復�
 - `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・範囲・承認済みの方法・ユーザー決定事項>`（worker が選んだ Playbook・原則とその理由は渡さない）、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`、`worker_runtime: <受け取った値>`、`reviewer_agent: <「プランの比較」で記録した値。ホスト実行では none>`（取得済みなら `session_tmp_dir`・`parent_issue` も渡す）。`worker_runtime` は再評価を含む全ラウンドで変えない。`reviewer_agent` も同じである。
 - worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は Phase 1 の実装中に逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
 - `status: merged`: `completed` へ遷移させ、`review_result`・`merge_result`・`close_issue_result`・`log_events` を `/work` への報告に保持する。
-- worker に修正させる場合（`fix`・`ci_failed` とも）は、`commands/task.md` Phase 3 の「修正時の原則」に従うよう再開時に伝える。worker が `hold` を返したら、下記の `hold` と同じく停止する。
+- worker に修正させる場合（`fix`・`ci_failed` とも）は、`commands/task.md` Phase 3 の「修正時の原則」と「修正時のログ」に従い、その回の事象のログを修正コミットの push に必ず含めるよう再開時に伝える。親が検知した事象は、再開の前に pending へ保存しておく。worker が `hold` を返したら、下記の `hold` と同じく停止する。
 - `status: changes_requested`（1〜2回目）:
   - 形式不正による `changes_requested` は worker を再開せず1回消費して次回呼び出しへ進む。
   - それ以外の blocking 指摘は、1件ごとに一次証拠に基づいて `fix` / `rebut` / `hold` に分類する:
@@ -216,6 +216,7 @@ review_results:
 ready_pr_urls:
 delivery_results:
 validation_results:
+log_entries: <共有契約 8 の形の記録結果 | none>
 remaining_worktrees:
 manual_recovery:
 ```
