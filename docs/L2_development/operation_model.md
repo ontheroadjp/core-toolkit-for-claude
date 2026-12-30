@@ -20,7 +20,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 Docker や通常の経路が使えないとき、または toolkit 自体を修理するときは、ユーザーの明示指示で `/work-host #N` を使う。エージェントが自分の判断で選ぶことも、他のコマンドの失敗時に自動で切り替えることもない。
 
-根拠: `components/commands/work.md:70-185`, `components/commands/work-multi.md:1-137`, `components/commands/work-host.md:1-19`
+根拠: `components/commands/work.md:70-185`, `components/commands/work-multi.md:1-145`, `components/commands/work-host.md:1-19`
 
 ## 各ワークフローの役割
 

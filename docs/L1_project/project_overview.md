@@ -11,7 +11,7 @@
 | 領域 | 実装 | 役割 | 根拠 |
 |---|---|---|---|
 | 実装入口 | `components/commands/work.md` | 1〜3 issue の atomic preflight、workspace ownership、`/task-manager` への委譲、final cleanup。worker とレビュアーは必ずコンテナで動く | `components/commands/work.md:1-185` |
-| 隔離 worktree 入口 | `components/commands/work-multi.md` | 並行セッション向けに標準 `git worktree add` で隔離 worktree（`<parent>/<repo>-worktree-N`）を作成し、`${SESSION_TMP_DIR}/work-dir.txt` を通じて `/work` を実行する親非依存の opt-in 入口 | `components/commands/work-multi.md:1-137` |
+| 隔離 worktree 入口 | `components/commands/work-multi.md` | 並行セッション向けに標準 `git worktree add` で隔離 worktree（`<parent>/<repo>-worktree-N`）を作成し、`${SESSION_TMP_DIR}/work-dir.txt` を通じて `/work` を実行する親非依存の opt-in 入口 | `components/commands/work-multi.md:1-145` |
 | open issue の選択と実装 | `components/commands/work-multi-auto.md` | `/triage-issues` が提示した上位5件からユーザーが選んだ1〜3件を、`/work-multi` へ渡して実装し、終了する入口 | `components/commands/work-multi-auto.md:1-129` |
 | 復旧用のホスト実行 | `components/commands/work-host.md` | issue 1件を、確認から merge・close までホストだけで完了する独立した入口。Docker と通常経路の仕様に依存せず、toolkit の `origin/main` から取り出した資産で動く | `components/commands/work-host.md:1-408` |
 | agenda 対話 | `components/commands/mtg.md` | `agenda` label の issue を、L0 と該当する原則を踏まえて人間主導で検討し、明示指示時のみ `/new-issue` へ進む | `components/commands/mtg.md:1-112` |
@@ -45,7 +45,7 @@
 
 ## エントリポイント
 
-- AI 実装の通常の入口は `/work #x [#y] [#z]` だけである（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、workspace と cleanup を所有する。根拠: `components/commands/work.md:1-185`, `components/commands/work-multi.md:1-137`
+- AI 実装の通常の入口は `/work #x [#y] [#z]` だけである（並行セッション向け隔離 worktree 入口は `/work-multi`）。全入力を mutation 前に検証し、workspace と cleanup を所有する。根拠: `components/commands/work.md:1-185`, `components/commands/work-multi.md:1-145`
 - 復旧用の入口は `/work-host #N` で、ユーザーが明示した場合だけ使う。Phase 0〜3 を自身の仕様だけで完結し、`/work`・`/task`・`/review-merge` を呼ばない。根拠: `components/commands/work-host.md:1-408`
 - 実装から PR 文面の準備と `/docs-sync` までは、コンテナ worker が `/task` Phase 1〜2 で担う。push・PR 作成（`/git-pr`）は親の `/task-manager` が行い、レビュー・merge・ローカル `main` 同期・`/close-issue` は、その Phase 3 から `commands/review-merge.md` を呼び出して実行する。根拠: `components/commands/task.md:286-355`, `components/commands/task-manager.md:1-259`, `components/commands/review-merge.md:1-395`
 - 任意スタンドアロン入口: `/how`・`/why`（read-only のコード調査）、`/mtg`（agenda 対話）、`/new-issue`（issue 作成）、`/triage-issues`（実装候補とクローズ候補の提示、承認されたクローズ）、`/work-multi-auto`（候補から選ばれた issue の実装。実装は `/work-multi` に委譲）、`/review-merge`（既存 PR 単発レビュー・merge）、`/close-issue`（issue / 親 chain close）、`/concept-maker`（L0 昇格候補処理）、`/init-docs`（docs 再構築）、`/rebuild-docs`（肥大化・陳腐化 docs の承認付き整理と再正規化）。
