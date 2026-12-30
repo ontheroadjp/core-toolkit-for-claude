@@ -56,13 +56,13 @@ issue を入力順に完全直列で1件ずつ処理する（`MAX_TASK_WORKERS =
 
 worker が中断を勧めている場合（`/task` の節を参照）は、通常の承認の質問の代わりに、中断して上流を先に直すか、範囲内の案で進めるかを尋ねる。状態は `awaiting_plan_approval` のまま扱う。中断が選ばれたら、worker を再開せず、リポジトリも変更しないで `/work` へ返す。その issue は `completed` にならないため、後続の issue も起動しない（issue #681）。
 
-`/work` へ返す前に、親は上流の修正の issue 作成と、元の issue をそれにブロックさせる native `blocked_by` の設定を提案する。中断の選択は作成の承認とみなさず、`/new-issue` の単一承認で両方の承認を得る。断られたら GitHub を変更しない。同じ内容の open issue があれば、作らずにそれを使う。plan が未承認で配送先スナップショットがないため、書き込み先は `--repo` で固定する。`blocked_by` の設定に失敗しても上流 issue は残し、手動コマンドを報告する。元の issue がない `work_request` では、`blocked_by` を設定しない。`pending` ラベルは「実装するか未定」を表すため付けず、上流 issue の `/work` も自動では始めない（issue #750）。
+`/work` へ返す前に、親は上流の修正の issue 作成と、元の issue をそれにブロックさせる native `blocked_by` の設定を提案する。中断の選択は作成の承認とみなさず、書き込みの前に、上流 issue の形態と理由・ドラフト・ラベルと `blocked_by` の設定をまとめて提示し、1回の承認を得る。`/new-issue` は作成前の確認を行わないため、この承認は `task-manager.md` が所有する（issue #756）。断られたら GitHub を変更しない。同じ内容の open issue があれば、作らずにそれを使う。plan が未承認で配送先スナップショットがないため、書き込み先は `--repo` で固定する。`blocked_by` の設定に失敗しても上流 issue は残し、手動コマンドを報告する。元の issue がない `work_request` では、`blocked_by` を設定しない。`pending` ラベルは「実装するか未定」を表すため付けず、上流 issue の `/work` も自動では始めない（issue #750）。
 
 自明でない作業のプランを作るときは、親以外の2つの agent に並行してプランを作らせ、親が比べて1つにまとめる（「プランの比較」節を参照、issue #684）。実装を担当しない方の agent を `reviewer_agent` として記録し、再評価を含む全ラウンドで `review-merge.md` に渡す。比較しなかった場合や、比較でレビュアーが決まらない場合は `agy` を渡す（issue #712）。`none` を渡さないのは、親が `agy` のときに、レビューがホストのサブエージェントへ切り替わるのを防ぐためである（issue #739）。
 
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
-根拠: `components/commands/task-manager.md:1-256`, issue #400, issue #406, issue #408, issue #414, issue #649, issue #653, issue #681, issue #684, issue #691, issue #712, issue #739, issue #750
+根拠: `components/commands/task-manager.md:1-258`, issue #400, issue #406, issue #408, issue #414, issue #649, issue #653, issue #681, issue #684, issue #691, issue #712, issue #739, issue #750, issue #756
 
 ### コンテナ worker
 
@@ -366,15 +366,15 @@ issue を close し、native sub-issue の親の sub-issue が全て closed な�
 
 実装を伴わず、rough idea から issue draft を作成して `gh issue create` する任意 pre-`/work` flow。issue の形態（分割しない／Phase分割／親子issue分割／単体分割）は Step 1/2 で得た事実だけを根拠に AI が決定し、ユーザーには選択させない。複数当てはまる場合はより単純な形態を選び、事実が不足する場合はその事実だけを確認する。ユーザーが形態を明示的に指定した場合はそれに従う。親子issue分割の場合は親issueを先に作成してから子issueを作成し、各子issueを GitHub の native sub-issue として紐付ける。親子関係は native sub-issue を唯一の source of truth とし、親本文の Markdown task list や子issueへの親参照コメントは使用しない。issue 本文は実行 agent に応じて `.claude/templates/issue.md` または `.codex/templates/issue.md` を使う。
 
-Step 2 は個別の内容確認を求めず、Step 4 で決定した形態とその理由、ドラフト、ラベル（既存採用 or 新規提案）をまとめて一度に提示し、単一承認で「issue の形態」「ドラフト内容」「ラベル（採用/新規作成）」「`gh issue create` の実行」を一括認可する（issue #301）。承認後の `gh issue create` / `gh label create` は通常の権限判定に従い、session-approved は書き込まない・参照しない（standalone でも使えるため。#550）。`components/commands/task.md` が Step 4〜5 のみを呼び出す issue 自動生成経路では、task.md 自身のプラン承認と二重にならないよう、この単一承認をスキップする。
+直接起動では、形態の決定、ドラフト作成、ラベル選定が済んだら、作成前の確認を求めずに issue を作成し、使った形態と作成した issue の番号を最後に報告する。合う既存ラベルがなければ、リポジトリのラベルを増やさず、ラベルなしで作成する（issue #756）。`gh issue create` / `gh label create` は通常の権限判定に従い、session-approved は書き込まない・参照しない（standalone でも使えるため。#550）。`/task`（issue 自動生成経路）と `/task-manager`（中断後の上流 issue）は一部の Step だけを使い、作成の承認は呼び出し元が所有する。
 
-複数 issue のバッチでは、各ドラフトが技術的依存のみを `blocked by` として宣言でき、単一承認で認可される。全 issue と sub-issue 紐付けの作成後に `gh issue edit <blocked> --add-blocked-by <blocker>` で native `blocked_by` を設定し、失敗しても rollback せず失敗した関係を最終報告する（新しい承認は追加しない。issue #492）。
+複数 issue のバッチでは、各ドラフトが技術的依存のみを `blocked by` として宣言できる。全 issue と sub-issue 紐付けの作成後に `gh issue edit <blocked> --add-blocked-by <blocker>` で native `blocked_by` を設定し、失敗しても rollback せず失敗した関係を最終報告する（新しい承認は追加しない。issue #492）。
 
-委譲時の issue・label 操作は承認済みの repository に限定する。新規ラベルはプランで承認された場合に作成する。
+委譲時の issue・label 操作は承認済みの repository に限定する。新規ラベルは呼び出し元で承認された場合だけ作成する。
 
 テンプレートの Current Behavior / Reproduction / Decisions / Open Questions、Scope の In / Out、Done Criteria の確認方法は任意で、該当がなければ省略し、埋めるためだけの質問はしない。AI がコードを読んで確認した事実は、根拠（`path:symbol`）と base commit を付けて Current Behavior に書ける。推測・補完の禁止と、親issueの Done Criteria 必須は変わらない（issue #723）。
 
-根拠: `components/commands/new-issue.md:1-185`, issue #301, issue #625, issue #723
+根拠: `components/commands/new-issue.md:1-166`, issue #625, issue #723, issue #756
 
 ### `/coding-*` (`components/commands/coding-*.md`)
 
@@ -590,7 +590,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 worker への指示が、専用のファイル読み取りツールの使用と再読の禁止を含むことも検査する（issue #649）。専用ツールがない場合だけシェルでの読み取りを認め、拒否や失敗では切り替えない条件が、`task.md` と worker への指示の両方にあることも検査する（issue #720）。リポジトリのファイル編集に専用ツールを使う規則が、`task.md` と worker への指示の両方にあることも検査する（issue #691）。親のファイルの読み書きの契約と、親が参照する `task.md` の節が存在することも検査する（issue #653）。`--agent` の検証・引き継ぎ・全 `resume` への適用と、親のセッション ID の契約も検査する（issue #658）。中断の推奨を中継し、worker を再開せずに停止する契約も検査する（issue #681）。中断後の上流 issue について、明示的な承認、`blocked_by` の向き、`pending` を付けないこと、失敗時に取り消さないことも検査する（issue #750）。プランの比較の候補・独立性・代替・省略・4基準、親による原則の参照、最終プランと記録の受け渡し、PR テンプレートの記録形式も検査する（issue #684）。3つの入口が作業を始める前に `--no-container` を拒否すること、ホストの worker とレビュアーの経路が残っていないこと、Docker を使えない場合に `/work-host` を自動で始めないこと、`--no-container` の残存箇所、`AGENTS.md` の管理ブロックの一致も検査する（issue #739）。レビュアーの既定のコンテナ実行、停止時の案内、ホスト用コマンドと `container-worker.sh` のモデル・拒否規則の一致も検査する（issue #664）。実装を担当しない候補をレビュアーとすること、全ラウンドでの `reviewer_agent` の受け渡し、新しい会話でのレビュー、失敗時に別の agent へ切り替えないことも検査する（issue #712）。blocking の適格基準、反証の理由、再レビューの範囲、結果コメントの投稿と失敗時の停止も検査する。過去の結果コメントを選ぶコマンドと、今回の投稿が届いたかを確かめるコマンドは、`review-merge.md` から取り出し、同じ文書の投稿形式で作ったコメントに対して実行する。
 
-根拠: `tests/commands/test-task-manager.sh:1-585`
+根拠: `tests/commands/test-task-manager.sh:1-590`
 
 `tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。`review` では、3つの agent のそれぞれについて、起動引数、マウントの完全一致、専用 volume、省略時に `agy` を使うこと、承認記録があっても読み取り専用であること、広すぎるディレクトリと不正な option の拒否、Docker・ログインがない場合の失敗を検証する。イメージがない場合に `start`・`resume`・`review`・`login` が build して続行すること、イメージがあれば build しないこと、build の失敗と Docker に接続できない場合を別のエラーで報告することも検証する（issue #676）。Claude Code の `start` と `resume` が、コミットの attribution を空にする設定を渡すことも検証する（issue #729）。偽の `gh` を使い、3つの agent の `start`・`resume`・`resume --approved` で GitHub のトークンが決まった優先順位で渡ること、得られない場合も起動すること、`review` に渡らないこと、値が引数・出力・実行ログに出ないこと、トークンを渡す実行で Docker のログを止めることも検証する。
 

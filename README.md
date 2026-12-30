@@ -110,7 +110,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
 
 ```text
 /new-issue (optional)
-  rough idea -> issue draft(s) -> user runs /work #N
+  rough idea -> issue(s) created without a confirmation step -> user runs /work #N
 
 /work [--agent claude|codex|agy] [#x] [#y] [#z] (the normal implementation entry; needs Docker)
   all issues -> atomic read-only preflight; any other option is rejected before work starts
