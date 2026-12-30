@@ -78,6 +78,7 @@ assert_contains "$INIT_DOCS" 'git commit -m "docs: initialize project documentat
 # Agents commit directly and whenever they want; a final commit is only needed for what is left (issue #727).
 assert_contains "$TASK" '作業ブランチでは、区切りのよい時点で、自分の判断で `git commit` してよい' 'task lets agents commit at their own discretion'
 assert_contains "$TASK" '未コミットの変更が残っていれば、「コミットの規則」に従ってコミットする。すべてコミット済みなら何もしない' 'task skips the final commit when everything is committed'
+assert_contains "$TASK" 'メッセージに `Co-Authored-By:` や、メールアドレスを含む trailer を書かない' 'task forbids email-bearing commit trailers (issue #729)'
 assert_contains "$DOCS_SYNC" '`git commit -m "docs: sync documentation"` を実行する。すべてコミット済みなら何もしない' 'docs-sync commits directly and only when needed'
 assert_contains "$WORK" 'コミット済みであることは実装完了を意味しない' 'work checks the done criteria before resuming at Phase 2'
 # The brackets keep this check from matching itself.
