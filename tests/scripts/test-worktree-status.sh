@@ -97,6 +97,8 @@ mkdir -p "$LINKED_MAIN" "$LINKED_TMP"
     git init -q -b main
     git config user.email test@example.com
     git config user.name test
+    printf 'scripts/__pycache__/\n.venv/\n' > .gitignore
+    git add .gitignore
     printf 'tracked\n' > tracked.txt
     git add tracked.txt
     git commit -qm init
@@ -110,13 +112,24 @@ EOF
     chmod +x .codex/hooks/lib/session-paths.sh
 )
 ln -s "${LINKED_MAIN}/linked.txt" "${LINKED_WT}/linked.txt"
-printf 'real\n' > "${LINKED_WT}/real.txt"
+mkdir -p "$LINKED_WT/scripts/__pycache__" "$LINKED_WT/.venv"
+touch "$LINKED_WT/scripts/__pycache__/a.pyc" "$LINKED_WT/.venv/pyvenv.cfg"
 printf '%s\n' "$LINKED_WT" > "${LINKED_TMP}/work-dir.txt"
-printf 'linked.txt\n' > "${LINKED_TMP}/worktree-untracked-symlinks.txt"
+printf 'linked.txt\n.venv\n' > "${LINKED_TMP}/worktree-untracked-symlinks.txt"
 
 workdir_status="$(cd "$LINKED_MAIN" && HOME="$HOME_DIR" bash "$SCRIPT")"
-assert_not_contains "$workdir_status" 'linked.txt' 'work-dir.txt linked worktree excludes manifest symlink'
-assert_contains "$workdir_status" '?? real.txt' 'work-dir.txt linked worktree keeps real untracked change'
+if [[ -n "$workdir_status" ]]; then
+    printf 'FAIL: expected clean worktree with ignored cache and recorded link and venv, got: %s\n' "$workdir_status"
+    failures=$((failures + 1))
+fi
+
+printf 'real\n' > "$LINKED_WT/real.txt"
+printf 'changed\n' > "$LINKED_WT/tracked.txt"
+workdir_status="$(cd "$LINKED_MAIN" && HOME="$HOME_DIR" bash "$SCRIPT")"
+if [[ "$workdir_status" != $' M tracked.txt\n?? real.txt' ]]; then
+    printf 'FAIL: expected only tracked and untracked changes, got: %s\n' "$workdir_status"
+    failures=$((failures + 1))
+fi
 
 printf '%s\n' "${TMP_DIR}/missing-dir" > "${LINKED_TMP}/work-dir.txt"
 rc=0

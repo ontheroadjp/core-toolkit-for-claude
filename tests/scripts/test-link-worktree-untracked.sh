@@ -217,7 +217,7 @@ mkdir -p "$WD_MAIN" "$WD_TMP"
     git init -q -b main
     git config user.email 'test@example.com'
     git config user.name test
-    printf '.claude/\n.codex/\n.venv/\n' > .gitignore
+    printf '.claude/\n.codex/\n.venv/\nscripts/__pycache__/\n' > .gitignore
     printf 'tracked\n' > tracked.txt
     git add .gitignore tracked.txt
     git commit -qm init
@@ -244,6 +244,8 @@ assert_symlink_to "${WD_WT}/.codex" "${WD_MAIN}/.codex" \
 assert_symlink_to "${WD_WT}/extra.txt" "${WD_MAIN}/extra.txt" \
     'work-dir.txt: link invoked from main repo creates symlink inside linked worktree'
 
+mkdir -p "$WD_WT/scripts/__pycache__"
+touch "$WD_WT/scripts/__pycache__/a.pyc"
 wd_status="$(cd "$WD_MAIN" && HOME="$HOME_DIR" bash "$STATUS_SCRIPT")"
 if [[ -z "$wd_status" ]]; then
     printf 'PASS: %s\n' 'worktree-status.sh reports clean with link-toolkit and lazy symlinks'
@@ -260,6 +262,7 @@ assert_absent "${WD_WT}/.claude" 'unlink removes self-created .claude symlink'
 assert_absent "${WD_WT}/.codex" 'unlink removes self-created .codex symlink'
 assert_absent "${WD_WT}/extra.txt" 'unlink removes self-created lazy symlink'
 
+test -f "$WD_WT/scripts/__pycache__/a.pyc"
 if git -C "$WD_MAIN" worktree remove "$WD_WT" >/dev/null 2>&1; then
     printf 'PASS: %s\n' 'git worktree remove without --force succeeds after unlink'
 else

@@ -69,18 +69,14 @@ if [[ ! -f "$manifest" ]]; then
     exit 0
 fi
 
-# Filter only untracked (??) and ignored (!!) entries — never tracked modifications — so
-# real edits are never hidden even if a path overlaps with a manifest entry (issue #318).
+# Only filter untracked entries so manifest overlaps never hide tracked edits (#318).
 is_recorded_symlink_status() {
     local entry=$1
     local status=${entry:0:2}
     local path=${entry:3}
     local recorded_path
 
-    case "$status" in
-        '??'|'!!') ;;
-        *) return 1 ;;
-    esac
+    [[ "$status" == '??' ]] || return 1
 
     path=${path%/}
 
@@ -93,8 +89,9 @@ is_recorded_symlink_status() {
     return 1
 }
 
+# Use Git's default ignore handling so caches do not block worktree cleanup (#741).
 while IFS= read -r -d '' entry; do
     if ! is_recorded_symlink_status "$entry"; then
         printf '%s\n' "$entry"
     fi
-done < <(git -C "$target_dir" status --porcelain -z --ignored=matching)
+done < <(git -C "$target_dir" status --porcelain -z)
