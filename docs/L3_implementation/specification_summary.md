@@ -447,7 +447,7 @@ session-approved は検証マーカー（`session-approved.verified`）が存在
 
 decision log（`logs/auto-approve/YYYY-MM.log`）には blocked の判定だけを追記する。approved と user_prompt は記録しない（issue #485）。
 
-根拠: `components/hooks/auto-approve-readonly.sh:1-2751`, `components/hooks/lib/approval-safety.sh:1-578`, `components/hooks/lib/session-id.sh:1-117`, `AGENTS.md`
+根拠: `components/hooks/auto-approve-readonly.sh:1-2751`, `components/hooks/lib/approval-safety.sh:1-578`, `components/hooks/lib/session-id.sh:1-123`, `AGENTS.md`
 
 ### `components/hooks/lib/approval-safety.sh`
 
@@ -472,7 +472,7 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 `components/hooks/auto-approve-readonly.sh` と `components/hooks/cleanup-session.sh` が共有するセッション ID 解決 helper（`session_id_resolve`/`session_id_sanitize`/`session_id_hash_key`/`session_id_is_codex_hook`）。両ファイルに重複していたロジックを一本化した。repository 別のキーを求める `repo_key_resolve` と、セッション状態のキーを求める `session_repo_key_resolve` も持つ。後者は `session-paths.sh` と `auto-approve-readonly.sh` が使い、`container-worker.sh` はコンテナ名と `TMPDIR` を worktree ごとに分けるため前者を使う（issue #759）。`components/commands/*.md` は任意のユーザープロジェクトディレクトリで実行されるためこのファイルを `source` しない。以前は同じ解決式を各 `components/commands/*.md` にインライン展開していたが、この式自体（brace expansion・代入への command substitution）が `/work-multi` の worktree 隔離セッションで harness に拒否されていたため、現在は `components/hooks/lib/session-paths.sh` 経由で間接的に再利用する（issue #316）。
 
-根拠: `components/hooks/lib/session-id.sh:1-117`
+根拠: `components/hooks/lib/session-id.sh:1-123`
 
 ### `components/hooks/lib/workflow-status.sh`
 
@@ -484,7 +484,7 @@ PreToolUse hook で共有する Bash safety helper。system directory 破壊、b
 
 `components/commands/task.md`・`docs-sync.md`・`git-pr.md`が `source` ではなく `bash .claude/hooks/lib/session-paths.sh <session-approved|session-verified|session-tmp-dir|approved-scope>`（Codex: `.codex/...`）として直接実行するセッションパス解決 CLI（issue #316）。内部で `session-id.sh` の `session_id_resolve` を再利用し、標準出力へ絶対パスを1行返す。session state は repository 別で、repo-key（`<basename>-<hash8>`）は `session-id.sh` の `session_repo_key_resolve` が `git rev-parse --show-toplevel` から導出し、repository 外では exit 1 となる（issue #515）。linked worktree の中では、main checkout 側の同じセッションの `work-dir.txt` がその worktree を指す場合だけ、main checkout の repo-key を返す。親が worktree の中でスクリプトを実行しても承認記録を見つけられるようにするためである。`work-dir.txt` は、symlink でない通常ファイルに、実在するディレクトリの絶対パスが1行だけあり、正規化後に worktree のルートと一致する場合だけ有効とする。それ以外、main が bare リポジトリの場合、セッション ID が `container-worker` の場合は、worktree 自身の repo-key を使い、無関係な worktree に承認を流用しない（issue #759）。`session-approved` モードは `components/hooks/cleanup-session.sh`/`components/hooks/auto-approve-readonly.sh` と同じ formula（`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE` → `CLAUDE_CODE_KIT_SESSION_DIR` → `CLAUDE_CODE_KIT_STATE_HOME`/`XDG_STATE_HOME` の順にオーバーライドを尊重）で解決し、`session-verified` は検証マーカー（`<session-approved>.verified`）、`approved-scope` は session tmp 配下の承認範囲ブロック `approved-scope.txt`（issue #516）、`session-tmp-dir` モードは `CLAUDE_CODE_KIT_TMP_ROOT`（既定 `/tmp/claude-code-kit`）配下の絶対パスを返す。安定したセッション ID がなく `process-<PPID>` になる場合は、パスを返さず、対処（`CLAUDE_CODE_KIT_SESSION_ID` の指定）を示して exit 1 とする。呼び出しごとに値が変わり、保存した承認記録を二度と見つけられないためである。パスを直接指定するオーバーライドは ID がなくても使える（issue #658）。`install.sh` が `components/hooks/lib/*.sh` を `.claude/hooks/lib/`・`.codex/hooks/lib/` へ symlink することで、`components/commands/*.md` からインストール済みパス経由で直接実行できる。
 
-根拠: `components/hooks/lib/session-paths.sh:1-86`, `components/hooks/lib/session-id.sh:86-117`, issue #316, issue #759
+根拠: `components/hooks/lib/session-paths.sh:1-86`, `components/hooks/lib/session-id.sh:86-123`, issue #316, issue #759
 
 ### `components/hooks/guard-destructive-cmd.sh`
 
@@ -577,7 +577,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/hooks/test-session-paths.sh` は `components/hooks/lib/session-paths.sh`（issue #316）の functional test である。`session-approved`/`session-tmp-dir` 両モードの既定 formula、`CLAUDE_CODE_KIT_STATE_HOME`/`CLAUDE_CODE_KIT_SESSION_DIR`/`CLAUDE_CODE_KIT_SESSION_APPROVED_FILE`/`CLAUDE_CODE_KIT_TMP_ROOT` オーバーライドの優先順位、symlink 経由実行時の自己位置解決、不正引数時の異常終了、repository 別パス（repo ごとに別パス・同一 repo は同一パス・repository 外は exit 1）、安定したセッション ID がない場合の失敗と対処の表示を検証する。実際の linked worktree を使い、`work-dir.txt` が一致する場合だけ main checkout 側のパスを返すこと、一致しない・ない・不正な場合、main が bare の場合、`container-worker` の場合は worktree 自身のパスを返すこと、並行するセッションが互いの状態を使わないことも検証する（issue #759）。
 
-根拠: `tests/hooks/test-session-paths.sh:1-319`
+根拠: `tests/hooks/test-session-paths.sh:1-339`
 
 `tests/commands/test-work-multi.sh` は `components/commands/work-multi.md` が `EnterWorktree`/`ExitWorktree` に依存せず標準の `git worktree add --detach`（`<parent>/<repo>-worktree-N`、一時ブランチなし）・`${SESSION_TMP_DIR}/work-dir.txt`・`.claude`/`.codex` シンボリックリンク・コンテナ worker 有効化・`commands/work.md` への委譲で構成されゲート定義を重複していないこと、`components/skills/work-multi/SKILL.md` と `components/skills/work/SKILL.md` の契約、`components/commands/work.md` の `work-dir.txt`・linked worktree 検出・Phase 3 の clean merged owned worktree 自動削除、`AGENTS.md`（管理ブロック外）の `/work-multi` 案内、lazy linker と shared status helper の契約を静的検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の変更、`work-dir.txt` 経由の linked worktree 解決と不正値拒否、単体 `/work` 相当の通常 status を保持することを functional に検証する。
 
