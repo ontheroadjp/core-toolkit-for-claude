@@ -52,7 +52,7 @@ bash tests/commands/test-close-issue.sh
 bash tests/commands/test-new-issue.sh
 ```
 
-`test-playbooks-principles.sh` は、`components/principles/INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、Playbook の差し込み先、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、サイト3言語の原則一覧、PR テンプレートの記録形式を検証する。一覧・ファイル・見出しなどを崩した一時コピーで失敗することも確認する。
+`test-playbooks-principles.sh` は、`components/principles/INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、Playbook の差し込み先、調査モジュールが `/how`・`/why` の手順を複製していないこと、試作モジュールの書き込み先と禁止事項、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、サイト3言語の原則一覧、PR テンプレートの記録形式を検証する。一覧・ファイル・見出しなどを崩した一時コピーで失敗することも確認する。
 
 `test-work-host.sh` は、`work-host.md` の名前付きコードブロックを取り出して実行し、入力の検証、toolkit の資産の固定、レビュー用データの作成を確かめる。CI では、PyYAML がなければスキップせず失敗する。
 

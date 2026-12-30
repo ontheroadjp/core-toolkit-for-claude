@@ -98,6 +98,8 @@
     "components/playbooks/bugfix.md",
     "components/playbooks/feature.md",
     "components/playbooks/general.md",
+    "components/playbooks/investigation.md",
+    "components/playbooks/prototype.md",
     "components/playbooks/refactoring.md"
   ],
   "principles": [
@@ -107,8 +109,10 @@
     "components/principles/build-the-lever.md",
     "components/principles/curate-principles.md",
     "components/principles/encode-lessons-in-structure.md",
+    "components/principles/exhaust-the-design-space.md",
     "components/principles/fix-root-causes.md",
     "components/principles/foundational-thinking.md",
+    "components/principles/guard-the-context-window.md",
     "components/principles/laziness-protocol.md",
     "components/principles/least-privilege-and-separation.md",
     "components/principles/make-operations-idempotent.md",
@@ -117,6 +121,7 @@
     "components/principles/model-the-domain.md",
     "components/principles/prove-it-works.md",
     "components/principles/redesign-from-first-principles.md",
+    "components/principles/sequence-verifiable-units.md",
     "components/principles/subtract-before-you-add.md",
     "components/principles/test-behavior-not-implementation.md",
     "components/principles/type-system-discipline.md"

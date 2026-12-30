@@ -65,7 +65,7 @@ Claude Code / Codex hook scripts と共有 helper（`components/hooks/lib/`）�
 
 ### `components/playbooks/` と `components/principles/`
 
-`playbooks/` に作業の種類ごとの進め方、`principles/` に設計判断の基準（1原則1ファイル）と索引 `INDEX.md` を置く。`install.sh` が `.claude/` と `.codex/` の同名ディレクトリへ symlink する。`principles/LICENSE-pstack` は参考元の著作権表示とライセンス全文で、対象リポジトリへは配布しない。全量一覧は `docs/.ai/repo.profile.json` の `playbooks`・`principles` を正本とする。
+`playbooks/` に作業の種類ごとの進め方と調査・試作のモジュール、`principles/` に設計判断の基準（1原則1ファイル）と索引 `INDEX.md` を置く。`install.sh` が `.claude/` と `.codex/` の同名ディレクトリへ symlink する。`principles/LICENSE-pstack` は参考元の著作権表示とライセンス全文で、対象リポジトリへは配布しない。全量一覧は `docs/.ai/repo.profile.json` の `playbooks`・`principles` を正本とする。
 
 根拠: `components/principles/INDEX.md`, `install.sh`, `docs/.ai/repo.profile.json`
 
