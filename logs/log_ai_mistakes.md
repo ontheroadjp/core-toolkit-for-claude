@@ -855,7 +855,7 @@ date: 2026-12-30
 agent: container task-worker (claude)
 workflow: task
 step: task Phase 1 Step 1（現状調査）
-issue_pr: #742
+issue_pr: #742 / PR #744
 category: tool_misuse
 detected_by: hook
 what_happened: 調査中に環境変数の名前だけを得ようとして env | grep ... | cut を含むコマンドを実行し、PreToolUse:Bash フックにブロックされた。コマンド全体は実行されず、値の出力はなかった。該当部分を除いて再実行した。
@@ -870,7 +870,7 @@ date: 2026-12-30
 agent: 親
 workflow: task-manager
 step: task-manager plan 承認後の worker 再開
-issue_pr: #742
+issue_pr: #742 / PR #744
 category: tool_misuse
 detected_by: self
 what_happened: /work-multi で作成した worktree へ cd してから container-worker.sh resume --approved を実行したため、session-paths.sh の repo-key が元リポジトリではなく worktree のものに変わり、verify-session-approved.sh が元リポジトリのキーで保存した delivery-snapshot を参照できず終了コード 2 で拒否された。コンテナは起動しておらず、元リポジトリから work-dir.txt 経由で実行し直すことで解消した。
