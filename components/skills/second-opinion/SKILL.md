@@ -58,6 +58,8 @@ Where the plans contradict each other on a fact, read only the code or docs that
 
 Show the user only the summary of the final plan, in the format of `commands/task.md`. Do not show the two plans or the comparison unless asked. If either plan recommends pausing for an upstream fix, check its evidence and keep the recommendation when it holds.
 
+Keep every environment or installation warning that either candidate reports, such as a missing playbook, principle, or `INDEX.md` that needs `install.sh` to be run again, regardless of which plan is the base. Check it read-only where you can, including which environment is affected (`.claude` or `.codex`). Merge duplicates, drop a warning only when it is proven wrong, and mark it as unconfirmed when you cannot check it. Put each remaining warning in the final plan and in the user-facing summary as work for the user, and report it again at the end through `manual_recovery` of `commands/task-manager.md`. When none remains, add no entry. Do not run `install.sh` yourself.
+
 Send later change requests only to the implementer's conversation. Do not run both candidates again.
 
 ## Record

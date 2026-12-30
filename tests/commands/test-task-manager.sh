@@ -533,6 +533,18 @@ for line in '## Plan Second Opinion' 'Parent: `[agent]`' 'Candidates: `[agent]`,
   assert_contains "$PR_TEMPLATE" "$line" "the PR template has the record line: $line"
 done
 
+# Environment warnings survive the choice of the base plan and reach the user (issue #758).
+assert_contains "$SECOND_OPINION" 'Keep every environment or installation warning that either candidate reports' 'warnings from both candidates are kept'
+assert_contains "$SECOND_OPINION" 'a missing playbook, principle, or `INDEX.md` that needs `install.sh` to be run again, regardless of which plan is the base' 'missing toolkit assets are covered whichever plan is adopted'
+assert_contains "$SECOND_OPINION" 'Check it read-only where you can, including which environment is affected (`.claude` or `.codex`)' 'the parent checks a warning and its environment'
+assert_contains "$SECOND_OPINION" 'Merge duplicates, drop a warning only when it is proven wrong, and mark it as unconfirmed when you cannot check it' 'only a wrong warning is dropped'
+assert_contains "$SECOND_OPINION" 'in the user-facing summary as work for the user, and report it again at the end through `manual_recovery`' 'a warning reaches the summary and the final report'
+assert_contains "$SECOND_OPINION" 'When none remains, add no entry' 'no warning adds no entry'
+assert_contains "$SECOND_OPINION" 'Do not run `install.sh` yourself' 'the parent never runs the installer'
+assert_contains "$TASK_MANAGER" '環境・導入の警告があれば、plan gate の要約（承認後にユーザーが行う必要がある作業）と Phase 4 の `manual_recovery` に含める' 'task-manager hands the warnings to both reports'
+assert_contains "$TASK_MANAGER" 'manual_recovery: <手動での復旧手順と、未解消の環境・導入の警告' 'the return to work carries unresolved warnings'
+assert_contains "$WORK" '残存 worktree、manual recovery を報告する' 'work shows manual recovery in the final report'
+
 # AGY primary reviewer with sub-agent fallback (issue #575).
 assert_contains "$REVIEW_MERGE" 'agy --model gemini-4-neon-medium --sandbox --disable-slash-commands' 'review-merge invokes agy with the pinned model in a sandbox'
 assert_contains "$REVIEW_MERGE" '"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]' 'review-merge denies writes and commands to agy'
