@@ -1050,7 +1050,7 @@ date: 2026-12-31
 agent: 親
 workflow: task-manager
 step: plan 承認後（container-worker.sh resume --approved の起動）
-issue_pr: #758
+issue_pr: #758 / PR #760
 category: tool_misuse
 detected_by: self
 what_happened: /work-multi で作成した worktree に対して verify-session-approved.sh を元リポジトリの CWD で実行して delivery-snapshot を固定した後、container-worker.sh resume --approved を worktree へ cd してから実行した。session-paths.sh が worktree のパスから別ハッシュを解決したため delivery-snapshot が見つからず、終了コード 2 で起動を拒否された。その後、元リポジトリの CWD から再実行した。
