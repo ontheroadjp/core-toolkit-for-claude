@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-unset TMUX_PANE TMUX_DASHBOARD_BASE_URL
+unset TMUX_PANE TMUX_DASHBOARD_BASE_URL CLAUDE_CODE_KIT_CONTAINER_WORKER NOTIFY_PORT
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SCRIPT="${REPO_DIR}/components/hooks/notify-slack.sh"
@@ -11,9 +11,10 @@ mkdir -p "$TMP_DIR/bin" "$TMP_DIR/cfg/notify-server" "$TMP_DIR/.codex/hooks"
 ln -s "$SCRIPT" "$TMP_DIR/.codex/hooks/notify-slack.sh"
 ln -s "$REPO_DIR/components/hooks/auto-approve-readonly.sh" "$TMP_DIR/.codex/hooks/auto-approve-readonly.sh"
 printf '%s\n' "$(printf 'a%.0s' {1..64})" > "$TMP_DIR/cfg/notify-server/token"
-# Fake curl: record the --data argument.
+# Count every invocation, even if a request lacks --data.
 cat > "$TMP_DIR/bin/curl" <<'F'
 #!/bin/bash
+printf 'request\n' >> "$CAPTURE.calls"
 while [ $# -gt 0 ]; do
   if [ "$1" = "--data" ]; then printf '%s' "$2" > "$CAPTURE"; fi
   shift
@@ -27,6 +28,7 @@ check() { # description, condition result
 }
 send_event() { # payload, optional script path
     rm -f "$TMP_DIR/out"
+    : > "$TMP_DIR/out.calls"
     printf '%s' "$1" | CAPTURE="$TMP_DIR/out" XDG_CONFIG_HOME="$TMP_DIR/cfg" PATH="$TMP_DIR/bin:$PATH" \
         CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/state" bash "${2:-$SCRIPT}"
 }
@@ -183,5 +185,24 @@ check 'Codex auto-approval remains allowed' "$(jq -e '.hookSpecificOutput.decisi
 check 'Codex auto-approval does not notify' "$([ ! -e "$TMP_DIR/out" ] && echo ok)"
 send_event 'invalid JSON'
 check 'malformed JSON never contacts the relay' "$([ ! -e "$TMP_DIR/out" ] && echo ok)"
+
+check_delivery() { # expected requests per event
+    local expected="$1" event output marker="${CLAUDE_CODE_KIT_CONTAINER_WORKER:-unset}"
+    for event in Stop Notification PermissionRequest; do
+        if [[ "$event" == PermissionRequest ]]; then
+            output=$(send_event '{"hook_event_name":"PermissionRequest","tool_name":"MCPWrite","tool_input":{}}' \
+                "$TMP_DIR/.codex/hooks/auto-approve-readonly.sh")
+            check "worker=$marker Codex fallback stays neutral" "$([ "$output" = '{}' ] && echo ok)"
+        else
+            send_event "{\"hook_event_name\":\"$event\"}"
+        fi
+        check "worker=$marker $event request count is $expected" \
+            "$([ "$(wc -l < "$TMP_DIR/out.calls")" -eq "$expected" ] && echo ok)"
+    done
+}
+
+check_delivery 1
+CLAUDE_CODE_KIT_CONTAINER_WORKER=0 check_delivery 1
+CLAUDE_CODE_KIT_CONTAINER_WORKER=1 check_delivery 0
 
 [ "$failures" -eq 0 ]

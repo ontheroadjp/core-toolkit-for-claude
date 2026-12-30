@@ -1,6 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 
+# The host owns user-facing notifications, even when a worker has a valid token.
+[[ "${CLAUDE_CODE_KIT_CONTAINER_WORKER:-}" == "1" ]] && exit 0
+
 token_file="${XDG_CONFIG_HOME:-$HOME/.config}/notify-server/token"
 # Notifications are optional. Skip them if the local relay is not configured.
 [[ -f "$token_file" && -r "$token_file" ]] || exit 0
