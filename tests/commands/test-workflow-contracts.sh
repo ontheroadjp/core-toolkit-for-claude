@@ -80,7 +80,6 @@ assert_contains "$TASK" '作業ブランチでは、区切りのよい時点で�
 assert_contains "$TASK" '未コミットの変更が残っていれば、「コミットの規則」に従ってコミットする。すべてコミット済みなら何もしない' 'task skips the final commit when everything is committed'
 assert_contains "$TASK" 'メッセージに `Co-Authored-By:` や、メールアドレスを含む trailer を書かない' 'task forbids email-bearing commit trailers (issue #729)'
 assert_contains "$DOCS_SYNC" '`git commit -m "docs: sync documentation"` を実行する。すべてコミット済みなら何もしない' 'docs-sync commits directly and only when needed'
-assert_contains "$WORK" 'コミット済みであることは実装完了を意味しない' 'work checks the done criteria before resuming at Phase 2'
 # The brackets keep this check from matching itself.
 if removed_references=$(grep -rnE 'git[-]commit(\.md|`|/)|/git[-]commit|wip[:]' "$REPO_DIR/components" "$REPO_DIR/tests" "$REPO_DIR/site/guide" "$REPO_DIR/site/ja" "$REPO_DIR/site/zh" "$REPO_DIR/docs" "$REPO_DIR/README.md"); then
   printf 'FAIL: the removed commit command and automatic commits are not referenced\n%s\n' "$removed_references"
@@ -91,14 +90,12 @@ fi
 
 assert_contains "$TASK" '`/docs-sync` が停止または失敗として返った場合' 'task stops only when docs-sync reports failure or stop'
 assert_contains "$TASK" 'HARD STOP 時の `/init-docs` documentation-only mode によるドキュメント同期は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される' 'docs-sync owns documentation sync on hard stop and it always runs'
-assert_contains "$TASK" '承認の範囲内なら、ユーザー確認なしに即座に `/git-pr` を実行する' 'task creates the PR without asking for confirmation'
+assert_contains "$TASK" '承認の範囲内ならユーザー確認なしに即座に `/git-pr` を実行し' 'the parent creates the PR without asking for confirmation'
 assert_not_contains "$TASK" '追加の変更はありますか' 'task does not ask for additional changes before docs-sync'
 assert_contains "$TASK" '追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）' 'task always runs docs-sync automatically without a confirmation prompt'
 assert_contains "$TASK" '（plan の承認対象ではなく固定動作）' 'HARD STOP recovery is a fixed Phase 2 behavior, not a plan item'
 assert_contains "$DOCS_SYNC" '`/init-docs` を省略して差分更新などで代替したりしてはならない' 'docs-sync forbids skipping or substituting HARD STOP recovery'
 assert_contains "$DOCS_SYNC" '例外なく必ず実行する' 'docs-sync runs init-docs without exception on HARD STOP'
-assert_contains "$TASK" '`/rename <作業ブランチ名>` と同じ結果になるよう更新する' 'task renames the thread after switching to a work branch'
-assert_contains "$TASK" 'bash .claude/scripts/rename-thread.sh "$branch_name" || true' 'task invokes the project-local thread-renaming helper'
 assert_contains "$TASK" '<type>(#<issue番号>): <英語 description>' 'task uses issue-scoped Conventional Commit PR titles'
 assert_contains "$TASK" 'primary implementation commit と同じ type' 'task aligns the PR type with the primary implementation commit'
 assert_contains "$TASK" 'commit が 1 件か複数かにかかわらず' 'task keeps the PR title format independent of commit count'
@@ -108,7 +105,7 @@ assert_contains "$WORK" '単一 issue と複数 issue の両方に対する唯�
 assert_contains "$WORK" 'この Phase が完了するまで、project-wide investigation、checkout、stash' 'work preflight precedes investigation and mutation'
 assert_contains "$WORK" '`commands/task-manager.md` へ委譲する' 'work delegates accepted batches to task-manager'
 assert_contains "$WORK" '委譲先が完了または停止して制御を返した後' 'work owns final cleanup after delegation'
-assert_contains "$TASK" '通常の単一 issue と、`/task-manager` が起動する delegated worker は同じ実装契約' 'ordinary and delegated tasks share one contract'
+assert_contains "$TASK" '変更の規模、件数、docs 変更の要否では分岐しません' 'every implementation shares one contract'
 
 assert_contains "$DOCS_SYNC" '方針がない repository にはこのルールを強制しない' 'docs-sync respects repository-specific documentation policy'
 assert_contains "$INIT_DOCS" '方針がない repository にこの役割分担を強制しない' 'init-docs respects repository-specific documentation policy'
@@ -149,7 +146,7 @@ assert_contains "$REVIEW_MERGE" '実装者が選んだ Playbook・原則とそ�
 assert_contains "$REVIEW_MERGE" '承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking' 'clear in-scope principle violations are blocking'
 assert_contains "$REVIEW_MERGE" '承認範囲を超える再設計の提案は non-blocking' 'out-of-scope redesign suggestions are non-blocking'
 assert_contains "$TASK_MANAGER" '`commands/task.md` Phase 3 の「修正時の原則」' 'task-manager fixes follow the shared principle rule'
-assert_contains "$TASK" '承認済みプランからの逸脱・未達項目' 'final report lists deviations first'
+assert_contains "$WORK" '最初に承認済みプランからの逸脱・未達項目' 'final report lists deviations first'
 assert_not_contains "$TASK" 'docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）' 'task plan no longer carries Phase 2 recovery notes'
 assert_contains "$TASK" '3.0 逸脱時の停止規則（Phase 1 の実装中のみ有効。Phase 2 以降には適用しない）' 'Step 3.0 deviation rule is scoped to Phase 1'
 assert_contains "$TASK" '### Phase 2 以降・リポジトリ外操作の異常時（停止して報告）' 'task has a single stop-and-report section for Phase 2+ anomalies'
@@ -225,7 +222,7 @@ assert_contains "$WORK" '記録処理自体の失敗は、新しいミスや停�
 assert_contains "$WORK" '`absorb` の分類や issue 番号の一致を根拠に補完しない' 'only the work that saved an entry links it by ID'
 assert_contains "$TASK" '#### 修正時のログ' 'task owns the log steps of a fix'
 assert_contains "$TASK" '修正と同じ push に含める' 'task puts log entries into the fix push'
-assert_contains "$TASK" 'の作成直後に、`/git-pr` を実行した担当が `pending-log.sh link' 'task links entries to the PR once it exists'
+assert_contains "$TASK" 'PR の作成直後に `pending-log.sh link' 'the parent links entries to the PR once it exists'
 assert_contains "$TASK_MANAGER" 'その回の事象のログを修正コミットの push に必ず含めるよう再開時に伝える' 'task-manager asks the worker for log entries in the fix'
 assert_contains "$REVIEW_MERGE" '未申告の変更として blocking とする' 'review-merge checks that entries of other work are declared'
 for command_file in "$WORK" "$TASK" "$REVIEW_MERGE"; do
@@ -326,7 +323,7 @@ assert_not_contains "$SHARED_AGENTS" '作業開始時に `README.md` の以下�
 assert_contains "$SHARED_AGENTS" '`docs/.ai/repo.profile.json` と `docs/L3_implementation/specification_summary.md`' 'shared AGENTS.md points agents to repo profile and specification_summary.md'
 assert_not_contains "$WORK" 'README の Features・Design Principles・Usage を確認する' 'work Phase 1 G-2 no longer mandates reading README.md'
 assert_not_contains "$WORK" 'readme_sections_read:' 'work Phase 1 context omits mandatory readme_sections_read'
-assert_contains "$WORK" '`README.md` は人間向けの入口であり' 'work Phase 1 treats README.md as a human-facing entry point'
+assert_contains "$TASK" '`README.md` は人間向けの入口であり' 'task Phase 1 treats README.md as a human-facing entry point'
 assert_not_contains "$INIT_DOCS" '## Custom / Command の使い分け（AI向けルール）' 'init-docs Phase 6 no longer emits the obsolete command routing template'
 assert_not_contains "$INIT_DOCS" 'task.md: ドキュメント変更を伴う実装に特化' 'init-docs Phase 6 removes the obsolete 4-command list'
 assert_contains "$INIT_DOCS" '`install.sh` が `components/AGENTS.md` から管理ブロック' 'init-docs Phase 6 defers shared command routing to components/AGENTS.md via install.sh'
@@ -359,7 +356,6 @@ assert_contains "$WORK" '`logs/log_ai_mistakes.md`' 'work places log_ai_mistakes
 assert_contains "$WORK" '`logs/log_workflow_stops.md`' 'work places log_workflow_stops.md under logs/'
 assert_not_contains "$WORK" 'docs/L2_development/log_ai_mistakes.md' 'work removes docs/L2_development log_ai_mistakes path'
 assert_not_contains "$WORK" 'docs/L2_development/log_workflow_stops.md' 'work removes docs/L2_development log_workflow_stops path'
-assert_contains "$TASK" '`logs/log_ai_mistakes.md` / `logs/log_workflow_stops.md`' 'task final report references logs/ paths'
 assert_contains "$LOG_MISTAKES_TEMPLATE" '`logs/log_ai_mistakes.md`' 'log_ai_mistakes template specifies logs/ placement'
 assert_contains "$LOG_STOPS_TEMPLATE" '`logs/log_workflow_stops.md`' 'log_workflow_stops template specifies logs/ placement'
 
@@ -434,7 +430,7 @@ assert_contains "$MERGE_SCRIPT" '--squash --match-head-commit "$head"' 'the shar
 assert_contains "$CONCEPT_MAKER" '`commands/review-merge.md` の「共通の merge 手順」' 'concept-maker uses the shared merge procedure'
 assert_contains "$CONCEPT_MAKER" 'Step 2 で承認された文言と `根拠:` 行だけであること' 'concept-maker merges only the approved wording'
 assert_contains "$GIT_PR" '`/concept-maker` から呼ばれた場合: 常にスキップする' 'git-pr ignores stale docs-sync results for callers without docs-sync'
-assert_contains "$WORK" '**`/task`（および `/task-manager`）**' 'work applies the delivery snapshot to task'
+assert_contains "$WORK" '**`/task-manager`**: `/task` Step 2 のプラン項目にせず' 'work applies the delivery snapshot to task-manager'
 
 # Issue #628: /task is the only implementation route; the retired assets must not come back.
 for retired in commands/patch.md commands/patch-merge.md scripts/select-patch-merge-path.sh skills/patch skills/patch-merge; do
@@ -443,8 +439,8 @@ done
 retired_references=$(grep -rnE '/patch([^a-z_]|$)|patch-merge|patch\.md|select-patch|workflow: patch' \
   "$REPO_DIR/components" "$REPO_DIR/install.sh" "$REPO_DIR/AGENTS.md" || true)
 check "no active reference to a retired asset${retired_references:+: $retired_references}" [ -z "$retired_references" ]
-assert_contains "$WORK" '実装経路は `/task` だけである' 'work routes every implementation to task'
-assert_contains "$WORK" '同ファイルが plan 承認後に issue を作成する' 'work without an issue gets one after plan approval'
+assert_contains "$WORK" '実装経路は、`/task` を実行するコンテナ worker だけである' 'work routes every implementation to task'
+assert_contains "$WORK" 'issue は `/task-manager` が plan 承認後に作成する' 'work without an issue gets one after plan approval'
 assert_contains "$SHARED_AGENTS" '**実装経路は1つ**' 'shared AGENTS.md states the single route'
 assert_contains "$REVIEW_MERGE" '### main 版スクリプトの取り出し' 'review-merge owns the trusted script extraction'
 assert_contains "$REVIEW_MERGE" 'show origin/main:components/scripts/merge-pr.sh' 'review-merge runs the origin/main merge script'

@@ -759,3 +759,48 @@ impact: 未 push のコミット1件に行が残った。履歴の書き換え�
 preventable_by: skill_change
 improvement: #729 で task.md と container-worker.sh に対策済み。作業の開始後に入った規則は、開始済みの worker には届かない。
 status: open
+
+### 2026-12-30-141047391 入力検査前に重複を統合すると案内した
+date: 2026-12-30
+agent: 親
+workflow: work-multi
+step: Step 0 開始前
+issue_pr: #739
+category: wrong_assumption
+detected_by: self
+what_happened: コマンドの入力規則を確認する前に重複を統合すると案内した。work Phase 0 P-0 で規則を確認し、統合せず訂正した。
+root_cause: 文脈不足
+impact: 進捗案内を訂正した。実装への影響なし。
+preventable_by: skill_change
+improvement: work-multi の SKILL.md に、work の入力検査前に引数の補正を予告しない旨を追記する。
+status: open
+
+### 2026-12-30-053728940 テスト出力を許可範囲外の /tmp 直下へ書こうとして hook に止められた
+date: 2026-12-30
+agent: コンテナ worker（claude）
+workflow: task
+step: task Phase 1 Step 3.2
+issue_pr: #739
+category: tool_misuse
+detected_by: hook
+what_happened: 関連テストの出力を /tmp 直下のファイルへリダイレクトするコマンドを実行し、session temp の外への書き込みとして hook にブロックされた。ファイルは作られていない。変数に受け取る形に直して再実行した。
+root_cause: 仕様に従わなかった
+impact: コマンド1回の再実行。成果物への影響なし。
+preventable_by: none
+improvement: 既存の hook が防いだため、追加の対策は不要。
+status: open
+
+### 2026-12-30-053729822 PR 文面と引き継ぎファイルの準備より先に /docs-sync を始めた
+date: 2026-12-30
+agent: コンテナ worker（claude）
+workflow: task
+step: task Phase 2 Step 1
+issue_pr: #739
+category: other
+detected_by: self
+what_happened: Phase 2 Step 1 の pr-title.txt・pr-body.md・docs-sync-handoff.md を書く前に、Step 2 の /docs-sync の更新を始めた。更新後、コミット前に気付いて3ファイルを作成した。docs の更新には git diff と、同じ会話に残る調査結果を使った。
+root_cause: 仕様に従わなかった
+impact: 手順の順序違い。docs の再作業はなし。
+preventable_by: skill_change
+improvement: docs-sync.md の Phase 1 Step 2 で、/task から呼ばれたのに docs-sync-handoff.md がない場合は、先に作成するよう促す。
+status: open

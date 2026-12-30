@@ -48,4 +48,4 @@ Antigravity（`agy`）でツールキットを使う場合は、先に対象リ�
 - Git と、使用するエージェント
 - `jq`: hook の自動設定、Antigravity 用インストーラー、[`/work` のコンテナ worker](./#container) で使用
 - `gh` の認証: GitHub workflow で使用
-- Docker: [`/work` のコンテナ worker](./#container)（既定、`--no-container` でホスト実行）で使用
+- Docker: [`/work` のコンテナ worker](./#container)で使用（必須）

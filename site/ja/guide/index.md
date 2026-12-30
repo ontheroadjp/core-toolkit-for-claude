@@ -15,9 +15,9 @@
 | `/how` | 現在のコードを読み、仕組みや、新しい処理を置くべき場所を解説します。何も変更しません。 |
 | `/why` | 現在の形になった理由を、commit や PR などの記録を引用して説明します。推測は推測と明記し、記録に答えがなければそう伝えます。何も変更しません。 |
 | `/new-issue` | 任意の `/work` 前段ステップ。漠然としたアイデアを整形された GitHub issue に変換。複数 issue では技術的順序を native `blocked_by` 依存として設定可能。実装は行わない。 |
-| `/review-merge` | PR を編集せずに1回レビューし、CI の確認、squash merge、ローカル `main` の同期、`/close-issue` の呼び出しまで行います。レビュアーは、既定では読み取り専用のコンテナで動きます。2つの AI がプランを作った作業では、実装しなかった方がレビューし、それ以外では Antigravity CLI（`agy`）がレビューします。コンテナを使えない場合は、対処方法を案内して停止します。`--no-container` を指定するとホストで動き、`agy` を使えない場合は新規サブエージェントが担当します。変更を求められた場合、単独実行では merge せずに終了します。`/task`・`/task-manager` からも使われますが、`/work` から直接は呼ばれません。 |
+| `/review-merge` | PR を編集せずに1回レビューし、CI の確認、squash merge、ローカル `main` の同期、`/close-issue` の呼び出しまで行います。レビュアーは、既定では読み取り専用のコンテナで動きます。2つの AI がプランを作った作業では、実装しなかった方がレビューし、それ以外では Antigravity CLI（`agy`）がレビューします。コンテナを使えない場合は、対処方法を案内して停止します。自分で呼ぶときに `--no-container` を指定するとホストで動き、`agy` を使えない場合は新規サブエージェントが担当します。変更を求められた場合、単独実行では merge せずに終了します。`/task-manager` からも、必ずコンテナで使われますが、`/work` から直接は呼ばれません。 |
 | `/close-issue` | issue を close します。親 issue の sub-issue がすべて closed になると、親の Done Criteria を確認し、全項目を満たす場合だけ親も close します。さらに上の親にも同じ確認を繰り返します。 |
-| `/task` | 変更の規模にかかわらず使う、唯一の実装フロー。issue がなければプラン承認後に作成します。[Playbook と原則](/ja/developer/#playbooks-and-principles)を選んで実装し、docs 同期の後に Ready PR を作成します。 |
+| `/task` | 変更の規模にかかわらず使う、唯一の実装フロー。コンテナ worker が実行します。[Playbook と原則](/ja/developer/#playbooks-and-principles)を選んでプランを作り、承認後に実装と docs 同期を行います。 |
 | `/docs-sync` | 実装差分からドキュメントを更新します。その後、`/git-pr` が Ready PR を作成します。 |
 | `/init-docs` | プロジェクト設計ドキュメントの全再観測・再構築。`/docs-sync` が HARD STOP した際に実行。 |
 | `/rebuild-docs` | 肥大化・陳腐化した `docs/` を診断し、承認を得てから整理して `/init-docs` で再構築します。`docs/L0_concept/` は変更しません。 |
@@ -28,23 +28,24 @@
 ## /work の流れ {#work}
 
 1. 変更前に指定されたすべての issue を検証します。条件を満たす単一の `agenda` issue は `/mtg` に渡し、方針を議論します。
-2. プロジェクト情報を一度だけ読み込み、`/task` に進みます。issue 番号がない場合は、プランの承認後に `/task` が issue を作成します。
-3. プランの承認後に実装します。`/task` は docs 同期後に Ready PR を作り、親エージェントが `/review-merge` で最大3回レビューします。承認されると squash merge し、ローカルの `main` に取り込みます。
-4. 2〜3件を指定した場合は `/task-manager` が入力順に処理し、前の issue のマージ後に次を開始します。最後の作業環境の片付けは `/work` が行います。
+2. `/task-manager` に渡します。起動されたコンテナ worker が、`/task` に従って調査し、プランを作ります。issue 番号がない場合は、プランの承認後に issue を作成します。
+3. プランの承認後、worker が実装と docs 同期を行います。続いて親エージェントが Ready PR を作り、`/review-merge` で最大3回レビューします。承認されると squash merge し、ローカルの `main` に取り込みます。
+4. 2〜3件を指定した場合は入力順に処理し、前の issue のマージ後に次を開始します。最後の作業環境の片付けは `/work` が行います。
 
 ## コンテナで worker を動かす {#container}
 
-`/work` は既定で、実装を担当する worker を Docker コンテナ内の Claude Code として動かします。worker は対象リポジトリを変更できますが、ホームディレクトリの他の部分は見えず、GitHub の認証情報も持ちません。push、PR 作成、merge はホスト側で行います。`/review-merge` のレビュアーも、リポジトリを読み取り専用にしたコンテナで動きます。外向きの通信は制限しません。ホストで実行する場合は `--no-container` を指定します。
+`/work`・`/work-multi`・`/work-multi-auto` は、実装を担当する worker を必ず Docker コンテナ内で動かします。既定は Claude Code で、`--agent codex` や `--agent agy` で変更できます。worker は対象リポジトリを変更できますが、ホームディレクトリの他の部分は見えず、GitHub の認証情報も持ちません。push、PR 作成、merge はホスト側で行います。`/review-merge` のレビュアーも、リポジトリを読み取り専用にしたコンテナで動きます。外向きの通信は制限しません。
 
 ```text
 /work #123
-/work --no-container #123
+/work --agent codex #123
 ```
 
 - issue 番号を1〜3件指定します。番号なしで1件の作業を依頼することもできます。その場合は、プランの承認後に issue を作成します。
 - Docker と `jq` が必要です。対象リポジトリで[プロジェクト用インストーラー](./installation)を実行しておきます。
-- `/work-multi` のセッションを含む Git worktree にはコンテナモードでは対応していません。ホストで実行する場合は `--no-container` を指定してください。
-- コンテナを使えない場合、`/work` は理由とともに `--no-container` の指定を案内して停止します。ホストでの実行には自動で切り替わりません。
+- `/work-multi` が作る worktree に対応しています。
+- コンテナを使えない場合、`/work` は理由を示して停止します。ホストでの実行には切り替わりません。`--no-container` はこれらのコマンドから廃止され、作業を始める前に拒否されます。
+- Docker を使えない状態で toolkit を修理する場合は、自分で `/work-host` を呼びます。
 
 最初に一度、対象リポジトリで準備します。`login` は対話できる端末で実行します。
 

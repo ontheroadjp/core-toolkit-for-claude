@@ -5,13 +5,12 @@
 ```text
 /work-multi-auto
 /work-multi-auto --agent codex
-/work-multi-auto --no-container
 /work-multi-auto --no-worktree
 ```
 
 - `--no-worktree`: 委譲先を `/work-multi` から `/work` に変える。このコマンドが取り除き、委譲先には渡さない。
-- `--no-container`・`--agent <claude|codex|agy>`: 検証せず、そのまま委譲先へ渡す。
-- それ以外の引数は、理由を報告して終了する。
+- `--agent <claude|codex|agy>`: 値は検証せず、そのまま委譲先へ渡す。
+- それ以外の引数（廃止した `--no-container` を含む）は、Step 1 のトリアージより前に、理由を報告して終了する。
 
 ## 責務の境界
 

@@ -18,10 +18,10 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 2. Execute that workflow exactly as written.
 3. Treat `/work` as the session owner and only implementation entry point for both single and multiple issue input.
 4. Validate the complete issue input atomically before project-wide investigation or mutation.
-5. Pass the complete project-wide context to delegated workflows and preserve `/work` ownership of workspace cleanup and stash restoration.
+5. Leave the project-wide investigation to the container worker, and preserve `/work` ownership of workspace cleanup and stash restoration.
 6. Do not reinterpret, simplify, or merge it with other workflows unless `commands/work.md` explicitly instructs you to do so.
-7. Run workers in a container by default and on the host only when the input contains `--no-container`, as defined in `commands/work.md`; never fall back to the host silently (when a container cannot be used, stop and direct the user to re-run with `--no-container`).
-8. Accept `--agent <claude|codex|agy>` (default `claude`) to choose the container worker, whichever agent runs `/work`. Reject it together with `--no-container`, and pass it on as `worker_agent`.
+7. Always run workers and reviewers in a container. When a container cannot be used, stop with the reason; never switch to the host, and never start `/work-host` on your own.
+8. Accept only `--agent <claude|codex|agy>` (default `claude`), which chooses the container worker, whichever agent runs `/work`, and pass it on as `worker_agent`. Reject every other option, including the removed `--no-container`, before any work starts.
 9. If any instruction conflicts with your assumptions, follow `commands/work.md`.
 
 ## Scope Guard

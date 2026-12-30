@@ -41,8 +41,9 @@ assert_contains "$WORK" 'Phase 0: atomic read-only preflight' 'work owns atomic 
 assert_contains "$WORK" '^#[1-9][0-9]*$' 'work validates every issue token'
 assert_contains "$WORK" 'invocation 全体を終了' 'one invalid issue stops the complete invocation'
 assert_contains "$WORK" '全 issue が implementation-ready' 'all issues must pass before mutation'
-assert_contains "$WORK" 'project-wide context を一度だけ取得' 'project context is acquired once'
-assert_contains "$WORK" '2〜3件の accepted issue' 'multi-issue input routes to task-manager'
+assert_contains "$WORK" '`/work` は project-wide な調査を行わない' 'the parent leaves the project investigation to the worker'
+assert_contains "$TASK" 'project-wide な調査: `docs/.ai/repo.profile.json` を Read し' 'the worker investigates the project itself'
+assert_contains "$WORK" '1〜3件の accepted issue を、入力順、' 'issue input of any size routes to task-manager'
 assert_contains "$WORK" '#### blockedBy の判定' 'work defines the blockedBy judgement'
 assert_contains "$WORK" '入力に含まれ、blocked issue より前の位置にある' 'work allows blockers ordered earlier within the batch'
 assert_contains "$WORK" '順序の矛盾' 'work stops on blocker order contradictions'
@@ -52,16 +53,14 @@ assert_absent "$WORK" '- open `blockedBy`' 'work no longer stops on any open blo
 assert_contains "$TASK_MANAGER" '全 blocker が `CLOSED` であることを' 'task-manager re-checks blockers before launching a worker'
 assert_contains "$WORK" 'stash restoration' 'work owns final stash restoration state'
 
-# /task has one shared ordinary/delegated implementation contract.
-assert_contains "$TASK" '### delegated worker mode' 'task defines delegated worker mode'
-assert_contains "$TASK" 'shortest-path supplemental investigation' 'delegated task limits supplemental investigation'
-assert_contains "$TASK" '同じ worker' 'delegated task preserves worker continuity'
-assert_contains "$TASK" 'Ready PR handoff' 'delegated task returns a Ready PR handoff'
-assert_absent "$TASK" '通常モードは evidence 生成の対象外' 'ordinary mode reuses its full run as evidence'
+# /task has one mode: the container worker (issue #739).
+assert_contains "$TASK" '## コンテナ worker の契約' 'task defines the container worker contract'
+assert_contains "$TASK" '同じ worker' 'task preserves worker continuity'
+assert_contains "$TASK" '#### Step 3. container handoff' 'task ends with the container handoff'
 assert_contains "$TASK_MANAGER" 'Return the full internal plan and its user-facing summary before editing' 'the worker returns both the plan and its summary'
 assert_contains "$TASK_MANAGER" 'ユーザーが求めたら全文を表示する' 'task-manager shows the full plan on request'
 assert_contains "$TASK_MANAGER" '承認後は merge まで続けて進めます' 'the approval question covers the merge'
-assert_contains "$TASK_MANAGER" 'Run related tests only, then return the container handoff' 'the container worker runs related tests only'
+assert_contains "$TASK_MANAGER" 'Run related tests only (task.md "テスト実行の規則"), then return the container handoff' 'the container worker runs related tests only'
 assert_absent "$TASK" 'Predecessor approved head' 'no predecessor-head merge remains in task delegated mode'
 assert_absent "$TASK" 'merge position k≥2' 'the merge-position special-casing is gone from task'
 assert_absent "$TASK" '後続 worker は PR preparation では targeted validation に留める' 'the merge-position-1-only full-suite restriction is gone'
@@ -110,9 +109,9 @@ done
 
 # task-manager contains orchestration, not duplicated work/task logic.
 assert_contains "$TASK_MANAGER" 'internal batch orchestrator' 'task-manager is internal orchestration'
-assert_contains "$TASK_MANAGER" 'input validation、issue readiness、project-wide investigation を再実行しない' 'task-manager reuses work preflight'
-assert_contains "$TASK_MANAGER" 'delegated `commands/task.md` を完全に Read' 'workers execute the shared task workflow'
-assert_contains "$TASK_MANAGER" 'source/test/docs の調査・plan・実装・validation・PR 作成契約を親で複製しない' 'task-manager does not duplicate task contracts'
+assert_contains "$TASK_MANAGER" 'input validation と issue readiness を再実行しない' 'task-manager reuses work preflight'
+assert_contains "$TASK_MANAGER" 'worker は共有 working tree 上で `commands/task.md` を完全に Read し' 'workers execute the task workflow'
+assert_contains "$TASK_MANAGER" 'source/test/docs の調査・plan・実装・validation の契約を親で複製しない' 'task-manager does not duplicate task contracts'
 assert_contains "$TASK_MANAGER" 'MAX_TASK_WORKERS = 1' 'only one delegated worker runs at a time'
 for state in investigating awaiting_plan_approval implementing awaiting_pr_approval completed failed; do
   assert_contains "$TASK_MANAGER" "$state" "state $state is defined"
@@ -147,8 +146,8 @@ assert_contains "$TASK_MANAGER" 'リポジトリも GitHub も変更しないま
 # Skill adapters preserve the unified ownership boundaries.
 assert_contains "$WORK_SKILL" 'single and multiple issue input' 'work skill exposes unified entry'
 assert_contains "$WORK_SKILL" 'workspace cleanup and stash restoration' 'work skill preserves cleanup ownership'
-assert_contains "$TASK_SKILL" 'delegated worker mode' 'task skill supports delegated execution'
-assert_contains "$TASK_SKILL" 'Ready PR creation' 'task skill preserves Ready PR delivery'
+assert_contains "$TASK_SKILL" 'return the container handoff; never push or use GitHub' 'task skill leaves GitHub delivery to the parent'
+assert_contains "$TASK_MANAGER_SKILL" 'the task-manager (as parent) pushes, creates the PR, and runs the review and merge' 'task-manager skill keeps GitHub delivery in the parent'
 assert_contains "$TASK_MANAGER_SKILL" 'only when commands/work.md routes' 'task-manager skill is internal'
 assert_contains "$TASK_MANAGER_SKILL" 'Without a valid `/work` handoff' 'direct task-manager invocation stops'
 assert_contains "$TASK_MANAGER_SKILL" 'never own parent workspace cleanup or stash restoration' 'task-manager skill returns cleanup to work'
@@ -166,24 +165,20 @@ assert_absent "$TASK_MANAGER" 'Predecessor approved head' 'no predecessor-approv
 assert_absent "$TASK_MANAGER" 'chain' 'no approved-head chain framing remains'
 assert_contains "$TASK_MANAGER" 'creating a separate worktree' 'the worker is forbidden from creating a separate worktree'
 
-# Single-shot review and merge source of truth (review-merge.md, issue #573) and caller retry loops (task.md / task-manager.md Phase 3).
-assert_contains "$TASK" '### Phase 3: 親エージェントによる Ready PR レビュー・merge' 'task defines the parent review/merge retry loop phase'
-assert_contains "$TASK" '`commands/review-merge.md` を完全に Read' 'task Phase 3 delegates single-shot review/merge to review-merge.md'
-assert_contains "$TASK" 'caller_mode`: `task`' 'task Phase 3 passes caller_mode task to review-merge.md'
-assert_contains "$TASK" 'status: changes_requested' 'task Phase 3 handles changes_requested from review-merge.md'
-assert_contains "$TASK" 'status: ci_failed' 'task Phase 3 handles fixable ci_failed from review-merge.md'
-assert_contains "$TASK" '最大3回' 'task Phase 3 caps the review/fix loop at three rounds'
-assert_contains "$TASK" '**merge せず**終了する' 'task Phase 3 stops without merging when review never passes'
-assert_contains "$TASK" '`/git-pr` の再実行はしない' 'task Phase 3 fixes update the existing PR instead of recreating it'
-assert_contains "$TASK" 'この Phase を実行しない' 'delegated worker does not review or merge'
-assert_contains "$TASK" '3回目で merge 前に head がずれていた場合は' 'task Phase 3 stops without merging on head drift in the final round'
-assert_contains "$TASK" '「merge 済み・ローカル main 未同期」と実行すべきコマンド' 'final report states unsynced local main with the command to run'
+# Single-shot review and merge source of truth (review-merge.md, issue #573) and the caller retry loop (task-manager.md Phase 3).
+assert_contains "$TASK" '### Phase 3: レビュー指摘・CI 失敗の修正' 'the worker only fixes findings in Phase 3'
+assert_contains "$TASK" '正本は `commands/task-manager.md` Phase 3 である' 'task points to the single review loop'
+assert_absent "$TASK" 'caller_mode' 'task does not call review-merge itself'
+assert_contains "$TASK_MANAGER" '単発のレビュー・merge を最大3回まで実行する' 'task-manager caps the review/fix loop at three rounds'
+assert_contains "$TASK_MANAGER" '3回目でも `merged` にならなければ、その issue は merge せず `failed`' 'task-manager stops without merging when review never passes'
+assert_contains "$TASK_MANAGER" 'PR の作り直しや `/git-pr` の再実行はしない' 'fixes update the existing PR instead of recreating it'
+assert_contains "$TASK_MANAGER" '1〜2回目の merge 前 head ずれは回数を1回消費して' 'head drift is retried only before the final round'
+assert_contains "$TASK_MANAGER" '「merge 済み・ローカル main 未同期」と実行コマンド' 'the return states unsynced local main with the command to run'
 assert_contains "$TASK_MANAGER" 'status: changes_requested' 'task-manager handles changes_requested by resuming worker'
 assert_contains "$TASK_MANAGER" 'status: ci_failed' 'task-manager handles fixable ci_failed by resuming worker'
 assert_contains "$TASK_MANAGER" '次 issue 起動前の fast-forward（Phase 1 手順1）が失敗した時点で既存の停止契約に従う' 'next-issue fast-forward failure follows existing stop contract'
 assert_contains "$TASK_MANAGER" '当該 issue は `completed` のまま' 'sync failure keeps the issue completed'
 assert_contains "$TASK" '復元方法（`git stash pop`）' 'phase 2 auto stash is reported with restore method'
-assert_contains "$TASK" '復元方法 `git stash pop` も含む' 'delegated handoff lists the phase 2 stash name and restore method'
 assert_contains "$TASK_MANAGER" '保持し、`/work` への最終報告にそのまま含める。補完・推測・stash 操作は行わない。' 'task-manager relays worker phase 2 stash report verbatim without completing, guessing, or touching stash'
 assert_absent "$TASK" 'task-merge: auto stash' 'phase 3 creates no merge stash'
 assert_absent "$TASK" 'dirty なら stash せず停止' 'delegated phase 3 does not stop on dirty'
@@ -198,9 +193,8 @@ assert_absent "$TASK_MANAGER" '全 check success を必須' 'task-manager no lon
 assert_absent "$TASK_MANAGER" '--match-head-commit' 'task-manager no longer duplicates squash merge mechanics'
 assert_absent "$WORK" 'Ready PR 作成で完了し' 'work.md no longer says /task ends at Ready PR creation'
 assert_absent "$WORK" 'plan / PR approval wait' 'work.md no longer mentions a PR approval wait'
-assert_contains "$WORK" '`commands/task.md` Phase 3 に従い親が新規サブエージェントでレビュー' 'work.md points at the task.md Phase 3 parent review'
-assert_absent "$TASK_SKILL" 'merge the Ready PR, or take ownership' 'task skill has no unconditional merge ban'
-assert_contains "$TASK_SKILL" 'In ordinary mode, run the Phase 3 review and merge yourself' 'task skill lets ordinary mode run Phase 3'
+assert_contains "$WORK" '件数にかかわらず、`/task-manager` が親として、Ready PR のレビュー（最大3回）' 'work.md names task-manager as the parent of every review'
+assert_contains "$TASK_SKILL" 'Never create, review, or merge the PR' 'task skill leaves the PR to the parent'
 for removed in git-pr-merge review-resolve codex-review; do
   assert_absent "$TASK" "$removed" "task has no $removed reference"
   assert_absent "$GIT_PR" "$removed" "git-pr has no $removed reference"
@@ -215,7 +209,7 @@ assert_absent "$REVIEW_MERGE" '「Phase 3: 親エージェントによる Ready 
 assert_absent "$REVIEW_MERGE" 'task.md を優先' 'review-merge does not defer to task.md'
 assert_absent "$REVIEW_MERGE" 'gh pr checkout' 'review-merge does not checkout PR branches for editing'
 assert_contains "$REVIEW_MERGE" '全モード（`standalone` を含む）で、ソースコードの編集・ファイル変更・commit・`git push`' 'review-merge explicitly prohibits edits, commits, and pushes in all modes'
-assert_contains "$REVIEW_MERGE" 'caller_mode: standalone | task | task-manager' 'review-merge defines caller_mode input contract'
+assert_contains "$REVIEW_MERGE" 'caller_mode: standalone | task-manager' 'review-merge defines caller_mode input contract'
 assert_contains "$REVIEW_MERGE" 'status: merged | changes_requested | ci_failed | stopped' 'review-merge defines status output contract'
 assert_contains "$REVIEW_MERGE" 'pr_url:' 'review-merge defines pr_url output field'
 assert_contains "$REVIEW_MERGE" 'reviewed_head_sha:' 'review-merge defines reviewed_head_sha output field'
@@ -256,7 +250,6 @@ assert_contains "$REVIEW_MERGE" 'headRefOid' 'review-merge fixes the head SHA'
 assert_contains "$REVIEW_MERGE" '明示的に呼ぶこと自体が「approve なら squash merge してよい」という承認' 'review-merge invocation is the merge approval'
 assert_contains "$REVIEW_MERGE" 'non-blocking 指摘の一覧' 'review-merge final report lists non-blocking findings'
 assert_contains "$REVIEW_MERGE" 'レビュー結果（verdict、6観点の `criteria`、blocking 指摘の要約）' 'review-merge final report lists review results'
-assert_contains "$TASK" '`/review-merge` で行う' 'task.md hands off to /review-merge when sub-agents cannot be launched'
 # work.md may name /review-merge in the log-append contract's command list; only routing phrases are forbidden.
 for routing in 'review-merge.md' '/review-merge #' 'review-merge へ' 'review-merge を呼' 'review-merge を Read' 'review-merge に委譲'; do
   assert_absent "$WORK" "$routing" "work.md does not route to review-merge ('$routing')"
@@ -280,18 +273,8 @@ assert_contains "$REVIEW_MERGE" '1つの blocking 指摘に対する反証によ
 assert_contains "$REVIEW_MERGE" '**反証不可（non-rebuttable）**' 'review-merge keeps security/privacy criterion non-rebuttable'
 assert_contains "$REVIEW_MERGE" '観点 6（セキュリティ・プライバシー）に対する反証は常に却下' 'review-merge rejects rebuttals targeting criterion 6'
 
-assert_contains "$TASK" '最大3回の上限には `rebuttals` による再評価ラウンドも含む' 'task counts rebuttal re-evaluations toward the 3-round cap'
-assert_contains "$TASK" 'merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う' 'task restricts merge to passing completion criteria, CI, and zero unresolved blocking findings'
-assert_contains "$TASK" '`rebuttals`: 初回は `none`' 'task passes none for rebuttals on initial review'
-assert_contains "$TASK" '- `fix`:' 'task defines fix disposition'
-assert_contains "$TASK" 'レビュアーの修正案をそのまま採用する必要はなく' 'task allows fixing without adopting the reviewer suggestion verbatim'
-assert_contains "$TASK" '- `rebut`:' 'task defines rebut disposition'
-assert_contains "$TASK" '観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）' 'task forbids rebutting criterion 6'
-assert_contains "$TASK" '未解消の対立）であれば、merge せず停止して人間へエスカレーションする' 'task stops and escalates to a human on unresolved rebuttal disputes'
-assert_contains "$TASK" '- `hold`:' 'task defines hold disposition'
-assert_contains "$TASK" 'PR コメントへの1行 disposition ログ記録' 'task logs one-line dispositions as a PR comment'
-assert_contains "$TASK" 'gh pr comment <PR>' 'task posts disposition logs via gh pr comment'
-
+assert_contains "$TASK_MANAGER" 'レビュアーの修正案をそのまま採用する必要はなく' 'task-manager allows fixing without adopting the reviewer suggestion verbatim'
+assert_contains "$TASK_MANAGER" '未解消の対立）であれば、merge せず `failed` とし' 'task-manager stops on unresolved rebuttal disputes'
 assert_contains "$TASK_MANAGER" '最大3回の上限には `rebuttals` による再評価ラウンドも含む' 'task-manager counts rebuttal re-evaluations toward the 3-round cap'
 assert_contains "$TASK_MANAGER" 'merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う' 'task-manager restricts merge to passing completion criteria, CI, and zero unresolved blocking findings'
 assert_contains "$TASK_MANAGER" 'rebuttals: <初回は none' 'task-manager passes rebuttals to review-merge'
@@ -318,12 +301,9 @@ done
 assert_contains "$REVIEW_MERGE" '例外は、明白な機能バグ、完了条件の未達、観点 6 の見落としだけである' 're-reviews limit new blocking findings in unchanged code'
 assert_contains "$REVIEW_MERGE" '起きないことの完全な証明は求めない' 'rebuttals are judged by the blocking criteria, not by full proof'
 assert_contains "$REVIEW_MERGE" '証拠のない主張は認めず' 'rebuttals still need primary evidence'
-for f in "$TASK" "$TASK_MANAGER"; do
-  name=$(basename "$f")
-  assert_contains "$f" '通常運用で起きない極低確率のケースで、実害も限定的なものを含む' "$name can rebut unrealistic findings"
-  assert_contains "$f" '自動的に `fix` とせずこの基準に照らす' "$name does not fix unsupported findings automatically"
-  assert_contains "$f" '結果コメントの目印（`<!-- review-merge:result:v1 -->`）は付けない' "$name keeps disposition logs apart from review results"
-done
+assert_contains "$TASK_MANAGER" '通常運用で起きない極低確率のケースで、実害も限定的なものを含む' 'task-manager can rebut unrealistic findings'
+assert_contains "$TASK_MANAGER" '自動的に `fix` とせずこの基準に照らす' 'task-manager does not fix unsupported findings automatically'
+assert_contains "$TASK_MANAGER" '結果コメントの目印（`<!-- review-merge:result:v1 -->`）は付けない' 'task-manager keeps disposition logs apart from review results'
 assert_contains "$REVIEW_MERGE" '`approve` でも `changes_requested` でも、先に「結果コメントの投稿」を行う' 'every valid verdict is posted before the merge'
 assert_contains "$REVIEW_MERGE" '形式不正の回と、head の不一致で無効になった回は投稿しない' 'invalid rounds are not posted'
 assert_contains "$REVIEW_MERGE" '最大3回までリトライする' 'posting is retried at most three times'
@@ -392,14 +372,79 @@ check_posted 'a post whose response was lost is found next to an identical earli
 check_posted 'a lost response is found on the first review' new '' "$(with_id new true "$new_result")"
 check_posted 'new comments with another body or author do not count as this post' '' "$earlier" "$earlier$(with_id other true "$old_result")$(with_id foreign false "$new_result")"
 
-# Default container workers with --no-container opt-out (issues #601, #647).
-assert_contains "$WORK" '`--no-container` の指定時は `worker_runtime: host`、それ以外は `worker_runtime: container`' 'work decides the worker runtime in one place and defaults to the container'
-assert_absent "$WORK" '--container' 'work removes the legacy --container option'
-assert_contains "$WORK" '`host` へ自動で切り替えず' 'work never falls back from container to host silently'
-assert_contains "$WORK" '「`--no-container` を指定して実行してください」と案内して停止する' 'work directs the user to re-run with --no-container when container execution is unavailable'
-assert_contains "$TASK_MANAGER" 'worker_runtime: container | host   # 省略時は container' 'task-manager defaults worker_runtime to container'
-assert_contains "$TASK_MANAGER" '「`--no-container` を指定して実行してください」と案内する' 'task-manager directs the user to re-run with --no-container when container prerequisites are missing'
-assert_contains "$WORK" '`worker_runtime: container` では G-2 の調査を行わない' 'work does not read the project context twice for container workers'
+# Workers and reviewers of /work run only in containers (issues #601, #647, #739).
+WORK_MULTI="$REPO_DIR/components/commands/work-multi.md"
+WORK_MULTI_AUTO="$REPO_DIR/components/commands/work-multi-auto.md"
+SECOND_OPINION="$REPO_DIR/components/skills/second-opinion/SKILL.md"
+assert_contains "$WORK" 'worker とレビュアーは、必ずコンテナで動かす' 'work always uses containers'
+assert_contains "$WORK" 'それ以外の option は、廃止した `--no-container` を含めて、issue の取得や worktree の作成より前に、理由を報告して invocation 全体を終了する。無視して続行しない' 'work rejects the removed option before any work'
+assert_contains "$WORK_MULTI" '受け付けない option（廃止した `--no-container` を含む）や不正な `--agent` があれば、worktree も一時ファイルも作らず' 'work-multi rejects the removed option before it creates anything'
+assert_contains "$WORK_MULTI_AUTO" '（廃止した `--no-container` を含む）は、Step 1 のトリアージより前に、理由を報告して終了する' 'work-multi-auto rejects the removed option before the triage'
+assert_contains "$WORK_MULTI_AUTO" '`--no-worktree`: 委譲先を `/work-multi` から `/work` に変える' 'work-multi-auto keeps --no-worktree'
+assert_contains "$WORK_MULTI_AUTO" '`--agent <claude|codex|agy>`: 値は検証せず、そのまま委譲先へ渡す' 'work-multi-auto still forwards --agent'
+assert_order() { # <file> <first> <second> <description>
+  local first second
+  first=$(grep -nF -m1 -- "$2" "$1" | cut -d: -f1) || true
+  second=$(grep -nF -m1 -- "$3" "$1" | cut -d: -f1) || true
+  if ((${first:-0} > 0 && ${first:-0} < ${second:-0})); then
+    printf 'PASS: %s\n' "$4"
+  else
+    printf 'FAIL: %s\n' "$4"
+    failures=$((failures + 1))
+  fi
+}
+assert_order "$WORK" '廃止した `--no-container`' '### P-1:' 'the rejection precedes the repository checks'
+assert_order "$WORK_MULTI" '廃止した `--no-container`' 'git worktree add --detach' 'the rejection precedes the worktree creation'
+assert_order "$WORK_MULTI_AUTO" '廃止した `--no-container`' '## Step 1: 候補の提示' 'the rejection precedes the candidates'
+# Everything below the entry points is reachable only after the rejection, so it must not know the option at all.
+for f in "$TASK" "$TASK_MANAGER" "$TASK_SKILL" "$TASK_MANAGER_SKILL" "$SECOND_OPINION"; do
+  assert_absent "$f" '--no-container' "$(basename "$(dirname "$f")")/$(basename "$f") does not mention the removed option"
+done
+for f in "$WORK" "$WORK_MULTI" "$WORK_MULTI_AUTO" "$TASK" "$TASK_MANAGER" "$WORK_SKILL" "$TASK_SKILL" "$TASK_MANAGER_SKILL" "$SECOND_OPINION"; do
+  name="$(basename "$(dirname "$f")")/$(basename "$f")"
+  for removed in 'worker_runtime' '通常モード' 'delegated worker mode' 'ordinary mode' 'サブエージェント'; do
+    assert_absent "$f" "$removed" "$name has no host route ('$removed')"
+  done
+done
+# Recovery stays with the user: no automatic start, no hint at the removed option.
+assert_contains "$WORK" 'ホストでの実行に切り替えず、`/work-host` も自動で始めない' 'work stops when Docker is unavailable'
+assert_contains "$TASK_MANAGER" '`/work-host` も自動で始めない' 'task-manager never starts the recovery route'
+assert_contains "$TASK_MANAGER" 'Docker を使えるようにしてから再実行するよう案内する' 'task-manager explains how to continue without Docker'
+assert_contains "$WORK_SKILL" 'never start `/work-host` on your own' 'work skill never starts the recovery route'
+# Every remaining mention must be a rejection, the standalone reviewer, or the aggregation of old logs.
+allowed='AGENTS.md
+README.md
+components/commands/review-merge.md
+components/commands/work-multi-auto.md
+components/commands/work-multi.md
+components/commands/work.md
+components/skills/principle-improvement/SKILL.md
+components/skills/review-merge/SKILL.md
+components/skills/work/SKILL.md
+site/guide/index.md
+site/ja/guide/index.md
+site/zh/guide/index.md'
+unexpected=$(git -C "$REPO_DIR" grep -lE -e '--no-container([^-]|$)' -- AGENTS.md README.md components site | grep -vxF -- "$allowed" || true)
+if [ -z "$unexpected" ]; then
+  printf 'PASS: the removed option appears only in known files\n'
+else
+  printf 'FAIL: the removed option appears in: %s\n' "$unexpected"
+  failures=$((failures + 1))
+fi
+# Usage examples start a line with the command, which rejections and explanations never do.
+examples=$(git -C "$REPO_DIR" grep -nE -e '^/work(-multi|-multi-auto)?( .*)? --no-container' -- README.md components site docs || true)
+if [ -z "$examples" ]; then
+  printf 'PASS: no usage example passes the removed option\n'
+else
+  printf 'FAIL: a usage example passes the removed option: %s\n' "$examples"
+  failures=$((failures + 1))
+fi
+if diff <(sed -n '/<!-- BEGIN core-toolkit-for-claude/,/<!-- END core-toolkit-for-claude/p' "$REPO_DIR/AGENTS.md" | sed '1d;$d') "$REPO_DIR/components/AGENTS.md" >/dev/null; then
+  printf 'PASS: the managed block of AGENTS.md matches components/AGENTS.md\n'
+else
+  printf 'FAIL: the managed block of AGENTS.md matches components/AGENTS.md\n'
+  failures=$((failures + 1))
+fi
 assert_contains "$TASK_MANAGER" 'container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>' 'task-manager resumes the same container conversation'
 assert_contains "$TASK_MANAGER" '自動で再実行もホスト実行への切り替えもせず' 'task-manager stops and reports on container failure'
 assert_contains "$TASK_MANAGER" '`check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する' 'the host checks the delivery target before pushing container fixes'
@@ -409,16 +454,13 @@ assert_contains "$TASK_MANAGER" '再承認までの再開には `--approved` を
 assert_contains "$TASK_MANAGER" 'Phase 3 の修正は worker に `resume --approved` で行わせる' 'review fixes run with the approved access'
 assert_contains "$TASK" 'リポジトリ全体が読み取り専用である' 'task tells the container worker that the repository is read-only before approval'
 assert_contains "$TASK_MANAGER_SKILL" 'Resume with `--approved`' 'task-manager skill limits writable runs to approved plans'
-assert_contains "$TASK" '### container worker mode' 'task defines container worker mode'
 assert_contains "$TASK" 'push・PR 作成・`gh` は実行しない' 'container workers never write to GitHub'
-assert_contains "$TASK_SKILL" 'In container worker mode' 'task skill covers container worker mode'
-assert_contains "$TASK_MANAGER_SKILL" 'worker_runtime: container' 'task-manager skill covers the container runtime'
+assert_contains "$TASK_MANAGER_SKILL" 'Always run workers in containers' 'task-manager skill requires containers'
 
 # Worker agent selection, independent of the parent agent (issue #658).
-assert_contains "$WORK" 'option は `--no-container` と `--agent <claude|codex|agy>` だけ' 'work accepts exactly two options'
+assert_contains "$WORK" 'option は `--agent <claude|codex|agy>` だけ' 'work accepts exactly one option'
 assert_contains "$WORK" '省略時は `worker_agent: claude`' 'work defaults the worker to Claude Code'
-assert_contains "$WORK" '値がない、`claude`・`codex`・`agy` 以外、重複、`--no-container` との同時指定' 'work rejects invalid --agent input'
-assert_contains "$WORK" '`worker_runtime: container`・`worker_agent`・' 'work hands worker_agent to task-manager'
+assert_contains "$WORK" '値がない、`claude`・`codex`・`agy` 以外、重複は、理由を報告して invocation 全体を終了する' 'work rejects invalid --agent input'
 assert_contains "$TASK_MANAGER" 'worker_agent: claude | codex | agy' 'task-manager receives worker_agent'
 assert_contains "$TASK_MANAGER" '`codex` と `agy` は `.codex/commands`' 'task-manager gives agy an installed command root'
 assert_contains "$TASK" 'Codex CLI と同じ `.codex/` のパスを使う' 'the agy worker uses the installed toolkit paths'
@@ -433,8 +475,7 @@ for consumer in "$TASK" "$TASK_MANAGER"; do
 done
 
 # Container work without an issue number (issues #624, #628).
-assert_contains "$WORK" 'issue token の有無や件数の規則は `host`・`container` とも同じである' 'work accepts container runs without an issue number'
-assert_absent "$WORK" '`container` は issue token を必須とし' 'work no longer requires an issue number for containers'
+assert_contains "$WORK" 'issue token がない場合は、P-0 で確認した作業内容を `work_request` として1件だけ委譲する' 'work accepts container runs without an issue number'
 assert_contains "$TASK_MANAGER" 'work_request: <issue 番号のない1件の作業内容>' 'task-manager accepts one job without an issue number'
 assert_contains "$TASK_MANAGER" 'プランの承認が作成の承認を兼ねる' 'one plan approval covers the issue creation'
 assert_contains "$TASK_MANAGER" '作成できなければ worker を再開せず停止して報告する' 'a failed issue creation never resumes the worker'
@@ -443,7 +484,6 @@ assert_absent "$TASK" 'workflow: patch' 'the container worker has no route to ch
 assert_absent "$TASK_MANAGER" 'workflow: patch' 'task-manager has no second workflow'
 
 # Two independent plans, one implementer (issue #684).
-SECOND_OPINION="$REPO_DIR/components/skills/second-opinion/SKILL.md"
 PR_TEMPLATE="$REPO_DIR/components/templates/pr.md"
 assert_contains "$SECOND_OPINION" 'name: second-opinion' 'the second-opinion skill exists'
 assert_contains "$SECOND_OPINION" 'The two of `claude`, `codex`, `agy` that are not the parent' 'the default candidates exclude the parent'
@@ -452,7 +492,6 @@ assert_contains "$SECOND_OPINION" 'Do not mention the other candidate, the compa
 assert_contains "$SECOND_OPINION" 'Never pass `--approved` before the user approves' 'the candidates stay read-only'
 assert_contains "$SECOND_OPINION" 'do not stop the task. Replace it in this order' 'an unavailable candidate is replaced'
 assert_contains "$SECOND_OPINION" 'playbooks/trivial.md' 'trivial tasks skip the comparison'
-assert_contains "$SECOND_OPINION" 'Also skip with `worker_runtime: host`' 'host runs skip the comparison'
 for criterion in 'Goal fit and factual grounding' 'Simplicity and maintainability' 'Risks, boundaries, and edge cases' 'Concrete verifiability'; do
   assert_contains "$SECOND_OPINION" "**$criterion**" "the comparison uses the criterion: $criterion"
 done
@@ -486,24 +525,24 @@ assert_contains "$REVIEW_MERGE" 'と reviewer backend（`claude`・`codex`・`ag
 
 # The primary reviewer runs in a read-only container by default (issue #664).
 CONTAINER_WORKER="$REPO_DIR/components/scripts/container-worker.sh"
-assert_contains "$REVIEW_MERGE" 'worker_runtime: container | host    # プライマリレビュアーの実行場所。省略時は container' 'review-merge defaults to the container'
+assert_contains "$REVIEW_MERGE" '`host` になるのは `standalone` に `--no-container` が明示された場合だけである。`task-manager` は常に `container` であり、`host` とサブエージェントは使わない' 'only a standalone review can run on the host'
+assert_contains "$REVIEW_MERGE" '- `standalone` で次のいずれかに該当する場合に限り、新規' 'only a standalone review can fall back to a sub-agent'
+assert_contains "$REVIEW_MERGE" 'コンテナを使えない環境（`standalone` だけ。`task-manager` では案内しない）' 'a review for task-manager never recommends the host'
 assert_contains "$REVIEW_MERGE" 'container-worker.sh review --agent <reviewer_agent> "<REVIEW_DIR>" "<SESSION_TMP_DIR>/review-prompt.md"' 'review-merge runs the reviewer through the launcher'
 assert_contains "$REVIEW_MERGE" '他の agent・ホストでの実行・サブエージェントのいずれにも切り替えず、`status: stopped` とする' 'review-merge never replaces the container reviewer silently'
 assert_contains "$REVIEW_MERGE" '`container-worker.sh build --agent <reviewer_agent>`' 'review-merge names the build command'
 assert_contains "$REVIEW_MERGE" '`container-worker.sh login --agent <reviewer_agent>`' 'review-merge names the login command'
 assert_contains "$REVIEW_MERGE" '`/review-merge --no-container <PR>`' 'review-merge names the host opt-out'
 assert_contains "$REVIEW_MERGE" '`worker_runtime: host` で、`agy` が起動・実行に失敗した場合' 'launch failures fall back only on the host'
-assert_contains "$REVIEW_MERGE" '`worker_runtime` によらず、コンテナも起動しない' 'an AGY parent still uses a sub-agent'
-assert_contains "$WORK" '`/review-merge` の全ラウンドへ同じ値を渡す' 'work passes the runtime to the reviewer'
-assert_contains "$TASK" '`worker_runtime`: `/work` が決めた値（`--no-container` なら `host`）。再評価を含む全ラウンドで同じ値を渡す' 'task keeps the runtime in every review round'
-assert_contains "$TASK_MANAGER" '`worker_runtime` は再評価を含む全ラウンドで変えない' 'task-manager keeps the runtime in every review round'
+assert_contains "$REVIEW_MERGE" '`worker_runtime` によらず、コンテナも起動しない' 'an AGY parent still uses a sub-agent in a standalone review'
+assert_contains "$TASK_MANAGER" '同スキルがレビュアーを定めない場合は `agy` とする' 'an AGY parent of /work reviews in the agy container'
 # The host command and the launcher must review with the same model and deny rules.
 review_model=$(sed -n 's/^readonly REVIEW_MODEL=//p' "$CONTAINER_WORKER")
 review_settings=$(sed -n "s/^readonly REVIEW_SETTINGS='\(.*\)'$/\1/p" "$CONTAINER_WORKER")
 assert_contains "$CONTAINER_WORKER" 'readonly REVIEW_MODEL=gemini-4-neon-medium' 'the launcher pins the review model'
 assert_contains "$REVIEW_MERGE" "agy --model ${review_model:?} --sandbox" 'the host command uses the model of the launcher'
 assert_contains "$REVIEW_MERGE" "--settings '${review_settings:?}'" 'the host command uses the deny rules of the launcher'
-assert_contains "$REVIEW_MERGE_SKILL" 'in a read-only container unless --no-container is given' 'review-merge skill documents the container default'
+assert_contains "$REVIEW_MERGE_SKILL" 'in a read-only container unless a standalone run is given --no-container' 'review-merge skill documents the container default'
 assert_contains "$REVIEW_MERGE_SKILL" 'by default, Antigravity CLI (agy) with fresh-context subagent fallback' 'review-merge skill documents the default reviewer and subagent fallback'
 
 # The planner that does not implement reviews the PR (issue #712).
@@ -512,8 +551,8 @@ assert_contains "$SECOND_OPINION" 'That agent, whichever plan is the base | The 
 assert_contains "$SECOND_OPINION" 'Name no reviewer when there is only one plan or both plans came from the same agent' 'without two agents the default reviewer stays'
 assert_contains "$SECOND_OPINION" 'never resume its planning conversation, and do not tell it that it wrote a plan' 'the reviewer starts without its planning context'
 assert_contains "$TASK_MANAGER" '同スキルが定めるレビュアーを `reviewer_agent` として記録し' 'task-manager records the reviewer'
-assert_contains "$TASK_MANAGER" '`reviewer_agent: <「プランの比較」で記録した値。ホスト実行では none>`' 'task-manager passes the reviewer to review-merge'
-assert_contains "$TASK_MANAGER" '`reviewer_agent` も同じである' 'task-manager keeps the reviewer in every review round'
+assert_contains "$TASK_MANAGER" '`reviewer_agent: <「プランの比較」で記録した claude・codex・agy のいずれか>`' 'task-manager passes the reviewer to review-merge'
+assert_contains "$TASK_MANAGER" '`reviewer_agent` は必ず渡し、再評価を含む全ラウンドで変えない' 'task-manager keeps the reviewer in every review round'
 assert_contains "$REVIEW_MERGE" 'reviewer_agent: claude | codex | agy | none' 'review-merge accepts the reviewer from the caller'
 assert_contains "$REVIEW_MERGE" '`none`・省略時は `agy` とする' 'review-merge keeps agy as the default reviewer'
 assert_contains "$REVIEW_MERGE" 'プラン作成や前回のレビューの会話を `resume` しない' 'every review starts a new conversation'

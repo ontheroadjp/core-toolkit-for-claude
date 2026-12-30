@@ -152,3 +152,17 @@ avoidance_idea: commit-msg で禁止されている trailer をコミット作�
 user_action: なし
 resumed: no
 status: open
+
+### 2026-12-30-141046073 コマンド名と issue 番号の連結により入力検査で停止
+date: 2026-12-30
+workflow: work
+stopped_at: work Phase 0 P-0
+issue_pr: #739
+stop_type: preflight_gate
+stop_reason: #739/work-multi が P-0 の issue token の形式に一致せず、後続にも #739 があるため入力全体を終了した。
+was_necessary: yes
+could_avoid_by: none
+avoidance_idea: /work-multi #739 を一度だけ指定する。
+user_action: 未確認
+resumed: no
+status: open

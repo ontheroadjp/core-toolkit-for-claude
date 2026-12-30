@@ -60,12 +60,11 @@ assert_contains "$WORK_MULTI" '<parent>/<repo>-worktree-1' 'work-multi uses flat
 assert_contains "$WORK_MULTI" '${SESSION_TMP_DIR}/work-dir.txt' 'work-multi records the worktree path in work-dir.txt'
 assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh link-toolkit' 'work-multi links .claude/.codex via link-worktree-untracked.sh link-toolkit'
 assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh check-toolkit <agent>...' 'work-multi checks the toolkit after linking it'
-assert_contains "$WORK_MULTI" '| `--no-container` | 親自身の agent だけ |' 'work-multi checks only the parent for host runs'
 assert_contains "$WORK_MULTI" '| `--agent <X>` | `<X>` だけ |' 'work-multi checks only the agent given with --agent'
-assert_contains "$WORK_MULTI" '| どちらもなし | `claude codex agy` |' 'work-multi checks every agent when none is given'
+assert_contains "$WORK_MULTI" '| なし | `claude codex agy` |' 'work-multi checks every agent when none is given'
 assert_contains "$WORK_MULTI" '0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない' 'work-multi stops before /work when the toolkit check fails'
 assert_contains "$REPO_DIR/components/commands/work-multi-auto.md" '| `/work-multi` の toolkit の検査で止まった | 着手前 | 片付けて、全体を止める |' 'work-multi-auto stops the whole run when the toolkit check fails'
-assert_contains "$WORK_MULTI" '既定でコンテナ worker（`worker_runtime: container`）が有効' 'work-multi enables the container worker by default'
+assert_contains "$WORK_MULTI" '必ずコンテナ worker で実行し、`--agent <claude|codex|agy>` はそのまま引き継ぐ' 'work-multi always uses the container worker'
 assert_contains "$WORK_MULTI" '.claude/scripts/link-worktree-untracked.sh' "work-multi invokes Claude Code's project-local linker script"
 assert_contains "$WORK_MULTI" '.codex/scripts/link-worktree-untracked.sh' "work-multi invokes Codex CLI's project-local linker script"
 assert_contains "$WORK_MULTI" 'prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"' 'work-multi prepares the lazy linker without eager links'
@@ -106,18 +105,18 @@ assert_contains "$WORK" 'git checkout main' 'work.md G-0 still performs the norm
 assert_contains "$WORK" 'worktree-` で始まるブランチ' 'work.md branch classification checks the worktree- prefix only'
 assert_contains "$WORK" 'linked worktree の detached HEAD' 'work.md branch classification treats a detached linked worktree as new work'
 assert_contains "$WORK" '`branch_cleanup=kept`' 'work.md final report surfaces branches that were kept'
-assert_contains "$WORK" '未コミット変更がある' 'work.md preserves the uncommitted-changes resume check (B.1) for any other non-main branch'
+assert_contains "$WORK" 'それ以外の非 main branch も、既存の作業を上書きしないよう、変更せずに停止し' 'work.md never overwrites work on another branch'
 assert_contains "$WORK" '親 issue・label の事前ルーティング' 'work.md checks parent issues before label routing'
 assert_contains "$WORK" 'subIssues' 'work.md reads native GitHub sub-issues'
 assert_contains "$WORK" '本文の未完了 task list' 'work.md supports existing parent task lists'
 assert_contains "$WORK" 'blockedBy' 'work.md reads native GitHub issue dependencies'
 assert_contains "$WORK" '全 issue が `CLOSED`' 'work.md only selects children whose blockers are closed'
 assert_contains "$WORK" '次は `/work #<子issue番号>` を実行してください' 'work.md reports the next child issue and exits'
-assert_contains "$WORK" '選んだ子 issue の実装、`/task` への委譲、ブランチ作成は行わない' 'work.md never implements a selected child automatically'
+assert_contains "$WORK" '選んだ子 issue の実装、`/task-manager` への委譲、ブランチ作成は行わない' 'work.md never implements a selected child automatically'
 assert_contains "$WORK" '子 issue が 0 件の場合に限り、以下の label 判定へ進む' 'work.md skips label routing for parent issues'
 
 # --- AGENTS.md (outside managed block) documents /work-multi for container-worker changes ---
-assert_contains "$REPO_DIR/AGENTS.md" 'このリポジトリ自体をコンテナ worker（既定）で変更する場合は `/work-multi` を呼ぶ' 'AGENTS.md documents /work-multi for container-worker changes to this repository'
+assert_contains "$REPO_DIR/AGENTS.md" 'このリポジトリ自体を変更する場合は `/work-multi` を呼ぶ' 'AGENTS.md documents /work-multi for changes to this repository'
 
 # --- scripts/link-worktree-untracked.sh exists and is executable ---
 assert_executable "$LINK_SCRIPT" 'link-worktree-untracked.sh is executable'

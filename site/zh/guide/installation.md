@@ -48,4 +48,4 @@
 - Git 和所使用的代理
 - `jq`：用于自动配置 hook、Antigravity 安装脚本和 [`/work` 容器 worker](./#container)
 - `gh` 身份验证：用于 GitHub 工作流
-- Docker：用于 [`/work` 容器 worker](./#container)（默认；指定 `--no-container` 在宿主机运行）
+- Docker：用于 [`/work` 容器 worker](./#container)（必需）

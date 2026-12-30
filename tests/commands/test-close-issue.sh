@@ -187,7 +187,6 @@ assert_absent "$TASK" '解決した親 chain の `tool:gh_issue_write:<親番号
 assert_contains "$REVIEW_MERGE" '`commands/close-issue.md` を issue 番号で実行する' 'review-merge calls close-issue after merge'
 assert_contains "$REVIEW_MERGE" '`commands/close-issue.md`' 'review-merge calls close-issue'
 assert_contains "$REVIEW_MERGE" '親 chain' 'review-merge resolves the parent chain'
-assert_contains "$TASK" '`commands/review-merge.md` を完全に Read' 'task.md Phase 3 delegates merge and close-issue to review-merge.md'
 assert_contains "$TASK_MANAGER" '`commands/review-merge.md` を完全に Read' 'task-manager Phase 3 delegates merge and close-issue to review-merge.md'
 assert_absent "$WORK" 'close-issue' 'work routing does not include close-issue'
 
