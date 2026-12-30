@@ -7,7 +7,8 @@ FROM node:24-trixie-slim AS base
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        bc ca-certificates curl file git jq less procps python3 python3-venv ripgrep shellcheck \
+        bc ca-certificates curl file git jq less procps python3 python3-venv python3-yaml \
+        ripgrep shellcheck \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=uv /uv /uvx /usr/local/bin/

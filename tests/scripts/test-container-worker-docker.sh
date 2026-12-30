@@ -221,6 +221,8 @@ test_agent() {
   cat "$OUT"
   check 'the built image contains a working CLI' grep -qE '(^|^codex-cli )[0-9]+\.[0-9]+\.[0-9]+' "$OUT"
   check 'the image contains no other agent' [ "$(docker run --rm --network none "$image" bash -c 'type -P claude codex agy | wc -l')" = 1 ]
+  # Isolated mode, as merge-pr.sh runs Python.
+  check 'python3 can import PyYAML' docker run --rm --network none "$image" python3 -I -c 'import yaml'
 
   docker tag "$image" "$image-base"
   docker build -t "$image" -f - "$REPO_DIR/tests/fixtures/container-worker" <<DOCKERFILE
@@ -331,6 +333,18 @@ DOCKERFILE
   cat "$OUT"
   check 'stop succeeds' [ "$code" -eq 0 ]
   check 'stop removes the leftover container' no_container
+}
+
+# Workers run these toolkit tests themselves, so the image must have all the tools they need (issue #742).
+# One agent is enough: the tools are in the base stage. Uses the image that test_agent left.
+test_toolkit_tests_in_image() {
+  local test_file
+  printf '\n==> toolkit tests inside the worker image\n'
+  for test_file in test-link-worktree-untracked.sh test-merge-pr.sh; do
+    check "$test_file succeeds inside the worker image" \
+      docker run --rm --init --network none --mount "type=bind,src=$REPO_DIR,dst=$REPO_DIR,readonly" \
+      "claude-code-kit-worker-claude:$IMAGE_TAG-base" bash "$REPO_DIR/tests/scripts/$test_file"
+  done
 }
 
 # Plans are made in parallel by read-only runs of different agents; a writable run excludes them
@@ -641,6 +655,7 @@ ENTRY
 test_agent claude .claude .codex "$VOLUME" .claude
 test_agent codex .codex .claude "$VOLUME-codex" .codex
 test_agent agy .codex .claude "$VOLUME-agy" .gemini/antigravity-cli
+test_toolkit_tests_in_image
 test_parallel_readers
 test_start_builds_image
 for agent in claude codex agy; do
