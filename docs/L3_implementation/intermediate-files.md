@@ -14,12 +14,12 @@ ${XDG_STATE_HOME:-~/.local/state}/claude-code-kit/sessions/<session-id>/<repo-ke
 ├── session-approved
 ├── session-approved.verified
 ├── session-approved.verified.delivery-snapshot
-├── session-approved.released       # Phase 2 開始時の release 実行後に生成
+├── session-approved.released       # release 実行後に生成
 └── session-approved.amend-log      # amend 実行時に追記
 ```
 
 **作成:** `/task` Phase 1 Step 2（ユーザーがプランを承認し、`verify-session-approved.sh` が `${SESSION_TMP_DIR}/approved-scope.txt` を検証・生成したタイミング）。
-**ガード解除:** `/task` Phase 2 Step 0 の `verify-session-approved.sh release` が `session-approved.verified` のみを削除し、`.released` を残す（`delivery-snapshot` は Phase 2〜3 のリモート書き込み直前検証のため保持）。
+**ガード解除:** `/task-manager` が承認後の worker を再開する前（`/work-host` では Phase 2 の開始時）に実行する `verify-session-approved.sh release` が `session-approved.verified` のみを削除し、`.released` を残す（`delivery-snapshot` は Phase 2〜3 のリモート書き込み直前検証のため保持）。
 **削除:**
 - `components/hooks/cleanup-session.sh`（Stop hook）— 応答が `[workflow-status:complete]` で終わり実行中の subagent がいないターンの終了時だけ `sessions/<session-id>/` 配下を再帰削除する（issue #539。それ以外の Stop では残す）。
 

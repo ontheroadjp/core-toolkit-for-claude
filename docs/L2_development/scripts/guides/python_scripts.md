@@ -69,7 +69,7 @@ worker の結果は、`container-worker.sh` が `start`・`resume`・`review` �
 | `worker_log` | 実行ログの状態（`ok`・`missing`・`unreadable`）、最初の記録の時刻、壊れた行の数、形式の合わない記録の数 |
 | `worker_runs` | 全体（`total`）と、worker agent・リポジトリ・サブコマンドごとの集計 |
 | `failures` | `ok` 以外で終わった実行ごとの時刻・リポジトリ・agent・結果・理由・所要秒数 |
-| `no_container` | 親 agent ごとの、`--no-container` の依頼の数（`total`）と、そのうち同じセッションで worker が失敗した後の数（`after_worker_failure`） |
+| `no_container` | 親 agent ごとの、`--no-container` の依頼の数（`total`）と、そのうち同じセッションで worker が失敗した後の数（`after_worker_failure`）。数えるのは、単独の `/review-merge` と、この option の廃止前に記録された `/work` 系の依頼である |
 
 `worker_runs` の各集計は、実行数（`runs`）、`ok` 以外の数（`failures`）、結果の内訳（`status`）、理由の内訳（`error_reasons`）、所要秒数の中央値と最大値（`duration_sec`。起動前の終了を除き、自動 build の時間を含む）を持つ。agent やリポジトリが決まる前に終わった実行は `(unresolved)` に入る。
 
