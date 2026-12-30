@@ -144,6 +144,14 @@ bash .claude/scripts/container-worker.sh login --agent agy
 
 公式インストーラーは版を指定できないため、`agy` のイメージにはホストの版にかかわらず build 時点の最新版が入る。ホストの版も Dockerfile も変わっていなければ、再度 `build` しても Docker のキャッシュが使われ、版は変わらない。
 
+実装とプラン作成の worker には、調査で PR や issue を読むための GitHub のトークンを渡す。読み取り専用の personal access token を作り、`/work` を動かすシェルで次のように設定することを勧める。
+
+```bash
+export CLAUDE_CODE_KIT_GH_READONLY_TOKEN=<読み取り専用のトークン>
+```
+
+未設定の場合は、ホストの `gh` のトークンを、書き込みを含む権限のまま渡す。worker には GitHub への書き込みを禁止しているが、技術的に防ぐ仕組みはない。どちらのトークンもなければ、worker は GitHub を参照せずに動く。レビュアーにはトークンを渡さない。
+
 自明でない作業では、`/work` を動かす agent 以外の2つがプランを作り、一方が実装し、もう一方が PR をレビューする。両方の `login` を済ませておく。使えない agent がある場合、プランの作成は別の agent で代替して続ける。
 
 直接呼び出した `/review-merge` と、プランを比較しなかった作業のレビューは `agy` が行うため、`agy` のログインも済ませておく。レビュアーのログインがないとレビューは停止し、PR は merge されずに残る。別の agent への切り替えはしない。表示された準備をした後に `/review-merge <PR>` で再開できる（この場合のレビュアーは `agy`）。コンテナを使えない環境で既存の PR をレビューする場合は、単独の `/review-merge --no-container <PR>` を使う。

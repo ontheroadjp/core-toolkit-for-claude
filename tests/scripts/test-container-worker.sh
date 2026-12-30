@@ -55,6 +55,7 @@ case "$1 ${2:-}" in
     ;;
   'run '*)
     printf '%s\n' "$@" >"$FAKE_STATE/args"
+    printf '%s' "${GH_TOKEN:-}" >"$FAKE_STATE/client-gh-token"
     # Only login runs without a cidfile.
     [[ " $* " == *' --cidfile '* ]] || exit 0
     while [ "$1" != --cidfile ]; do shift; done
@@ -78,6 +79,9 @@ case "$1 ${2:-}" in
       ok|stuck) printf '{"is_error":false,"result":"PLAN"}\n' ;;
       is_error) printf '{"is_error":true,"subtype":"success","result":"Not logged in"}\n' ;;
       crash) echo 'boom' >&2; exit 1 ;;
+      # Workers that print their token; the second one across the column where the output is cut.
+      leak) printf '{"is_error":false,"result":"PLAN %s"}\n' "$GH_TOKEN" ;;
+      leak_crash) printf '%s\n%0495d%s\n' "$GH_TOKEN" 0 "$GH_TOKEN" >&2; exit 1 ;;
       timeout) exit 124 ;;
       # Prints a prepared Codex event stream, then ends with FAKE_EXIT or waits for a signal.
       events) cat "$FAKE_EVENTS"; exit "${FAKE_EXIT:-0}" ;;
@@ -102,7 +106,16 @@ FAKE
 printf '#!/bin/sh\necho "2.3.4 (Claude Code)"\n' >"$TMP_DIR/bin/claude"
 printf '#!/bin/sh\necho "codex-cli 5.6.7"\n' >"$TMP_DIR/bin/codex"
 printf '#!/bin/sh\necho "8.9.10"\n' >"$TMP_DIR/bin/agy"
-chmod +x "$TMP_DIR/bin/docker" "$TMP_DIR/bin/claude" "$TMP_DIR/bin/codex" "$TMP_DIR/bin/agy"
+# The host's gh, logged in only if FAKE_GH_TOKEN is set, so that no real token is ever used.
+cat >"$TMP_DIR/bin/gh" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$FAKE_STATE/gh-calls"
+[ "$*" = 'auth token --hostname github.com' ] || exit 2
+[ -n "${FAKE_GH_TOKEN+set}" ] || { echo 'no oauth token found' >&2; exit 1; }
+printf '%s\n' "$FAKE_GH_TOKEN"
+FAKE
+unset CLAUDE_CODE_KIT_GH_READONLY_TOKEN GH_TOKEN GITHUB_TOKEN FAKE_GH_TOKEN
+chmod +x "$TMP_DIR"/bin/{docker,claude,codex,agy,gh}
 export PATH="$TMP_DIR/bin:$PATH"
 
 SHARED="$TMP_DIR/shared"
@@ -415,7 +428,7 @@ check 'codex start reports the agent' has 'worker_agent: codex' "$OUT"
 check 'codex start reports the thread id' has "session_id: $thread" "$OUT"
 check 'codex start prints the final message' [ "$(sed '1,/^---$/d' "$OUT")" = 'CODEX PLAN' ]
 check 'the prompt reaches codex' has 'do it' "$FAKE_STATE/prompt"
-check 'codex start runs codex exec' [ "$(tail -n 5 "$FAKE_STATE/args" | xargs)" = 'codex exec --json --dangerously-bypass-approvals-and-sandbox -' ]
+check 'codex start runs codex exec' [ "$(tail -n 7 "$FAKE_STATE/args" | xargs)" = 'codex exec --json --dangerously-bypass-approvals-and-sandbox -c shell_environment_policy.ignore_default_excludes=true -' ]
 check 'codex start has no writable bind mount' only_readonly_binds
 check 'codex start sets the session temp directory' temp_settings
 check 'codex mounts only its own login volume' [ "$(grep '^type=volume' "$FAKE_STATE/args")" = 'type=volume,src=claude-code-kit-worker-config-codex,dst=/opt/worker/.codex' ]
@@ -424,7 +437,7 @@ check 'host API key values are not passed on' lacks 'host-secret' "$FAKE_STATE/a
 
 run events resume --agent codex "$thread" "$TMP_DIR/prompt"
 check 'codex resume succeeds' [ "$code" -eq 0 ]
-check 'codex resume continues the thread' [ "$(tail -n 7 "$FAKE_STATE/args" | xargs)" = "codex exec resume --json --dangerously-bypass-approvals-and-sandbox $thread -" ]
+check 'codex resume continues the thread' [ "$(tail -n 9 "$FAKE_STATE/args" | xargs)" = "codex exec resume --json --dangerously-bypass-approvals-and-sandbox -c shell_environment_policy.ignore_default_excludes=true $thread -" ]
 check 'codex resume without --approved has no writable bind mount' only_readonly_binds
 run events resume --agent codex "$other" "$TMP_DIR/prompt"
 check 'an answer from another thread is a failure' has 'worker_status: failed' "$OUT"
@@ -643,6 +656,65 @@ events "$agy_init" "$agy_step" "$agy_result"
 run events review --agent agy "$REVIEW" "$TMP_DIR/prompt"
 check 'agy can be named explicitly' has 'worker_agent: agy' "$OUT"
 mv "$TMP_DIR/codex-aside" "$TARGET/.codex"
+
+# --- GitHub token for read-only investigation (issue #748) ---
+# `--env GH_TOKEN` without a value makes Docker copy it from the environment of its client.
+got_token() { grep -xFA1 -- --env "$FAKE_STATE/args" | grep -qxF GH_TOKEN && [ "$(cat "$FAKE_STATE/client-gh-token")" = "$1" ]; }
+got_no_token() { [ -e "$FAKE_STATE/args" ] && lacks GH_TOKEN "$FAKE_STATE/args"; }
+# Docker would log the output of the worker before the token is replaced in it.
+docker_log_off() { grep -xFA1 -- --log-driver "$FAKE_STATE/args" | grep -qxF none; }
+gh_not_called() { [ ! -e "$FAKE_STATE/gh-calls" ]; }
+approve
+for agent in claude codex agy; do
+  for arguments in start "resume $thread" "resume --approved $thread"; do
+    read -r subcommand options <<<"$arguments"
+    # shellcheck disable=SC2086 # split into arguments on purpose
+    CLAUDE_CODE_KIT_GH_READONLY_TOKEN=readonly-token FAKE_GH_TOKEN=host-token \
+      run ok "$subcommand" --agent "$agent" $options "$TMP_DIR/prompt"
+    check "$agent $arguments: the read-only token is preferred" got_token readonly-token
+    check "$agent $arguments: the host login is not even read" gh_not_called
+    check "$agent $arguments: no token value in the arguments" lacks -token "$FAKE_STATE/args"
+    check "$agent $arguments: Docker logs nothing with the read-only token" docker_log_off
+    # shellcheck disable=SC2086 # split into arguments on purpose
+    FAKE_GH_TOKEN=host-token run ok "$subcommand" --agent "$agent" $options "$TMP_DIR/prompt"
+    check "$agent $arguments: the host login is the fallback" got_token host-token
+    check "$agent $arguments: no host token value in the arguments" lacks -token "$FAKE_STATE/args"
+    check "$agent $arguments: Docker logs nothing with the host token" docker_log_off
+  done
+  CLAUDE_CODE_KIT_GH_READONLY_TOKEN=readonly-token GH_TOKEN=exported-token FAKE_GH_TOKEN=host-token \
+    run ok review --agent "$agent" "$REVIEW" "$TMP_DIR/prompt"
+  check "$agent review gets no token" got_no_token
+  check "$agent review does not read the host login" gh_not_called
+done
+CLAUDE_CODE_KIT_GH_READONLY_TOKEN='' FAKE_GH_TOKEN=host-token run ok start "$TMP_DIR/prompt"
+check 'an empty read-only token counts as unset' got_token host-token
+run ok start "$TMP_DIR/prompt"
+check 'start succeeds without a gh login' [ "$code" -eq 0 ]
+check 'without a gh login the worker gets no token' got_no_token
+check 'a missing gh login is not reported as an error' lacks 'no oauth token found' "$OUT"
+FAKE_GH_TOKEN='' run ok start "$TMP_DIR/prompt"
+check 'start succeeds with an empty host token' [ "$code" -eq 0 ]
+check 'an empty host token is not passed on' got_no_token
+# Every command of the PATH except gh; ln keeps the first of two commands with the same name.
+mkdir "$TMP_DIR/bin-without-gh"
+IFS=: read -ra path_dirs <<<"$PATH"
+for dir in "${path_dirs[@]}"; do ln -s "$dir"/* "$TMP_DIR/bin-without-gh/" 2>/dev/null || true; done
+rm "$TMP_DIR/bin-without-gh/gh"
+PATH="$TMP_DIR/bin-without-gh" run ok start "$TMP_DIR/prompt"
+check 'start succeeds without gh on the host' [ "$code" -eq 0 ]
+check 'without gh the worker gets no token' got_no_token
+check 'a missing gh is not reported as an error' lacks 'gh:' "$OUT"
+
+for mode in leak leak_crash; do
+  CLAUDE_CODE_KIT_GH_READONLY_TOKEN=readonly-token run "$mode" start "$TMP_DIR/prompt"
+  expected='[redacted]'
+  [ "$mode" != leak ] || expected='PLAN [redacted]'
+  check "$mode: only the token that the worker prints is replaced" grep -qxF -- "$expected" "$OUT"
+  check "$mode: no part of the token is printed" lacks reado "$OUT"
+done
+worker_log="$CLAUDE_CODE_KIT_STATE_HOME/container-worker/runs.jsonl"
+check 'the run log has the runs with a token' [ -s "$worker_log" ]
+check 'the run log has no token' lacks -token "$worker_log"
 
 FAKE_IMAGE=missing run events review "$REVIEW" "$TMP_DIR/prompt"
 check 'review without an image succeeds' [ "$code" -eq 0 ]

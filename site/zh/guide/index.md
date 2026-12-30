@@ -34,7 +34,9 @@
 
 ## 在容器中运行 worker {#container}
 
-`/work`、`/work-multi` 和 `/work-multi-auto` 始终在 Docker 容器中运行负责实现的 worker。默认使用 Claude Code，可通过 `--agent codex` 或 `--agent agy` 更改。worker 可以修改目标仓库，但看不到主目录中的其他内容，也没有 GitHub 凭据。推送、创建 PR 和合并都在宿主机上进行。`/review-merge` 的审查者也在容器中运行，仓库为只读。对外网络访问不受限制。
+`/work`、`/work-multi` 和 `/work-multi-auto` 始终在 Docker 容器中运行负责实现的 worker。默认使用 Claude Code，可通过 `--agent codex` 或 `--agent agy` 更改。worker 可以修改目标仓库，但看不到主目录中的其他内容。推送、创建 PR 和合并都在宿主机上进行。`/review-merge` 的审查者也在容器中运行，仓库为只读，且没有 GitHub 凭据。对外网络访问不受限制。
+
+worker 会获得一个 GitHub 令牌，以便在调查时读取 PR 和 issue。请在运行 `/work` 的环境中，将 `CLAUDE_CODE_KIT_GH_READONLY_TOKEN` 设置为只读的 personal access token。如果未设置，worker 会获得宿主机 `gh` 登录的令牌及其全部权限；虽然已要求 worker 不得写入 GitHub，但没有技术手段强制执行。如果两者都不可用，worker 将在无法访问 GitHub 的情况下运行。
 
 ```text
 /work #123

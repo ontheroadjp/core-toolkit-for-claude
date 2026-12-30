@@ -78,6 +78,9 @@ export TMPDIR="$TMP_DIR/tmp"
 export CLAUDE_CONFIG_DIR="$TMP_DIR/host-claude"
 # Must never reach a worker.
 export GEMINI_API_KEY=host-secret OPENAI_API_KEY=host-secret CODEX_API_KEY=host-secret ANTHROPIC_API_KEY=host-secret
+# Must reach planning and implementing workers, but never a reviewer (issue #748). It also keeps the
+# script from reading a real gh login.
+export CLAUDE_CODE_KIT_GH_READONLY_TOKEN=readonly-token
 export GIT_CONFIG_GLOBAL="$TMP_DIR/gitconfig"
 git config --global user.name tester
 git config --global user.email test-fixture.invalid
@@ -223,6 +226,7 @@ test_agent() {
   check 'the image contains no other agent' [ "$(docker run --rm --network none "$image" bash -c 'type -P claude codex agy | wc -l')" = 1 ]
   # Isolated mode, as merge-pr.sh runs Python.
   check 'python3 can import PyYAML' docker run --rm --network none "$image" python3 -I -c 'import yaml'
+  check 'gh runs in the image' docker run --rm --network none "$image" gh --version
 
   docker tag "$image" "$image-base"
   docker build -t "$image" -f - "$REPO_DIR/tests/fixtures/container-worker" <<DOCKERFILE
@@ -237,8 +241,13 @@ DOCKERFILE
     printf 'command -v %s\necho kept >/opt/worker/%s/marker\n' "$AGENT" "$config_dir"
     # shellcheck disable=SC2016 # expanded inside the container
     printf 'echo "API keys: $(env | grep -c API_KEY)"\n'
+    # gh itself reports the token that it would use.
+    # shellcheck disable=SC2016 # expanded inside the container
+    printf '[ "$(gh auth token)" != %s ] || echo "gh token: received"\ngh auth token\n' "$CLAUDE_CODE_KIT_GH_READONLY_TOKEN"
   )
   check 'start succeeds' [ "$code" -eq 0 ]
+  check 'gh in the worker uses the read-only token' line 'gh token: received'
+  check 'a token that the worker prints is replaced' line '[redacted]'
   check 'the agent is reported' line "worker_agent: $AGENT"
   check 'the fake CLI is used' line "/opt/fake/$AGENT"
   check 'host API keys do not reach the worker' line 'API keys: 0'
@@ -311,6 +320,16 @@ DOCKERFILE
   printf '%s\n' "bind $SHARED false" "bind $TARGET false" "bind $TOOLKIT false" "volume $volume true" \
     | sort >"$TMP_DIR/expected-mounts"
   check 'Docker mounts only the expected paths' diff "$TMP_DIR/expected-mounts" "$TMP_DIR/mounts"
+  # The worker holds a token, and Docker would log its output before the token is replaced in it. That
+  # the output still reaches the script is proven by the answers of the runs above.
+  # shellcheck disable=SC2016 # expanded inside the container
+  check 'the running worker has the token' docker exec "$CONTAINER-$AGENT" \
+    sh -c '[ "$GH_TOKEN" = "$1" ]' _ "$CLAUDE_CODE_KIT_GH_READONLY_TOKEN"
+  check 'Docker does not log the output of a worker with a token' \
+    [ "$(docker inspect --format '{{.HostConfig.LogConfig.Type}}' "$CONTAINER-$AGENT")" = none ]
+  code=0
+  docker logs "$CONTAINER-$AGENT" >"$TMP_DIR/docker-logs" 2>&1 || code=$?
+  check 'the output of the worker cannot be read back from Docker' [ "$code" -ne 0 ]
   kill -TERM "$worker_pid"
   code=0
   wait "$worker_pid" || code=$?
@@ -428,7 +447,7 @@ test_review() {
     printf 'cat %q\n' "$review/pr-diff.patch"
     # shellcheck disable=SC2016 # expanded inside the container
     printf '%s\n' 'file=$(mktemp) && echo x >"$file" && echo "mktemp: works"' \
-      'echo "API keys: $(env | grep -c API_KEY)"'
+      'echo "API keys: $(env | grep -c API_KEY)"' 'echo "GitHub tokens: $(env | grep -cE "^(GH|GITHUB)_|READONLY_TOKEN")"'
     printf '[ -e %q ] || echo "shared hooks: absent"\n' "$SHARED"
     # shellcheck disable=SC2016 # awk program for the shell inside the container
     printf 'awk -v a=%q -v b=%q '\''index($5, a "/") == 1 || index($5, b "/") == 1 { print "mount " $5 " " substr($6, 1, 2) }'\'' /proc/self/mountinfo\n' \
@@ -446,6 +465,7 @@ test_review() {
   done
   check 'the reviewer has a working temp directory' line 'mktemp: works'
   check 'host API keys do not reach the reviewer' line 'API keys: 0'
+  check 'no GitHub token reaches the reviewer' line 'GitHub tokens: 0'
   check 'the reviewer does not see the shared hooks' line 'shared hooks: absent'
   check_mounts review "$TARGET ro" "$TOOLKIT ro" "$review ro"
   check 'the review container is gone' no_container

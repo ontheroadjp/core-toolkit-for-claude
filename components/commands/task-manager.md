@@ -134,7 +134,7 @@ Required:
 6. Run related tests only (task.md "テスト実行の規則"), then return the container handoff.
 
 Forbidden:
-- pushing, creating a PR, or any other GitHub operation
+- pushing, creating a PR, or any other GitHub write (issues, labels, PRs, comments, GraphQL mutations). Read-only `gh` investigation is allowed as task.md "コンテナ worker の契約" defines; do not refetch the issue metadata above
 - rereading files already read in this conversation, except as task.md "ファイルの読み方" allows
 - edit before issue-specific plan approval
 - editing repository files through Bash scripts, heredocs or sed -i, except as task.md "ファイルの書き方" allows

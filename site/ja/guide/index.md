@@ -34,7 +34,9 @@
 
 ## コンテナで worker を動かす {#container}
 
-`/work`・`/work-multi`・`/work-multi-auto` は、実装を担当する worker を必ず Docker コンテナ内で動かします。既定は Claude Code で、`--agent codex` や `--agent agy` で変更できます。worker は対象リポジトリを変更できますが、ホームディレクトリの他の部分は見えず、GitHub の認証情報も持ちません。push、PR 作成、merge はホスト側で行います。`/review-merge` のレビュアーも、リポジトリを読み取り専用にしたコンテナで動きます。外向きの通信は制限しません。
+`/work`・`/work-multi`・`/work-multi-auto` は、実装を担当する worker を必ず Docker コンテナ内で動かします。既定は Claude Code で、`--agent codex` や `--agent agy` で変更できます。worker は対象リポジトリを変更できますが、ホームディレクトリの他の部分は見えません。push、PR 作成、merge はホスト側で行います。`/review-merge` のレビュアーも、リポジトリを読み取り専用にしたコンテナで動き、GitHub の認証情報は持ちません。外向きの通信は制限しません。
+
+worker には、調査で PR や issue を読めるように GitHub のトークンを渡します。`/work` を動かす環境で、`CLAUDE_CODE_KIT_GH_READONLY_TOKEN` に読み取り専用の personal access token を設定してください。未設定の場合は、ホストの `gh` のトークンを、その権限のまま渡します。worker には GitHub への書き込みを禁止していますが、技術的に防ぐ仕組みはありません。どちらもなければ、GitHub を参照せずに動きます。
 
 ```text
 /work #123

@@ -146,7 +146,8 @@ assert_contains "$TASK_MANAGER" 'リポジトリも GitHub も変更しないま
 # Skill adapters preserve the unified ownership boundaries.
 assert_contains "$WORK_SKILL" 'single and multiple issue input' 'work skill exposes unified entry'
 assert_contains "$WORK_SKILL" 'workspace cleanup and stash restoration' 'work skill preserves cleanup ownership'
-assert_contains "$TASK_SKILL" 'return the container handoff; never push or use GitHub' 'task skill leaves GitHub delivery to the parent'
+assert_contains "$TASK_SKILL" 'return the container handoff; never push, create a PR, or write to GitHub' 'task skill leaves GitHub delivery to the parent'
+assert_contains "$TASK_SKILL" 'Use `gh` only for the read-only investigation' 'task skill allows read-only investigation'
 assert_contains "$TASK_MANAGER_SKILL" 'the task-manager (as parent) pushes, creates the PR, and runs the review and merge' 'task-manager skill keeps GitHub delivery in the parent'
 assert_contains "$TASK_MANAGER_SKILL" 'only when commands/work.md routes' 'task-manager skill is internal'
 assert_contains "$TASK_MANAGER_SKILL" 'Without a valid `/work` handoff' 'direct task-manager invocation stops'
@@ -454,7 +455,9 @@ assert_contains "$TASK_MANAGER" '再承認までの再開には `--approved` を
 assert_contains "$TASK_MANAGER" 'Phase 3 の修正は worker に `resume --approved` で行わせる' 'review fixes run with the approved access'
 assert_contains "$TASK" 'リポジトリ全体が読み取り専用である' 'task tells the container worker that the repository is read-only before approval'
 assert_contains "$TASK_MANAGER_SKILL" 'Resume with `--approved`' 'task-manager skill limits writable runs to approved plans'
-assert_contains "$TASK" 'push・PR 作成・`gh` は実行しない' 'container workers never write to GitHub'
+assert_contains "$TASK" 'push・PR 作成・GitHub への書き込みは実行しない' 'container workers never write to GitHub'
+assert_contains "$TASK_MANAGER" 'pushing, creating a PR, or any other GitHub write (issues, labels, PRs, comments, GraphQL mutations)' 'the worker payload forbids every GitHub write'
+assert_contains "$TASK_MANAGER" 'Read-only `gh` investigation is allowed as task.md "コンテナ worker の契約" defines' 'the worker payload allows read-only investigation'
 assert_contains "$TASK_MANAGER_SKILL" 'Always run workers in containers' 'task-manager skill requires containers'
 
 # Worker agent selection, independent of the parent agent (issue #658).

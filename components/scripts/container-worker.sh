@@ -21,6 +21,10 @@
 # conversation can only be resumed with its own agent.
 # Logins use a subscription; API keys from the host environment are never passed on.
 #
+# start and resume pass one GitHub token to the container as GH_TOKEN, for read-only investigation with
+# gh: CLAUDE_CODE_KIT_GH_READONLY_TOKEN if set, otherwise the token of the host's gh login. Without
+# either the worker runs without GitHub access. A review never gets a token (issue #748).
+#
 # The repository is read-only unless --approved is given. --approved is refused (exit 2) when this
 # session has no verified approval for the current scope (issue #619).
 #
@@ -43,6 +47,7 @@
 #
 # Environment: CLAUDE_CODE_KIT_WORKER_TIMEOUT  limit for one run in seconds (default 7200, review 1800)
 #              CLAUDE_CODE_KIT_WORKER_LOG      run log (default <state home>/container-worker/runs.jsonl)
+#              CLAUDE_CODE_KIT_GH_READONLY_TOKEN  read-only GitHub token for workers (see above)
 set -euo pipefail
 
 readonly CONFIG_VOLUME=claude-code-kit-worker-config
@@ -158,13 +163,16 @@ claude_answer() {
 }
 
 CODEX_RUN_OPTIONS=(--json --dangerously-bypass-approvals-and-sandbox)
+# With this setting off, Codex hides variables named *TOKEN* from its commands, so gh would not see
+# GH_TOKEN. The default has differed between versions (issue #748).
+CODEX_KEEP_TOKEN=(-c shell_environment_policy.ignore_default_excludes=true)
 
 codex_start() {
-    AGENT_COMMAND=(codex exec "${CODEX_RUN_OPTIONS[@]}" -)
+    AGENT_COMMAND=(codex exec "${CODEX_RUN_OPTIONS[@]}" "${CODEX_KEEP_TOKEN[@]}" -)
 }
 
 codex_resume() {
-    AGENT_COMMAND=(codex exec resume "${CODEX_RUN_OPTIONS[@]}" "$1" -)
+    AGENT_COMMAND=(codex exec resume "${CODEX_RUN_OPTIONS[@]}" "${CODEX_KEEP_TOKEN[@]}" "$1" -)
 }
 
 # Codex reads files only through shell commands, and its own read-only sandbox needs user namespaces,
@@ -519,6 +527,22 @@ collect_mounts() {
     bind_mount "$hooks_root" readonly
 }
 
+# The GitHub token of this run; empty means that the worker gets none.
+WORKER_GH_TOKEN=""
+resolve_gh_token() {
+    WORKER_GH_TOKEN="${CLAUDE_CODE_KIT_GH_READONLY_TOKEN:-}"
+    [ -z "$WORKER_GH_TOKEN" ] || return 0
+    # GitHub access is optional: without gh or a login the worker reports the records as unchecked.
+    WORKER_GH_TOKEN="$(gh auth token --hostname github.com 2>/dev/null </dev/null)" || WORKER_GH_TOKEN=""
+}
+
+# A worker can print its own environment, and the caller keeps what this script prints.
+redact_gh_token() {
+    local text
+    text="$(cat)"
+    printf '%s\n' "${text//"$WORKER_GH_TOKEN"/[redacted]}"
+}
+
 WORK_DIR=""
 DOCKER_PID=""
 INTERRUPTED=no
@@ -613,7 +637,7 @@ remove_container() {
 
 run_worker() {
     local access=$1 prompt_file=$2 exit_code=0 status removal started_at elapsed answer completed=no
-    local default_timeout=$DEFAULT_TIMEOUT_SECONDS timeout_seconds worker_tmp
+    local default_timeout=$DEFAULT_TIMEOUT_SECONDS timeout_seconds worker_tmp github_options=()
     [ -z "$REVIEW_DIR" ] || default_timeout=$DEFAULT_REVIEW_TIMEOUT_SECONDS
     timeout_seconds="${CLAUDE_CODE_KIT_WORKER_TIMEOUT:-$default_timeout}"
 
@@ -639,6 +663,11 @@ run_worker() {
     [ "$access" != writable ] || require_approval
     ensure_image
     require_free_slot "$access"
+    # A review reads untrusted PR data, so it gets no token.
+    [ -n "$REVIEW_DIR" ] || resolve_gh_token
+    # Docker's own log would keep the output from before the redaction, and may forward it to a log
+    # collector. The attached client still gets the output.
+    [ -z "$WORKER_GH_TOKEN" ] || github_options=(--env GH_TOKEN --log-driver none)
 
     WORK_DIR="$(mktemp -d)"
     trap on_signal INT TERM HUP
@@ -659,7 +688,8 @@ run_worker() {
 
     started_at=$SECONDS
     # Run in the background: bash handles a trap during `wait`, but not during a foreground command.
-    docker run --rm -i --init --cidfile "$WORK_DIR/cid" --name "$CONTAINER_NAME" \
+    # Docker takes the value of GH_TOKEN from its own environment, so that `ps` does not show it.
+    GH_TOKEN="$WORKER_GH_TOKEN" docker run --rm -i --init --cidfile "$WORK_DIR/cid" --name "$CONTAINER_NAME" \
         --cap-drop ALL --security-opt no-new-privileges \
         --mount "type=volume,src=$AGENT_VOLUME,dst=/opt/worker/$AGENT_CONFIG_DIR" \
         "${MOUNTS[@]}" --workdir "$REPO_ROOT" \
@@ -669,6 +699,7 @@ run_worker() {
         --env CLAUDE_CODE_KIT_CONTAINER_WORKER=1 \
         --env "CLAUDE_CODE_KIT_SESSION_ID=$WORKER_KIT_SESSION_ID" \
         --env "TMPDIR=$worker_tmp" \
+        ${github_options[@]+"${github_options[@]}"} \
         "$(image_name)" bash -c "$entry" worker "$timeout_seconds" "${AGENT_COMMAND[@]}" \
         <"$WORK_DIR/in" >"$WORK_DIR/out" 2>"$WORK_DIR/err" &
     DOCKER_PID=$!
@@ -684,6 +715,7 @@ run_worker() {
 
     [ -n "$SESSION_ID" ] || SESSION_ID="$("${AGENT}_session_id" "$WORK_DIR/out")"
     if answer="$("${AGENT}_answer" "$WORK_DIR/out" "$SESSION_ID")"; then completed=yes; fi
+    answer="$(redact_gh_token <<<"$answer")"
     if [ "$INTERRUPTED" = yes ]; then
         status=interrupted
     elif [ "$exit_code" -eq "$TIMEOUT_EXIT_CODE" ]; then
@@ -722,8 +754,9 @@ run_worker() {
         printf '%s\n' "$answer"
     else
         printf 'no worker result (exit code %s)\n' "$exit_code"
-        # One event can hold the whole output of a command.
-        tail -n 20 "$WORK_DIR/out" "$WORK_DIR/err" | cut -c1-500
+        # One event can hold the whole output of a command. The token goes first: a cut could leave a
+        # part of it that no longer matches.
+        tail -n 20 "$WORK_DIR/out" "$WORK_DIR/err" | redact_gh_token | cut -c1-500
     fi
     case "$status" in
         ok) return 0 ;;
