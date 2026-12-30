@@ -145,7 +145,12 @@ assert_contains "$TASK_MANAGER" '中断が選ばれたら、worker を再開せ�
 # After a chosen pause the parent links an upstream issue, only with explicit approval (issue #750).
 assert_absent "$TASK_MANAGER" 'リポジトリも GitHub も変更しないまま' 'the unconditional no-GitHub-changes rule is gone'
 assert_contains "$TASK_MANAGER" '中断の選択は、issue 作成の承認とはみなさない' 'choosing the pause does not approve issue creation'
-assert_contains "$TASK_MANAGER" '`new-issue.md` の「提示・単一承認」を省略せずに行う' 'the single approval precedes every write'
+# /new-issue creates issues without confirmation, so this gate must live here (issue #756).
+assert_contains "$TASK_MANAGER" '`new-issue.md` の Step 5（書き込み）に進む前に、次をまとめて提示し、1回の承認を得る' 'the single approval precedes every write'
+assert_contains "$TASK_MANAGER" '上流 issue の形態と理由、ドラフト（タイトル・本文）、付与する既存ラベルまたは新規ラベル案' 'the approval shows the structure, draft, and labels'
+assert_contains "$TASK_MANAGER" '元の issue を上流 issue にブロックさせる `blocked_by` の設定' 'the approval covers the dependency'
+assert_contains "$TASK_MANAGER" '修正を求められたら、直して提示し直す' 'a requested change is presented again before any write'
+assert_absent "$TASK_MANAGER" '提示・単一承認' 'the removed new-issue approval section is no longer referenced'
 assert_contains "$TASK_MANAGER" '既存の issue を使う場合も、設定の承認を得る' 'linking an existing issue also needs approval'
 assert_contains "$TASK_MANAGER" '同じ内容の open issue を探す' 'an existing open issue is reused instead of duplicated'
 assert_contains "$TASK_MANAGER" 'gh issue edit <元の issue> --repo <repository> --add-blocked-by <上流 issue>' 'the original issue is blocked by the upstream issue'
