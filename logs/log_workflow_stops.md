@@ -199,7 +199,7 @@ status: open
 date: 2026-12-30
 workflow: task
 stopped_at: task Phase 1 Step 3 修正前の再現
-issue_pr: #741
+issue_pr: #741 / PR #743
 stop_type: environment_error
 stop_reason: test-link-worktree-untracked.sh の install.sh 実行で import yaml が失敗。task のテスト実行規則で依存導入は対象外のため Step 3.0 で停止。
 was_necessary: yes

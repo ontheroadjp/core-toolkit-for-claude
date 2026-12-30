@@ -840,7 +840,7 @@ date: 2026-12-30
 agent: 親
 workflow: task-manager
 step: task-manager コンテナ worker 起動と再開
-issue_pr: #741
+issue_pr: #741 / PR #743
 category: tool_misuse
 detected_by: self
 what_happened: /work-multi で work-dir.txt に worktree パスを記録した後、container-worker.sh resume --approved を linked worktree へ cd してから実行したため、session-paths.sh が元リポジトリと別のリポジトリハッシュを解決し、delivery snapshot 未検出で終了コード 2 で拒否された。
@@ -848,4 +848,34 @@ root_cause: 仕様の曖昧さ
 impact: コマンドの再実行1回
 preventable_by: doc
 improvement: components/commands/task-manager.md の「起動と再開」で、/work-multi 使用時は work-dir.txt を解決できるよう元リポジトリ（ORIGINAL_WORKDIR）の CWD から container-worker.sh を実行する旨を明記する。
+status: open
+
+### 2026-12-30-184537272 調査中に env を含むコマンドを実行して PreToolUse:Bash フックにブロックされた
+date: 2026-12-30
+agent: container task-worker (claude)
+workflow: task
+step: task Phase 1 Step 1（現状調査）
+issue_pr: #742
+category: tool_misuse
+detected_by: hook
+what_happened: 調査中に環境変数の名前だけを得ようとして env | grep ... | cut を含むコマンドを実行し、PreToolUse:Bash フックにブロックされた。コマンド全体は実行されず、値の出力はなかった。該当部分を除いて再実行した。
+root_cause: 仕様に従わなかった
+impact: コマンドの再実行が1回発生した。値の漏洩や作業停止はなし。
+preventable_by: doc
+improvement: 特定の環境変数の有無確認には env ではなく printenv <変数名> を使う規約を worker 向けの調査手順でも徹底する。
+status: open
+
+### 2026-12-30-184911062 worktree に cd してから container-worker.sh resume --approved を実行し delivery-snapshot 未検出で拒否された
+date: 2026-12-30
+agent: 親
+workflow: task-manager
+step: task-manager plan 承認後の worker 再開
+issue_pr: #742
+category: tool_misuse
+detected_by: self
+what_happened: /work-multi で作成した worktree へ cd してから container-worker.sh resume --approved を実行したため、session-paths.sh の repo-key が元リポジトリではなく worktree のものに変わり、verify-session-approved.sh が元リポジトリのキーで保存した delivery-snapshot を参照できず終了コード 2 で拒否された。コンテナは起動しておらず、元リポジトリから work-dir.txt 経由で実行し直すことで解消した。
+root_cause: 仕様の曖昧さ
+impact: container-worker.sh resume --approved の初回呼び出しが失敗し、コマンドを1回やり直した。
+preventable_by: doc
+improvement: task-manager.md の「対象リポジトリで container-worker.sh ... を実行する」の記述に、/work-multi 時は元リポジトリ（CWD）から実行し work-dir.txt で対象 worktree を解決する旨を明記する。
 status: open
