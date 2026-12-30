@@ -18,8 +18,7 @@ assert_absent() {
 
 assert_contains "$CMD" '#### 依存関係（blocked by）の宣言（複数 issue のバッチのみ）' 'Step 4 declares blocked by dependencies'
 assert_contains "$CMD" '含めるのは技術的依存のみ' 'only technical dependencies are declared'
-assert_contains "$CMD" '依存関係はドラフト・ラベルと同じ単一承認に含めて提示する' 'dependencies are approved in the single approval'
-assert_contains "$CMD" '宣言した `blocked by` 依存関係' 'single approval authorizes the declared dependencies'
+assert_contains "$CMD" '宣言した依存関係を GitHub の native dependency（`blocked_by`）として設定する' 'declared dependencies are set without a separate approval'
 assert_contains "$CMD" 'gh issue edit <blocked issue number> --add-blocked-by <blocker issue number>' 'Step 5 sets blocked_by via gh issue edit'
 assert_contains "$CMD" '親子issue化したバッチ・単体分割のバッチの両方が対象' 'dependencies apply to parent/child and independent batches'
 assert_contains "$CMD" '作成済みの issue は rollback しない' 'failure does not roll back created issues'
@@ -28,14 +27,22 @@ assert_contains "$CMD" '新しい承認や許可リストの追加は必要と�
 assert_contains "$CMD" '設定した `blocked_by` 依存関係（blocked issue → blocker）を一覧し' 'Step 6 reports created dependencies'
 assert_contains "$CMD" '本文・コメントへフォールバックしない' 'no prose/comment fallback for dependencies'
 
-# The agent decides the issue structure; the user only sees it in the single approval.
+# The agent decides the issue structure; the user sees it in the final report.
 assert_contains "$CMD" '### Step 3: スコープ判定（AI が決定する）' 'Step 3 is decided by the agent'
 assert_absent "$CMD" 'ユーザー選択必須' 'Step 3 no longer requires a user selection'
 assert_absent "$CMD" 'ユーザーが選択するまで' 'Step 3 does not block on a user selection'
 assert_contains "$CMD" '不足している事実だけを Step 2 に戻って確認する' 'missing facts are asked for instead of a structure'
-assert_contains "$CMD" '- Step 3 で決定した issue の形態と、その理由' 'single approval presents the structure and its reason'
-assert_contains "$CMD" '- 形態の変更を求められた場合:' 'a requested structure change leads to redrafting'
-assert_contains "$CMD" 'まとめて承認しますか？' 'the single approval before creation is retained'
+assert_contains "$CMD" '- 使った issue の形態（分割しない / Phase 分割 / 親子issue / 単体分割）' 'Step 6 reports the structure that was used'
+assert_contains "$CMD" '- 各 issue の番号・タイトル・URL' 'Step 6 reports the created issue numbers'
+
+# Standalone runs create issues without a confirmation (issue #756).
+assert_contains "$CMD" '直接起動では、ユーザーに確認を求めずに各 issue を作成する' 'standalone runs create issues directly'
+assert_absent "$CMD" '単一承認' 'the pre-creation approval section is gone'
+assert_absent "$CMD" '承認しますか' 'no approval question remains'
+assert_contains "$CMD" 'ラベルを付けずに issue を作成する' 'an unmatched label leads to an unlabeled issue'
+assert_contains "$CMD" '新規ラベルは呼び出し元で承認済みの場合に限り作成する' 'new labels need the approval of the delegating command'
+assert_contains "$CMD" '呼び出し元の承認を得てから Step 5 に進む' 'delegating commands keep their own approval gate'
+assert_contains "$CMD" 'issue を作成せずユーザーに確認する' 'a parent without verifiable Done Criteria is not created'
 
 # Step order: dependency setting happens after sub-issue linking and before Step 6.
 sub=$(grep -n '各子issueを親issueの native sub-issue として紐付ける' "$CMD" | head -1 | cut -d: -f1)

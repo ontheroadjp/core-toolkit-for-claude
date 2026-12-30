@@ -6,7 +6,8 @@
 - 起点情報は全てユーザーから引き出します。ただし、AI がコードを読んで確認した事実は、根拠付きで `Current Behavior` に書けます（Step 4 参照）。AI による補完・推測は禁止
 - 作成する issue は `${TEMPLATES_DIR}/issue.md` の構成に従います
 - **issue のタイトル・本文は英語で記述する**
-- issue の形態（分割しない / Phase 分割 / 親子issue / 単体分割）は AI が事実に基づいて決定し、ユーザーには選択させません。決定した形態と理由は作成前の単一承認で提示します（Step 3・Step 4 参照）
+- issue の形態（分割しない / Phase 分割 / 親子issue / 単体分割）は AI が事実に基づいて決定し、ユーザーには選択させません（Step 3 参照）
+- 形態の決定とドラフト作成が済んだら、作成前の確認を求めずに issue を作成し、使った形態と issue 番号を最後に報告します（Step 5・Step 6 参照）
 - 複数 issue に親子関係を持たせる際は、GitHub の native sub-issue で進捗を追跡する親（tracking）issue を作成します（Step 3 参照）
 
 template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
@@ -40,7 +41,7 @@ Step 1 で得た情報をもとに、以下のうち未確定の項目を 1 件�
 - 制約（変えてはいけないもの、互換性、運用上の前提）
 - 完了条件のシグナル（何が起きれば「完了」と判定できるか）
 
-回答を整理する。**この時点では個別の内容確認は求めない** — 整理結果は Step 4 で作成する完成ドラフトに反映し、認識ズレの確認は Step 4 の単一承認にまとめる。
+回答を整理し、Step 4 で作成するドラフトに反映する。**整理結果の内容確認は求めない**。
 
 ### Step 3: スコープ判定（AI が決定する）
 
@@ -56,9 +57,9 @@ issue の形態は **AI が決定する**。ユーザーに選択肢を提示し
 - 複数の形態が当てはまる場合は、番号の小さいもの（より単純な形態）を選ぶ
 - 決定に必要な事実が足りない場合は、形態を選ばせるのではなく、不足している事実だけを Step 2 に戻って確認する
 - ユーザーが Step 1/2 で形態を明示的に指定している場合は、その指定に従う
-- 決定した形態と理由は Step 4 の単一承認で提示する。ここでは個別の確認を求めない
+- 決定した形態の確認は求めない。使った形態は Step 6 で報告する
 
-### Step 4: ドラフト作成・ラベル選定・承認
+### Step 4: ドラフト作成・ラベル選定
 
 作成対象の各 issue について、`${TEMPLATES_DIR}/issue.md` の構成に従ってドラフトを作成する:
 
@@ -72,62 +73,41 @@ issue の形態は **AI が決定する**。ユーザーに選択肢を提示し
 
 - 子issue（N 件）は通常のドラフトのまま作成する（内容の変更なし）
 - 親issue 1 件は `${TEMPLATES_DIR}/issue.md` の構成に従い、親としての目的・全体の完了条件・子issueに共通する制約を記載する。子issue一覧、Markdown task list、子issue番号のプレースホルダは記載しない
-- 親issueの `Done Criteria` は必須とする。子issueが全て closed になっただけでは満たされない、親全体の目的に対する検証可能な項目（成果物・振る舞い・テスト結果など、確認方法が分かるもの）を箇条書きで記載する。`/close-issue` は親を close する前にこの項目を1つずつ確認するため、「子issueが全て完了する」だけの記述は完了条件として認めない。検証可能な項目を書けない場合は、ドラフトを提示せずユーザーに確認する
+- 親issueの `Done Criteria` は必須とする。子issueが全て closed になっただけでは満たされない、親全体の目的に対する検証可能な項目（成果物・振る舞い・テスト結果など、確認方法が分かるもの）を箇条書きで記載する。`/close-issue` は親を close する前にこの項目を1つずつ確認するため、「子issueが全て完了する」だけの記述は完了条件として認めない。検証可能な項目を書けない場合は、issue を作成せずユーザーに確認する
 
 #### 依存関係（blocked by）の宣言（複数 issue のバッチのみ）
 
 親子issue化・単体分割いずれの複数 issue バッチでも、各ドラフトは `blocked by`（先に完了すべき issue と、その技術的理由）を宣言できる。
 
 - 含めるのは技術的依存のみ（先行 issue が merge されないと着手・検証できない等）。単なる順序の好みは含めない
-- 宣言は「どの issue（ドラフト）が、どの issue（ドラフト）に blocked されるか」と理由を、ドラフト提示時に明示する。依存がなければ `blocked by: none`
+- 宣言は「どの issue（ドラフト）が、どの issue（ドラフト）に blocked されるか」と理由を、ドラフト作成時に明示する。依存がなければ `blocked by: none`
 - 循環する依存は宣言しない
-- 依存関係はドラフト・ラベルと同じ単一承認に含めて提示する（別の承認は設けない）
 
-#### ラベル選定（提示より先に行う）
+#### ラベル選定
 
-各 issue に付与するラベルを、ドラフトを提示する前に決定する:
+各 issue に付与するラベルを、作成前に決定する:
 
 1. `gh label list` で既存ラベルを取得する。`/task` からの委譲時は `--repo <承認済み repository>` を明示する
 2. issue の内容（タイトル・Overview・Scope）に基づいて最も適切なラベルを選定する
 
-**適切なラベルが存在しない場合:** 推奨する新規ラベルを以下の形式で用意する（この時点ではまだ `gh label create` を実行しない）:
-  - name: `<ラベル名>`
-  - description: `<説明>`
-  - color: `<16進カラーコード（例: #0075ca）>`
+**適切なラベルが存在しない場合:** ラベルを付けずに issue を作成する。確認なしで動くため、リポジトリのラベルを勝手に増やさない（issue #756）。新規ラベルを作成するのは、次の委譲時に呼び出し元で承認された場合だけである。
 
-#### 提示・単一承認
+#### 他のコマンドからの委譲
 
-**`/task` から Step 4〜Step 5 のみを実行する場合（issue 番号未確定時の自動生成経路）は、この「提示・単一承認」を丸ごとスキップし、直接 Step 5 へ進む。** `commands/task.md` 側のプラン承認を再利用する（session-approved は書かない）。受け取った repository の scope を `/work` G-2 に従って書き込み直前に確認する。新規ラベルはプランで承認済みの場合に限り `gh label create --repo <承認済み repository>` で作成する。適切な既存ラベルがなく新規作成が承認されていない場合は、ラベルを付けずに issue を作成する。
+`/task`（issue 番号未確定時の自動生成経路）と `/task-manager`（中断後の上流 issue）は、このファイルの一部の Step だけを使う。作成の承認は呼び出し元が所有するため、呼び出し元の承認を得てから Step 5 に進む。
 
-standalone 起動（`/new-issue` を直接呼んだ場合）はここで以下を**まとめて一度に**提示する:
+- 受け取った repository の scope を `/work` G-2 に従って書き込み直前に確認する
+- 適切な既存ラベルがない場合、新規ラベルは呼び出し元で承認済みの場合に限り作成する:
 
-- Step 3 で決定した issue の形態と、その理由（Step 1/2 の事実に基づく 1〜2 文）
-- 全件のドラフト（タイトル・本文）
-- 複数 issue のバッチでは、各 issue の `blocked by` 依存関係と理由
-- 各 issue に選定した既存ラベル、または提案する新規ラベル（name/description/color）
-
-「この内容で issue を作成します。ドラフト内容・ラベル・作成実行をまとめて承認しますか？」と確認する。
-
-- 修正を求められた場合: 該当箇所を修正し、この提示・承認をやり直す（解消するまで繰り返す）
-- 形態の変更を求められた場合: 指定された形態でドラフト・依存関係・ラベルを作り直し、この提示・承認をやり直す
-- 拒否された場合: 作成を中止し、Step 1 に戻るか終了するかをユーザーに確認する
-- 承認された場合: この 1 回の承認を以下の一括認可として扱い、以降は個別に再確認しない:
-    - 決定した issue の形態
-    - 各 issue のタイトル・本文
-    - 宣言した `blocked by` 依存関係
-    - 選定した既存ラベル、または新規ラベルの作成
-    - `gh issue create` の実行
+```bash
+gh label create --repo <承認済み repository> --name "<name>" --description "<description>" --color "<color>"
+```
 
 注: `/new-issue` は単独でも使えるため、session-approved を書き込まない・参照しない（session-approved は `/task` Phase 1 Step 3 のガードだけで、issue #550）。`gh issue create` と新規ラベル作成は通常の権限判定に従う（auto mode 運用では確認は出ない）。
 
-新規ラベルの作成が承認された場合、ここで作成する（承認は上記の一括承認に含まれるため再確認しない）:
-```bash
-gh label create --name "<name>" --description "<description>" --color "<color>"
-```
-
 ### Step 5: issue 作成
 
-各 issue を作成する。ラベルが決定している場合は `--label` を付与する:
+直接起動では、ユーザーに確認を求めずに各 issue を作成する。ラベルが決定している場合は `--label` を付与する:
 
 `/task` からの委譲時は下記の `gh issue create` に `--repo <承認済み repository>` を必ず付ける。変更・未確認事項があれば、書き込み前に呼び出し元へ返す。
 
@@ -150,9 +130,9 @@ EOF
 2. 子issue（N 件）を全件作成する
 3. 各子issueを親issueの native sub-issue として紐付ける。親子関係はこの native sub-issue のみを source of truth とし、親issue本文の Markdown task list や子issueへの親参照コメントは作成しない
 
-**`blocked by` 依存関係の設定（承認済みの依存がある場合のみ）:**
+**`blocked by` 依存関係の設定（宣言した依存がある場合のみ）:**
 
-全 issue の作成と、親子issue化した場合の native sub-issue 紐付けが完了した後に、承認済みの依存関係を GitHub の native dependency（`blocked_by`）として設定する。親子issue化したバッチ・単体分割のバッチの両方が対象。ブロックされる側の issue に対して、ブロックする側の issue を指定する:
+全 issue の作成と、親子issue化した場合の native sub-issue 紐付けが完了した後に、宣言した依存関係を GitHub の native dependency（`blocked_by`）として設定する。親子issue化したバッチ・単体分割のバッチの両方が対象。ブロックされる側の issue に対して、ブロックする側の issue を指定する:
 
 ```bash
 gh issue edit <blocked issue number> --add-blocked-by <blocker issue number>
@@ -167,6 +147,7 @@ gh issue edit <blocked issue number> --add-blocked-by <blocker issue number>
 
 作成した issue を一覧で報告する:
 
+- 使った issue の形態（分割しない / Phase 分割 / 親子issue / 単体分割）
 - 件数（1 件 or 複数件）
 - 各 issue の番号・タイトル・URL
 - 親子issue化した場合は、親issueの番号・URLと、子issueが native sub-issue として紐付いている旨を明記する
