@@ -99,6 +99,8 @@ Codex の JSONL は、全行が JSON オブジェクトで、`thread.started` �
 
 `agy` は、`-p` では指示を引数でしか受け取らない。そのため `--input-format stream-json` を使い、指示全体を1件の `user` イベントに変換して標準入力で渡す。共有サーバーに接続しないよう `--no-server` を付ける。出力は、全行が JSON オブジェクトで、`init` が期待する ID の1件だけであり、同じ ID の `result` が1件だけ最後にあって、その `status` が `SUCCESS`、`response` が空でなく、終了コードが 0 の場合だけ `ok` とする。イメージでは、トークンのファイル保存を強制し、自動更新を止める（issue #659）。
 
+Claude Code の `start` と `resume` には `--settings '{"attribution":{"commit":""}}'` を付け、既定でコミットメッセージに入る `Co-Authored-By` 行を止める。ほかの CLI とホスト実行では、設定を変えず `task.md` のコミットの規則だけで防ぐ（issue #729）。
+
 見えるホストのパスは次に限る（ホストと同じ絶対パスを使うのは、導入済みの symlink が絶対パスのため）。
 
 - 対象リポジトリ（既定は全体が読み取り専用。承認後の `resume --approved` だけ書き込み可で、その場合も `$COMMON_GIT_DIR/config`・`$COMMON_GIT_DIR/hooks`・`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/` は、worker の CLI にかかわらず、ホスト側の Git と agent が実行する内容を変えられないよう読み取り専用。`.agents/` とその別名は `agy` がフック・MCP・スキル・ルールを読み込む場所で、`.gemini/config.json` は読み込み先を別のディレクトリへ変えられる。`$COMMON_GIT_DIR/config` 以外がなければ、実行中だけ空のディレクトリを置いて保護する）。linked Git worktree（`git rev-parse --git-dir` と `--git-common-dir` が異なる場合）では、worktree に加えて共通 Git ディレクトリ（`$COMMON_GIT_DIR`、既定は読み取り専用・`--approved` で書き込み可、うち `config` と `hooks` は読み取り専用）とメインリポジトリ（読み取り専用。worktree からメインリポジトリの未追跡パスへの symlink を解決するため）もマウントし、worktree の `.git` ポインタファイルも読み取り専用にする
@@ -129,7 +131,7 @@ worker の一時ファイルは、コンテナ内の `/tmp/claude-code-kit/conta
 - **記録の時点**: EXIT trap で記録するため、引数の誤りや、イメージの build 中の中断も残る。SIGKILL による終了と、`jq` がない場合は残らない。
 - **失敗時**: 追記できなくても、標準エラーに警告を出すだけで、出力と終了コードは変わらない。
 
-根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659, issue #664, issue #667, issue #675, issue #676, issue #709, issue #712
+根拠: `components/scripts/container-worker.sh`, `components/container/Dockerfile`, `components/commands/task-manager.md`（「コンテナ worker」節）, `components/commands/task.md`（「container worker mode」節）, `components/commands/work.md`（「親のセッション ID」「P-0」節）, issue #601, issue #624, issue #628, issue #657, issue #658, issue #659, issue #664, issue #667, issue #675, issue #676, issue #709, issue #712, issue #729
 
 ### プランの比較（`components/skills/second-opinion/SKILL.md`）
 
@@ -185,9 +187,9 @@ Phase 3 の修正（`changes_requested` の `fix` と修正可能な `ci_failed`
 
 リポジトリのファイルの作成・編集にも、全実行モードの Phase 1 から Phase 3 まで、Bash の heredoc・`sed -i`・スクリプトではなく専用のファイル作成・編集ツールを使う。一時スクリプトの増加と、破壊的コマンドのガードの誤検知を防ぐためである。実行環境の既定の案内がシェルでの編集を認めていても、この規則を優先する。専用ツールがない環境ではその環境の編集手段を使い、フォーマッタや生成コマンド、`git mv` などのファイル操作、承認済みプランに書いた一括置換は例外とする。正本は `task.md` の「ファイルの書き方」で、`/task-manager` の worker への payload にも書く。hook による強制はない（issue #691）。
 
-コミットの規則の正本は `task.md` にある。作業ブランチでは、エージェントが自分の判断で途中でも `git commit` してよい。PR は squash merge されるため、数や粒度は問わない。Phase 1 の最後は、未コミットの変更がある場合だけコミットする。
+コミットの規則の正本は `task.md` にある。作業ブランチでは、エージェントが自分の判断で途中でも `git commit` してよい。PR は squash merge されるため、数や粒度は問わない。Phase 1 の最後は、未コミットの変更がある場合だけコミットする。メッセージには `Co-Authored-By:` や、メールアドレスを含む trailer を書かない。レビューの観点 6 で blocking になり、push 後は履歴を書き換えないと解消できないためである（issue #729）。
 
-根拠: `components/commands/task.md:1-427`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649, issue #681, issue #691, issue #720, issue #723
+根拠: `components/commands/task.md:1-428`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #641, issue #649, issue #681, issue #691, issue #720, issue #723, issue #729
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
@@ -515,9 +517,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/concept-maker` が承認後に PR 経由で merge まで進むこと、merge のスクリプトを `origin/main` から取り出すこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、テスト規則の正本が1か所であることも固定する（issue #609, #610）。廃止した `/patch`・`/patch-merge` への参照が残っていないこと、`/docs-sync` の更新不要時の終了条件も検査する（issue #628）。`/how`・`/why` の実体、read-only の明記、出典、特定の agent に固有の起動ツール名がないこと、両 `AGENTS.md` とサイト3言語への掲載も検査する（issue #634）。レビュアーによる原則の独立選択、プライマリレビュアーへの索引の受け渡し、`approved_plan` の限定、原則違反の blocking の境界も検査する（issue #640）。原則ごとに変えた判断の表示と、中断を勧める出口の契約も検査する（issue #681）。
 
-既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。監査の手順、提案の上限と優先順位、ユーザーの選択前に着手しないことも検査する（issue #679）。issue テンプレートの既存4見出しと任意項目、`/new-issue` の任意項目の規則、`/task` による事実の再利用も検査する（issue #723）。直接コミットの規則と最終コミットの省略、廃止したコミット用コマンドと自動コミットへの参照が残っていないことも検査する。ミス・停止の記録について、固定する head の限定、修正の push への同梱、push しない場面、失敗時の報告、別作業の記録の明示、追記用の `/work` の提案がないことも検査する。
+既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。監査の手順、提案の上限と優先順位、ユーザーの選択前に着手しないことも検査する（issue #679）。issue テンプレートの既存4見出しと任意項目、`/new-issue` の任意項目の規則、`/task` による事実の再利用も検査する（issue #723）。直接コミットの規則と最終コミットの省略、廃止したコミット用コマンドと自動コミットへの参照が残っていないことも検査する。コミットメッセージに `Co-Authored-By:` やメールアドレスを含む trailer を書かない規則も検査する（issue #729）。ミス・停止の記録について、固定する head の限定、修正の push への同梱、push しない場面、失敗時の報告、別作業の記録の明示、追記用の `/work` の提案がないことも検査する。
 
-根拠: `tests/commands/test-workflow-contracts.sh:1-595`
+根拠: `tests/commands/test-workflow-contracts.sh:1-596`
 
 `tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。一時コピーで一覧の行やファイルを欠けさせ、検査が失敗することも確認する。
 
@@ -541,7 +543,7 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/commands/test-task-manager.sh:1-527`
 
-`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。`review` では、3つの agent のそれぞれについて、起動引数、マウントの完全一致、専用 volume、省略時に `agy` を使うこと、承認記録があっても読み取り専用であること、広すぎるディレクトリと不正な option の拒否、Docker・ログインがない場合の失敗を検証する。イメージがない場合に `start`・`resume`・`review`・`login` が build して続行すること、イメージがあれば build しないこと、build の失敗と Docker に接続できない場合を別のエラーで報告することも検証する（issue #676）。
+`tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。`review` では、3つの agent のそれぞれについて、起動引数、マウントの完全一致、専用 volume、省略時に `agy` を使うこと、承認記録があっても読み取り専用であること、広すぎるディレクトリと不正な option の拒否、Docker・ログインがない場合の失敗を検証する。イメージがない場合に `start`・`resume`・`review`・`login` が build して続行すること、イメージがあれば build しないこと、build の失敗と Docker に接続できない場合を別のエラーで報告することも検証する（issue #676）。Claude Code の `start` と `resume` が、コミットの attribution を空にする設定を渡すことも検証する（issue #729）。
 
 根拠: `tests/scripts/test-container-worker.sh`
 
