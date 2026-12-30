@@ -488,13 +488,15 @@ Semantic mapping: `UserPromptSubmit` / `PreToolUse` / `PostToolUse` → 🔵 (ex
 
 ### `components/hooks/notify-slack.sh`
 
+`CLAUDE_CODE_KIT_CONTAINER_WORKER=1` のときは、トークンやイベントを読み込む前に正常終了する（終了コード 0）。Codex の権限確認から直接呼ばれた場合も送信しない。変数が未設定または `0` のホストでは通常の通知処理を行う。
+
 Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Codex の自動承認を行わない `PermissionRequest` から呼ばれる。明示的なワークフロー状態と、Claude Code の子エージェント実行状況を使って見出しを選ぶ。実行中の子がいる場合は完了より待機を優先する。通常の `Stop` は応答終了となり、メールアドレス・ホームディレクトリ・認識できる認証情報などを含む行を除いた短い抜粋を付ける。共有トークンでループバックの notify-server に認証付き JSON を送信し、サーバーが Slack へ転送する。
 
 `TMUX_DASHBOARD_BASE_URL` と `TMUX_PANE` からペイン詳細 URL を組み立て、notify-server に渡す `text` の最終行に加える。
 
 通知本文のプロジェクト名と relay の `repo` には Git 作業ツリーの最上位名を使う。linked worktree で共有 Git ディレクトリが `.git` の場合は、その親の名前を使う。作業ツリーを取得できない場合は `cwd` の末尾のディレクトリ名を使う。
 
-根拠: `components/hooks/notify-slack.sh`, `install.sh:61-110`
+根拠: `components/hooks/notify-slack.sh`, `components/hooks/auto-approve-readonly.sh:1612-1623`, `install.sh:103-144`
 
 
 ## Templates
