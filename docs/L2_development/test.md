@@ -28,7 +28,7 @@ bash tests/hooks/test-session-paths.sh
 - `test-notify-slack.sh`: `curl` モックで状態判定・秘匿フィルタ・`repo` 解決・ペイン URL 付与・Codex 自動承認時の非通知を検証する。`Stop`、`Notification`、Codex の `PermissionRequest` フォールバックでは、ホストとコンテナの送信回数を比較し、権限確認の応答が `{}` のままであることも確かめる。
 - `test-tmux-agent-status.sh`: 偽 `tmux` で `tmux-agent-status.sh` の絵文字付与・prefix 正規化・`auto` モード・診断ログ opt-in を検証する。
 - `test-workflow-status.sh`: `components/hooks/lib/workflow-status.sh` の `workflow_stop_state` 判定を検証する。
-- `test-session-paths.sh`: `components/hooks/lib/session-paths.sh` の repository 別パス・オーバーライド優先順位・symlink 解決・不正引数拒否・安定したセッション ID がない場合の失敗を検証する。
+- `test-session-paths.sh`: `components/hooks/lib/session-paths.sh` の repository 別パス・オーバーライド優先順位・symlink 解決・不正引数拒否・安定したセッション ID がない場合の失敗と、`work-dir.txt` が指す linked worktree だけが main checkout の状態を使うことを検証する。
 
 根拠: `tests/hooks/`, `tests/run-ci.sh:14-24`
 

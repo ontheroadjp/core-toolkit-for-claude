@@ -20,7 +20,7 @@
 git rev-parse --show-toplevel
 ```
 
-出力された絶対パスを `ORIGINAL_WORKDIR` として記録する。これは worktree の作成先算出、インストール済み toolkit ディレクトリ（`.claude` / `.codex`）のリンク、および Step 0.4 の lazy linker `prepare` 引数にのみリテラル値として使用する（AGENTS.md の resolve-then-embed 規約に従う）。
+出力された絶対パスを `ORIGINAL_WORKDIR` として記録する。これは worktree の作成先算出、インストール済み toolkit ディレクトリ（`.claude` / `.codex`）のリンク、Step 0.4 の lazy linker `prepare` 引数、および親が toolkit のスクリプトを実行する場所（0.3）にのみリテラル値として使用する（AGENTS.md の resolve-then-embed 規約に従う）。
 
 あわせてセッション一時ディレクトリを解決し、ディレクトリを作成する:
 - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
@@ -46,7 +46,15 @@ git worktree add --detach "<parent>/<repo>-worktree-<N>" origin/main
 
 `commands/work.md` の「親のファイルの読み書き（共有契約）」に従い、専用のファイル書き込みツールで `${SESSION_TMP_DIR}/work-dir.txt` に作成した worktree の絶対パス（1 行のみ）を書き込む。
 
-これにより、親側の全 toolkit スクリプト（`verify-session-approved.sh`・`check-delivery-snapshot.sh`・`merge-pr.sh`・`worktree-status.sh`・`link-worktree-untracked.sh`・`container-worker.sh`）が一貫してこの worktree を対象として動作する。
+これにより、親側の全 toolkit スクリプト（`verify-session-approved.sh`・`check-delivery-snapshot.sh`・`merge-pr.sh`・`worktree-status.sh`・`link-worktree-untracked.sh`・`container-worker.sh`・`pending-log.sh`）が一貫してこの worktree を対象として動作する。
+
+これらのスクリプトは、通常は `ORIGINAL_WORKDIR` で実行する。`work-dir.txt` が指す worktree の中で実行しても、`hooks/lib/session-paths.sh` が `ORIGINAL_WORKDIR` 側のセッション状態を解決するため、結果は同じである（issue #759）。次の場合は、実行した worktree 自身の状態を使うため、`ORIGINAL_WORKDIR` 側の承認記録は見つからない。
+
+- `work-dir.txt` がない、別の worktree を指す、または不正（symlink、複数行、相対パス、存在しないディレクトリ）
+- `ORIGINAL_WORKDIR` 自体が linked worktree である、または元のリポジトリが bare である
+- コンテナ worker の中（`SESSION_ID` が `container-worker`）
+
+0.4 の `check-toolkit` が報告した衝突への対応と `git worktree remove` は、必ず `ORIGINAL_WORKDIR` で行う。前者では worktree 側に toolkit のスクリプトがなく、後者では実行場所そのものが消えるためである。
 
 ### 0.4 lazy linker の初期化とインストール済み toolkit ディレクトリのリンク
 

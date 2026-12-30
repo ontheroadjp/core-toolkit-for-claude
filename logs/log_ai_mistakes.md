@@ -1050,7 +1050,7 @@ date: 2026-12-31
 agent: 親
 workflow: task-manager
 step: plan 承認後（container-worker.sh resume --approved の起動）
-issue_pr: #758
+issue_pr: #758 / PR #760
 category: tool_misuse
 detected_by: self
 what_happened: /work-multi で作成した worktree に対して verify-session-approved.sh を元リポジトリの CWD で実行して delivery-snapshot を固定した後、container-worker.sh resume --approved を worktree へ cd してから実行した。session-paths.sh が worktree のパスから別ハッシュを解決したため delivery-snapshot が見つからず、終了コード 2 で起動を拒否された。その後、元リポジトリの CWD から再実行した。
@@ -1058,4 +1058,34 @@ root_cause: 仕様の曖昧さ
 impact: worker 再開コマンドの 1 回目の起動が失敗し、CWD を元リポジトリに戻してやり直した。
 preventable_by: doc
 improvement: commands/task-manager.md の「対象リポジトリで container-worker.sh を実行する」に、/work-multi 時は work-dir.txt と delivery-snapshot を解決するため元リポジトリ（ORIGINAL_WORKDIR）の CWD から実行する旨を明記する。
+status: open
+
+### 2026-12-31-171217133 通常 checkout で追加の git を呼ばないという承認済みの方法に反して git rev-parse を重複実行していた
+date: 2026-12-31
+agent: コンテナ worker（claude）
+workflow: task
+step: task Phase 1 Step 3.1（実装）
+issue_pr: #759 / PR #761
+category: plan_deviation
+detected_by: reviewer
+what_happened: 承認済みプランは、`<root>/.git` がファイルの場合だけ追加の git 確認を行うとしていた。components/hooks/lib/session-id.sh の session_repo_key_resolve は、その判定の前に `git rev-parse --show-toplevel` をもう一度実行し、通常の checkout でも git の呼び出しが1回増えていた。同じ関数のコメントには、通常の checkout では追加の呼び出しがないと書いていた。worker の handoff でも逸脱を none と報告した。レビュー1回目で blocking として指摘された。
+root_cause: 仕様に従わなかった
+impact: 修正コミットと再レビューが1回増えた
+preventable_by: doc
+improvement: components/commands/task.md の Phase 1 Step 3.2 に、完了条件だけでなく、承認済みの方法に書いた制約（呼び出し回数など）も1項目ずつ差分と照合することを加える
+status: open
+
+### 2026-12-31-171217890 末尾に空行がある複数行の work-dir.txt を session_repo_key_resolve が受理していた
+date: 2026-12-31
+agent: コンテナ worker（claude）
+workflow: task
+step: task Phase 1 Step 3.1（実装）
+issue_pr: #759 / PR #761
+category: plan_deviation
+detected_by: reviewer
+what_happened: components/hooks/lib/session-id.sh の session_repo_key_resolve で、work-dir.txt を `$(cat ...)` で読んでから改行の有無を調べた。コマンド置換が末尾の改行をすべて除くため、パスの後に空行がある複数行の記録を有効とみなし、main checkout の承認状態を返した。承認済みプランは複数行を不正とし、worktree 固有のキーに戻すとしていた。テストは2つのパスを並べた複数行だけを確かめていた。レビュー1回目で blocking として指摘された。
+root_cause: 仕様に従わなかった
+impact: 修正コミットと再レビューが1回増えた
+preventable_by: doc
+improvement: components/commands/coding-sh.md に、ファイルの行数や末尾の改行を検証するときは、コマンド置換が末尾の改行を除くことを考慮し、末尾の空行をテストに含めることを加える
 status: open

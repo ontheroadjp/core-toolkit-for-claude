@@ -57,10 +57,10 @@ case "$SESSION_ID" in process-*) SESSION_ID_IS_FALLBACK=1 ;; esac
 # all and every decision falls back to the normal confirmation prompt.
 HOOK_CWD=$(echo "$payload" | jq -r '.cwd // ""')
 [ -z "$HOOK_CWD" ] && [ "$EXPLAIN_MODE" = "1" ] && HOOK_CWD="$PWD"
-REPO_KEY="$(repo_key_resolve "$HOOK_CWD" || true)"
+SESSION_TMP_ROOT="${CLAUDE_CODE_KIT_TMP_ROOT:-/tmp/claude-code-kit}"
+REPO_KEY="$(session_repo_key_resolve "$HOOK_CWD" "$SESSION_ID" "$SESSION_TMP_ROOT" || true)"
 SESSION_DIR=""
 SESSION_APPROVED_FILE=""
-SESSION_TMP_ROOT="${CLAUDE_CODE_KIT_TMP_ROOT:-/tmp/claude-code-kit}"
 SESSION_TMP_DIR=""
 if [ -n "$REPO_KEY" ]; then
     SESSION_DIR="${CLAUDE_CODE_KIT_SESSION_DIR:-${STATE_ROOT}/sessions/${SESSION_ID}/${REPO_KEY}}"

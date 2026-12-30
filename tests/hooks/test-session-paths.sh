@@ -195,6 +195,127 @@ assert_eq "$out" "${TMP_DIR}/explicit-file" 'no session id: an explicit approval
 out=$(run_in "$REPO_A" "${no_id_env[@]}" CLAUDE_CODE_KIT_SESSION_DIR="${TMP_DIR}/custom-session-dir" bash "$SCRIPT" session-approved)
 assert_eq "$out" "${TMP_DIR}/custom-session-dir/session-approved" 'no session id: an explicit session dir still works'
 
+# --- a linked worktree named by the session's work-dir.txt uses the main checkout's state (issue #759) ---
+WT_MAIN="${TMP_DIR}/wt-main"
+WT_ONE="${TMP_DIR}/wt-one"
+WT_TWO="${TMP_DIR}/wt-two"
+add_commit() {
+    git -C "$1" -c user.name=t -c user.email=test-fixture.invalid commit -q --allow-empty -m init
+}
+git init -q "$WT_MAIN"
+add_commit "$WT_MAIN"
+git -C "$WT_MAIN" worktree add -q --detach "$WT_ONE"
+git -C "$WT_MAIN" worktree add -q --detach "$WT_TWO"
+mkdir -p "${WT_ONE}/sub/dir"
+
+wt_paths() { # <directory> <session-id> <mode>
+    run_in "$1" env -u CLAUDE_CODE_KIT_SESSION_DIR -u CLAUDE_CODE_KIT_SESSION_APPROVED_FILE \
+        CLAUDE_CODE_KIT_SESSION_ID="$2" CLAUDE_CODE_KIT_STATE_HOME="${TMP_DIR}/state" \
+        CLAUDE_CODE_KIT_TMP_ROOT="${TMP_DIR}/tmproot" bash "$SCRIPT" "$3"
+}
+wt_tmp_dir() { # <directory> <session-id>: the directory's own state, whatever work-dir.txt says
+    printf '%s/tmproot/%s/%s' "$TMP_DIR" "$2" "$(repo_key_resolve "$1")"
+}
+WT_RECORD="$(wt_tmp_dir "$WT_MAIN" wt-sid)/work-dir.txt"
+mkdir -p "$(dirname "$WT_RECORD")"
+
+assert_eq "$(wt_paths "$WT_ONE" wt-sid session-tmp-dir)" "$(wt_tmp_dir "$WT_ONE" wt-sid)" \
+    'worktree: without work-dir.txt it keeps its own state'
+
+printf '%s\n' "$WT_ONE" > "$WT_RECORD"
+for mode in session-tmp-dir approved-scope session-approved session-verified delivery-snapshot; do
+    assert_eq "$(wt_paths "$WT_ONE" wt-sid "$mode")" "$(wt_paths "$WT_MAIN" wt-sid "$mode")" \
+        "worktree: ${mode} is the main checkout's when work-dir.txt names the worktree"
+done
+assert_eq "$(wt_paths "$WT_MAIN" wt-sid session-tmp-dir)" "$(wt_tmp_dir "$WT_MAIN" wt-sid)" \
+    'worktree: the main checkout keeps its own state'
+assert_eq "$(wt_paths "${WT_ONE}/sub/dir" wt-sid session-tmp-dir)" "$(wt_tmp_dir "$WT_MAIN" wt-sid)" \
+    'worktree: a subdirectory resolves like the worktree root'
+assert_eq "$(wt_paths "$WT_TWO" wt-sid session-tmp-dir)" "$(wt_tmp_dir "$WT_TWO" wt-sid)" \
+    'worktree: a worktree that work-dir.txt does not name keeps its own state'
+assert_eq "$(wt_paths "$WT_ONE" other-sid session-tmp-dir)" "$(wt_tmp_dir "$WT_ONE" other-sid)" \
+    'worktree: the work-dir.txt of another session is not used'
+
+# Two concurrent /work-multi sessions, each with its own worktree.
+mkdir -p "$(wt_tmp_dir "$WT_MAIN" wt-sid-2)"
+printf '%s\n' "$WT_TWO" > "$(wt_tmp_dir "$WT_MAIN" wt-sid-2)/work-dir.txt"
+assert_eq "$(wt_paths "$WT_ONE" wt-sid session-tmp-dir) $(wt_paths "$WT_TWO" wt-sid-2 session-tmp-dir)" \
+    "$(wt_tmp_dir "$WT_MAIN" wt-sid) $(wt_tmp_dir "$WT_MAIN" wt-sid-2)" \
+    'worktree: concurrent sessions each find their own state'
+assert_eq "$(wt_paths "$WT_TWO" wt-sid session-tmp-dir) $(wt_paths "$WT_ONE" wt-sid-2 session-tmp-dir)" \
+    "$(wt_tmp_dir "$WT_TWO" wt-sid) $(wt_tmp_dir "$WT_ONE" wt-sid-2)" \
+    "worktree: concurrent sessions do not reach each other's worktree"
+
+# A symlinked path to the worktree is the same worktree.
+ln -s "$WT_ONE" "${TMP_DIR}/wt-alias"
+printf '%s\n' "${TMP_DIR}/wt-alias" > "$WT_RECORD"
+assert_eq "$(wt_paths "$WT_ONE" wt-sid session-tmp-dir)" "$(wt_tmp_dir "$WT_MAIN" wt-sid)" \
+    'worktree: paths are compared after canonicalization'
+
+expect_own_state() { # <description>
+    assert_eq "$(wt_paths "$WT_ONE" wt-sid session-tmp-dir)" "$(wt_tmp_dir "$WT_ONE" wt-sid)" \
+        "worktree: ${1} keeps the worktree's own state"
+}
+: > "$WT_RECORD"
+expect_own_state 'an empty work-dir.txt'
+printf '%s\n%s\n' "$WT_ONE" "$WT_TWO" > "$WT_RECORD"
+expect_own_state 'a multi-line work-dir.txt'
+printf '%s\n\n' "$WT_ONE" > "$WT_RECORD"
+expect_own_state 'a blank second line in work-dir.txt'
+printf '%s' "$WT_ONE" > "$WT_RECORD"
+assert_eq "$(wt_paths "$WT_ONE" wt-sid session-tmp-dir)" "$(wt_tmp_dir "$WT_MAIN" wt-sid)" \
+    'worktree: the line in work-dir.txt needs no final newline'
+printf '.\n' > "$WT_RECORD"
+expect_own_state 'a relative path in work-dir.txt'
+printf '%s\n' "${TMP_DIR}/no-such-dir" > "$WT_RECORD"
+expect_own_state 'a missing directory in work-dir.txt'
+printf '%s\n' "${WT_ONE}/sub" > "$WT_RECORD"
+expect_own_state 'a subdirectory in work-dir.txt'
+printf '%s\n' "$WT_ONE" > "${TMP_DIR}/work-dir-target"
+rm -f "$WT_RECORD"
+ln -s "${TMP_DIR}/work-dir-target" "$WT_RECORD"
+expect_own_state 'a symlinked work-dir.txt'
+
+# The hook resolves the key on every tool call, so a normal checkout must cost no git call beyond
+# those of repo_key_resolve.
+REAL_GIT="$(command -v git)"
+mkdir -p "${TMP_DIR}/git-bin" "${WT_MAIN}/sub/dir"
+# shellcheck disable=SC2016  # expanded by the wrapper itself
+printf '#!/usr/bin/env bash\necho call >> "$GIT_CALLS"\nexec "%s" "$@"\n' "$REAL_GIT" > "${TMP_DIR}/git-bin/git"
+chmod +x "${TMP_DIR}/git-bin/git"
+git_calls() { # <function> <argument>...
+    : > "${TMP_DIR}/git-calls"
+    (export GIT_CALLS="${TMP_DIR}/git-calls" PATH="${TMP_DIR}/git-bin:${PATH}"; "$@" >/dev/null)
+    wc -l < "${TMP_DIR}/git-calls" | tr -d ' '
+}
+assert_eq "$(git_calls session_repo_key_resolve "${WT_MAIN}/sub/dir" wt-sid "${TMP_DIR}/tmproot")" \
+    "$(git_calls repo_key_resolve "${WT_MAIN}/sub/dir")" 'a normal checkout needs no additional git call'
+
+# The container's TMPDIR contract is keyed by the worktree (issue #675).
+mkdir -p "$(wt_tmp_dir "$WT_MAIN" container-worker)"
+printf '%s\n' "$WT_ONE" > "$(wt_tmp_dir "$WT_MAIN" container-worker)/work-dir.txt"
+assert_eq "$(wt_paths "$WT_ONE" container-worker session-tmp-dir)" "$(wt_tmp_dir "$WT_ONE" container-worker)" \
+    'worktree: a container worker keeps the state of the worktree'
+
+# A bare main repository has no checkout whose state could be used, even when it is named .git.
+# work-dir.txt is planted under every key that a wrong resolution could produce.
+for bare in "${TMP_DIR}/bare-main.git" "${TMP_DIR}/bare-parent/.git"; do
+    bare_wt="${TMP_DIR}/wt-of-$(basename "$(dirname "$bare")")-$(basename "$bare")"
+    git clone -q --bare "$WT_MAIN" "$bare"
+    git -C "$bare" worktree add -q --detach "$bare_wt"
+    for wrong_root in "$bare" "$(dirname "$bare")"; do
+        wrong_key="$(basename "$wrong_root")-$(session_id_hash_key "$wrong_root" | cut -c1-8)"
+        mkdir -p "${TMP_DIR}/tmproot/wt-sid/${wrong_key}"
+        printf '%s\n' "$bare_wt" > "${TMP_DIR}/tmproot/wt-sid/${wrong_key}/work-dir.txt"
+    done
+    assert_eq "$(wt_paths "$bare_wt" wt-sid session-tmp-dir)" "$(wt_tmp_dir "$bare_wt" wt-sid)" \
+        "worktree: one of the bare repository ${bare#"$TMP_DIR"/} keeps its own state"
+done
+
+rc=0
+out=$(wt_paths "$NO_REPO" wt-sid session-tmp-dir 2>/dev/null) || rc=$?
+assert_eq "${rc}:${out}" '1:' 'outside a repository nothing is printed on stdout'
+
 # --- unknown / missing mode exits non-zero with a usage message ---
 if bash "$SCRIPT" 2>/dev/null; then
     printf 'FAIL: %s\n' 'missing mode should exit non-zero'

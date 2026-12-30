@@ -204,6 +204,24 @@ assert_eq "$RC" "0" 'work-dir.txt: verifier succeeds while main repo is on main'
 check
 assert_eq "$RC:$OUT" "0:OK" 'work-dir.txt: delivery snapshot check uses linked worktree branch'
 
+# The parent may run the check from inside that worktree, but not from another one (issue #759).
+OTHER_WT="${TMP_DIR}/work-repo-worktree-2"
+git -C "$WORK" worktree add -q -b feat/3-other "$OTHER_WT"
+check_in() { # <directory> [--scope]
+    local dir=$1
+    shift
+    RC=0
+    OUT="$(cd "$dir" && PATH="${FAKE_BIN}:${PATH}" bash "$SCRIPT" "$@" 2>/dev/null)" || RC=$?
+}
+check_in "$WT_SNAP" --scope
+assert_eq "$RC:$OUT" "0:OK" 'work-dir.txt: --scope works from inside the recorded worktree'
+check_in "$WT_SNAP"
+assert_eq "$RC:$OUT" "0:OK" 'work-dir.txt: the full check works from inside the recorded worktree'
+check_in "$OTHER_WT" --scope
+assert_eq "$RC" "3" 'work-dir.txt: --scope stops in another worktree'
+check_in "$OTHER_WT"
+assert_eq "$RC" "3" 'work-dir.txt: the full check stops in another worktree'
+
 : > "${SNAP_TMP_DIR}/work-dir.txt"
 check
 assert_eq "$RC" "2" 'work-dir.txt: empty work-dir.txt exits 2'
