@@ -1104,3 +1104,18 @@ impact: コマンド1回の再実行
 preventable_by: hook
 improvement: 既存の hook が書き込みを防いだため、追加の仕組みは不要。一時ファイルは `mktemp` で作る。
 status: open
+
+### 2026-12-31-043504475 PR 本文のファイルを /docs-sync の後に作成した
+date: 2026-12-31
+agent: claude（コンテナ worker）
+workflow: task
+step: task Phase 2 Step 1
+issue_pr: #765
+category: other
+detected_by: self
+what_happened: task.md Phase 2 Step 1 は /docs-sync の前に pr-title.txt・pr-body.md・docs-sync-handoff.md を書くと定めているが、pr-body.md だけを /docs-sync の完了後に書いた。pr-title.txt と docs-sync-handoff.md は事前に作成しており、docs 同期の入力は欠けていない。
+root_cause: 仕様に従わなかった
+impact: 手戻りなし
+preventable_by: unknown
+improvement: components/commands/task.md Phase 2 Step 2 の冒頭に、3ファイルがそろっていることの確認を加える
+status: open
