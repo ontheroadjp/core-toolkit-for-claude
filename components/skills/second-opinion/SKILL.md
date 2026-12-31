@@ -11,16 +11,18 @@ This skill owns when to run, whom to ask, how to compare, and what to record. `c
 
 ## Decide Whether To Run
 
-Judge from the issue text alone; do not investigate the code for this decision. Skip only when one approach is clearly reasonable and no contract, boundary, or data shape changes.
+- Always skip when `--agent` was explicitly specified (`worker_agent_explicit: true`). Plan and implement with `worker_agent` alone and record the reason (`Not run: --agent <worker_agent> was explicitly specified`). `commands/task-manager.md` also assigns `worker_agent` as `reviewer_agent` in a fresh read-only review container and conversation, without invoking any third agent.
+- Otherwise (`--agent` not specified), judge from the issue text alone; do not investigate the code for this decision. Skip only when one approach is clearly reasonable and no contract, boundary, or data shape changes.
 
-When in doubt, run it. After a skip, plan with `worker_agent` alone and record the reason.
+When in doubt (with `--agent` not specified), run it. After a skip, plan with `worker_agent` alone and record the reason.
 
 ## Choose Two Candidates
 
-| `--agent` | Candidates | Implementer after approval | Reviewer of the PR |
-|---|---|---|---|
-| Not given | The two of `claude`, `codex`, `agy` that are not the parent | The agent whose plan is the base | The other candidate |
-| Given | That agent, and one other that is not the parent | That agent, whichever plan is the base | The other candidate, even if its plan is the base |
+This section applies only when `--agent` was not specified.
+
+| Candidates | Implementer after approval | Reviewer of the PR |
+|---|---|---|
+| The two of `claude`, `codex`, `agy` that are not the parent | The agent whose plan is the base | The other candidate |
 
 The reviewer is always the candidate that does not implement, also after a replacement below. It reviews in a new container and a new conversation: never resume its planning conversation, and do not tell it that it wrote a plan. Name no reviewer when there is only one plan or both plans came from the same agent; `commands/task-manager.md` then uses `agy`.
 
@@ -29,7 +31,7 @@ If a candidate cannot start or fails, do not stop the task. Replace it in this o
 1. An agent not used yet, including a new conversation of the parent's own CLI.
 2. A new conversation of an agent that works. The same agent cannot run twice at once, so wait for its first run.
 
-With only one plan, continue with it and record why. With none, follow the failure rules of `commands/task-manager.md`. If the agent given with `--agent` is itself unavailable, stop and report; never replace the user's choice silently.
+With only one plan, continue with it and record why. With none, follow the failure rules of `commands/task-manager.md`.
 
 ## Dispatch Independently
 

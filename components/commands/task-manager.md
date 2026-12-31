@@ -60,13 +60,14 @@ worker は、対象リポジトリだけが見えるコンテナ内の `worker_a
 
 plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同じ階層の `skills/`）を完全に Read し、実行するかを判断する。省略の条件、候補の選び方、代替、比較、統合、記録の正本は同スキルであり、ここでは複製しない。
 
-- 省略する場合は、`worker_agent` だけを `start` し、理由を記録する。
+- `worker_agent_explicit: true`（`--agent` が明示指定された場合）は比較を常に省略し、`worker_agent` だけを `start` して `Plan Second Opinion` に `Not run: --agent <worker_agent> was explicitly specified` を記録し、`reviewer_agent` にも `worker_agent` を設定する（第3の agent は起動しない）。`worker_agent` が使えない・失敗した場合は黙って代替せず「失敗と中断」を適用する。
+- `worker_agent_explicit: false` で比較を省略する場合は、`worker_agent` だけを `start` し、理由を記録する。
 - 実行する場合は、候補ごとに指示ファイルを分け（`${SESSION_TMP_DIR}/worker-prompt-<agent>.md`）、2つの `start` を並行して実行する。候補には読み取り専用でしか触れさせない。`container-worker.sh` は、書き込みできる実行を他のどの実行とも同時に起動せず、同じ agent の読み取り専用の実行も重ねない。
 - 候補の起動失敗や `worker_status: failed` は、同スキルの代替に従う。「失敗と中断」を適用するのは、使えるプランが1つも得られない場合と、`--agent` で指定された agent が使えない場合だけである。`stop` はこのリポジトリの worker をすべて消すため、両方の実行が終わってから使う。
 - 統合した最終プランを、plan gate の内部プランとして扱う。承認範囲も最終プランから作る。
 - 同スキルが残すと定めた環境・導入の警告があれば、plan gate の要約（承認後にユーザーが行う必要がある作業）と Phase 4 の `manual_recovery` に含める。途中で停止した場合も同じである。
 - 以降の「同じ worker」は、同スキルが定める実装担当の `worker_agent` と `session_id` を指す。もう一方の会話は再開しない。
-- 同スキルが定めるレビュアーを `reviewer_agent` として記録し、Phase 3 で使う。比較を省略した場合や、同スキルがレビュアーを定めない場合は `agy` とする。親がどの agent でもレビュアーをコンテナで動かすため、`none` や省略のまま渡さない。プラン作成のコンテナは実行ごとに削除され、レビューは毎回、新しいコンテナと新しい会話で始まる。
+- `worker_agent_explicit: false` では、同スキルが定めるレビュアーを `reviewer_agent` として記録し、Phase 3 で使う。比較を省略した場合や、同スキルがレビュアーを定めない場合は `agy` とする。親がどの agent でもレビュアーをコンテナで動かすため、`none` や省略のまま渡さない。プラン作成や実装のコンテナとは別に、レビューは毎回、新しい読み取り専用コンテナと新しい会話で始まる（プラン作成・実装・前回レビューの会話を `resume` しない）。
 - 承認後の指示には、最終プランの全文と `Plan Second Opinion` の記録を必ず含める。省略した場合も記録（`Not run: <理由>`）は渡す。
 
 **plan 承認後（親が行う）**

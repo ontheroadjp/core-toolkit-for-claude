@@ -1095,7 +1095,7 @@ date: 2026-12-31
 agent: claude（コンテナ worker）
 workflow: task
 step: task Phase 1 Step 3.2
-issue_pr: #765
+issue_pr: #765 / PR #769
 category: tool_misuse
 detected_by: hook
 what_happened: 関連テストの出力を `/tmp` 直下のファイルへリダイレクトするコマンドを実行し、PreToolUse hook に拒否された。コマンドは実行されず、`mktemp`（`$TMPDIR`）を使って再実行した。
@@ -1110,7 +1110,7 @@ date: 2026-12-31
 agent: claude（コンテナ worker）
 workflow: task
 step: task Phase 2 Step 1
-issue_pr: #765
+issue_pr: #765 / PR #769
 category: other
 detected_by: self
 what_happened: task.md Phase 2 Step 1 は /docs-sync の前に pr-title.txt・pr-body.md・docs-sync-handoff.md を書くと定めているが、pr-body.md だけを /docs-sync の完了後に書いた。pr-title.txt と docs-sync-handoff.md は事前に作成しており、docs 同期の入力は欠けていない。

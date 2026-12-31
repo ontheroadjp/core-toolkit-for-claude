@@ -18,7 +18,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 2. Execute that workflow exactly as written as a single-shot review-or-merge operation.
 3. Never edit source code, commit, push, or run a fix retry loop in any mode (including standalone); on `changes_requested` or `ci_failed`, report findings/failure and exit unmerged (or return the structured output to the caller).
 4. Do not reinterpret, simplify, or merge it with other workflows unless `commands/review-merge.md` explicitly instructs you to do so.
-5. Run the primary reviewer in the read-only container unless the user gave `--no-container` to a standalone run. A call from task-manager always uses the container. If the container cannot be used, stop with the guidance from the command; never switch to another agent, the host or a sub-agent on your own. Start every review as a new conversation with the `reviewer_agent` from the caller; never resume a planning or earlier review conversation.
+5. Run the primary reviewer in the read-only container unless the user gave `--no-container` to a standalone run. A call from task-manager always uses the container. If the container cannot be used, stop with the guidance from the command; never switch to another agent, the host or a sub-agent on your own. Start every review as a new conversation with the `reviewer_agent` from the caller; never resume a planning, implementation, or earlier review conversation.
 6. If any instruction conflicts with your assumptions, follow `commands/review-merge.md`.
 
 ## Scope Guard

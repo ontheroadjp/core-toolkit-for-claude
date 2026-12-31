@@ -77,7 +77,7 @@
 - 4件以上、不正形式、重複は理由を報告して batch 全体を終了する。queue や issue の自動選定は行わない（open issue の選定は `/triage-issues`、選ばれた issue の引き渡しは `/work-multi-auto` が担う）。
 - issue token がない場合は、従来どおり目的を確認して単一作業として扱う。
 - option は `--agent <claude|codex|agy>` だけであり、issue token の検証前に取り除く。それ以外の option は、廃止した `--no-container` を含めて、issue の取得や worktree の作成より前に、理由を報告して invocation 全体を終了する。無視して続行しない。
-- `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。指定の有無は `worker_agent_explicit: true | false` とする（`/task-manager` が、実装する agent を選んでよいかの判断に使う）。親がどの agent かでは変えない。値がない、`claude`・`codex`・`agy` 以外、重複は、理由を報告して invocation 全体を終了する。
+- `--agent` は、コンテナで動かす worker の CLI を選ぶ。値を `worker_agent` とし、省略時は `worker_agent: claude` とする。指定の有無は `worker_agent_explicit: true | false` とする（`true` の場合、`/task-manager` は `second-opinion` を省略し、プラン作成・実装・PR レビュー（新しい読み取り専用コンテナと新しい会話）をすべて指定された `worker_agent` で行う）。親がどの agent かでは変えない。値がない、`claude`・`codex`・`agy` 以外、重複は、理由を報告して invocation 全体を終了する。
 - worker とレビュアーは、必ずコンテナで動かす。Docker などコンテナ実行の前提を満たせない場合は、理由と、前提を満たして再実行することを案内して停止する。ホストでの実行に切り替えず、`/work-host` も自動で始めない（ユーザーが明示した場合だけの入口である）。worker のイメージがないだけの場合は、`container-worker.sh` が自動で build して続行するため、これに含めない。
 
 ### P-1: repository と workspace の確認
