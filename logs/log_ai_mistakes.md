@@ -1119,3 +1119,33 @@ impact: 手戻りなし
 preventable_by: unknown
 improvement: components/commands/task.md Phase 2 Step 2 の冒頭に、3ファイルがそろっていることの確認を加える
 status: open
+
+### 2026-12-31-125847232 ベンチマーク受入検査が修正済みの5課題を誤判定
+date: 2026-12-31
+agent: task-worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #772
+category: wrong_assumption
+detected_by: user
+what_happened: 親の Docker 検証で F01、F02、R02、S01、S02 の検査が修正後も失敗した
+root_cause: 不明
+impact: 検査の再作業と再校正
+preventable_by: unknown
+improvement: tests/scripts/test_quality_benchmark_sandbox.py で実装前と修正直後の双方を検査する
+status: open
+
+### 2027-01-01-075151029 Codex の一時 HOME をシステム一時領域に置きログイン成功を拒否した
+date: 2027-01-01
+agent: 親
+workflow: task-manager
+step: task Phase 1 Step 3 関連テスト
+issue_pr: #772
+category: wrong_assumption
+detected_by: self
+what_happened: 公式 CLI のログイン判定が警告と成功メッセージの両方を出力する条件を偽 CLI だけでは検出できなかった。ネットワーク遮断した実 CLI の照合で確認した。
+root_cause: 文脈不足
+impact: 専用の tmpfs への分離と警告を再現する回帰テストを追加した。
+preventable_by: none
+improvement: tests/scripts/test_quality_benchmark_sandbox.py で実 CLI の警告検査と対照条件を維持する。
+status: addressed(#772)
