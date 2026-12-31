@@ -24,7 +24,7 @@
 
 ## Playbook の選択（Phase 1 のみ）
 
-Playbook は、`task.md` の基本 ToDo に手順を差し込むモジュールである。主と補助の区別はない。当てはまる Playbook をすべて選び、組み合わせて使う。
+Playbook は、`task.md` の基本 ToDo に手順を差し込むモジュールである。主と補助の区別はない。当てはまる Playbook をすべて選び、組み合わせて使う。Playbook が働くのは `task.md` の Phase 1 Step 1〜3 の内側だけである。承認ゲート、コミットの規則、Phase 2 以降は `/task` が所有し、Playbook では変えない。
 
 | Playbook | 発動条件 |
 |---|---|
@@ -37,7 +37,7 @@ Playbook は、`task.md` の基本 ToDo に手順を差し込むモジュール�
 
 - `general.md` は、`bugfix.md`・`feature.md`・`refactoring.md` のどれにも当てはまらない場合だけ選ぶ。
 - 探索のためのモジュールは、どの Playbook とも自由に組み合わせられる。作業の途中で加えてもよい。`investigation.md` と `prototype.md` がこれに当たり、変更の種類を表す Playbook に加えて使い、単独では選ばない。
-- 同じ手順が複数の Playbook にある場合は、ToDo に1度だけ書く。
+- 同じ手順が複数の Playbook にある場合は、ToDo とプランのタスクリストに1度だけ書く。
 - 選んだファイルが未導入で読めない場合は、残りの Playbook で続け、`install.sh` の再実行が必要なことを内部プランと最終報告に書く。
 
 ## 原則の発動条件

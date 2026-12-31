@@ -183,11 +183,10 @@ Step 0 では payload で受け取った issue 情報を再利用し、`gh issue
 
 Phase 1 は、4項目の基本 ToDo（`現状確認`・`プラン案策定`・`実装`・`検証とコミット`）を骨格とし、選んだ Playbook の手順を対応する項目に差し込んで進める。
 
-- **置き場所と更新**: コンテナ内の `$TMPDIR/phase1-todo.md` に置く。更新は、初期化、モジュールの差し込み、主要ステップの完了の3つの節目だけとし、トークンの消費を抑える。
-- **作り直し**: コンテナは実行ごとに削除され、`$TMPDIR` は承認や質問をまたいで残らない。ホストのマウントは増やさず、承認後と再承認後は、最新の承認済み最終プランのタスクリストから丸ごと作り直す。追記しないので、手順は重複しない。承認前の再開では会話の内容から作り直す。
-- **承認範囲との関係**: ToDo は進捗の控えで、承認範囲の根拠にはしない。承認後の差し込みで方法・範囲・完了条件が変わる場合は、Step 3.0 に従う。
+- **進捗の基準**: 承認前は、会話または組み込みの ToDo 機能で管理する。承認後と再承認後は、最新の承認済みプランのタスクリストが唯一の基準である。進捗管理用のファイルは作らない。同じ状態を二重に持ち、更新されないまま残るのを防ぐためである。再開時は、完了済みの手順をブランチの状態で確かめる（issue #765）。
+- **承認後の差し込み**: 方法・範囲・完了条件が変わる場合は、Step 3.0 に従う。変わらない場合は、対応する手順とあわせて行い、理由を PR 本文に記録する。
 
-承認前に書き込めるのは `$TMPDIR` の中だけ（ToDo、不具合の再現、使い捨ての確認）で、リポジトリへの書き込みと、パッケージの導入を含む外部からの取得は禁止する。調査の結果、範囲内の実装が回避策にしかならないと分かった場合は、後述の中断の推奨へ進む。
+承認前に書き込めるのは `$TMPDIR` の中だけ（不具合の再現、使い捨ての確認）で、リポジトリへの書き込みと、パッケージの導入を含む外部からの取得は禁止する。調査の結果、範囲内の実装が回避策にしかならないと分かった場合は、後述の中断の推奨へ進む。
 
 Step 1 では、issue の `Current Behavior` に書かれた事実を、根拠（`path:symbol`）を現在のコードで確認できた場合に再利用し、不足分だけ調べる。issue 作成後にコードが変わっている場合があるため、確認なしには使わない（issue #723）。
 
@@ -211,7 +210,7 @@ Phase 3 の修正（`changes_requested` の `fix` と修正可能な `ci_failed`
 
 コミットの規則の正本は `task.md` にある。作業ブランチでは、エージェントが自分の判断で途中でも `git commit` してよい。PR は squash merge されるため、数や粒度は問わない。Phase 1 の最後は、未コミットの変更がある場合だけコミットする。メッセージには `Co-Authored-By:` や、メールアドレスを含む trailer を書かない。レビューの観点 6 で blocking になり、push 後は履歴を書き換えないと解消できないためである（issue #729）。
 
-根拠: `components/commands/task.md:1-364`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #649, issue #681, issue #691, issue #720, issue #723, issue #729, issue #739
+根拠: `components/commands/task.md:1-358`, issue #400, issue #414, issue #582, issue #583, issue #628, issue #638, issue #640, issue #649, issue #681, issue #691, issue #720, issue #723, issue #729, issue #739, issue #765
 
 ### `main` の PR 必須化（`components/scripts/require-pr-for-main.sh`）
 
@@ -536,7 +535,8 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **探索のモジュール**: `investigation.md` と `prototype.md` は、変更の種類を表す Playbook に加えて使い、単独では選ばない。どちらも承認前の `現状確認` と `プラン案策定` に差し込み、上流の構造的な欠陥を証拠で示せた場合は、中断の推奨へ進む。
   - `investigation.md` は、`/how` と `/why` の手順を複製せずに参照し、必要なだけ併用・反復する。確認した事実と未確認を分け、事実だけをプランの根拠にする。答えで判断が変わらなくなったら終える。
   - `prototype.md` は、設計の分岐を1つ、多くても2案の使い捨ての実験で決める。書き込みは `$TMPDIR/proto/` の中だけとし、実験のためのリポジトリへの書き込み、新規パッケージの導入、外部との通信は、承認後も禁止する。承認前は読み取り専用マウントもリポジトリを守るが、承認後の制限は文書の規則だけである。持ち帰るのは観測した事実と判断の根拠で、試作コードは流用しない。
-- **Playbook の形式**: 見出しは「発動条件」「差し込む手順」「完了の証拠」「`/task` が所有すること」の4つに揃える。差し込み先は基本 ToDo の項目に限り、一部の項目だけに差し込んでもよい。
+- **Playbook の形式**: 見出しは「発動条件」「差し込む手順」「完了の証拠」の3つに揃える。差し込み先は基本 ToDo の項目に限り、一部の項目だけに差し込んでもよい。
+- **Playbook と他の文書の境界**: 承認ゲートや Phase 2 以降を `/task` が所有することは、`task.md` と `INDEX.md` だけに書き、各 Playbook では繰り返さない。`INDEX.md` にも書くのは、`/work-host` が `task.md` を読まないためである。Playbook が名前を挙げる原則は、中核の1〜3件に限る。一括読みと、原則の変更に伴う広い修正を防ぐためで、一般的な原則は `INDEX.md` の発動条件から選ぶ（issue #765）。
 - **優先順位**: 確認済みのユーザー指示、必ず守る制約（L0・セキュリティ・`coding-*.md`）、原則、曖昧な issue の実装メモ・暗黙の慣習の順である。曖昧な記述や慣習が原則を黙って上書きするのを防ぐ。承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されない。
 - **指示との衝突**: 指示や issue の記述が原則とぶつかる場合は、懸念と代案を示し、ユーザーが明示的に確認した場合だけ指示を優先して、ユーザー決定事項として記録する。
 - **上流の制約**: `foundational-thinking.md` は、ロジックより先に入出力のデータの形を決め、不足を下流で補わないことを求める。`redesign-from-first-principles.md` は、範囲内の案が回避策にしかならない場合に、中断して上流を先に直すことを勧めるよう求める（issue #681）。
@@ -545,7 +545,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md` は pstack に由来しない独自のものである。
 - **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
 
-根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:122-169`, `components/commands/task.md:337-344`, `components/commands/review-merge.md:208-219`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #649, issue #661, issue #681
+根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:122-163`, `components/commands/task.md:331-338`, `components/commands/review-merge.md:208-219`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #649, issue #661, issue #681
 
 ## Tests
 
@@ -563,13 +563,13 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-workflow-contracts.sh` は `/docs-sync`・`/init-docs`・`/task`・`/git-pr` の責務境界を静的検証する。`/docs-sync` が実装と承認済みプランから一意に定まる文書化を再確認せず、未解決の文書化判断だけを確認対象にする契約も固定する（issue #354）。`/concept-maker` が承認後に PR 経由で merge まで進むこと、merge のスクリプトを `origin/main` から取り出すこと、どの command も `main` への直接 merge・push を指示しないことも検査する（issue #599）。承認時の要約の構成、内部プランの保持、テスト規則の正本が1か所であることも固定する（issue #609, #610）。廃止した `/patch`・`/patch-merge` への参照が残っていないこと、`/docs-sync` の更新不要時の終了条件も検査する（issue #628）。`/how`・`/why` の実体、read-only の明記、出典、特定の agent に固有の起動ツール名がないこと、両 `AGENTS.md` とサイト3言語への掲載も検査する（issue #634）。レビュアーによる原則の独立選択、プライマリレビュアーへの索引の受け渡し、`approved_plan` の限定、原則違反の blocking の境界も検査する（issue #640）。原則ごとに変えた判断の表示と、中断を勧める出口の契約も検査する（issue #681, #750）。`task.md` が worker に読み取り専用の `gh` を認め、GitHub への書き込みを禁止することも検査する。
 
-既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。監査の手順、提案の上限と優先順位、ユーザーの選択前に着手しないことも検査する（issue #679）。issue テンプレートの既存4見出しと任意項目、`/new-issue` の任意項目の規則、`/task` による事実の再利用も検査する（issue #723）。直接コミットの規則と最終コミットの省略、廃止したコミット用コマンドと自動コミットへの参照が残っていないことも検査する。コミットメッセージに `Co-Authored-By:` やメールアドレスを含む trailer を書かない規則も検査する（issue #729）。ミス・停止の記録について、固定する head の限定、修正の push への同梱、push しない場面、失敗時の報告、別作業の記録の明示、追記用の `/work` の提案がないことも検査する。Phase 1 の基本 ToDo について、4項目、更新の節目、承認後の作り直し、Step 3.0 との関係、承認前の書き込みの境界も検査する。
+既読ファイルの再利用（`/task`・`/docs-sync`）と、レビュアーの読み取り範囲も検査する（issue #649）。PR 本文から原則とプランの比較の記録を除くコマンドは、`review-merge.md` から取り出して実行し、動作を確かめる。`principle-improvement` が read-only であることも検査する（issue #651）。監査の手順、提案の上限と優先順位、ユーザーの選択前に着手しないことも検査する（issue #679）。issue テンプレートの既存4見出しと任意項目、`/new-issue` の任意項目の規則、`/task` による事実の再利用も検査する（issue #723）。直接コミットの規則と最終コミットの省略、廃止したコミット用コマンドと自動コミットへの参照が残っていないことも検査する。コミットメッセージに `Co-Authored-By:` やメールアドレスを含む trailer を書かない規則も検査する（issue #729）。ミス・停止の記録について、固定する head の限定、修正の push への同梱、push しない場面、失敗時の報告、別作業の記録の明示、追記用の `/work` の提案がないことも検査する。Phase 1 の基本 ToDo について、4項目、承認済みタスクリストが唯一の進捗の基準であること、ToDo ファイルと作り直しの規則がないこと、Step 3.0 との関係、承認前の書き込みの境界も検査する。
 
-根拠: `tests/commands/test-workflow-contracts.sh:1-621`
+根拠: `tests/commands/test-workflow-contracts.sh:1-623`
 
-`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。Playbook については、4つの見出し、差し込み先が基本 ToDo の項目であること、組み合わせの規則、廃止した Playbook や単一選択の記述が残っていないことも検証する。`investigation.md` は `/how`・`/why` への参照と手順を複製していないこと、`prototype.md` は書き込み先と3つの禁止事項を検査する。一時コピーで一覧の行・ファイル・見出し・差し込み先・参照・隔離の指定を崩し、検査が失敗することも確認する。
+`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。Playbook については、3つの見出し、所有範囲の節がないこと、挙げる原則が1〜3件であること（コマンドや他の Playbook は数えない）、差し込み先が基本 ToDo の項目であること、組み合わせの規則、廃止した Playbook や単一選択の記述が残っていないことも検証する。`investigation.md` は `/how`・`/why` への参照と手順を複製していないこと、`prototype.md` は書き込み先と3つの禁止事項を検査する。一時コピーで一覧の行・ファイル・見出し・差し込み先・参照・隔離の指定を崩し、検査が失敗することも確認する。
 
-根拠: `tests/commands/test-playbooks-principles.sh:1-233`, issue #628, issue #630, issue #640, issue #649
+根拠: `tests/commands/test-playbooks-principles.sh:1-243`, issue #628, issue #630, issue #640, issue #649, issue #765
 
 `tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` 直接管理・旧 `CLAUDE.md` 構成からの自動移行・shadowing 警告・冪等性に加え、Playbook と原則の両 agent への導入、廃止した資産の symlink の除去、ユーザー所有ファイルの保持を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 

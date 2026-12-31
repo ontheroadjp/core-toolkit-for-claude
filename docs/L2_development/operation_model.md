@@ -25,7 +25,7 @@ Docker や通常の経路が使えないとき、または toolkit 自体を修�
 ## 各ワークフローの役割
 
 - **mtg flow** (`components/commands/mtg.md`): `agenda` issue を起点に、方向性・フェーズ・スコープ・保留を非線形に検討する。AI は L0 と該当する原則を読み、リスクと代替案を比べてから見解を示す。決定・issue 起案・close は人間が明示的に行う。
-- **task flow** (`components/commands/task.md`): コンテナ worker が実行する、`/work` の唯一の実装 workflow。Phase 1 は、4項目の基本 ToDo に、該当する Playbook（複数可）の手順を差し込み、該当する原則（選び方は `components/principles/INDEX.md`）とあわせて、実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行を行い、container handoff を返す。レビュー指摘や CI 失敗を渡されて再開された場合は、Phase 3 で該当する原則を適用して修正・commit する。GitHub は調査のために読むだけで、push と書き込みは行わない。
+- **task flow** (`components/commands/task.md`): コンテナ worker が実行する、`/work` の唯一の実装 workflow。Phase 1 は、4項目の基本 ToDo に、該当する Playbook（複数可）の手順を差し込み、該当する原則（選び方は `components/principles/INDEX.md`）とあわせて、実装・テスト・コード内 Why コメントのみを行い `docs/*`・`README.md` は編集しない。プランの承認後は、承認済みプランのタスクリストを唯一の進捗の基準にする。Phase 2 で PR 本文準備 → `/docs-sync` 自動実行を行い、container handoff を返す。レビュー指摘や CI 失敗を渡されて再開された場合は、Phase 3 で該当する原則を適用して修正・commit する。GitHub は調査のために読むだけで、push と書き込みは行わない。
 - **task-manager flow** (`components/commands/task-manager.md`): `/work` が検証した 1〜3 issue、または issue 番号のない1件の作業を、入力順に完全直列で 1 件ずつ処理する internal orchestrator（`MAX_TASK_WORKERS = 1`）。プランを作る読み取り専用の worker だけを2つまで並行させ、親が `second-opinion` スキルに従って比較・統合する。実装を担当しなかった方の agent が、新しいコンテナと新しい会話で PR をレビューする（定まらなければ `agy`）。各 worker は `origin/main` から共有 working tree 上で作業ブランチを作成し、container handoff を返す。親の `/task-manager` が `/git-pr` で Ready PR を作成し、`commands/review-merge.md`（`caller_mode: task-manager`）を最大3回呼び出してレビュー・merge を行い、`#k` の merge 完了後に `#(k+1)` を起動する。
 - **docs-sync flow** (`components/commands/docs-sync.md`): 単方向投影モデル（`implementation code -> docs/`）に従い `git diff main...HEAD` を事実として `docs/*`・`docs/.ai/repo.profile.json`・`README.md` の最小更新・孤立 doc 整理・`docs/.ai/l0_candidates.md` の整理を行う。`/task` から常に呼ばれ、更新不要と判断した場合は変更も commit もせず終了する。HARD STOP 時は `/init-docs` documentation-only mode を自動実行する。`docs/L0_concept/` には書き込まない。
 - **init-docs flow** (`components/commands/init-docs.md`): repo 再観測・local tooling 観測・repo profile 生成・L1〜L3 docs 再構築・整合性検証・README 検証・`AGENTS.md` 更新を行う。既存 `docs/L0_concept/` は変更しない。standalone mode はユーザー確認後に commit・Ready PR・squash merge・ローカル `main` 取り込みまで実施し、documentation-only mode は Phase 6 で制御を返す。
@@ -46,7 +46,7 @@ Docker や通常の経路が使えないとき、または toolkit 自体を修�
 
 上流の制約により範囲内の実装が回避策にしかならない場合は、質問が「中断して上流を先に直すか、範囲内の案で進めるか」に変わる。中断を選ぶと、リポジトリを変更せずに終了する。その前に、上流 issue の作成と、元の issue への `blocked_by` の設定を1回の承認で行うかを尋ね、断れば GitHub も変更しない。範囲内の案を選ぶと、merge までの承認になる。
 
-根拠: `components/commands/task.md:171-263`, `components/commands/task-manager.md:167-203`, `components/skills/second-opinion/SKILL.md`
+根拠: `components/commands/task.md:165-257`, `components/commands/task-manager.md:167-203`, `components/skills/second-opinion/SKILL.md`
 
 ## State continuity の現状
 

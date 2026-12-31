@@ -1089,3 +1089,33 @@ impact: 修正コミットと再レビューが1回増えた
 preventable_by: doc
 improvement: components/commands/coding-sh.md に、ファイルの行数や末尾の改行を検証するときは、コマンド置換が末尾の改行を除くことを考慮し、末尾の空行をテストに含めることを加える
 status: open
+
+### 2026-12-31-043335675 テスト出力の一時ファイルを /tmp 直下に書こうとして hook に止められた
+date: 2026-12-31
+agent: claude（コンテナ worker）
+workflow: task
+step: task Phase 1 Step 3.2
+issue_pr: #765
+category: tool_misuse
+detected_by: hook
+what_happened: 関連テストの出力を `/tmp` 直下のファイルへリダイレクトするコマンドを実行し、PreToolUse hook に拒否された。コマンドは実行されず、`mktemp`（`$TMPDIR`）を使って再実行した。
+root_cause: 仕様に従わなかった
+impact: コマンド1回の再実行
+preventable_by: hook
+improvement: 既存の hook が書き込みを防いだため、追加の仕組みは不要。一時ファイルは `mktemp` で作る。
+status: open
+
+### 2026-12-31-043504475 PR 本文のファイルを /docs-sync の後に作成した
+date: 2026-12-31
+agent: claude（コンテナ worker）
+workflow: task
+step: task Phase 2 Step 1
+issue_pr: #765
+category: other
+detected_by: self
+what_happened: task.md Phase 2 Step 1 は /docs-sync の前に pr-title.txt・pr-body.md・docs-sync-handoff.md を書くと定めているが、pr-body.md だけを /docs-sync の完了後に書いた。pr-title.txt と docs-sync-handoff.md は事前に作成しており、docs 同期の入力は欠けていない。
+root_cause: 仕様に従わなかった
+impact: 手戻りなし
+preventable_by: unknown
+improvement: components/commands/task.md Phase 2 Step 2 の冒頭に、3ファイルがそろっていることの確認を加える
+status: open

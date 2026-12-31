@@ -207,10 +207,12 @@ assert_contains "$TASK" '方法・範囲・完了条件を変える場合は、S
 for item in '| `現状確認` | Step 1 |' '| `プラン案策定` | Step 2 |' '| `実装` | Step 3.1 |' '| `検証とコミット` | Step 3.2 |'; do
   assert_contains "$TASK" "$item" "the base ToDo has the item: $item"
 done
-assert_contains "$TASK" '更新するのは、初期化、モジュールの差し込み、主要ステップの完了の3つの節目だけ' 'the ToDo is updated only at the milestones'
-assert_contains "$TASK" '`$TMPDIR/phase1-todo.md` を、最新の承認済み最終プランのタスクリストから丸ごと作り直す' 'the ToDo is rebuilt from the approved plan after the approval boundary'
-assert_contains "$TASK" '同じ手順は1度だけ書く' 'rebuilding the ToDo does not duplicate steps'
-assert_contains "$TASK" 'ToDo は進捗の控えであり、承認範囲の根拠にしない' 'the ToDo never widens the approved scope'
+# The approved task list replaced the ToDo file, which duplicated it and was never updated (issue #765).
+assert_contains "$TASK" '選んだすべての Playbook の手順が Phase 1 の進め方を導く' 'every selected playbook guides Phase 1'
+assert_contains "$TASK" '最新の承認済みプランのタスクリストが唯一の進捗の基準である' 'the approved task list is the single progress baseline'
+assert_not_contains "$TASK" 'phase1-todo' 'task keeps no ToDo file'
+assert_not_contains "$TASK" 'ToDo を作り直す' 'task has no ToDo rebuild rule'
+assert_contains "$TASK" '同じ手順は1度だけ書く' 'combined playbooks do not duplicate steps'
 assert_contains "$TASK" '承認後の差し込みで、承認済みの方法・範囲・完了条件が変わる場合は、差し込まずに Step 3.0 に従う' 'inserting a module after approval respects Step 3.0'
 assert_contains "$TASK" '書き込んでよいのは `$TMPDIR` の中だけ' 'writes before approval stay in the temporary directory'
 assert_contains "$TASK" 'リポジトリへの書き込みと、外部からの取得（パッケージの導入を含む）は行わない' 'repository writes and external fetches are forbidden before approval'
