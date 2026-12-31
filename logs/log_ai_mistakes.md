@@ -1089,3 +1089,18 @@ impact: 修正コミットと再レビューが1回増えた
 preventable_by: doc
 improvement: components/commands/coding-sh.md に、ファイルの行数や末尾の改行を検証するときは、コマンド置換が末尾の改行を除くことを考慮し、末尾の空行をテストに含めることを加える
 status: open
+
+### 2026-12-31-043335675 テスト出力の一時ファイルを /tmp 直下に書こうとして hook に止められた
+date: 2026-12-31
+agent: claude（コンテナ worker）
+workflow: task
+step: task Phase 1 Step 3.2
+issue_pr: #765
+category: tool_misuse
+detected_by: hook
+what_happened: 関連テストの出力を `/tmp` 直下のファイルへリダイレクトするコマンドを実行し、PreToolUse hook に拒否された。コマンドは実行されず、`mktemp`（`$TMPDIR`）を使って再実行した。
+root_cause: 仕様に従わなかった
+impact: コマンド1回の再実行
+preventable_by: hook
+improvement: 既存の hook が書き込みを防いだため、追加の仕組みは不要。一時ファイルは `mktemp` で作る。
+status: open
