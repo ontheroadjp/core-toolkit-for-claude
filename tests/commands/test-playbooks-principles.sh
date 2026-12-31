@@ -6,6 +6,8 @@ set -euo pipefail
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 readonly MIN_LINES=15
 readonly MAX_LINES=25
+# A playbook names only its core principles; INDEX.md selects the general ones (issue #765).
+readonly MAX_CORE_PRINCIPLES=3
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
 failures=0
@@ -77,7 +79,7 @@ exploration_problems() {
 
 # Prints one line per problem in <components dir>; prints nothing when it is consistent.
 problems() {
-  local root=$1 file lines heading items item reference
+  local root=$1 file lines heading items item reference cited
   [ "$(markdown_files "$root/playbooks")" = "$PLAYBOOKS" ] || echo 'the playbook files differ from the agreed set'
   [ "$(markdown_files "$root/principles" | grep -vx 'INDEX.md')" = "$PRINCIPLES" ] || echo 'the principle files differ from the agreed set'
   [ "$(indexed "$root" '')" = "$PRINCIPLES" ] || echo 'INDEX.md does not list each principle exactly once'
@@ -91,9 +93,14 @@ problems() {
     done
   done
   for file in "$root"/playbooks/*.md; do
-    for heading in '## 発動条件' '## 差し込む手順' '## 完了の証拠' '## `/task` が所有すること'; do
+    for heading in '## 発動条件' '## 差し込む手順' '## 完了の証拠'; do
       grep -qxF -- "$heading" "$file" || echo "$(basename "$file") lacks $heading"
     done
+    # INDEX.md and task.md state the ownership boundary once for every playbook.
+    ! grep -qF 'が所有すること' "$file" || echo "$(basename "$file") repeats the ownership boundary"
+    # Only principle files count; commands and other playbooks may be named freely.
+    cited=$(grep -oE '[a-z-]+\.md' "$file" | sort -u | grep -cxFf <(printf '%s\n' "$PRINCIPLES") || true)
+    { [ "$cited" -ge 1 ] && [ "$cited" -le "$MAX_CORE_PRINCIPLES" ]; } || echo "$(basename "$file") cites $cited principles"
     items=$(awk '/^## / { inside = ($0 == "## 差し込む手順") } inside && sub(/^### /, "")' "$file")
     [ -n "$items" ] || echo "$(basename "$file") inserts no step"
     [ -z "$(sort <<<"$items" | uniq -d)" ] || echo "$(basename "$file") names a ToDo item twice"
@@ -141,13 +148,15 @@ detects 'a playbook without a trigger is noticed' 'general.md lacks ## 発動条
 detects 'a playbook that inserts nothing is noticed' 'general.md inserts no step' sed -i '/^### /d' playbooks/general.md
 detects 'an unknown ToDo item is noticed' 'unknown ToDo item: 公開' sed -i 's/^### 実装$/### 公開/' playbooks/general.md
 detects 'a repeated ToDo item is noticed' 'general.md names a ToDo item twice' sed -i 's/^### プラン案策定$/### 実装/' playbooks/general.md
+detects 'a repeated ownership section is noticed' 'general.md repeats the ownership boundary' sed -i '$a ## `/task` が所有すること' playbooks/general.md
+detects 'a fourth principle in a playbook is noticed' 'general.md cites 4 principles' sed -i '$a `prove-it-works.md`' playbooks/general.md
 detects 'an investigation that drops why.md is noticed' 'investigation.md lacks `commands/why.md`' sed -i 's/`commands\/why\.md`//g' playbooks/investigation.md
 detects 'a command copied from why.md is noticed' 'investigation.md copies steps' sed -i '$a `git blame` で導入時点まで遡る。' playbooks/investigation.md
 detects 'a step copied from how.md is noticed' 'investigation.md copies steps' sh -c 'grep -F -- "- **一次情報**" commands/how.md >>playbooks/investigation.md'
 detects 'a prototype without its isolated directory is noticed' 'prototype.md lacks `$TMPDIR/proto/`' sed -i 's/\$TMPDIR\/proto\//$TMPDIR/g' playbooks/prototype.md
 detects 'a prototype that may use the network is noticed' 'prototype.md lacks 外部との通信' sed -i 's/外部との通信//g' playbooks/prototype.md
 # A module may serve only some steps, such as investigation before the plan.
-partial=$(problems_after sed -i -e '/^### 実装$/,/^## /{/^## /!d}' playbooks/general.md)
+partial=$(problems_after sed -i -e '/^### 実装$/,/^## /{/^## /!d}' playbooks/feature.md)
 check "a playbook may insert into only some ToDo items${partial:+: $partial}" [ -z "$partial" ]
 
 # The site describes every principle in each language, so a new principle must reach all three pages (issue #630).
@@ -183,6 +192,7 @@ has "$INDEX" 'backnotprop/pstack' 'the index credits the source'
 
 # Playbooks are equal modules that can be combined; only general.md is a fallback (issue #747).
 has "$INDEX" '当てはまる Playbook をすべて選び、組み合わせて使う' 'the index combines every playbook that applies'
+has "$INDEX" '承認ゲート、コミットの規則、Phase 2 以降は `/task` が所有し、Playbook では変えない' 'the index states the ownership boundary for every playbook'
 has "$INDEX" '`general.md` は、`bugfix.md`・`feature.md`・`refactoring.md` のどれにも当てはまらない場合だけ選ぶ' 'general.md is only the fallback'
 has "$INDEX" '探索のためのモジュールは、どの Playbook とも自由に組み合わせられる' 'exploration modules combine freely'
 has "$INDEX" '変更の種類を表す Playbook に加えて使い、単独では選ばない' 'exploration modules do not replace the playbook for the change'
