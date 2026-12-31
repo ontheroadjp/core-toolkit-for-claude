@@ -101,7 +101,7 @@ Codex CLI / `agy` では `.codex/scripts/` を使う。`<agent>` は、`/work` �
 | `--agent <X>` | `<X>` だけ |
 | なし | `claude codex agy` |
 
-`--agent <X>` でもう一方の候補を検査しないのは、候補が起動できなくても `skills/second-opinion/SKILL.md` の代替で続行できるためである。
+`--agent <X>` で `<X>` だけを検査するのは、明示指定時に `second-opinion` を省略し、プラン作成・実装・PR レビューをすべて `<X>` で行う（他の agent を起動しない）ためである。
 
 0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない。表示された不足資産・原因・対処をユーザーへ報告して終了する。既存のファイルやディレクトリを、削除・移動・上書きして回避しない。worktree は残し、そのパスと、`ORIGINAL_WORKDIR` で `link-worktree-untracked.sh unlink`、`git worktree remove "<worktree>"` の順に実行すれば片付くことも報告する。
 

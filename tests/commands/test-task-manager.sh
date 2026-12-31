@@ -511,7 +511,8 @@ assert_absent "$TASK_MANAGER" 'workflow: patch' 'task-manager has no second work
 PR_TEMPLATE="$REPO_DIR/components/templates/pr.md"
 assert_contains "$SECOND_OPINION" 'name: second-opinion' 'the second-opinion skill exists'
 assert_contains "$SECOND_OPINION" 'The two of `claude`, `codex`, `agy` that are not the parent' 'the default candidates exclude the parent'
-assert_contains "$SECOND_OPINION" 'That agent, whichever plan is the base' 'an explicit --agent keeps the implementation'
+assert_contains "$SECOND_OPINION" 'Always skip when `--agent` was explicitly specified (`worker_agent_explicit: true`)' 'an explicit --agent skips second-opinion'
+assert_absent "$SECOND_OPINION" 'That agent, whichever plan is the base' 'second-opinion no longer runs two candidates when --agent is explicit'
 assert_contains "$SECOND_OPINION" 'Do not mention the other candidate, the comparison, or your own view' 'the candidates stay independent'
 assert_contains "$SECOND_OPINION" 'Never pass `--approved` before the user approves' 'the candidates stay read-only'
 assert_contains "$SECOND_OPINION" 'do not stop the task. Replace it in this order' 'an unavailable candidate is replaced'
@@ -583,7 +584,6 @@ assert_contains "$REVIEW_MERGE_SKILL" 'by default, Antigravity CLI (agy) with fr
 
 # The planner that does not implement reviews the PR (issue #712).
 assert_contains "$SECOND_OPINION" 'The agent whose plan is the base | The other candidate |' 'the candidate that was not adopted reviews by default'
-assert_contains "$SECOND_OPINION" 'That agent, whichever plan is the base | The other candidate, even if its plan is the base |' 'an explicit --agent never reviews its own implementation'
 assert_contains "$SECOND_OPINION" 'Name no reviewer when there is only one plan or both plans came from the same agent' 'without two agents the default reviewer stays'
 assert_contains "$SECOND_OPINION" 'never resume its planning conversation, and do not tell it that it wrote a plan' 'the reviewer starts without its planning context'
 assert_contains "$TASK_MANAGER" '同スキルが定めるレビュアーを `reviewer_agent` として記録し' 'task-manager records the reviewer'
@@ -591,8 +591,19 @@ assert_contains "$TASK_MANAGER" '`reviewer_agent: <「プランの比較」で�
 assert_contains "$TASK_MANAGER" '`reviewer_agent` は必ず渡し、再評価を含む全ラウンドで変えない' 'task-manager keeps the reviewer in every review round'
 assert_contains "$REVIEW_MERGE" 'reviewer_agent: claude | codex | agy | none' 'review-merge accepts the reviewer from the caller'
 assert_contains "$REVIEW_MERGE" '`none`・省略時は `agy` とする' 'review-merge keeps agy as the default reviewer'
-assert_contains "$REVIEW_MERGE" 'プラン作成や前回のレビューの会話を `resume` しない' 'every review starts a new conversation'
+assert_contains "$REVIEW_MERGE" 'プラン作成・実装・前回のレビューの会話を `resume` しない' 'every review starts a new conversation without resuming planning or implementation'
 assert_contains "$REVIEW_MERGE" '`reviewer_agent` が `none` か省略で、親エージェント' 'an AGY parent uses the container when the caller names a reviewer'
+
+# Explicit --agent skips second-opinion and uses that agent for planning, implementation, and PR review (issue #770).
+assert_contains "$SECOND_OPINION" 'Not run: --agent <worker_agent> was explicitly specified' 'second-opinion records Not run when --agent is explicit'
+assert_contains "$SECOND_OPINION" 'assigns `worker_agent` as `reviewer_agent` in a fresh read-only review container and conversation' 'second-opinion documents fresh read-only review with the explicit agent'
+assert_contains "$TASK_MANAGER" '`worker_agent_explicit: true`（`--agent` が明示指定された場合）は比較を常に省略し、`worker_agent` だけを `start` して `Plan Second Opinion` に `Not run: --agent <worker_agent> was explicitly specified` を記録し、`reviewer_agent` にも `worker_agent` を設定する' 'task-manager skips second-opinion and assigns worker_agent as reviewer_agent when --agent is explicit'
+assert_contains "$TASK_MANAGER" 'レビューは毎回、新しい読み取り専用コンテナと新しい会話で始まる（プラン作成・実装・前回レビューの会話を `resume` しない）' 'task-manager requires a fresh read-only review container and conversation'
+assert_contains "$WORK" '`true` の場合、`/task-manager` は `second-opinion` を省略し、プラン作成・実装・PR レビュー（新しい読み取り専用コンテナと新しい会話）をすべて指定された `worker_agent` で行う' 'work documents that explicit --agent handles planning, implementation, and PR review'
+assert_contains "$REVIEW_MERGE" '`--agent` 明示時は指定された agent、未指定時は `skills/second-opinion/SKILL.md` で実装を担当しなかった候補または既定の `agy`' 'review-merge documents explicit --agent reviewer selection'
+assert_contains "$REVIEW_MERGE_SKILL" 'never resume a planning, implementation, or earlier review conversation' 'review-merge skill forbids resuming implementation conversations'
+assert_contains "$REPO_DIR/components/skills/task-manager/SKILL.md" 'When `--agent` was explicitly specified (`worker_agent_explicit: true`), skip `second-opinion` and use `worker_agent` for planning, implementation, and PR review' 'task-manager skill documents explicit --agent behavior'
+assert_contains "$REPO_DIR/components/skills/work/SKILL.md" 'when explicitly given, `/task-manager` skips `second-opinion` and uses that agent for planning, implementation, and PR review' 'work skill documents explicit --agent behavior'
 
 if ((failures > 0)); then
   printf '\n%d unified work contract test(s) failed.\n' "$failures"

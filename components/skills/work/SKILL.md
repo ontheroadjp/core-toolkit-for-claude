@@ -21,7 +21,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 5. Leave the project-wide investigation to the container worker, and preserve `/work` ownership of workspace cleanup and stash restoration.
 6. Do not reinterpret, simplify, or merge it with other workflows unless `commands/work.md` explicitly instructs you to do so.
 7. Always run workers and reviewers in a container. When a container cannot be used, stop with the reason; never switch to the host, and never start `/work-host` on your own.
-8. Accept only `--agent <claude|codex|agy>` (default `claude`), which chooses the container worker, whichever agent runs `/work`, and pass it on as `worker_agent`. Reject every other option, including the removed `--no-container`, before any work starts.
+8. Accept only `--agent <claude|codex|agy>` (default `claude`), which chooses the container worker, whichever agent runs `/work`, and pass it on as `worker_agent` together with `worker_agent_explicit` (when explicitly given, `/task-manager` skips `second-opinion` and uses that agent for planning, implementation, and PR review). Reject every other option, including the removed `--no-container`, before any work starts.
 9. If any instruction conflicts with your assumptions, follow `commands/work.md`.
 
 ## Scope Guard

@@ -61,6 +61,7 @@ assert_contains "$WORK_MULTI" '${SESSION_TMP_DIR}/work-dir.txt' 'work-multi reco
 assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh link-toolkit' 'work-multi links .claude/.codex via link-worktree-untracked.sh link-toolkit'
 assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh check-toolkit <agent>...' 'work-multi checks the toolkit after linking it'
 assert_contains "$WORK_MULTI" '| `--agent <X>` | `<X>` だけ |' 'work-multi checks only the agent given with --agent'
+assert_contains "$WORK_MULTI" '明示指定時に `second-opinion` を省略し、プラン作成・実装・PR レビューをすべて `<X>` で行う' 'work-multi explains that explicit --agent skips second-opinion and uses only <X>'
 assert_contains "$WORK_MULTI" '| なし | `claude codex agy` |' 'work-multi checks every agent when none is given'
 assert_contains "$WORK_MULTI" '0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない' 'work-multi stops before /work when the toolkit check fails'
 assert_contains "$REPO_DIR/components/commands/work-multi-auto.md" '| `/work-multi` の toolkit の検査で止まった | 着手前 | 片付けて、全体を止める |' 'work-multi-auto stops the whole run when the toolkit check fails'

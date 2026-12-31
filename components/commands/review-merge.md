@@ -31,7 +31,7 @@ approved_plan: <完了条件・範囲・承認済みの方法・ユーザー決�
 rebuttals: <blocking 指摘への一次証拠つき反証一覧 | none>   # 任意。初回レビューと standalone では none。1つの blocking 指摘につき最大1回
 session_tmp_dir: <解決済み SESSION_TMP_DIR | none>   # 任意。caller から引き継ぐ場合のみ
 parent_issue: <#P | none | unknown>   # 任意。/work Phase 0 で取得済みの親 issue（none なら /parent 走査を省略）
-reviewer_agent: claude | codex | agy | none   # コンテナで動かすレビュアー。task-manager では必須で、none 以外を渡す（実装を担当しなかった候補。`skills/second-opinion/SKILL.md`）。standalone では none で、agy を使う
+reviewer_agent: claude | codex | agy | none   # コンテナで動かすレビュアー。task-manager では必須で、none 以外を渡す（`--agent` 明示時は指定された agent、未指定時は `skills/second-opinion/SKILL.md` で実装を担当しなかった候補または既定の `agy`）。standalone では none で、agy を使う
 ```
 
 プライマリレビュアーの実行場所（`worker_runtime`）は入力ではない。既定は `container` で、`host` になるのは `standalone` に `--no-container` が明示された場合だけである。`task-manager` は常に `container` であり、`host` とサブエージェントは使わない。
@@ -143,7 +143,7 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
 #### プライマリレビュアー（`reviewer_agent`、既定は `agy`）
 
 - コンテナでは、渡された `reviewer_agent` がレビューする。`none`・省略時は `agy` とする。以下の `<reviewer_agent>` は、この結果の値を指す。`host` では常に `agy` とする。
-- 再評価とやり直しを含むすべてのレビューを、同じ `<reviewer_agent>` の新しいコンテナと新しい会話で始める。プラン作成や前回のレビューの会話を `resume` しない。
+- 再評価とやり直しを含むすべてのレビューを、同じ `<reviewer_agent>` の新しい読み取り専用コンテナと新しい会話で始める。プラン作成・実装・前回のレビューの会話を `resume` しない。
 - レビュアーが以前にプランを作ったことや、その案の採否を、レビュアーに伝えない。
 - 実行場所は `worker_runtime` だけで決める。コンテナを使えないことを理由に `host` へ切り替えない。
 
