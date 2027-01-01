@@ -2,8 +2,6 @@
 # Lazily symlink explicitly requested untracked or ignored paths into a worktree.
 set -euo pipefail
 
-CLAUDE_SESSION_PATHS=".claude/hooks/lib/session-paths.sh"
-CODEX_SESSION_PATHS=".codex/hooks/lib/session-paths.sh"
 MANIFEST_NAME='worktree-untracked-symlinks.txt'
 SOURCE_NAME='worktree-untracked-source.txt'
 # What a worker cannot do without. principles/ and playbooks/ are left out, because task.md continues
@@ -17,7 +15,7 @@ readonly REQUIRED_ASSETS=(
 )
 
 usage() {
-    echo "Usage: $0 prepare <source-working-tree> | link-toolkit | check-toolkit <claude|codex|agy>... | link <relative-path> | venv <relative-path> | unlink" >&2
+    echo "Usage: $0 prepare <source-working-tree> | link-toolkit | check-toolkit | link <relative-path> | venv <relative-path> | unlink" >&2
     exit 1
 }
 
@@ -31,10 +29,8 @@ session_tmp_dir() {
     script_path="${BASH_SOURCE[0]}"
     [ -L "$script_path" ] && script_path="$(readlink -f "$script_path")"
 
-    if [[ -f "$CLAUDE_SESSION_PATHS" ]]; then
-        session_paths="$CLAUDE_SESSION_PATHS"
-    elif [[ -f "$CODEX_SESSION_PATHS" ]]; then
-        session_paths="$CODEX_SESSION_PATHS"
+    if [[ -f .toolkit/hooks/lib/session-paths.sh ]]; then
+        session_paths=.toolkit/hooks/lib/session-paths.sh
     elif [[ -f "$(dirname "$script_path")/../hooks/lib/session-paths.sh" ]]; then
         session_paths="$(dirname "$script_path")/../hooks/lib/session-paths.sh"
     else
@@ -88,48 +84,6 @@ append_manifest_path() {
     if ! grep -qxF -- "$relative_path" "$manifest"; then
         printf '%s\n' "$relative_path" >> "$manifest"
     fi
-}
-
-# check_toolkit_dir <source> <.claude|.codex> <agents that use the other directory>
-# Reports on stderr why assets are missing from the current directory; never changes a file.
-check_toolkit_dir() {
-    local source=$1 dir=$2 other_agents=$3 asset file toolkit_root
-    local missing=() missing_in_source=() tracked=()
-
-    # -e follows links, so a dangling link counts as missing.
-    for asset in "${REQUIRED_ASSETS[@]}"; do
-        [[ -e "$dir/$asset" ]] || missing+=("$dir/$asset")
-        [[ -e "$source/$dir/$asset" ]] || missing_in_source+=("$dir/$asset")
-    done
-    [[ "${#missing[@]}" -gt 0 ]] || return 0
-
-    {
-        printf 'toolkit assets are missing in %s:\n' "$PWD"
-        printf '  %s\n' "${missing[@]}"
-        if [[ "${#missing_in_source[@]}" -gt 0 ]]; then
-            toolkit_root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd -P)"
-            printf 'Cause: the installation in %s lacks:\n' "$source"
-            printf '  %s\n' "${missing_in_source[@]}"
-            printf 'Fix: run %s/install.sh from the root of %s.\n' "$toolkit_root" "$source"
-        fi
-        if [[ -e "$dir" && ! -L "$dir" ]]; then
-            while IFS= read -r -d '' file; do
-                tracked+=("$file")
-            done < <(git ls-files -z -- "$dir")
-            printf 'Cause: %s is a real directory here, so link-toolkit kept it and did not link the toolkit.\n' "$dir"
-            if [[ "${#tracked[@]}" -gt 0 ]]; then
-                printf 'Git created it for these tracked files:\n'
-                printf '  %s\n' "${tracked[@]}"
-                printf 'Fix: move them out of %s on main and start again, or' "$dir"
-            else
-                printf 'Fix: remove it if it is not needed and run link-toolkit again, or'
-            fi
-            printf ' use a container worker that does not need %s (--agent %s).\n' "$dir" "$other_agents"
-        elif [[ ! -L "$dir" && -e "$source/$dir" ]]; then
-            printf 'Cause: %s is not linked. Fix: run link-toolkit first.\n' "$dir"
-        fi
-    } >&2
-    return 1
 }
 
 if [[ "$#" -lt 1 ]]; then
@@ -200,20 +154,8 @@ case "$1" in
             append_manifest_path "$manifest" "$toolkit_dir"
         done
         ;;
-    # link-toolkit keeps an existing directory and still succeeds, so whether the agents find their
-    # toolkit is checked separately, before a worker starts (issue #719).
     check-toolkit)
-        shift
-        [[ "$#" -ge 1 ]] || usage
-        needs_claude=no
-        needs_codex=no
-        for agent in "$@"; do
-            case "$agent" in
-                claude) needs_claude=yes ;;
-                codex|agy) needs_codex=yes ;; # agy shares the directory of Codex CLI
-                *) die "unknown agent: $agent (use claude, codex or agy)" ;;
-            esac
-        done
+        [[ "$#" -eq 1 ]] || usage
         if [[ ! -f "$source_file" ]]; then
             echo 'lazy worktree linker is not prepared for this session' >&2
             exit 1
@@ -221,21 +163,22 @@ case "$1" in
         source_dir="$(<"$source_file")"
         toolkit_script="$(readlink -f "${BASH_SOURCE[0]}")"
         cd "$target_dir"
-        result=0
-        # Installed scripts update before users rerun the installer (#802).
-        if [[ ! -e "$source_dir/.toolkit" && ! -L "$source_dir/.toolkit" ]]; then
-            echo "Warning: .toolkit is missing; rerun install.sh in $source_dir." >&2
-        elif [[ ! -L .toolkit || ! -L "$source_dir/.toolkit" ||
+        if [[ ! -L "$source_dir/.toolkit" ]]; then
+            echo "Missing .toolkit; rerun install.sh in $source_dir." >&2
+            exit 1
+        elif [[ ! -L .toolkit ||
               "$(readlink .toolkit)" != "$source_dir/.toolkit" ||
               ! .toolkit/scripts/link-worktree-untracked.sh -ef "$toolkit_script" ]]; then
             echo "Invalid .toolkit link. Run install.sh in $source_dir and link-toolkit again." >&2
-            result=1
-        elif [[ ! -r .toolkit/commands/task.md ]]; then
-            echo 'Missing or unreadable .toolkit/commands/task.md' >&2
-            result=1
+            exit 1
         fi
-        [[ "$needs_claude" = no ]] || check_toolkit_dir "$source_dir" .claude 'codex or agy' || result=1
-        [[ "$needs_codex" = no ]] || check_toolkit_dir "$source_dir" .codex claude || result=1
+        result=0
+        for asset in "${REQUIRED_ASSETS[@]}"; do
+            if [[ ! -r ".toolkit/$asset" ]]; then
+                echo "Missing or unreadable .toolkit/$asset" >&2
+                result=1
+            fi
+        done
         exit "$result"
         ;;
     link)

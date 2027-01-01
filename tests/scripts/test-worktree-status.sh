@@ -32,7 +32,7 @@ SOURCE_DIR="${TMP_DIR}/source"
 WORKTREE_DIR="${TMP_DIR}/workspace/.claude/worktrees/test"
 HOME_DIR="${TMP_DIR}/home"
 SESSION_TMP_DIR="${TMP_DIR}/session-tmp"
-mkdir -p "$SOURCE_DIR" "$WORKTREE_DIR" "${WORKTREE_DIR}/.codex/hooks/lib" "$SESSION_TMP_DIR"
+mkdir -p "$SOURCE_DIR" "$WORKTREE_DIR" "${WORKTREE_DIR}/.toolkit/hooks/lib" "$SESSION_TMP_DIR"
 
 (
     cd "$SOURCE_DIR"
@@ -62,11 +62,11 @@ mkdir -p "$SOURCE_DIR" "$WORKTREE_DIR" "${WORKTREE_DIR}/.codex/hooks/lib" "$SESS
     printf 'changed\n' > tracked.txt
 )
 
-cat > "${WORKTREE_DIR}/.codex/hooks/lib/session-paths.sh" <<EOF
+cat > "${WORKTREE_DIR}/.toolkit/hooks/lib/session-paths.sh" <<EOF
 #!/usr/bin/env bash
 printf '%s\\n' "${SESSION_TMP_DIR}"
 EOF
-chmod +x "${WORKTREE_DIR}/.codex/hooks/lib/session-paths.sh"
+chmod +x "${WORKTREE_DIR}/.toolkit/hooks/lib/session-paths.sh"
 printf 'linked.txt\n.pytest_cache/.gitignore\n' > "${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt"
 
 filtered_status="$(cd "$WORKTREE_DIR" && HOME="$HOME_DIR" bash "$SCRIPT")"
@@ -104,12 +104,12 @@ mkdir -p "$LINKED_MAIN" "$LINKED_TMP"
     git commit -qm init
     printf 'linked\n' > linked.txt
     git worktree add -q -b worktree-1 "$LINKED_WT"
-    mkdir -p .codex/hooks/lib
-    cat > .codex/hooks/lib/session-paths.sh <<EOF
+    mkdir -p .toolkit/hooks/lib
+    cat > .toolkit/hooks/lib/session-paths.sh <<EOF
 #!/usr/bin/env bash
 printf '%s\\n' "${LINKED_TMP}"
 EOF
-    chmod +x .codex/hooks/lib/session-paths.sh
+    chmod +x .toolkit/hooks/lib/session-paths.sh
 )
 ln -s "${LINKED_MAIN}/linked.txt" "${LINKED_WT}/linked.txt"
 mkdir -p "$LINKED_WT/scripts/__pycache__" "$LINKED_WT/.venv"

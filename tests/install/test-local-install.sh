@@ -85,10 +85,14 @@ ln -s "$TOOLKIT_ROOT/components/commands/gone.md" "$PROJECT_ROOT/.codex/commands
 ln -s "$TOOLKIT_ROOT/components/hooks/lib/gone.sh" "$PROJECT_ROOT/.codex/hooks/lib/gone.sh"
 # Links left by the name used before issue #695.
 for agent in .claude .codex; do
+  mkdir -p "$PROJECT_ROOT/$agent"/{commands,scripts,templates,playbooks,principles}
+  for item in commands/work.md scripts/worktree-status.sh templates/pr.md playbooks/feature.md principles/INDEX.md; do
+    ln -s "$TOOLKIT_ROOT/components/$item" "$PROJECT_ROOT/$agent/$item"
+  done
   ln -s "$TOOLKIT_ROOT/components/scripts/gone.sh" "$PROJECT_ROOT/$agent/scripts/gone.sh"
   ln -s "$TOOLKIT_ROOT/components/commands/work-backlog.md" "$PROJECT_ROOT/$agent/commands/work-backlog.md"
   ln -s "$TOOLKIT_ROOT/components/skills/work-backlog" "$PROJECT_ROOT/$agent/skills/work-backlog"
-  rm "$PROJECT_ROOT/$agent/commands/work-multi-auto.md" "$PROJECT_ROOT/$agent/skills/work-multi-auto"
+  rm "$PROJECT_ROOT/$agent/skills/work-multi-auto"
   mkdir "$PROJECT_ROOT/$agent/skills/own-skill"
   printf 'own\n' >"$PROJECT_ROOT/$agent/skills/own-skill/SKILL.md"
   ln -s "$TMP_DIR/not-existing-skill" "$PROJECT_ROOT/$agent/skills/foreign-broken"
@@ -103,7 +107,9 @@ for agent in .claude .codex; do
   test ! -L "$PROJECT_ROOT/$agent/scripts/gone.sh"
   test ! -L "$PROJECT_ROOT/$agent/commands/work-backlog.md"
   test ! -L "$PROJECT_ROOT/$agent/skills/work-backlog"
-  test "$(readlink "$PROJECT_ROOT/$agent/commands/work-multi-auto.md")" = "$TOOLKIT_ROOT/components/commands/work-multi-auto.md"
+  for item in commands/work.md scripts/worktree-status.sh templates/pr.md playbooks/feature.md principles/INDEX.md; do
+    test ! -L "$PROJECT_ROOT/$agent/$item"
+  done
   test "$(readlink "$PROJECT_ROOT/$agent/skills/work-multi-auto")" = "$TOOLKIT_ROOT/components/skills/work-multi-auto"
   test "$(cat "$PROJECT_ROOT/$agent/skills/own-skill/SKILL.md")" = own
   test "$(readlink "$PROJECT_ROOT/$agent/skills/foreign-broken")" = "$TMP_DIR/not-existing-skill"
@@ -113,20 +119,20 @@ test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-broken.md")" = "$TMP_DIR
 test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-valid.md")" = "$TMP_DIR/custom-guide.md"
 test -f "$PROJECT_ROOT/.codex/commands/plain.md" && test ! -L "$PROJECT_ROOT/.codex/commands/plain.md"
 rm -f "$PROJECT_ROOT/.codex/commands/foreign-broken.md" "$PROJECT_ROOT/.codex/commands/foreign-valid.md" "$PROJECT_ROOT/.codex/commands/plain.md"
-for item in commands/work.md hooks/lib/session-id.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/check-docs-sync-inputs.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh scripts/pending-log.sh scripts/implementation-history.py skills/quality-benchmark commands/work-multi-auto.md skills/work-multi-auto skills/work templates/pr.md; do
+for item in hooks/lib/session-id.sh skills/quality-benchmark skills/work-multi-auto skills/work; do
   test "$(readlink "$PROJECT_ROOT/.codex/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$PROJECT_ROOT/.codex/$item"
 done
 
 assert_line_count "$PROJECT_ROOT/.gitignore" 'node_modules/' 1
 assert_line_count "$PROJECT_ROOT/.gitignore" '# core-toolkit-for-claude (install.sh)' 1
-for name in commands hooks scripts skills templates playbooks principles; do
+for name in hooks skills; do
   assert_line_count "$PROJECT_ROOT/.gitignore" ".codex/$name/" 1
 done
 assert_line_count "$PROJECT_ROOT/.gitignore" '.codex/hooks.json' 1
 test -z "$(git -C "$PROJECT_ROOT" status --porcelain --untracked-files=all -- .codex)"
 
-test -L "$PROJECT_ROOT/.codex/commands/work.md"
+test -f "$PROJECT_ROOT/.toolkit/commands/work.md"
 test -L "$PROJECT_ROOT/.codex/hooks/auto-approve-readonly.sh"
 test -L "$PROJECT_ROOT/.codex/skills/work"
 test ! -e "$PROJECT_ROOT/.codex/scripts/statusline.sh"
@@ -186,11 +192,11 @@ fi
 test ! -L "$CLAUDE_PROJECT/.claude/commands/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/skills/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/templates/README.md"
-for item in commands/work.md hooks/auto-approve-readonly.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/check-docs-sync-inputs.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh scripts/pending-log.sh scripts/implementation-history.py skills/quality-benchmark commands/work-multi-auto.md skills/work-multi-auto skills/work templates/pr.md; do
+for item in hooks/auto-approve-readonly.sh skills/quality-benchmark skills/work-multi-auto skills/work; do
   test "$(readlink "$CLAUDE_PROJECT/.claude/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$CLAUDE_PROJECT/.claude/$item"
 done
-for name in commands hooks scripts skills templates playbooks principles; do
+for name in hooks skills; do
   assert_line_count "$CLAUDE_PROJECT/.gitignore" ".claude/$name/" 1
 done
 assert_line_count "$CLAUDE_PROJECT/.gitignore" '.claude/settings.local.json' 1
@@ -229,7 +235,7 @@ test "$state_after_first" = "$(installed_state)" || { printf 'FAIL: reinstall ch
 for agent in claude codex; do
   for source in "$TOOLKIT_ROOT"/components/playbooks/*.md "$TOOLKIT_ROOT"/components/principles/*.md; do
     item=${source#"$TOOLKIT_ROOT/components/"}
-    test "$(readlink "$ASSET_PROJECT/.$agent/$item")" = "$source" || { printf 'FAIL: .%s/%s is not linked\n' "$agent" "$item" >&2; exit 1; }
+    test "$ASSET_PROJECT/.toolkit/$item" -ef "$source"
   done
   for item in $RETIRED_LINKS principles/gone.md; do
     test ! -L "$ASSET_PROJECT/.$agent/$item" || { printf 'FAIL: retired link .%s/%s was kept\n' "$agent" "$item" >&2; exit 1; }
@@ -256,7 +262,13 @@ grep -Fq '/work' "$INSTR_PROJECT/AGENTS.md"
 # Both agents are installed; AGENTS.md is a regular file and CLAUDE.md is never created.
 test -f "$INSTR_PROJECT/AGENTS.md" && test ! -L "$INSTR_PROJECT/AGENTS.md"
 test ! -e "$INSTR_PROJECT/CLAUDE.md" && test ! -L "$INSTR_PROJECT/CLAUDE.md"
-test -d "$INSTR_PROJECT/.claude/commands" && test -d "$INSTR_PROJECT/.codex/commands"
+test ! -e "$INSTR_PROJECT/.claude/commands" && test ! -e "$INSTR_PROJECT/.codex/commands"
+cp -R "$TOOLKIT_ROOT/components" "$TMP_DIR/components"
+cp "$TOOLKIT_ROOT/install.sh" "$TMP_DIR/install.sh"
+git init -q "$TMP_DIR/new-script"
+(cd "$TMP_DIR/new-script" && HOME="$TEST_HOME" bash "$TMP_DIR/install.sh" >/dev/null)
+touch "$TMP_DIR/components/scripts/new.sh"
+test -f "$TMP_DIR/new-script/.toolkit/scripts/new.sh"
 
 # A new project without any instruction file gets AGENTS.md created and no CLAUDE.md.
 NEW_PROJECT="$TMP_DIR/new-instructions-project"
@@ -382,7 +394,7 @@ check_idempotent() { # name initial-content-file expected(ok|malformed)
   if [ "$3" = malformed ]; then
     if [ "$before" != "$after1" ]; then printf 'FAIL: %s was modified\n' "$1" >&2; exit 1; fi
     grep -q 'inconsistent' "$dir/stderr.log" || { printf 'FAIL: %s did not warn\n' "$1" >&2; exit 1; }
-    test -f "$dir/.claude/commands/work.md" # install continues
+    test -f "$dir/.toolkit/commands/work.md" # install continues
   fi
 }
 
@@ -518,7 +530,7 @@ d=$(fresh_project report-skipped)
 assert_report "$d" stderr 'ACTION REQUIRED: skipped AGENTS.md because components/AGENTS.md was not found.'
 test ! -e "$d/AGENTS.md"; assert_last_line "$d"
 
-# Installed instructions and every skill resolve toolkit commands through agent-local links.
+# Every skill resolves commands through the shared directory.
 for agent in codex claude; do
   if [ "$agent" = codex ]; then
     project=$PROJECT_ROOT
@@ -526,20 +538,23 @@ for agent in codex claude; do
     project=$CLAUDE_PROJECT
   fi
   instructions=$project/AGENTS.md
-  skill=$(realpath -e "$project/.$agent/skills/quality-benchmark/SKILL.md")
+  skill=$(realpath -e "$project/.toolkit/skills/quality-benchmark/SKILL.md")
   kit=$(dirname "$(dirname "$(dirname "$(dirname "$skill")")")")
   test "$kit" = "$TOOLKIT_ROOT"
   (cd "$kit" && python3 -B -m scripts.quality_benchmark --help >/dev/null)
-  grep -Fq ".$agent/commands/<name>.md" "$instructions"
+  grep -Fq ".toolkit/commands/<name>.md" "$instructions"
   grep -Fq 'AI エージェントがこのリポジトリで作業する際はここを先に読む。' "$instructions"
   test ! -e "$project/CLAUDE.md"
   test ! -e "$project/commands/work.md"
   for skill in "$project/.$agent/skills/"*/SKILL.md; do
-    grep -Fq ".$agent/commands/<name>.md" "$skill"
+    grep -Fq ".toolkit/commands/<name>.md" "$skill"
   done
-  for command in work task review-merge; do
-    test -f "$project/.$agent/commands/$command.md"
-    cmp -s "$project/.$agent/commands/$command.md" "$TOOLKIT_ROOT/components/commands/$command.md"
+  for spec in "$TOOLKIT_ROOT"/components/commands/*.md; do
+    command=$(basename "$spec" .md)
+    [[ "$command" != task-manager-parent ]] || continue
+    grep -Fxq "name: $command" "$project/.$agent/skills/$command/SKILL.md"
+    test -f "$project/.toolkit/commands/$command.md"
+    cmp -s "$project/.toolkit/commands/$command.md" "$TOOLKIT_ROOT/components/commands/$command.md"
   done
 done
 

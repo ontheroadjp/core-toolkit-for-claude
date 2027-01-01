@@ -7,7 +7,7 @@ description: Collect independent plans for one task from two other agents, compa
 
 Two agents plan the same task without seeing each other. The parent judges, picks one plan as the base, and grafts only the valuable points of the other. The user then checks the goal instead of hunting for design flaws.
 
-This skill owns when to run, whom to ask, how to compare, and what to record. `commands/task-manager.md` owns the workers, the approval, and the delivery. When reading a toolkit asset, use its installed path: `.claude/commands/<name>.md` in Claude Code and `.codex/commands/<name>.md` in Codex CLI and Antigravity CLI, with `principles/` next to `commands/`.
+This skill owns when to run, whom to ask, how to compare, and what to record. `commands/task-manager.md` owns the workers, the approval, and the delivery. When reading a toolkit asset, use its installed path: `.toolkit/commands/<name>.md`, with `principles/` next to `commands/`.
 
 ## Decide Whether To Run
 
@@ -60,7 +60,7 @@ Where the plans contradict each other on a fact, read only the code or docs that
 
 Show the user only the summary of the final plan, in the format of `commands/task.md`. Do not show the two plans or the comparison unless asked. If either plan recommends pausing for an upstream fix, check its evidence and keep the recommendation when it holds.
 
-Keep every environment or installation warning that either candidate reports, such as a missing playbook, principle, or `INDEX.md` that needs `install.sh` to be run again, regardless of which plan is the base. Check it read-only where you can, including which environment is affected (`.claude` or `.codex`). Merge duplicates, drop a warning only when it is proven wrong, and mark it as unconfirmed when you cannot check it. Put each remaining warning in the final plan and in the user-facing summary as work for the user, and report it again at the end through `manual_recovery` of `commands/task-manager.md`. When none remains, add no entry. Do not run `install.sh` yourself.
+Keep every environment or installation warning that either candidate reports, such as a missing playbook, principle, or `INDEX.md` that needs `install.sh` to be run again, regardless of which plan is the base. Check it read-only where you can, including which repository has the incomplete `.toolkit` installation. Merge duplicates, drop a warning only when it is proven wrong, and mark it as unconfirmed when you cannot check it. Put each remaining warning in the final plan and in the user-facing summary as work for the user, and report it again at the end through `manual_recovery` of `commands/task-manager.md`. When none remains, add no entry. Do not run `install.sh` yourself.
 
 Send later change requests only to the implementer's conversation. Do not run both candidates again.
 

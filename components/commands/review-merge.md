@@ -154,14 +154,14 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
   - `gh pr diff` の出力（例: `pr-diff.patch`）
   - `gh pr checks` の出力（例: `pr-checks.txt`）
   - 該当する場合の `previous-review.md` と `fix-diff.patch`（「前回のレビュー結果と修正差分」）
-  - 原則の実体コピー（`<REVIEW_DIR>/principles/`）。インストール済みの原則は toolkit への symlink で、参照先がレビュアーの読める範囲の外になり得るため、`mkdir -p` の後に `cp -RL ".claude/principles/." "<REVIEW_DIR>/principles/"`（Codex CLI は `.codex/principles/.`）で実体を写す。選ばずに全体を写し、どれが該当するかは伝えない
+  - 原則の実体コピー（`<REVIEW_DIR>/principles/`）。インストール済みの原則は toolkit への symlink で、参照先がレビュアーの読める範囲の外になり得るため、`mkdir -p` の後に `cp -RL ".toolkit/principles/." "<REVIEW_DIR>/principles/"`で実体を写す。選ばずに全体を写し、どれが該当するかは伝えない
 - レビュープロンプトを `<SESSION_TMP_DIR>/review-prompt.md` に Write する。`<REVIEW_DIR>` には入れない。内容は次のとおり（PR 番号・URL、full head SHA、issue 番号、承認済みプラン、任意の `rebuttals`、本節の6観点・「blocking の適格基準」・「再レビューの範囲」・`rebuttals` の検証規則・判定フォーマット、下記の「レビュアーの読み取り範囲」、上記一時ファイルのパス、原則の索引のパス `<REVIEW_DIR>/principles/INDEX.md`（未導入ならその旨）。誘導注記や個人情報・秘密情報は含めない）。`<REVIEW_DIR>` はコンテナ内でも同じ絶対パスである。「ファイル読み取りツールだけを使い、コマンドを実行しない。読めないものがあっても、最後に必ず判定フォーマットを出力する」と明記する。`codex` はファイルをコマンドで読むため、前半を「ファイルを読む・検索するコマンドだけを使い、書き込み・通信・テストの実行をしない」に替える
 
 **コンテナで実行（`worker_runtime: container`、既定）**
 
-1. 対象リポジトリで次を実行する（Codex CLI など Claude Code 以外は `.codex/scripts/...`）。長くかかるため、完了通知を受け取れるバックグラウンド実行を使う。
+1. 対象リポジトリで次を実行する。長くかかるため、完了通知を受け取れるバックグラウンド実行を使う。
     ```bash
-    bash .claude/scripts/container-worker.sh review --agent <reviewer_agent> "<REVIEW_DIR>" "<SESSION_TMP_DIR>/review-prompt.md"
+    bash .toolkit/scripts/container-worker.sh review --agent <reviewer_agent> "<REVIEW_DIR>" "<SESSION_TMP_DIR>/review-prompt.md"
     ```
     リポジトリと `<REVIEW_DIR>` は読み取り専用でマウントされ、ホストの認証情報と API キーは渡らない。モデル・ツールの制限・制限時間はスクリプトが決める。
 2. `worker_status: ok` なら、`---` 以降をレビュー結果とし、`review_result.reviewer_backend` にヘッダーの `worker_agent` を記録する。`verdict:` 行がない出力も含め、形式の不備は「判定の検証規則」の形式不正として扱う。
@@ -350,7 +350,7 @@ CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチ
 merge のスクリプトは、作業ツリーのものではなく toolkit の `origin/main` にあるものを実行する。toolkit 自身を変更する場合、インストール済みの symlink は作業ブランチの内容を指すため、そのまま実行すると変更自身が merge 条件を書き換えられる。
 
 1. 対象リポジトリで `git fetch origin main` を実行する。
-2. `readlink -f .claude/scripts/check-delivery-snapshot.sh`（Codex CLI は `.codex/scripts/...`）の出力から、末尾の `/components/scripts/check-delivery-snapshot.sh` を除いたパスを `<toolkit_root>` とする。
+2. `readlink -f .toolkit/scripts/check-delivery-snapshot.sh`の出力から、末尾の `/components/scripts/check-delivery-snapshot.sh` を除いたパスを `<toolkit_root>` とする。
 3. `SESSION_TMP_DIR` を使う（未解決なら `hooks/lib/session-paths.sh session-tmp-dir` で解決し、resolve-then-embed で `mkdir -p` する）。スクリプトを取り出す。
     ```bash
     git -C "<toolkit_root>" show origin/main:components/scripts/merge-pr.sh > "<SESSION_TMP_DIR>/merge-pr.sh"

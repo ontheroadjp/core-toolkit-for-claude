@@ -251,7 +251,7 @@ def test_claude_slash_command_markup_is_a_request(tmp_path: Path) -> None:
 
 
 def test_runs_in_parent_transcripts_are_not_counted_again(tmp_path: Path) -> None:
-    command = "bash .claude/scripts/container-worker.sh start prompt.md"
+    command = "bash .toolkit/scripts/container-worker.sh start prompt.md"
     header = "worker_status: failed\nworker_agent: claude\nsession_id: unknown\ncontainer: removed\n---\n"
     path = claude_log(tmp_path, [("/work #1", EARLY)])
     call = {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": command}}

@@ -3,13 +3,13 @@ name: quality-benchmark
 description: Toolkit の比較版を指定して quality-benchmark を手動で起動すると、呼び出し元 repo の直前の完了実装と、指定版で隔離再実装した結果を比較する。機械評価と任意の匿名 AI 審査に対応する。
 ---
 
-通常の運用規約を参照する場合は Codex では `.codex/commands/<name>.md`、Claude では `.claude/commands/<name>.md` を使う。比較版の指示は CLI が指定 SHA から取り出す。
+通常の運用規約を参照する場合は `.toolkit/commands/<name>.md` を使う。比較版の指示は CLI が指定 SHA から取り出す。
 
-1. 呼び出し元で repo を確定。Codex なら次を使い、Claude では .codex を .claude に替える。配布リンク、ローカルの比較 ref、信頼済みイメージがなければ停止。インストールや pull はしない。
+1. 呼び出し元で repo を確定。配布リンク、ローカルの比較 ref、信頼済みイメージがなければ停止。インストールや pull はしない。
 
 ```bash
 repo=$(git rev-parse --show-toplevel)
-skill=$(realpath -e "$repo/.codex/skills/quality-benchmark/SKILL.md")
+skill=$(realpath -e "$repo/.toolkit/skills/quality-benchmark/SKILL.md")
 kit=$(dirname "$(dirname "$(dirname "$(dirname "$skill")")")")
 test -f "$kit/scripts/quality_benchmark/__main__.py"
 benchmark() { (cd "$kit" && python3 -B -m scripts.quality_benchmark "$@"); }

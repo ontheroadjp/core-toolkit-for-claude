@@ -21,13 +21,6 @@ link_directory() {
   done
 }
 
-install_project_scripts() {
-  local target=$1 name
-  for name in link-worktree-untracked.sh verify-session-approved.sh check-delivery-snapshot.sh check-docs-sync-inputs.sh worktree-status.sh container-worker.sh merge-pr.sh list-backlog.sh pending-log.sh implementation-history.py; do
-    link_directory "$TOOLKIT_ROOT/components/scripts" "$target/scripts" "$name"
-  done
-}
-
 # Remove dangling symlinks that point into this toolkit. Symlinks to anywhere else,
 # valid symlinks and regular files are never touched. Only direct children are scanned.
 remove_broken_toolkit_links() {
@@ -44,9 +37,21 @@ remove_broken_toolkit_links() {
   done < <(find "$dir" -mindepth 1 -maxdepth 1 -type l -print0)
 }
 
-remove_broken_toolkit_links_in() {
+remove_obsolete_toolkit_links_in() {
   local agent_dir=$1 name
-  for name in commands hooks hooks/lib scripts skills templates playbooks principles; do
+  for name in commands scripts templates playbooks principles; do
+    local dir="$agent_dir/$name" link target
+    [[ -d "$dir" && ! -L "$dir" && ! -L "$agent_dir" ]] || continue
+    while IFS= read -r -d '' link; do
+      target=$(readlink "$link")
+      # Both historical layouts used absolute links. Match even after the source moved.
+      case "$target" in
+        "$TOOLKIT_ROOT/components/$name/${link##*/}"|"$TOOLKIT_ROOT/$name/${link##*/}")
+          unlink "$link" ;;
+      esac
+    done < <(find "$dir" -mindepth 1 -maxdepth 1 -type l -print0)
+  done
+  for name in hooks hooks/lib skills; do
     remove_broken_toolkit_links "$agent_dir/$name"
   done
 }
@@ -144,7 +149,7 @@ configure_codex_hooks() {
 
 ensure_gitignore_entries() {
   local agent_dir=$1 settings_name=$2 gitignore="$PROJECT_ROOT/.gitignore" marker='# core-toolkit-for-claude (install.sh)' path entry
-  for path in .toolkit "$agent_dir/commands" "$agent_dir/hooks" "$agent_dir/scripts" "$agent_dir/skills" "$agent_dir/templates" "$agent_dir/playbooks" "$agent_dir/principles" "$agent_dir/$settings_name"; do
+  for path in .toolkit "$agent_dir/hooks" "$agent_dir/skills" "$agent_dir/$settings_name"; do
     entry="$path"
     # A trailing slash excludes real directories only (#802).
     [ "$path" != .toolkit ] && [ -d "$PROJECT_ROOT/$path" ] && entry="$path/"
@@ -264,30 +269,20 @@ warn_if_claude_md_shadows_agents_md() {
 
 install_claude() {
   local target="$PROJECT_ROOT/.claude"
-  remove_broken_toolkit_links_in "$target"
-  link_directory "$TOOLKIT_ROOT/components/commands" "$target/commands" '*.md'
+  remove_obsolete_toolkit_links_in "$target"
   link_directory "$TOOLKIT_ROOT/components/hooks" "$target/hooks" '*.sh'
   link_directory "$TOOLKIT_ROOT/components/hooks/lib" "$target/hooks/lib" '*.sh'
-  install_project_scripts "$target"
   link_directory "$TOOLKIT_ROOT/components/skills" "$target/skills" '*'
-  link_directory "$TOOLKIT_ROOT/components/templates" "$target/templates" '*.md'
-  link_directory "$TOOLKIT_ROOT/components/playbooks" "$target/playbooks" '*.md'
-  link_directory "$TOOLKIT_ROOT/components/principles" "$target/principles" '*.md'
   ensure_gitignore_entries .claude settings.local.json
   configure_claude_hooks
 }
 
 install_codex() {
   local target="$PROJECT_ROOT/.codex"
-  remove_broken_toolkit_links_in "$target"
-  link_directory "$TOOLKIT_ROOT/components/commands" "$target/commands" '*.md'
+  remove_obsolete_toolkit_links_in "$target"
   link_directory "$TOOLKIT_ROOT/components/hooks" "$target/hooks" '*.sh'
   link_directory "$TOOLKIT_ROOT/components/hooks/lib" "$target/hooks/lib" '*.sh'
-  install_project_scripts "$target"
   link_directory "$TOOLKIT_ROOT/components/skills" "$target/skills" '*'
-  link_directory "$TOOLKIT_ROOT/components/templates" "$target/templates" '*.md'
-  link_directory "$TOOLKIT_ROOT/components/playbooks" "$target/playbooks" '*.md'
-  link_directory "$TOOLKIT_ROOT/components/principles" "$target/principles" '*.md'
   ensure_gitignore_entries .codex hooks.json
   configure_codex_hooks
 }

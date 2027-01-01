@@ -3,8 +3,6 @@
 set -euo pipefail
 
 WORKTREE_PATH_FRAGMENT='.claude/worktrees/'
-CLAUDE_SESSION_PATHS=".claude/hooks/lib/session-paths.sh"
-CODEX_SESSION_PATHS=".codex/hooks/lib/session-paths.sh"
 
 die() {
     printf 'worktree-status.sh: %s\n' "$*" >&2
@@ -15,10 +13,8 @@ _SCRIPT="${BASH_SOURCE[0]}"
 [ -L "$_SCRIPT" ] && _SCRIPT="$(readlink -f "$_SCRIPT")"
 
 session_paths=""
-if [[ -f "$CLAUDE_SESSION_PATHS" ]]; then
-    session_paths="$CLAUDE_SESSION_PATHS"
-elif [[ -f "$CODEX_SESSION_PATHS" ]]; then
-    session_paths="$CODEX_SESSION_PATHS"
+if [[ -f .toolkit/hooks/lib/session-paths.sh ]]; then
+    session_paths=.toolkit/hooks/lib/session-paths.sh
 elif [[ -f "$(dirname "$_SCRIPT")/../hooks/lib/session-paths.sh" ]]; then
     session_paths="$(dirname "$_SCRIPT")/../hooks/lib/session-paths.sh"
 fi

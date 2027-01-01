@@ -118,7 +118,7 @@ for state in investigating awaiting_plan_approval implementing awaiting_pr_appro
 done
 assert_contains "$TASK_MANAGER" 'worker message を到着順に処理' 'approval results are streamed'
 assert_contains "$TASK_MANAGER" 'ユーザー承認ゲートなし' 'Ready PR human gate is replaced by sub-agent review'
-assert_contains "$TASK_MANAGER" 'Command root: <absolute project-local commands dir for the executing agent' 'worker payload carries the resolved command root'
+assert_contains "$TASK_MANAGER" 'Command root: <absolute path to .toolkit/commands in the target repository' 'worker payload carries the resolved command root'
 assert_contains "$TASK_MANAGER" 'Read <Command root>/task.md completely' 'worker reads task.md from the payload command root'
 assert_contains "$TASK_MANAGER" '複数 issue の plan gate を1つのプロンプトに束ねて提示すること' 'task-manager forbids batching gates across issues'
 assert_contains "$TASK_MANAGER" '複数 issue をまとめて承認・却下させること' 'task-manager forbids one approval covering multiple issues'
@@ -513,8 +513,7 @@ assert_contains "$WORK" 'option は `--agent <claude|codex|agy>` だけ' 'work a
 assert_contains "$WORK" '省略時は `worker_agent: claude`' 'work defaults the worker to Claude Code'
 assert_contains "$WORK" '値がない、`claude`・`codex`・`agy` 以外、重複は、理由を報告して invocation 全体を終了する' 'work rejects invalid --agent input'
 assert_contains "$TASK_MANAGER" 'worker_agent: claude | codex | agy' 'task-manager receives worker_agent'
-assert_contains "$TASK_MANAGER" '`codex` と `agy` は `.codex/commands`' 'task-manager gives agy an installed command root'
-assert_contains "$TASK" 'Codex CLI と同じ `.codex/` のパスを使う' 'the agy worker uses the installed toolkit paths'
+assert_contains "$TASK_MANAGER" '`.toolkit/commands` の絶対パス' 'all agents use the shared command root'
 assert_contains "$TASK_MANAGER" 'container-worker.sh start --agent <worker_agent> <prompt-file>' 'task-manager starts the selected agent'
 assert_contains "$TASK_MANAGER" 'resume --agent <worker_agent> --approved <session_id> <prompt-file>' 'the approved resume keeps the agent'
 assert_contains "$TASK_MANAGER" 'すべての `resume` に付ける' 'every resume keeps the agent'
@@ -564,7 +563,7 @@ done
 # Environment warnings survive the choice of the base plan and reach the user (issue #758).
 assert_contains "$SECOND_OPINION" 'Keep every environment or installation warning that either candidate reports' 'warnings from both candidates are kept'
 assert_contains "$SECOND_OPINION" 'a missing playbook, principle, or `INDEX.md` that needs `install.sh` to be run again, regardless of which plan is the base' 'missing toolkit assets are covered whichever plan is adopted'
-assert_contains "$SECOND_OPINION" 'Check it read-only where you can, including which environment is affected (`.claude` or `.codex`)' 'the parent checks a warning and its environment'
+assert_contains "$SECOND_OPINION" 'Check it read-only where you can, including which repository has the incomplete `.toolkit` installation' 'the parent checks a warning and its environment'
 assert_contains "$SECOND_OPINION" 'Merge duplicates, drop a warning only when it is proven wrong, and mark it as unconfirmed when you cannot check it' 'only a wrong warning is dropped'
 assert_contains "$SECOND_OPINION" 'in the user-facing summary as work for the user, and report it again at the end through `manual_recovery`' 'a warning reaches the summary and the final report'
 assert_contains "$SECOND_OPINION" 'When none remains, add no entry' 'no warning adds no entry'

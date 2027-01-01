@@ -34,7 +34,7 @@ Phase 3: 独立レビュー・修正（最大3回）→ CI・merge・close → �
 | `task.md` の「Phase 2 以降・リポジトリ外操作の異常時」 | 「異常時の停止」 |
 | `task.md` の Phase 3、`review-merge.md` の判定フォーマット | Phase 3 |
 | `work.md` のログの共有契約 | 「ミス・停止の記録」 |
-| `.claude/`・`.codex/` にある toolkit の仕様・スクリプト・テンプレート | `<TOOLKIT>/` の同じ相対パス |
+| `.toolkit/` にある toolkit の仕様・スクリプト・テンプレート | `<TOOLKIT>/` の同じ相対パス |
 
 ## 共通の規則
 
@@ -83,8 +83,8 @@ AI のミスと、想定外の停止・失敗による停止を記録する。�
 
 ### 0.1 セッションの確認
 
-1. `<AGENT_DIR>` を決める。Claude Code は `.claude`、それ以外（Codex CLI、`agy`）は `.codex` とする。リポジトリのルートで作業する。
-2. `bash <AGENT_DIR>/hooks/lib/session-paths.sh session-tmp-dir` の出力を `<SESSION_TMP_DIR>` とし、絶対パスをリテラルで書いて `mkdir -p` する。固定前にインストール済みのスクリプトを使うのは、ここだけである。
+1. リポジトリのルートで作業する。
+2. `bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir` の出力を `<SESSION_TMP_DIR>` とし、絶対パスをリテラルで書いて `mkdir -p` する。固定前にインストール済みのスクリプトを使うのは、ここだけである。
     - `no stable session id` で失敗した場合は、`agy-<UUID>` 形式の値を1つ決め、以後の toolkit のスクリプトすべての先頭に `CLAUDE_CODE_KIT_SESSION_ID=<値>` を付ける。環境変数の一覧は表示しない。
 3. `<SESSION_TMP_DIR>/work-dir.txt` があれば停止し、新しいセッションでの実行を案内する。同じセッションの別の作業が残したもので、スクリプトの対象が別の worktree になるためである。
 4. 新しいコンテキストのサブエージェントを起動できない環境、または自分がサブエージェントの場合は、開始せずに停止する。最後の独立レビューができないためである。
@@ -108,18 +108,17 @@ printf 'issue=%s\n' "${1#\#}"
 
 toolkit 自身を修理する場合、インストール済みの symlink は作業ツリーを指す。そのまま使うと、変更自身が検査や merge 条件を書き換えられる。そのため、対象リポジトリにかかわらず、toolkit の `origin/main` から取り出した資産だけを使う。
 
-次を引数 `<AGENT_DIR>` `<SESSION_TMP_DIR>` で実行する。
+次を引数 `<SESSION_TMP_DIR>` で実行する。
 
 ```bash work-host-pin
 set -euo pipefail
-agent_dir=$1
-session_tmp_dir=$2
-revision=${3:-origin/main}
+session_tmp_dir=$1
+revision=${2:-origin/main}
 stop() { printf 'STOP: %s\n' "$1"; exit 3; }
 
 # The toolkit is found through the installed link, never through the target repository, which may
 # have a components/ directory of its own.
-installed="$agent_dir/commands/work-host.md"
+installed=".toolkit/commands/work-host.md"
 [ -e "$installed" ] || stop 'work-host.md is not installed; run install.sh again'
 source_file=$(readlink -f "$installed")
 toolkit_root=${source_file%/components/commands/work-host.md}
@@ -149,7 +148,7 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
 
 登録済みの hook は固定できない。toolkit の checkout で hook を編集すると、その場で有効になる。該当する変更では、プランの要約で必ず伝える。hook が作業を止めても、無効化や迂回をせず報告する。
 
-**固定した資産が壊れている場合**: 工程を実行できなければ停止し、失敗の証拠、壊れている資産、修正版のコミット、差し替えで変わる検査を示す。ユーザーがその差し替えを明示的に承認した場合だけ、3番目の引数に修正版の full SHA を渡して固定し直す。プランの承認をこの承認とみなさない。検査を省略したり、手作業で「OK」とみなしたりしない。
+**固定した資産が壊れている場合**: 工程を実行できなければ停止し、失敗の証拠、壊れている資産、修正版のコミット、差し替えで変わる検査を示す。ユーザーがその差し替えを明示的に承認した場合だけ、2番目の引数に修正版の full SHA を渡して固定し直す。プランの承認をこの承認とみなさない。検査を省略したり、手作業で「OK」とみなしたりしない。
 
 - `verify-session-approved.sh` 自体が修理対象なら、プランの承認後、自動承認に頼らず通常の権限確認で修正する。修正版の固定後に承認範囲と配送先を検証し、`OK` になるまで Phase 2 へ進まない。
 

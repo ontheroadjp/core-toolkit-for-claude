@@ -5,7 +5,7 @@ description: Analyze native Claude Code or Codex logs for a named existing skill
 
 # Skill Improvement
 
-Use `skill-improvement <skill-name>`, for example `skill-improvement work`. Resolve the named installed skill and any command definition it delegates to. For toolkit commands, resolve `.claude/commands/<name>.md` in Claude Code or `.codex/commands/<name>.md` in Codex from the analyzed project root. Analyze the evidence, present proposals for approval, then record and implement the approved scope through `work`.
+Use `skill-improvement <skill-name>`, for example `skill-improvement work`. Resolve the named installed skill and any command definition it delegates to. For toolkit commands, resolve `.toolkit/commands/<name>.md` from the analyzed project root. Analyze the evidence, present proposals for approval, then record and implement the approved scope through `work`.
 
 ## Select executions
 

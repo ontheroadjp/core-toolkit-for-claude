@@ -3,10 +3,10 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SCRIPT="${REPO_DIR}/components/scripts/require-pr-for-main.sh"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
-
+ln -s "$REPO_DIR/components" "$TMP_DIR/.toolkit"
+SCRIPT="$TMP_DIR/.toolkit/scripts/admin/require-pr-for-main.sh"
 failures=0
 pass() { printf 'PASS: %s\n' "$1"; }
 fail() { printf 'FAIL: %s\n' "$1"; failures=$((failures + 1)); }

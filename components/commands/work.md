@@ -24,7 +24,7 @@
    - ミスの保存前に、保存担当（代理保存する親を含む）が `logs/log_ai_mistakes.md` と、`git rev-parse --git-common-dir` が示す共有 Git ディレクトリの `claude-code-kit/pending-logs/` 内の `new/`・`claimed/` 以下の `mistakes-*.md` を検索する。コマンド名やエラーなどの特徴語で絞り、候補の見出しと必要な項目だけを読む。
    - 同じ ID は1件と数える。カテゴリだけで決めず、操作と失敗内容を照合する。同一事象の重複を除き、別の機会に同じ失敗が起きたら再発とする。
    - 再発時は `improvement` に過去の記録の ID と見出し、対策は issue で決めることを書く。`preventable_by` は既存の語彙を使う。
-5. **保存と取り込み。** どの場面の事象も、気付いた時点で pending に保存し、作業ブランチがログへ取り込む。ログファイルへ直接は書かない。操作は `.claude/scripts/pending-log.sh`（Claude Code 以外は `.codex/scripts/...`）で行う。pending は共有 Git ディレクトリにあり、worktree を消しても残る。スクリプトが消すのは、記録が `origin/main` に入った後だけである。
+5. **保存と取り込み。** どの場面の事象も、気付いた時点で pending に保存し、作業ブランチがログへ取り込む。ログファイルへ直接は書かない。操作は `.toolkit/scripts/pending-log.sh`で行う。pending は共有 Git ディレクトリにあり、worktree を消しても残る。スクリプトが消すのは、記録が `origin/main` に入った後だけである。
    - **保存**: 雛形のキーを順に1行ずつ書いたエントリ（見出しは番号なしの `### <一行要約>`）をセッション一時ディレクトリに Write し、`pending-log.sh add <mistakes|stops> <pre-pr|post-pr> <ファイル>` を実行する。PR 作成後の事象は `post-pr` とする。
    - **`issue_pr:`**: 発生元の作業を書く。PR 作成後は `#<N> / PR #<P>`（issue がなければ `PR #<P>`）、PR 作成前は `#<N>`、issue もまだない場合だけ `none` とする。
    - **番号の補完**: `none` で保存した場合は、issue の作成直後に `pending-log.sh link "#<N>" <保存時に出力された ID>...` を実行する。PR の作成直後には、必ず `pending-log.sh link "#<N> / PR #<P>"` を実行する。1つの issue に複数の PR があっても、発生元の PR を特定できるようにするためである。ID なしの `link` は、この作業が保存した記録だけを、他のブランチが取り込んだ後でも補完する。ID の指定は「この作業が保存した記録である」という宣言なので、指定してよいのは、この作業の親か worker が `add` で受け取った ID だけである。`unlinked` と出力された記録も同じ基準で扱い、`absorb` の分類や issue 番号の一致を根拠に補完しない。確認できなければ補完せず報告する。
@@ -140,7 +140,7 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 
 ### G-1: workspace ownership
 
-Claude Code は `bash .claude/scripts/worktree-status.sh`、Codex CLI は `bash .codex/scripts/worktree-status.sh` を実行する。helper は current session manifest に記録された自己作成 symlink または venv の完全一致・親 directory entry だけを除外する。
+`bash .toolkit/scripts/worktree-status.sh` を実行する。helper は current session manifest に記録された自己作成 symlink または venv の完全一致・親 directory entry だけを除外する。
 
 除外後も差分がある場合、ユーザーに次を確認する。
 
@@ -189,7 +189,7 @@ plan approval 前は、session temp 以外の Edit・Write を行わない。
 
 委譲先が完了または停止して制御を返した後、`/work` が最終 workspace ownership を回収する。
 
-1. `/work-multi` 等でこのセッションが作成した owned worktree（`${SESSION_TMP_DIR}/work-dir.txt` の対象 worktree を含む）があり、全作業が merge 済みかつ `worktree-status.sh` で clean な場合は、先に `link-worktree-untracked.sh unlink`（Claude Code: `.claude/scripts/link-worktree-untracked.sh unlink`、Codex CLI / `agy`: `.codex/scripts/link-worktree-untracked.sh unlink`）で manifest に記録された自己作成シンボリックリンク（`.claude`・`.codex` 等）を外してから、通常の `git worktree remove <worktree>`（`--force` なし）で自動削除する。未完了・未 merge または dirty な worktree は削除せず残し、そのパスを最終報告へ記載する。force removal は行わない。
+1. `/work-multi` 等でこのセッションが作成した owned worktree（`${SESSION_TMP_DIR}/work-dir.txt` の対象 worktree を含む）があり、全作業が merge 済みかつ `worktree-status.sh` で clean な場合は、先に `.toolkit/scripts/link-worktree-untracked.sh unlink`で manifest に記録された自己作成シンボリックリンク（`.claude`・`.codex` 等）を外してから、通常の `git worktree remove <worktree>`（`--force` なし）で自動削除する。未完了・未 merge または dirty な worktree は削除せず残し、そのパスを最終報告へ記載する。force removal は行わない。
 2. Phase 1 で stash した場合だけ `git stash pop` する。conflict 時は停止し、手動解決を依頼する。
 3. 最初に承認済みプランからの逸脱・未達項目（なければ `none`）を報告する。続けて `/task-manager` が返した変更ファイル・テスト結果・レビューと merge・close の結果・worker の stash・ログ追記（共有契約 8）と、included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。`branch_cleanup=kept` の PR があれば、残ったブランチ・理由・手動手順（委譲先が返す merge 結果に含まれる）も必ず報告する。
 4. `/task-manager` の途中停止や一部 merge を rollback しない。

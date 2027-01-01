@@ -88,8 +88,8 @@ git -C "$TOOLKIT" push -q origin main
 base=$(git -C "$TOOLKIT" rev-parse HEAD)
 
 git init -q -b main "$TARGET"
-mkdir -p "$TARGET/.claude/commands" "$TARGET/components/scripts" "$TARGET/components/commands"
-ln -s "$TOOLKIT/components/commands/work-host.md" "$TARGET/.claude/commands/work-host.md"
+mkdir -p "$TARGET/components/scripts" "$TARGET/components/commands"
+ln -s "$TOOLKIT/components" "$TARGET/.toolkit"
 printf 'target decoy\n' | tee "$TARGET/components/scripts/merge-pr.sh" >"$TARGET/components/commands/work-host.md"
 commit_all "$TARGET" decoy
 
@@ -99,7 +99,7 @@ commit_all "$TOOLKIT" 'unmerged change'
 fixed=$(git -C "$TOOLKIT" rev-parse HEAD)
 printf 'uncommitted\n' >"$TOOLKIT/components/scripts/check-delivery-snapshot.sh"
 
-run_pin() { (cd "$TARGET" && bash "$TMP_DIR/pin.sh" .claude "$SESSION" "$@"); }
+run_pin() { (cd "$TARGET" && bash "$TMP_DIR/pin.sh" "$SESSION" "$@"); }
 value() { sed -n "s/^$1=//p"; }
 first=$(run_pin)
 pinned=$(value toolkit <<<"$first")
@@ -129,9 +129,10 @@ check 'an unknown revision stops' stops 'unknown toolkit revision' 0000000000000
 mv "$TMP_DIR/toolkit.git" "$TMP_DIR/toolkit.away"
 check 'an unreachable origin stops instead of using local files' stops 'cannot fetch origin/main'
 mv "$TMP_DIR/toolkit.away" "$TMP_DIR/toolkit.git"
-rm "$TARGET/.claude/commands/work-host.md"
+unlink "$TARGET/.toolkit"
 check 'a missing installation stops' stops 'not installed'
-printf 'copy\n' >"$TARGET/.claude/commands/work-host.md"
+mkdir -p "$TARGET/.toolkit/commands"
+printf 'copy\n' >"$TARGET/.toolkit/commands/work-host.md"
 check 'a copied file does not name a toolkit' stops 'not a link into the toolkit'
 
 # --- Review input: the reviewer sees neither the implementer choices nor unrelated comments. ---
@@ -195,16 +196,14 @@ if python3 -I -c 'import yaml' 2>/dev/null; then
   PROJECT="$TMP_DIR/project"
   git init -q "$PROJECT"
   mkdir -p "$TMP_DIR/home"
-  links() { (cd "$PROJECT" && find .claude .codex -type l -printf '%p -> %l\n' | LC_ALL=C sort); }
+  links() { (cd "$PROJECT" && find .toolkit .claude .codex -type l -printf '%p -> %l\n' | LC_ALL=C sort); }
   install_toolkit() { (cd "$PROJECT" && HOME="$TMP_DIR/home" bash "$REPO_DIR/install.sh" >/dev/null); }
   install_toolkit
   first_links=$(links)
   install_toolkit
   check 'a second install changes no link' [ "$(links)" = "$first_links" ]
   for agent in .claude .codex; do
-    for item in commands/work-host.md skills/work-host; do
-      check "$agent/$item is linked" [ "$(readlink "$PROJECT/$agent/$item")" = "$REPO_DIR/components/$item" ]
-    done
+    check "$agent skill is linked" [ "$(readlink "$PROJECT/$agent/skills/work-host")" = "$REPO_DIR/components/skills/work-host" ]
   done
 elif [ -n "${CI:-}" ]; then
   fail 'the distribution check needs PyYAML in CI'

@@ -134,8 +134,8 @@ git config --global user.email test-fixture.invalid
 
 TARGET="$TMP_DIR/target"
 git init -q -b main "$TARGET"
-mkdir -p "$TARGET/.claude/commands" "$TARGET/.git/hooks"
-touch "$TARGET/.claude/commands/task.md"
+mkdir -p "$TARGET/.claude" "$TARGET/.git/hooks"
+ln -s "$REPO_DIR/components" "$TARGET/.toolkit"
 cd "$TARGET"
 printf 'do it\n' >"$TMP_DIR/prompt"
 
@@ -215,13 +215,12 @@ check 'resume turns off commit attribution' no_commit_attribution
 for path in "$TARGET"/{.git/config,.git/hooks,.claude,.codex,.agents,.agent,_agents,_agent,.gemini} "$REPO_DIR" "$SHARED"; do
   check "read-only mount: ${path##*/}" grep -qxF "type=bind,src=$path,dst=$path,readonly" "$FAKE_STATE/args"
 done
-check 'absent .toolkit is protected' mounts "$TARGET/.toolkit" readonly
+check 'installed .toolkit is protected' mounts "$TARGET/.toolkit" readonly
 check 'nothing else is mounted' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 14 ]
 for path in .codex .agents .agent _agents _agent .gemini; do
   check "a protected directory that was absent is removed again: $path" [ ! -e "$TARGET/$path" ]
 done
 check 'a protected directory that existed is kept' [ -d "$TARGET/.git/hooks" ]
-ln -s "$REPO_DIR/components" "$TARGET/.toolkit"
 for mode in ok crash timeout; do
   CHANGE_LINK="$TARGET/.toolkit" run "$mode" resume --approved "$session_id" "$TMP_DIR/prompt"
   check "$mode: link tampering fails" [ "$code" -eq 1 ]
@@ -229,7 +228,6 @@ for mode in ok crash timeout; do
   check "$mode: restoration reported" grep -Fxq '.toolkit changed; original link restored' "$OUT"
   check "$mode: original link restored" [ "$(readlink "$TARGET/.toolkit")" = "$REPO_DIR/components" ]
 done
-unlink "$TARGET/.toolkit"
 mv "$TARGET/.git/hooks" "$TMP_DIR/hooks-aside"
 run ok resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'absent Git hooks are protected too' grep -qxF "type=bind,src=$TARGET/.git/hooks,dst=$TARGET/.git/hooks,readonly" "$FAKE_STATE/args"
@@ -362,8 +360,7 @@ check 'stop removes the leftover container' no_container
 # One writer or several readers of different agents (issue #684).
 # shellcheck disable=SC2016 # expanded by the inner shell
 WRITER="claude-code-kit-worker-$(bash -c '. "$1"; repo_key_resolve "$2"' _ "$REPO_DIR/components/hooks/lib/session-id.sh" "$TARGET")"
-mkdir -p "$TARGET/.codex/commands"
-touch "$TARGET/.codex/commands/task.md"
+mkdir -p "$TARGET/.codex"
 # beside <running container> <arguments>: runs the script while another container exists.
 beside() {
   local other=$1
@@ -457,11 +454,12 @@ completed='{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}
 retry='{"type":"error","message":"Reconnecting... 1/5"}'
 turn_failed='{"type":"turn.failed","error":{"message":"usage limit reached"}}'
 
+mv "$TARGET/.toolkit" "$TMP_DIR/shared-aside"
 run ok start --agent codex "$TMP_DIR/prompt"
-check 'codex needs its own toolkit installation' [ "$code" -eq 2 ]
+check 'codex needs the shared toolkit' [ "$code" -eq 2 ]
 check 'nothing runs without the toolkit' never_ran
-mkdir -p "$TARGET/.codex/commands"
-touch "$TARGET/.codex/commands/task.md"
+mv "$TMP_DIR/shared-aside" "$TARGET/.toolkit"
+mkdir -p "$TARGET/.codex"
 
 events "$started" "$turn" \
   '{"type":"item.completed","item":{"id":"i0","type":"agent_message","text":"PROGRESS"}}' "$answer" "$completed"
@@ -565,11 +563,11 @@ agy_result="{\"event\":\"result\",\"result\":{\"conversation_id\":\"$thread\",\"
 agy_error='{"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"authentication failed or timed out"}}'
 agy_command='agy --no-server --input-format stream-json --output-format stream-json --dangerously-skip-permissions'
 
-mv "$TARGET/.codex" "$TMP_DIR/codex-aside"
+mv "$TARGET/.toolkit" "$TMP_DIR/shared-aside"
 run events start --agent agy "$TMP_DIR/prompt"
-check 'agy needs the toolkit in .codex' [ "$code" -eq 2 ]
+check 'agy needs the toolkit in .toolkit' [ "$code" -eq 2 ]
 check 'agy: nothing runs without the toolkit' never_ran
-mv "$TMP_DIR/codex-aside" "$TARGET/.codex"
+mv "$TMP_DIR/shared-aside" "$TARGET/.toolkit"
 
 events "$agy_init" "$agy_step" "$agy_result"
 printf 'say "hi"\n\\n and\n/quit\n' >"$TMP_DIR/agy-prompt"
@@ -654,8 +652,8 @@ mkdir -p "$REVIEW"
 printf 'diff\n' >"$REVIEW/pr-diff.patch"
 review_settings='{"agentMode":"","permissions":{"deny":["write_file(*)","command(*)","mcp(*)","execute_url(*)"]}}'
 events "$agy_init" "$agy_step" "$agy_result"
-# A review needs no toolkit in .codex, and an approval record must not make anything writable.
-mv "$TARGET/.codex" "$TMP_DIR/codex-aside"
+# A review needs no shared toolkit, and an approval record must not make anything writable.
+mv "$TARGET/.toolkit" "$TMP_DIR/shared-aside"
 approve
 GEMINI_API_KEY=host-secret run events review "$REVIEW" "$TMP_DIR/agy-prompt"
 check 'review succeeds' [ "$code" -eq 0 ]
@@ -710,7 +708,7 @@ review_with codex events 'src=claude-code-kit-worker-config-codex,dst=/opt/worke
 events "$agy_init" "$agy_step" "$agy_result"
 run events review --agent agy "$REVIEW" "$TMP_DIR/prompt"
 check 'agy can be named explicitly' has 'worker_agent: agy' "$OUT"
-mv "$TMP_DIR/codex-aside" "$TARGET/.codex"
+mv "$TMP_DIR/shared-aside" "$TARGET/.toolkit"
 
 # --- GitHub token for read-only investigation (issue #748) ---
 # `--env GH_TOKEN` without a value makes Docker copy it from the environment of its client.
@@ -1004,6 +1002,7 @@ check 'the analysis reads the log of the script' [ "$(jq -c '[.worker_log.status
 LINKED="$TMP_DIR/linked"
 git worktree add -q "$LINKED"
 ln -s "$TARGET/.claude" "$LINKED/.claude"
+ln -s "$TARGET/.toolkit" "$LINKED/.toolkit"
 
 cd "$LINKED"
 LINKED_SCOPE=$(bash "$REPO_DIR/components/hooks/lib/session-paths.sh" approved-scope)
@@ -1100,6 +1099,7 @@ check 'the container name stays keyed by the worktree' [ "$first_container" = "c
 LINKED_2="$TMP_DIR/linked-2"
 git -C "$TARGET" worktree add -q "$LINKED_2"
 ln -s "$TARGET/.claude" "$LINKED_2/.claude"
+ln -s "$TARGET/.toolkit" "$LINKED_2/.toolkit"
 cd "$LINKED_2"
 run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
 check 'an approval does not reach a worktree that work-dir.txt does not name' [ "$code" -eq 2 ]
@@ -1144,13 +1144,13 @@ rm -f "$TARGET_TMP_DIR/work-dir.txt"
 # Self-hosting isolation guard ($REPO_ROOT == $TOOLKIT_ROOT) and deduplicated main==toolkit mount.
 SELFHOST="$TMP_DIR/selfhost-toolkit"
 git init -q -b main "$SELFHOST"
-mkdir -p "$SELFHOST/components/scripts" "$SELFHOST/components/hooks/lib" "$SELFHOST/components/container" "$SELFHOST/.claude/commands"
+mkdir -p "$SELFHOST/.claude" "$SELFHOST/components/scripts" "$SELFHOST/components/hooks/lib" "$SELFHOST/components/container" "$SELFHOST/.toolkit/commands"
 cp "$REPO_DIR/components/scripts/container-worker.sh" "$SELFHOST/components/scripts/"
 cp "$REPO_DIR/components/scripts/check-delivery-snapshot.sh" "$SELFHOST/components/scripts/"
 cp "$REPO_DIR/components/hooks/lib/session-id.sh" "$SELFHOST/components/hooks/lib/"
 cp "$REPO_DIR/components/hooks/lib/session-paths.sh" "$SELFHOST/components/hooks/lib/"
 cp "$REPO_DIR/components/container/Dockerfile" "$SELFHOST/components/container/"
-touch "$SELFHOST/.claude/commands/task.md"
+touch "$SELFHOST/.toolkit/commands/task.md"
 git -C "$SELFHOST" commit -q --allow-empty -m init
 SELFHOST_SCRIPT="$SELFHOST/components/scripts/container-worker.sh"
 run_selfhost() {
@@ -1204,6 +1204,7 @@ rm -f "$TARGET_TMP_DIR/work-dir.txt"
 SELFHOST_WT="$TMP_DIR/selfhost-wt"
 git -C "$SELFHOST" worktree add -q "$SELFHOST_WT"
 ln -s "$SELFHOST/.claude" "$SELFHOST_WT/.claude"
+ln -s "$SELFHOST/.toolkit" "$SELFHOST_WT/.toolkit"
 cd "$SELFHOST"
 printf '%s\n' "$SELFHOST_WT" >"$SELFHOST_TMP_DIR/work-dir.txt"
 run_selfhost ok start "$TMP_DIR/prompt"
@@ -1223,8 +1224,8 @@ rm -f "$SELFHOST_TMP_DIR/work-dir.txt"
 # Non-worktree .git file (submodule / separate git dir) is still refused.
 SUBMOD_GIT="$TMP_DIR/submod.git"
 SUBMOD_WT="$TMP_DIR/submod-wt"
-mkdir -p "$SUBMOD_WT/.claude/commands"
-touch "$SUBMOD_WT/.claude/commands/task.md"
+mkdir -p "$SUBMOD_WT/.toolkit/commands"
+touch "$SUBMOD_WT/.toolkit/commands/task.md"
 git init -q --separate-git-dir="$SUBMOD_GIT" "$SUBMOD_WT"
 cd "$SUBMOD_WT"
 run ok start "$TMP_DIR/prompt"

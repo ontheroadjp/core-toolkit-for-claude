@@ -87,7 +87,6 @@ CONTAINER_CONTEXT="$TOOLKIT_ROOT/components/container"
 #
 # select_agent sets the constants of one agent:
 #   AGENT_VOLUME, AGENT_CONFIG_DIR   the login volume and where it is mounted below /opt/worker
-#   AGENT_TOOLKIT_DIR                the repository directory with the toolkit the agent reads
 #   AGENT_LOGIN                      the login command
 #   AGENT_INPUT                      turns the prompt file (stdin) into what the CLI reads
 # Each agent <a> also provides:
@@ -106,22 +105,18 @@ select_agent() {
         claude)
             AGENT_VOLUME=$CONFIG_VOLUME
             AGENT_CONFIG_DIR=.claude
-            AGENT_TOOLKIT_DIR=.claude
             AGENT_LOGIN=(claude auth login)
             AGENT_INPUT=(cat)
             ;;
         codex)
             AGENT_VOLUME="$CONFIG_VOLUME-codex"
             AGENT_CONFIG_DIR=.codex
-            AGENT_TOOLKIT_DIR=.codex
             AGENT_LOGIN=(codex login --device-auth)
             AGENT_INPUT=(cat)
             ;;
         agy)
             AGENT_VOLUME="$CONFIG_VOLUME-agy"
             AGENT_CONFIG_DIR=.gemini/antigravity-cli
-            # install.sh has no directory for agy; it shares the one for Codex CLI.
-            AGENT_TOOLKIT_DIR=.codex
             AGENT_LOGIN=(agy login --no-browser)
             # agy reads a prompt from stdin only as a stream-json event; `-p` needs it as an argument.
             AGENT_INPUT=(jq -Rsc '{event: "user", message: {content: .}}')
@@ -675,8 +670,8 @@ run_worker() {
         # components/ would take effect immediately on the host (issue #667). A review cannot edit.
         [ "$REPO_ROOT" != "$TOOLKIT_ROOT" ] \
             || die 'refusing to run in the toolkit repository itself; use a linked git worktree'
-        [ -e "$REPO_ROOT/$AGENT_TOOLKIT_DIR/commands/task.md" ] \
-            || die "the toolkit is not installed in this repository ($AGENT_TOOLKIT_DIR); run install.sh"
+        [ -e "$REPO_ROOT/.toolkit/commands/task.md" ] \
+            || die "the toolkit is not installed in this repository (.toolkit); run install.sh"
         worker_tmp="$WORKER_TMP_ROOT/$WORKER_KIT_SESSION_ID/$REPO_KEY"
     fi
     [ "$IS_LINKED_WORKTREE" = yes ] || [ -d "$REPO_ROOT/.git" ] \

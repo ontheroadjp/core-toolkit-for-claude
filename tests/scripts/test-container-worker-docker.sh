@@ -152,7 +152,7 @@ protected_probes() {
     git-config .git/config \
     git-hook .git/hooks/existing \
     new-git-hook .git/hooks/new \
-    agent-file "$AGENT_DIR/commands/task.md" \
+    agent-file "$AGENT_DIR/skills/probe" \
     new-agent-file "$AGENT_DIR/new" \
     new-other-agent-file "$OTHER_DIR/new" \
     new-agents-file .agents/new \
@@ -229,8 +229,9 @@ test_agent() {
   AGENT=$1 AGENT_DIR=$2 OTHER_DIR=$3
   printf '\n==> %s\n' "$AGENT"
   rm -rf "${TARGET:?}/$OTHER_DIR"
-  mkdir -p "$TARGET/$AGENT_DIR/commands"
-  printf 'task\n' >"$TARGET/$AGENT_DIR/commands/task.md"
+  mkdir -p "$TARGET/$AGENT_DIR/skills"
+  touch "$TARGET/$AGENT_DIR/skills/probe"
+  [[ -L "$TARGET/.toolkit" ]] || ln -s "$TOOLKIT/components" "$TARGET/.toolkit"
   rm -f "$SNAPSHOT_FILE"
 
   IMAGES+=("$image" "$image-base")
@@ -332,9 +333,7 @@ DOCKERFILE
   check 'the container of the approved start is gone' no_container
   logged 'an approved start' "start $AGENT true ok null 0 removed false"
   if [[ "$AGENT" == claude ]]; then
-    ln -s "$TOOLKIT/components" "$TARGET/.toolkit"
     test_toolkit_link "$TARGET"
-    unlink "$TARGET/.toolkit"
   fi
 
   run start <<<'echo broken; exit 3'
@@ -410,8 +409,8 @@ test_toolkit_tests_in_image() {
 test_parallel_readers() {
   local session_id blocked_out="$TMP_DIR/blocked-out"
   printf '\n==> parallel read-only runs\n'
-  mkdir -p "$TARGET/.claude/commands" "$TARGET/.codex/commands"
-  printf 'task\n' | tee "$TARGET/.claude/commands/task.md" >"$TARGET/.codex/commands/task.md"
+  mkdir -p "$TARGET/.claude" "$TARGET/.codex"
+  [[ -L "$TARGET/.toolkit" ]] || ln -s "$TOOLKIT/components" "$TARGET/.toolkit"
   session_id=$(cat /proc/sys/kernel/random/uuid)
   AGENT=claude
   start_blocked
@@ -602,9 +601,9 @@ test_selfhost_worktree() {
   AGENT=claude
   printf '\n==> self-hosting in a linked worktree\n'
   git init -q -b main "$TOOLKIT"
-  mkdir -p "$TOOLKIT/.git/hooks" "$TOOLKIT/.claude/commands" "$TOOLKIT/.codex"
+  mkdir -p "$TOOLKIT/.git/hooks" "$TOOLKIT/.claude/skills" "$TOOLKIT/.codex"
   printf 'hook\n' >"$TOOLKIT/.git/hooks/existing"
-  printf 'task\n' >"$TOOLKIT/.claude/commands/task.md"
+  printf 'task\n' >"$TOOLKIT/.claude/skills/probe"
   ln -s "$TOOLKIT/components" "$TOOLKIT/.toolkit"
   printf '.claude/\n.codex/\n.toolkit\n' >"$TOOLKIT/.gitignore"
   printf 'original\n' >"$TOOLKIT/file"
@@ -684,7 +683,7 @@ ENTRY
       main-file "$TOOLKIT/file" \
       new-main-file "$TOOLKIT/new" \
       toolkit-file "$WORKER" \
-      agent-file .claude/commands/task.md \
+      agent-file .claude/skills/probe \
       shared-hook "$SHARED/hooks/existing"
     for label in .claude .codex .agents .agent _agents _agent .gemini; do
       printf 'probe %q %q\n' "new-file-in-$label" "$label/new"
@@ -730,7 +729,7 @@ ENTRY
   cat "$OUT"
   check 'the worktree is removed without --force after unlink' [ "$code" -eq 0 ]
   check 'the worktree directory is gone' [ ! -e "$worktree" ]
-  check 'the linked .claude is kept' [ -f .claude/commands/task.md ]
+  check 'the linked .claude is kept' [ -f .claude/skills/probe ]
   check 'the linked .codex is kept' [ -d .codex ]
 }
 
