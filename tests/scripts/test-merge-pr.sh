@@ -46,6 +46,14 @@ case "$1 $2" in
         oid=$FAKE_HEAD
         # squash: a new commit on main, so the branch itself stays unmerged for git.
         if [ -f "$FAKE/squash" ]; then oid=$(git -C "$FAKE_WORK" commit-tree -p origin/main -m squash "$FAKE_HEAD^{tree}"); fi
+        # rebase: GitHub rewrites every commit, so main gets the same series with new SHAs.
+        if [[ " $* " == *' --rebase '* ]]; then
+            oid=$(git -C "$FAKE_WORK" rev-parse origin/main)
+            for commit in $(git -C "$FAKE_WORK" rev-list --reverse "origin/main..$FAKE_HEAD"); do
+                oid=$(GIT_COMMITTER_NAME=github git -C "$FAKE_WORK" commit-tree -p "$oid" \
+                    -m "$(git -C "$FAKE_WORK" log -1 --format=%s "$commit")" "$commit^{tree}")
+            done
+        fi
         git -C "$FAKE_WORK" push -q origin "$oid:main"
         jq --arg oid "$oid" '.state = "MERGED" | .mergeCommit = {oid: $oid}' "$FAKE/view" > "$FAKE/view.new"
         mv "$FAKE/view.new" "$FAKE/view"
@@ -350,6 +358,40 @@ refs 'refs/remotes/origin/patch/x remote:refs/heads/patch/x' 'a refused remote d
 setup with; checks "$PASSED"; view '.state = "MERGED" | .isCrossRepository = true | .mergeCommit = {oid: .headRefOid}'; run
 expect 0 'branch_cleanup=kept: not a work branch' no 'a merged fork PR deletes nothing'
 refs "$ALL" 'a merged fork PR keeps same-named branches'
+
+# Issue #775: the branch of a parent issue is rebased, so main keeps one commit per sub-issue.
+# on_head_branch <name>: puts a second commit on top of the PR and moves it to another branch name.
+on_head_branch() {
+    git checkout -q -b "$1"; printf 'second\n' > b.txt; git add b.txt; git commit -q -m second
+    git push -q -u origin "$1"
+    FAKE_HEAD="$(git rev-parse HEAD)"; view ".headRefName = \"$1\""
+}
+merged_with() { # <method> <description>
+    if [ "$(grep '^pr merge' "$FAKE/calls")" = "pr merge $PR --$1 --match-head-commit $FAKE_HEAD" ]; then pass "$2"; else fail "$2"; fi
+}
+main_series() { git log --format='%s:%P' origin/main | sed 's/:.* .*/:merge/; s/:.*[0-9a-f]$//' | paste -sd' ' -; }
+
+setup with; checks "$PASSED"; on_head_branch parent/5-group; run
+expect 0 'local_main=synced' yes 'a parent branch is merged and main is synced'
+merged_with rebase 'a parent branch is rebased, pinned to the head SHA'
+if [ "$(main_series)" = 'second change init:' ]; then pass 'main keeps one commit per sub-issue in a linear series'; else fail "main keeps one commit per sub-issue in a linear series ($(main_series))"; fi
+if [ "$(git rev-parse origin/main)" != "$FAKE_HEAD" ] && git diff --quiet "$FAKE_HEAD" origin/main; then pass 'the rewritten commits hold the reviewed content'; else fail 'the rewritten commits hold the reviewed content'; fi
+if grep -qx "merge_commit=$(git rev-parse origin/main)" <<<"$OUT" && grep -qx 'branch_cleanup=deleted' <<<"$OUT"; then pass 'rewritten SHAs do not disturb the confirmation and the cleanup'; else fail 'rewritten SHAs do not disturb the confirmation and the cleanup'; fi
+refs "$ALL" 'only the parent branch is deleted'
+
+setup_linked; checks "$PASSED"; on_head_branch parent/5-group; run
+expect 0 'branch_cleanup=deleted' yes 'a linked worktree deletes the rebased parent branch'
+
+setup with; checks "$PASSED"; on_head_branch parent/5-group; printf 'rebase merges are not allowed\n' > "$FAKE/merge_error"; run
+expect 4 'reason=merge not confirmed: rebase merges are not allowed' yes 'a refused rebase stops'
+merged_with rebase 'a refused rebase is never replaced with a squash'
+setup with; checks "$FAILED"; on_head_branch parent/5-group; run
+expect 3 'status=ci_failed' no 'failed CI blocks the merge of a parent branch'
+
+for name in parent/group parent/0-x parent/5 feat/parent/5-x feat/5-x; do
+    setup with; checks "$PASSED"; squash; on_head_branch "$name"; run
+    merged_with squash "$name is squashed"
+done
 
 for args in "--validation-unavailable" "--local-validation $FAKE_HEAD" "--pr 7 --head $FAKE_HEAD" "--pr $PR --head abc" "--pr $PR --head $FAKE_HEAD --admin"; do
     RC=0

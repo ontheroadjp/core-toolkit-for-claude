@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Shared CI wait, squash merge, local main sync and branch cleanup for /review-merge and
+# Shared CI wait, merge, local main sync and branch cleanup for /review-merge and
 # /concept-maker (issue #599). Approval is the caller's job: this script never judges it.
+# The merge is a squash, or a rebase for the branch of a parent issue (parent/<N>-...).
 #
 # Usage: merge-pr.sh --pr <PR URL> --head <full SHA>
 #                    [--wait-seconds N] [--register-seconds N] [--poll-seconds N]
@@ -20,6 +21,8 @@
 set -euo pipefail
 
 readonly CONFIRM_ATTEMPTS=4
+# The branch that collects one commit per sub-issue (commands/task-manager-parent.md).
+readonly PARENT_BRANCH='^parent/[1-9][0-9]*-'
 
 usage() {
     printf 'merge-pr.sh: %s\n' "$*" >&2
@@ -254,7 +257,12 @@ done
 merge_refused=no
 if [ "$state" != MERGED ]; then
     # A failing exit code can still follow a completed merge, so the PR state decides.
-    gh pr merge "$pr" --squash --match-head-commit "$head" >/dev/null 2>"$err_file" || merge_refused=yes
+    if [[ "$branch" =~ $PARENT_BRANCH ]]; then
+        # Never fall back to a squash: it would collapse the commits of the sub-issues (issue #775).
+        gh pr merge "$pr" --rebase --match-head-commit "$head" >/dev/null 2>"$err_file" || merge_refused=yes
+    else
+        gh pr merge "$pr" --squash --match-head-commit "$head" >/dev/null 2>"$err_file" || merge_refused=yes
+    fi
 fi
 merge_commit=''
 state_readable=no
@@ -306,8 +314,8 @@ else
     if sync_main >/dev/null 2>&1; then local_main=synced; else local_main=unsynced; fi
 fi
 
-# Deletes the merged PR's branch, never by force (issue #600). A squash merge leaves the
-# branch unmerged for git, so `git branch -d` relies on its upstream origin/<branch>:
+# Deletes the merged PR's branch, never by force (issue #600). A squash or rebase merge leaves
+# the branch unmerged for git, so `git branch -d` relies on its upstream origin/<branch>:
 # the local branch has to go before the remote one.
 cleanup_branch() {
     local ref tip changes
