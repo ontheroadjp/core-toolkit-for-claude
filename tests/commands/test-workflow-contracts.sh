@@ -52,19 +52,14 @@ assert_not_contains() {
   fi
 }
 
-assert_contains "$DOCS_SYNC" '/init-docs` を **documentation-only mode** で自動実行する' 'docs-sync automatically delegates HARD STOP recovery'
-assert_contains "$DOCS_SYNC" 'Phase 3 Step 3 へ進み' 'docs-sync rejoins its commit and result-writing phase'
-assert_contains "$DOCS_SYNC" '呼び出し元には通常の `/docs-sync` 完了として制御を返す' 'docs-sync hides internal escalation from its caller'
+assert_not_contains "$DOCS_SYNC" '/init-docs' 'sync never delegates initialization'
+assert_contains "$DOCS_SYNC" 'Updated files: none' 'no change result'
+assert_contains "$DOCS_SYNC" 'コミットせず' 'no empty sync commit'
+assert_contains "$DOCS_SYNC" '横断的な設計判断や外部制約' 'record non-derivable changes'
 assert_contains "$DOCS_SYNC" 'push・PR 作成を行わない' 'docs-sync preserves the PR responsibility boundary'
 assert_contains "$DOCS_SYNC" '未設定または空配列なら Step 1 の全件一覧を使い、以下の Python 処理は実行しない' 'legacy profiles use the full list without Python'
 assert_contains "$DOCS_SYNC" '`generated_paths` に一致したファイルと、従来の自動生成ファイル' 'declared generated paths are excluded from detailed diffs'
-assert_contains "$DOCS_SYNC" '(A)・(B) は Step 1 の全件一覧を使い、(C) のファイル数と領域数は Step 3 の `generated_paths` 除外後の一覧から求める。' 'only condition C uses the filtered file and area counts'
-assert_contains "$DOCS_SYNC" '**10 件以上** かつ **3 領域以上**' 'condition C retains both thresholds'
 assert_contains "$INIT_DOCS" '生成先を確認できる根拠がある場合は、任意項目 `generated_paths`' 'init-docs requires evidence for generated path declarations'
-assert_contains "$DOCS_SYNC" '確認不要（既決の内容の文章化）' 'docs-sync does not reconfirm documentation uniquely determined by implementation and an approved plan'
-assert_contains "$DOCS_SYNC" '実装済みの挙動や承認済みプランを言い換えるだけの確認は行わない' 'docs-sync limits confirmation to unresolved documentation choices'
-assert_contains "$DOCS_SYNC" 'AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」原則に従って' 'docs-sync reuses the shared narrowed-read verification principle'
-assert_not_contains "$DOCS_SYNC" '読み取った内容が対象ファイル（`Specific docs sections to update` フィールドが言及するファイル）に対応する `###` 見出しを含んでいるか検証する' 'docs-sync does not duplicate the narrowed-read verification procedure'
 
 assert_contains "$INIT_DOCS" '**standalone mode（デフォルト）**' 'init-docs keeps standalone mode as the default'
 assert_contains "$INIT_DOCS" '**documentation-only mode**' 'init-docs exposes documentation-only regeneration'
@@ -89,13 +84,9 @@ else
 fi
 
 assert_contains "$TASK" '`/docs-sync` が停止または失敗として返った場合' 'task stops only when docs-sync reports failure or stop'
-assert_contains "$TASK" 'HARD STOP 時の `/init-docs` documentation-only mode によるドキュメント同期は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される' 'docs-sync owns documentation sync on hard stop and it always runs'
 assert_contains "$TASK" '承認の範囲内ならユーザー確認なしに即座に `/git-pr` を実行し' 'the parent creates the PR without asking for confirmation'
 assert_not_contains "$TASK" '追加の変更はありますか' 'task does not ask for additional changes before docs-sync'
 assert_contains "$TASK" '追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）' 'task always runs docs-sync automatically without a confirmation prompt'
-assert_contains "$TASK" '（plan の承認対象ではなく固定動作）' 'HARD STOP recovery is a fixed Phase 2 behavior, not a plan item'
-assert_contains "$DOCS_SYNC" '`/init-docs` を省略して差分更新などで代替したりしてはならない' 'docs-sync forbids skipping or substituting HARD STOP recovery'
-assert_contains "$DOCS_SYNC" '例外なく必ず実行する' 'docs-sync runs init-docs without exception on HARD STOP'
 assert_contains "$TASK" '<type>(#<issue番号>): <英語 description>' 'task uses issue-scoped Conventional Commit PR titles'
 assert_contains "$TASK" 'primary implementation commit と同じ type' 'task aligns the PR type with the primary implementation commit'
 assert_contains "$TASK" 'commit が 1 件か複数かにかかわらず' 'task keeps the PR title format independent of commit count'
@@ -107,8 +98,6 @@ assert_contains "$WORK" '`commands/task-manager.md` へ委譲する' 'work deleg
 assert_contains "$WORK" '委譲先が完了または停止して制御を返した後' 'work owns final cleanup after delegation'
 assert_contains "$TASK" '変更の規模、件数、docs 変更の要否では分岐しません' 'every implementation shares one contract'
 
-assert_contains "$DOCS_SYNC" '方針がない repository にはこのルールを強制しない' 'docs-sync respects repository-specific documentation policy'
-assert_contains "$INIT_DOCS" '方針がない repository にこの役割分担を強制しない' 'init-docs respects repository-specific documentation policy'
 assert_contains "$TASK" 'その方針と正本を変更対象の調査・プランに含める' 'task investigates repository documentation policy'
 
 if python3 - "$REPO_DIR" <<'PYTEST'
@@ -120,15 +109,11 @@ tracked = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--other
 nested = [name for name in tracked.decode().split("\0") if name and Path(name).name == "README.md" and name != "README.md" and (root / name).exists()]
 if nested:
     raise SystemExit("nested README.md exists: " + ", ".join(nested))
-guides = root / "docs/L2_development/scripts/guides"
-for name in ("python_scripts.md", "project_scripts.md", "global_scripts.md"):
-    if not (guides / name).is_file():
-        raise SystemExit("missing script guide: " + name)
 PYTEST
 then
-  printf 'PASS: only root README exists and script guides are present\n'
+  printf 'PASS: only root README exists\n'
 else
-  printf 'FAIL: nested README or missing script guide\n'
+  printf 'FAIL: nested README\n'
   failures=$((failures + 1))
 fi
 
@@ -349,27 +334,20 @@ assert_contains "$REVIEW_MERGE" 'プライマリレビュアー（`reviewer_agen
 assert_contains "$REVIEW_MERGE" 'reviewer_backend:' 'review-merge includes reviewer_backend in review_result'
 assert_contains "$SHARED_AGENTS" '| `/review-merge` (`review-merge.md`) |' 'shared AGENTS.md lists review-merge in the concise routing table'
 assert_not_contains "$SHARED_AGENTS" '作業開始時に `README.md` の以下のセクションを読み' 'shared AGENTS.md no longer mandates reading README.md at startup'
-assert_contains "$SHARED_AGENTS" '`docs/.ai/repo.profile.json` と `docs/L3_implementation/specification_summary.md`' 'shared AGENTS.md points agents to repo profile and specification_summary.md'
+assert_contains "$SHARED_AGENTS" 'docs/design_decisions.md' 'design decision entry point'
 assert_not_contains "$WORK" 'README の Features・Design Principles・Usage を確認する' 'work Phase 1 G-2 no longer mandates reading README.md'
 assert_not_contains "$WORK" 'readme_sections_read:' 'work Phase 1 context omits mandatory readme_sections_read'
 assert_contains "$TASK" '`README.md` は人間向けの入口であり' 'task Phase 1 treats README.md as a human-facing entry point'
 assert_not_contains "$INIT_DOCS" '## Custom / Command の使い分け（AI向けルール）' 'init-docs Phase 6 no longer emits the obsolete command routing template'
 assert_not_contains "$INIT_DOCS" 'task.md: ドキュメント変更を伴う実装に特化' 'init-docs Phase 6 removes the obsolete 4-command list'
-assert_contains "$INIT_DOCS" '`install.sh` が `components/AGENTS.md` から管理ブロック' 'init-docs Phase 6 defers shared command routing to components/AGENTS.md via install.sh'
 
-# Issue #582: docs/ purity, SSOT ownership matrix, L3 per-file removal, repo.profile triggers, logs/ path, and l0_candidates hygiene.
-assert_contains "$INIT_DOCS" '## SSOT 所有マトリクスと `docs/` 純度ルール' 'init-docs defines SSOT ownership matrix and docs purity rules'
-assert_contains "$INIT_DOCS" '単方向投影（`implementation code -> docs/`）' 'init-docs encodes single-direction projection model'
-assert_contains "$INIT_DOCS" '未確認事項が 0 件（空）の場合は `## 未確認事項` セクション自体を省略する' 'init-docs omits empty unconfirmed section'
-assert_contains "$INIT_DOCS" 'ファイル単位の L3 doc（`<source-path>.md`）は作成しない' 'init-docs forbids per-file L3 docs'
-
-assert_contains "$DOCS_SYNC" '## SSOT 所有マトリクスと `docs/` 純度ルール' 'docs-sync defines SSOT ownership matrix and docs purity rules'
-assert_contains "$DOCS_SYNC" '単方向投影モデル（`implementation code -> docs/`）' 'docs-sync enforces single-direction projection'
-assert_contains "$DOCS_SYNC" 'コマンド定義（`components/commands/*` 等）' 'docs-sync expands repo.profile.json sync triggers to commands'
-assert_contains "$DOCS_SYNC" 'スキル定義（`components/skills/*` 等）' 'docs-sync expands repo.profile.json sync triggers to skills'
-assert_contains "$DOCS_SYNC" 'フック定義（`components/hooks/*` 等）' 'docs-sync expands repo.profile.json sync triggers to hooks'
-assert_contains "$DOCS_SYNC" 'テンプレート定義（`components/templates/*` 等）' 'docs-sync expands repo.profile.json sync triggers to templates'
-assert_contains "$DOCS_SYNC" '**孤立・重複 doc の整理チェック**' 'docs-sync includes orphaned and duplicate doc cleanup checks'
+assert_contains "$INIT_DOCS" '生成対象は次の3種類のみ' 'limit initial outputs'
+assert_contains "$INIT_DOCS" 'コードから分かる構造・挙動・テスト・CI は記載しない' 'exclude derivable facts'
+for source in "$REPO_DIR"/components/commands/*.md "$REPO_DIR"/components/skills/*/SKILL.md "$SHARED_AGENTS"; do
+  assert_not_contains "$source" 'specification_summary.md' "no obsolete entry in $source"
+  assert_not_contains "$source" 'docs/L1_' "no project inventory in $source"
+  assert_not_contains "$source" 'docs/L2_' "no mandatory guides in $source"
+done
 assert_contains "$DOCS_SYNC" '**重複排除・陳腐化整理（deduplication / supersession pruning）**' 'docs-sync prunes duplicate and superseded l0_candidates entries'
 assert_not_contains "$DOCS_SYNC" 'git log --oneline -10' 'docs-sync no longer pastes automated git log history'
 assert_not_contains "$DOCS_SYNC" 'L3 per-file doc の変更履歴セクション更新' 'docs-sync removes L3 per-file changelog step'
@@ -378,7 +356,7 @@ assert_contains "$TASK" 'Phase 1 Step 3 は実装のみ（コード・テスト�
 assert_not_contains "$TASK" 'L3 per-file doc' 'task removes L3 per-file doc references'
 assert_not_contains "$TASK_MANAGER" 'L3 doc root:' 'task-manager removes L3 doc root from worker payload'
 
-assert_contains "$REVIEW_MERGE" 'docs 同期・SSOT 所有境界・`docs/` 純度ルールを満たしているか' 'review-merge criterion 4 checks docs sync, SSOT boundaries, and docs purity'
+assert_contains "$REVIEW_MERGE" '設計判断の記録漏れ' 'review decisions'
 assert_not_contains "$REVIEW_MERGE" 'L3 per-file doc' 'review-merge removes L3 per-file doc check'
 
 assert_contains "$WORK" '`logs/log_ai_mistakes.md`' 'work places log_ai_mistakes.md under logs/'
@@ -411,7 +389,7 @@ assert_contains "$GIT_PR" '内部引き継ぎファイルは公開 PR 本文に�
 assert_contains "$REVIEW_MERGE" 'Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`' 'review-merge reuses Step 1.2 gh pr view output for AGY'
 assert_contains "$REVIEW_MERGE" '親 chain の解決は重複走査しない' 'review-merge avoids triple-walking parent chain'
 assert_contains "$CLOSE_ISSUE" 'parent_chain=${2:-}' 'close-issue-plan accepts pre-resolved parent chain argument'
-assert_contains "$TRIAGE" '全文 Read せず、AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従って' 'triage-issues uses narrowed read for specification_summary.md'
+assert_contains "$TRIAGE" 'docs/design_decisions.md' 'triage uses decisions'
 assert_not_contains "$SHARED_AGENTS" 'Stop hook が削除' 'shared AGENTS.md no longer falsely claims Stop hook deletes /tmp'
 assert_contains "$SHARED_AGENTS" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared AGENTS.md /tmp cleanup matches cleanup-session.sh'
 
@@ -419,7 +397,7 @@ assert_contains "$SHARED_AGENTS" '削除は OS の `/tmp` ポリシーに委ね�
 assert_contains "$TASK" '同じ会話で読んだ内容は、フェーズが変わっても再利用し、読み直さない' 'task reuses files across phases'
 assert_contains "$TASK" '読んだ後に変更された場合、内容が会話に残っていない場合、未読の範囲が必要な場合だけ' 'task still allows rereading stale or missing content'
 assert_contains "$DOCS_SYNC" 'container worker を含む `/task` の同じ会話での既読' 'docs-sync reuses the profile read earlier by the same worker'
-assert_contains "$DOCS_SYNC" '`/task` と同じ会話で既に読んだ範囲は再利用し' 'docs-sync reuses specification_summary.md ranges'
+assert_contains "$DOCS_SYNC" '既に読んだ範囲は再利用' 'reuse previous reads'
 assert_contains "$REVIEW_MERGE" '`playbooks/` は Phase 1 の実装者専用なので読まない' 'reviewers do not read playbooks'
 assert_contains "$REVIEW_MERGE" '同じレビュー内で読んだファイル（`pr-diff.patch`・`pr-view.json`・選んだ原則・仕様など）は読み直さず' 'reviewers do not reread files within a review'
 check 'both reviewer inputs carry the reading scope' [ "$(grep -cF '下記の「レビュアーの読み取り範囲」' "$REVIEW_MERGE")" -eq 2 ]
@@ -427,6 +405,8 @@ check 'both reviewer inputs carry the reading scope' [ "$(grep -cF '下記の「
 # Issue #592: standalone /rebuild-docs command and skill contracts.
 REBUILD_DOCS="$REPO_DIR/components/commands/rebuild-docs.md"
 REBUILD_DOCS_SKILL="$REPO_DIR/components/skills/rebuild-docs/SKILL.md"
+assert_contains "$REBUILD_DOCS" '削除候補ごとに理由と移行先' 'show migration before approval'
+assert_contains "$REBUILD_DOCS" 'docs/design_decisions.md' 'retain decisions'
 assert_contains "$REBUILD_DOCS" '**既存の `docs/L0_concept/`（L0）は一切変更しない**' 'rebuild-docs protects existing L0 files from mutation'
 assert_contains "$REBUILD_DOCS" '**ユーザー承認前のファイル変更・削除・移動・ブランチ作成は禁止**' 'rebuild-docs forbids mutations before user approval'
 assert_contains "$REBUILD_DOCS" '固定パス決め打ちで削除せず、必ずリポジトリ実体の観測に基づいて整理対象を特定する' 'rebuild-docs diagnoses repository bloat dynamically'
@@ -476,14 +456,8 @@ assert_contains "$REVIEW_MERGE" 'show origin/main:components/scripts/merge-pr.sh
 assert_not_contains "$REVIEW_MERGE" '--validation-unavailable' 'no validation bypass'
 
 # Issue #628: /docs-sync always runs and ends as a no-op when nothing needs an update.
-assert_contains "$DOCS_SYNC" '#### Step 5. 更新不要時の fast path（no-op 終了）' 'docs-sync defines the no-op fast path'
-assert_contains "$DOCS_SYNC" 'HARD STOP の自動同期を、この fast path で省略してはならない' 'the fast path never skips HARD STOP recovery'
-assert_contains "$DOCS_SYNC" 'リポジトリのファイルを変更せず、コミットもしない' 'the fast path changes and commits nothing'
-assert_contains "$DOCS_SYNC" '`Updated files: none` と書く' 'the fast path replaces a stale result of the same session'
-assert_contains "$DOCS_SYNC" '判断できない場合は Phase 2 へ進む' 'an undecided change takes the normal docs-sync path'
-hard_stop_line=$(grep -nF '#### Step 4. 変更の分類と HARD STOP 判定' "$DOCS_SYNC" | cut -d: -f1)
-fast_path_line=$(grep -nF '#### Step 5. 更新不要時の fast path' "$DOCS_SYNC" | cut -d: -f1)
-check 'docs-sync judges HARD STOP before the fast path' [ "${hard_stop_line:-0}" -lt "${fast_path_line:-0}" ]
+assert_not_contains "$DOCS_SYNC" 'HARD STOP' 'no rebuild threshold'
+assert_contains "$DOCS_SYNC" 'README・profile・候補にも変更がなければ' 'check all sync targets'
 
 # Issue #634: /how and /why are standalone read-only investigations, reachable from every command list.
 for name in how why; do

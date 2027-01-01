@@ -18,9 +18,9 @@
 | `/review-merge` | PR を編集せずに1回レビューし、CI の確認、squash merge、ローカル `main` の同期、`/close-issue` の呼び出しまで行います。レビュアーは、既定では読み取り専用のコンテナで動きます。2つの AI がプランを作った作業では、実装しなかった方がレビューし、それ以外では Antigravity CLI（`agy`）がレビューします。コンテナを使えない場合は、対処方法を案内して停止します。自分で呼ぶときに `--no-container` を指定するとホストで動き、`agy` を使えない場合は新規サブエージェントが担当します。変更を求められた場合、単独実行では merge せずに終了します。`/task-manager` からも、必ずコンテナで使われますが、`/work` から直接は呼ばれません。 |
 | `/close-issue` | issue を close します。親 issue の sub-issue がすべて closed になると、親の Done Criteria を確認し、全項目を満たす場合だけ親も close します。さらに上の親にも同じ確認を繰り返します。 |
 | `/task` | 変更の規模にかかわらず使う、唯一の実装フロー。コンテナ worker が実行します。[Playbook と原則](/ja/developer/#playbooks-and-principles)を選んでプランを作り、承認後に実装と docs 同期を行います。 |
-| `/docs-sync` | 実装差分からドキュメントを更新します。その後、`/git-pr` が Ready PR を作成します。 |
-| `/init-docs` | プロジェクト設計ドキュメントの全再観測・再構築。`/docs-sync` が HARD STOP した際に実行。 |
-| `/rebuild-docs` | 肥大化・陳腐化した `docs/` を診断し、承認を得てから整理して `/init-docs` で再構築します。`docs/L0_concept/` は変更しません。 |
+| `/docs-sync` | コードから分からない判断や制約だけを記録します。 |
+| `/init-docs` | 初回の L0、profile、設計判断文書を用意します。 |
+| `/rebuild-docs` | 移行先と削除候補を提示し、承認後に整理します。 |
 | `/concept-maker` | 承認した候補を `docs/L0_concept/` のコンセプト・ポリシー文書に追記し、PR を通して取り込みます。 |
 | `skill-improvement` | 1つの skill について手元の Claude Code または Codex のログを分析し（例: `skill-improvement work`）、改善案を提示します。承認した案は `/work` で実装します。 |
 | `/coding-general`, `/coding-py`, `/coding-js`, `/coding-ts`, `/coding-sh`, `/coding-react`, `/coding-nextjs` | 言語・フレームワーク別のコーディング規約。`/task` はソースコードを変更する前に、該当する規約を適用します。 |

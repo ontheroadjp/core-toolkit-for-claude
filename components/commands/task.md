@@ -6,7 +6,7 @@
 
 - 想像・憶測は一切禁止
 - **Phase 1（Step 3 の実装）中の承認済みプランからの逸脱は事後報告ではなく、停止して再承認を得る**（Step 3.0）。Phase 2 以降とリポジトリ外操作の異常は「停止して報告」（「Phase 2 以降・リポジトリ外操作の異常時」節）
-- すべての判断は docs/.ai/repo.profile.json および docs の記述に基づく
+- 判断は実コード・profile・確認済みの設計判断に基づく
 - **Phase 1 Step 3 は実装のみ（コード・テスト・コード内 Why コメント）を行い、`docs/*` および `README.md` は一切編集しない** — すべての `docs/*`・`README.md` の投影更新は Phase 2 Step 2 の `/docs-sync` が担う
 - **AI が提示するプランは「案」であり確定ではない** — ユーザーの承認を得て初めて確定する
 - 全ての作業は issue と紐づく（issue がない場合は自動生成する）
@@ -79,7 +79,7 @@ pr_body:
 
 - 専用のファイル読み取りツールを使い、シェルの `cat`・`sed`・`head` では読まない。専用ツールがない環境だけは、許可を求めずにシェルの読み取り専用コマンドを使い、出力の上限に収まる範囲に分け、重複なく読む。
 - 専用ツールがガードや権限で止められた場合や失敗した場合は、「専用ツールがない」に当たらない。シェルに切り替えず報告する。
-- 同じ会話で読んだ内容は、フェーズが変わっても再利用し、読み直さない。修正 worker は新しい会話なので、必要なものを最初に1度読む。`task.md`、`INDEX.md`、選んだ Playbook と原則、`docs/.ai/repo.profile.json`、`specification_summary.md` の既読の範囲を含む。
+- 同じ会話で読んだ内容は、フェーズが変わっても再利用し、読み直さない。修正 worker は新しい会話なので、必要なものを最初に1度読む。`task.md`、`INDEX.md`、選んだ Playbook と原則、`docs/.ai/repo.profile.json`、`docs/design_decisions.md` の既読の範囲を含む。
 - 再読してよいのは、読んだ後に変更された場合、内容が会話に残っていない場合、未読の範囲が必要な場合だけである。必要な範囲だけを読む。
 
 ## ファイルの書き方（正本）
@@ -150,7 +150,7 @@ Phase 1 は、次の4項目を骨格とする ToDo に沿って進める。Playb
 
 #### Step 1: 現状調査
 
-project-wide な調査: `docs/.ai/repo.profile.json` を Read し、`primary_docs.investigation`（通常は `docs/L3_implementation/specification_summary.md`）があれば AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従い対象 section を narrowed read する。`README.md` は人間向けの入口であり、この2つで足りる場合は Read を必須としない（`primary_docs` が未整備な場合や `README.md` 自体が作業対象の場合のみ必要箇所を読む）。plan 承認前は、読み取りと検索、read-only の Git 操作、「コンテナ worker の契約」が認める読み取り専用の `gh` だけを使い、リポジトリへの書き込みと、外部からの取得（パッケージの導入を含む）は行わない。書き込んでよいのは `$TMPDIR` の中だけ（不具合の再現、使い捨ての確認）である。
+project-wide な調査: `docs/.ai/repo.profile.json` を Read し、`docs/design_decisions.md`があれば AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従い対象 section を narrowed read する。`README.md` は人間向けの入口であり、この2つで足りる場合は Read を必須としない（`primary_docs` が未整備な場合や `README.md` 自体が作業対象の場合のみ必要箇所を読む）。plan 承認前は、読み取りと検索、read-only の Git 操作、「コンテナ worker の契約」が認める読み取り専用の `gh` だけを使い、リポジトリへの書き込みと、外部からの取得（パッケージの導入を含む）は行わない。書き込んでよいのは `$TMPDIR` の中だけ（不具合の再現、使い捨ての確認）である。
 
 - `principles/INDEX.md` を Read し、その規則に従って該当する Playbook と原則を選び、全文 Read する。Playbook の手順を基本 ToDo に差し込み、調査と計画を進める
     - `INDEX.md` がない場合は、対象リポジトリで `install.sh` の再実行が必要なことを内部プランと最終報告に書き、Playbook と原則なしで続ける
@@ -268,7 +268,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
     - ログ追記: 実装中にミスが発生した場合、または停止した場合は、`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って、その時点で保存し、作業ブランチのログへ取り込む。Phase 2 以降の異常は本規則ではなく「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
 
-3.1 承認済みプランと、そのタスクリストに従って実装を行う。作業中に別の原則の発動条件に当てはまったら、その原則を全文 Read して適用する。原則に従うために承認済みの方法・範囲・完了条件を変える場合は 3.0 に従う。非自明な設計判断・不変条件（invariant）・制約および関連 issue 参照は、ファイル単位の L3 doc を作成せず、`commands/coding-general.md` の原則に従って該当コードの近傍に簡潔な Why コメントとして残す
+3.1 承認済みプランと、そのタスクリストに従って実装を行う。作業中に別の原則の発動条件に当てはまったら、その原則を全文 Read して適用する。原則に従うために承認済みの方法・範囲・完了条件を変える場合は 3.0 に従う。非自明な設計判断・不変条件（invariant）・制約および関連 issue 参照は、`commands/coding-general.md` の原則に従って該当コードの近傍に簡潔な Why コメントとして残す
 
 3.2 実装完了後:
     - タスクリストの検証の手順を行い、選んだ Playbook それぞれの「完了の証拠」を揃える。ローカルで実行する範囲は「テスト実行の規則」に従う。
@@ -303,7 +303,7 @@ worker 自身の `SESSION_TMP_DIR` を使う（未解決なら、`bash .claude/h
 - 以下の 3 ファイルを `SESSION_TMP_DIR` に書き出し、`SESSION_TMP_DIR` を後続の `/docs-sync` へ引き継ぐ:
     - `${SESSION_TMP_DIR}/pr-title.txt`: PR タイトル（形式: `<type>(#<issue番号>): <英語 description>`）
     - `${SESSION_TMP_DIR}/pr-body.md`: 公開用 PR 本文（テンプレートを実際の値で埋めたもの）
-    - `${SESSION_TMP_DIR}/docs-sync-handoff.md`: `/docs-sync` 専用の内部引き継ぎノート（公開 PR 本文には含めない）。英語の固定構造で記述し、`Specific docs sections to update` には Phase 1 の調査で確認済みの `docs/L3_implementation/specification_summary.md:<line-range>` 形式の citation を書く（再度 Read して探し直さない。未特定の場合のみファイル名・説明文または `"none"`）:
+    - `${SESSION_TMP_DIR}/docs-sync-handoff.md`: `/docs-sync` 専用の内部引き継ぎノート（公開 PR 本文には含めない）。英語の固定構造で記述し、`Specific docs sections to update` には Phase 1 の調査で確認済みの `docs/design_decisions.md:<line-range>` 形式の citation を書く（再度 Read して探し直さない。未特定の場合のみファイル名・説明文または `"none"`）:
       ```markdown
       ## Handoff Notes for /docs-sync
       - Design intent / background: <why this change was made; "none" if obvious>
@@ -316,7 +316,7 @@ worker 自身の `SESSION_TMP_DIR` を使う（未解決なら、`bash .claude/h
 
 Step 1 の完了後、追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）。
 
-`/docs-sync` が停止または失敗として返った場合は処理を止め、`state: failed` で親へ報告する。HARD STOP 時の `/init-docs` documentation-only mode によるドキュメント同期は `/docs-sync` が所有し、AI 判断で省略・代替せず必ず実行される（plan の承認対象ではなく固定動作）。部分完了・失敗時は「Phase 2 以降・リポジトリ外操作の異常時」節に従う。
+`/docs-sync` が停止または失敗として返った場合は処理を止め、`state: failed` で親へ報告する。
 
 #### Step 3. container handoff
 
@@ -363,7 +363,7 @@ Step 1 の完了後、追加変更の有無などをユーザーに確認せず�
 
 Phase 2 以降は固定の workflow 定義に従う。Step 3.0 の再承認規則は Phase 1 の実装中だけに適用し、ここには適用しない。
 
-- Phase 2・Phase 3 で異常が起きた場合（`/docs-sync` の停止・失敗、HARD STOP 時のドキュメント同期の部分完了・失敗、`/git-pr` の失敗、検証 NG、承認済みの remote・ref・送信範囲からの逸脱、merge・CI の失敗など）は、再承認を求めず、処理を止めて事実をユーザーへ報告する。
+- Phase 2・Phase 3 で異常が起きた場合（`/docs-sync` の停止・失敗、`/git-pr` の失敗、検証 NG、承認済みの remote・ref・送信範囲からの逸脱、merge・CI の失敗など）は、再承認を求めず、処理を止めて事実をユーザーへ報告する。
 - リポジトリ外の操作が必要になった場合も、実行せず停止して報告し、ワークスペース統括レベルの委譲（各リポジトリ専属エージェント経由）で行うようユーザーへ案内する。
 - リモート書き込み（`/git-pr` の push・PR 作成、Phase 3 の修正 push）の直前に `check-delivery-snapshot.sh` が `OK` 以外を返した場合（配送先の不一致、スナップショットなし、scope 不一致）も、再承認を求めず停止して報告する。出力はキー名だけで、値は表示・転記しない。
 - 停止・ミスは `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従って記録する。
