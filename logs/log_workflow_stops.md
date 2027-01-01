@@ -250,3 +250,31 @@ avoidance_idea: 一時領域の使い捨てリポジトリを hook の対象か�
 user_action: なし
 resumed: partial
 status: open
+
+### 2027-01-01-173912760 最小構成の検証コンテナが一時ディレクトリを作成できなかった
+date: 2027-01-01
+workflow: work
+stopped_at: #785 最小構成の実地検証
+issue_pr: #785 / PR #787
+stop_type: environment_error
+stop_reason: セッション一時ディレクトリ内に置いた検証用リポジトリをマウントした際、コンテナ内の一時ディレクトリ作成が Permission denied で終了した。
+was_necessary: no
+could_avoid_by: doc
+avoidance_idea: 検証用の checkout をコンテナの一時領域と異なる階層に配置する。
+user_action: none
+resumed: yes
+status: open
+
+### 2027-01-01-182933898 Codex の利用上限で PR レビューが停止した
+date: 2027-01-01
+workflow: review-merge
+stopped_at: Step 2 コンテナでのレビュー
+issue_pr: #785 / PR #787
+stop_type: environment_error
+stop_reason: Codex が利用上限を通知し、判定を返さず終了した。
+was_necessary: yes
+could_avoid_by: unknown
+avoidance_idea: 利用可能になってから新しい読み取り専用コンテナでレビューを行う。
+user_action: 続行を指示
+resumed: yes
+status: open

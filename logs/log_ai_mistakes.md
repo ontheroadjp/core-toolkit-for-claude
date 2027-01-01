@@ -1314,3 +1314,18 @@ impact: 手戻りなし。PR 本文の Docs Sync Result に事実を記載した
 preventable_by: skill_change
 improvement: 同じ前後が2回起きたため、同じ会話で実装した worker にも docs-sync-handoff.md が必要かを見直す。必要なら、docs-sync.md の開始時にファイルの有無を確認する手順を加える
 status: open
+
+### 2027-01-01-193931604 新しいスクリプトを配布対象に加える install.sh の変更が、プランから漏れた
+date: 2027-01-01
+agent: コンテナ worker（codex）
+workflow: task
+step: task Phase 1 Step 2（プラン案策定）
+issue_pr: #780
+category: wrong_assumption
+detected_by: reviewer
+what_happened: `components/scripts/` に新しいスクリプトを追加するプランで、`install.sh` を「`components/scripts` は既存の配布対象」と書き、変更対象に含めなかった。実際には `install_project_scripts` が配布するスクリプト名を列挙しており、追加しなければ `install.sh` を再実行しても配布されない。ユーザーへの提示前に親がコードを確認して見つけ、プランの修正を指示した。`install.sh` の列挙を確認しなかった誤りは、利用ガイドの実行例に関する過去の記録にもある。
+root_cause: 文脈不足
+impact: プランの再作成1回。実装前のため、コードの手戻りはない。
+preventable_by: hook
+improvement: `components/scripts/` の各ファイルが、`install.sh` の配布一覧か、配布しないことを明示した一覧のどちらかにあることを検査するテストを `tests/install/` に置き、漏れを CI で失敗させる。
+status: open
