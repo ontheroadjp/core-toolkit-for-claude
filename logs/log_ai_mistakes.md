@@ -1335,7 +1335,7 @@ date: 2027-01-01
 agent: コンテナ worker（codex）
 workflow: task
 step: task Phase 1 開始時（task.md の読み取り）
-issue_pr: #781
+issue_pr: #781 / PR #789
 category: other
 detected_by: self
 what_happened: 親の指示は `task.md` を指定の絶対パスで読むことだったが、worker は前半を作業ディレクトリからの相対パスで読んだ。後半は指定の絶対パスで読んだ。どちらも同じファイルである。worker がプランと一緒に申告した。
@@ -1343,4 +1343,34 @@ root_cause: 仕様に従わなかった
 impact: なし。読んだ内容は同じで、手戻りもない。
 preventable_by: none
 improvement: 同じファイルを読めており実害がないため、対策は加えない。別のファイルを読む事例が出た場合に見直す。
+status: open
+
+### 2027-01-01-202544845 計画中の worker が設計判断と仕様の一部を再びシェルの cat・sed で読んだ
+date: 2027-01-01
+agent: task worker（claude）
+workflow: task
+step: task Phase 1 Step 1
+issue_pr: #792
+category: tool_misuse
+detected_by: self
+what_happened: docs/design_decisions.md の全文を cat で、task-manager.md の一部を sed で読んだ。専用の読み取りツールは使える状態だった。task.md の「ファイルの読み方」は、その場合のシェルによる読み取りを禁じている。worker が自己検知して報告した。過去の同じ失敗: 2027-01-01-140549467「計画中の worker が仕様の一部をシェルの cat・sed で読んだ」。親による同種の失敗: 2027-01-01-140549222、2027-01-01-154127706。
+root_cause: 仕様に従わなかった
+impact: なし。出力の欠落も手戻りもない
+preventable_by: hook
+improvement: 暫定案は、2027-01-01-154127706 と同じく、仕様の md をシェルで読む操作を専用の読み取りツールへ案内して止める PreToolUse hook である。規則の目的は出力の欠落と読み直しを防ぐことなので、hook を作る前に、欠落しない短い読み取りまで禁じる必要があるかを見直す
+status: open
+
+### 2027-01-01-202544898 親が仕様・スキル・原則の索引をシェルの cat・sed で読み、最終報告にも書かなかった
+date: 2027-01-01
+agent: 親
+workflow: work-multi-auto / triage-issues / work-multi / task-manager / review-merge
+step: work-multi-auto Step 1 から #781 の最終報告まで
+issue_pr: #780 / PR #788
+category: tool_misuse
+detected_by: self
+what_happened: work-multi-auto.md、triage-issues.md、work-multi.md、work.md、task-manager.md の冒頭、git-pr.md、review-merge.md、close-issue.md、原則の INDEX.md、second-opinion の SKILL.md、task.md の一部を、専用の読み取りツールではなくシェルの cat・sed で読んだ。後続の作業の worker から同じ違反の報告を受けて過去の記録を調べるまで気付かず、#780 と #781 の最終報告に書かなかった。過去の同じ失敗: 2027-01-01-140549222「親が仕様と原則をシェルの cat・sed・head で読んだ」、2027-01-01-154127706「親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ」。
+root_cause: 仕様に従わなかった
+impact: task-manager.md と review-merge.md の出力が上限を超え、専用の読み取りツールで読み直した。最終報告のミスの記録に漏れがあった。実装と成果物への影響はない
+preventable_by: hook
+improvement: 暫定案は、2027-01-01-154127706 と同じく、仕様の md をシェルで読む操作を専用の読み取りツールへ案内して止める PreToolUse hook である。規則の目的は出力の欠落と読み直しを防ぐことなので、hook を作る前に、欠落しない短い読み取りまで禁じる必要があるかを見直す
 status: open
