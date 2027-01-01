@@ -1125,7 +1125,7 @@ date: 2026-12-31
 agent: task-worker
 workflow: task
 step: task Phase 1 Step 3
-issue_pr: #772
+issue_pr: #772 / PR #773
 category: wrong_assumption
 detected_by: user
 what_happened: 親の Docker 検証で F01、F02、R02、S01、S02 の検査が修正後も失敗した
@@ -1140,7 +1140,7 @@ date: 2027-01-01
 agent: 親
 workflow: task-manager
 step: task Phase 1 Step 3 関連テスト
-issue_pr: #772
+issue_pr: #772 / PR #773
 category: wrong_assumption
 detected_by: self
 what_happened: 公式 CLI のログイン判定が警告と成功メッセージの両方を出力する条件を偽 CLI だけでは検出できなかった。ネットワーク遮断した実 CLI の照合で確認した。
@@ -1149,3 +1149,93 @@ impact: 専用の tmpfs への分離と警告を再現する回帰テストを�
 preventable_by: none
 improvement: tests/scripts/test_quality_benchmark_sandbox.py で実 CLI の警告検査と対照条件を維持する。
 status: addressed(#772)
+
+### 2027-01-01-130837281 スキルの説明に禁止された山括弧を使用
+date: 2027-01-01
+agent: task-worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #772 / PR #773
+category: wrong_assumption
+detected_by: self
+what_happened: quality-benchmark の説明がスキル形式検証で拒否された。
+root_cause: 不明
+impact: 説明を修正して再検証した。
+preventable_by: unknown
+improvement: components/skills/quality-benchmark/SKILL.md の配布前に形式検証を行う。
+status: addressed(#772)
+
+### 2027-01-01-130837941 レポート生成モジュールで Path の import が欠落
+date: 2027-01-01
+agent: task-worker
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #772 / PR #773
+category: wrong_assumption
+detected_by: self
+what_happened: report.py の読み込みが NameError で失敗した。
+root_cause: 不明
+impact: import を追加し関連試験を再実行した。
+preventable_by: unknown
+improvement: tests/scripts/test_quality_benchmark.py の CLI 起動試験を維持する。
+status: addressed(#772)
+
+### 2027-01-01-130838754 文書同期でホストの環境情報をコンテナの値で置換
+date: 2027-01-01
+agent: task-worker
+workflow: task
+step: task Phase 2 docs-sync
+issue_pr: #772 / PR #773
+category: scope_creep
+detected_by: self
+what_happened: AGENTS.md の Local Tooling Environment がコンテナ内の観測値になっていた。
+root_cause: 不明
+impact: 対象外の差分を取り消した。
+preventable_by: unknown
+improvement: AGENTS.md の差分を配送前に確認する。
+status: addressed(#772)
+
+### 2027-01-01-130936058 旧版の指示と正解の重複検査が短い変更を見落とす
+date: 2027-01-01
+agent: task-worker
+workflow: task
+step: task Phase 3 review
+issue_pr: #772 / PR #773
+category: wrong_assumption
+detected_by: reviewer
+what_happened: runner.py が短い追加行や表記差を見落とした。
+root_cause: 不明
+impact: 独立レビューで修正が必要になった。
+preventable_by: unknown
+improvement: runner.py の指示選択を制限し短行と表記差の負例を検証する。
+status: open
+
+### 2027-01-01-130936510 設定値の送信境界に検査漏れ
+date: 2027-01-01
+agent: task-worker
+workflow: task
+step: task Phase 3 review
+issue_pr: #772 / PR #773
+category: wrong_assumption
+detected_by: reviewer
+what_happened: 引用符付きの認証フィールドを含む設定を B が読み取れる状態だった。実際の送信は行っていない。
+root_cause: 不明
+impact: 独立レビューで修正が必要になった。
+preventable_by: unknown
+improvement: replay.py で提供ファイルを制限し合成データの送信経路を検証する。
+status: open
+
+### 2027-01-01-130936790 記録の Docker 実境界テストが不足
+date: 2027-01-01
+agent: task-worker
+workflow: task
+step: task Phase 3 review
+issue_pr: #772 / PR #773
+category: wrong_assumption
+detected_by: reviewer
+what_happened: 履歴テストが観測処理を置換していた。
+root_cause: 不明
+impact: 独立レビューで修正が必要になった。
+preventable_by: unknown
+improvement: test_implementation_history.py に Docker で合成履歴の追記を検証する試験を追加する。
+status: open

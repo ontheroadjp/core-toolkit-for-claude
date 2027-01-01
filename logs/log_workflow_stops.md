@@ -213,7 +213,7 @@ status: open
 date: 2026-12-31
 workflow: task-manager
 stopped_at: task Phase 1 Step 3 関連テストの検証
-issue_pr: #772
+issue_pr: #772 / PR #773
 stop_type: environment_error
 stop_reason: Docker の8課題校正後、pytest が一時領域へ書き込めず Disk quota exceeded で停止した。task.md Step 3.2 の検証を継続できなかった。
 was_necessary: unclear
@@ -227,7 +227,7 @@ status: open
 date: 2027-01-01
 workflow: task-manager
 stopped_at: task Phase 1 Step 3 実装中
-issue_pr: #772
+issue_pr: #772 / PR #773
 stop_type: environment_error
 stop_reason: コンテナが利用上限を報告し worker_status が failed で終了した。task-manager.md の失敗と中断の手順に従った。
 was_necessary: yes
