@@ -1,6 +1,6 @@
 # core-toolkit-for-claude
 
-A structured AI-driven development workflow toolkit for Claude Code and Codex CLI. It packages slash-command specifications, Codex skills, Claude/Codex hook scripts, shared templates, playbooks and design principles, and a VitePress documentation site.
+A structured AI-driven development workflow toolkit for Claude Code and Codex CLI. It packages slash-command specifications, skills for both agents, Claude/Codex hook scripts, shared templates, playbooks and design principles, and a VitePress documentation site.
 
 It is not a collection of prompts alone. The toolkit normalizes heterogeneous repositories into a common Repository Model, uses agreed work contracts and implementation-ready Issues as durable units of development, fixes repeatable workflow boundaries, and leaves contextual problem solving to the agent.
 
@@ -96,15 +96,15 @@ Choose either or both independent installers:
 ./install_global.sh  # Install selected global components (currently status lines)
 ```
 
-Run `install.sh` from the root of the target Git repository (no agent selection). It installs both Claude Code and Codex CLI assets: it symlinks commands, hooks, project workflow scripts, skills, templates, playbooks, and principles from `components/` into that repository's `.claude/` and `.codex/` directory, registers project-local hooks when `jq` is available, and adds generated paths to `.gitignore`. It does not modify home-directory configuration.
+Run `install.sh` from the root of the target Git repository. It links `.toolkit` to the toolkit checkout’s `components/` directory. All agents use this link for commands, templates, scripts, playbooks, principles and `hooks/lib/session-paths.sh`. New scripts are available immediately. The installer links skills and hooks under `.claude/` and `.codex/`, registers project-local hooks when `jq` is available, and adds generated paths to `.gitignore`. It leaves home-directory configuration unchanged.
 
-The installer writes `components/AGENTS.md` as a managed block directly into the target `AGENTS.md` (shared by Claude Code v2.1.277+ via the default `claude-md-or-agents-md` fallback, Codex CLI, and Antigravity). Previous toolkit setups (`CLAUDE.md` with an `AGENTS.md -> CLAUDE.md` symlink, a dangling symlink, or a managed `CLAUDE.md` without `AGENTS.md`) are automatically migrated into a single regular `AGENTS.md`. If an independent `CLAUDE.md` remains without symlinking to `AGENTS.md` or importing `@AGENTS.md`, it is left untouched and an `ACTION REQUIRED:` warning is emitted on stderr because Claude Code prioritizes `CLAUDE.md` over `AGENTS.md` by default. Existing content and symlinks are preserved, and reinstalling replaces the block. If the BEGIN/END markers are inconsistent (missing END, multiple blocks, etc.), the file is left untouched with a warning; a legacy copy without markers is not detected and the block is appended again. At the end of the install, one line reports what happened to the file (created / appended / updated / unchanged on stdout; `ACTION REQUIRED:` on stderr when the markers are inconsistent, `components/AGENTS.md` is missing, or an unmigrated `CLAUDE.md` remains). The exit code is unchanged. Workflow references to `commands/*.md` resolve through each agent's project-local `.claude/commands/` or `.codex/commands/` directory.
+The installer writes `components/AGENTS.md` as a managed block directly into the target `AGENTS.md` (shared by Claude Code v2.1.277+ via the default `claude-md-or-agents-md` fallback, Codex CLI, and Antigravity). Previous toolkit setups (`CLAUDE.md` with an `AGENTS.md -> CLAUDE.md` symlink, a dangling symlink, or a managed `CLAUDE.md` without `AGENTS.md`) are automatically migrated into a single regular `AGENTS.md`. If an independent `CLAUDE.md` remains without symlinking to `AGENTS.md` or importing `@AGENTS.md`, it is left untouched and an `ACTION REQUIRED:` warning is emitted on stderr because Claude Code prioritizes `CLAUDE.md` over `AGENTS.md` by default. Existing content and symlinks are preserved, and reinstalling replaces the block. If the BEGIN/END markers are inconsistent (missing END, multiple blocks, etc.), the file is left untouched with a warning; a legacy copy without markers is not detected and the block is appended again. At the end of the install, one line reports what happened to the file (created / appended / updated / unchanged on stdout; `ACTION REQUIRED:` on stderr when the markers are inconsistent, `components/AGENTS.md` is missing, or an unmigrated `CLAUDE.md` remains). The exit code is unchanged. Skills provide slash commands and read their specifications from `.toolkit/commands/`.
 
 Installation and shared merges require Python 3 with PyYAML available to `python3 -I`. With no PR workflow, the installer adds `.github/workflows/ci-gate.yml`. Commit it with the installation. If PR jobs already exist, register them all in one workflow under `ci-gate.needs` before reinstalling. The shared merge script requires the gate even in repositories that have not yet rerun the installer.
 
-The installer also links `.toolkit` to `components/`. If that path already exists and points elsewhere or is a regular file or directory, installation stops before making changes. Resolve the conflict and rerun the installer before preparing a worktree.
+If `.toolkit` already exists and points elsewhere or is a regular file or directory, installation stops before making changes. Resolve the conflict and rerun the installer before preparing a worktree.
 
-After updating the toolkit, run `install.sh` again in each target repository to replace symlinks to the previous layout. Restart the agent to discover installed commands and skills. Global links and hook registrations from older installations are not automatically removed; inspect those user settings separately before removing obsolete entries.
+When upgrading from individual links, let active sessions finish cleanup, then rerun `install.sh` in each project and restart the agent. This updates the managed instructions and removes the toolkit’s old links while preserving user files and unrelated links. Changes in the linked checkout take effect immediately, so update any custom references to moved scripts when switching versions. Inspect older global links and hook registrations separately.
 
 Run `install_global.sh` from any directory to select Claude Code or Codex CLI. It currently configures the selected agent's status line in the user environment; it does not install project-local assets. Re-run it to update an old status-line link after moving the toolkit. Codex omits unavailable status items; restart the relevant CLI after changing its configuration.
 
@@ -153,7 +153,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
   not a speedup: a 3-issue batch's wall time is ~3x one issue
 ```
 
-Prepare container workers once with `container-worker.sh build` and `container-worker.sh login` (add `--agent codex` or `--agent agy` to prepare Codex CLI or Antigravity CLI; planning and the PR review use the two agents other than the one running `/work`, and `agy` reviews when plans were not compared or `/review-merge` is called directly). A missing image, for example after a toolkit update, is built automatically on the next run; the login stays a manual step. Workers get a GitHub token to read PRs and issues while they investigate: `CLAUDE_CODE_KIT_GH_READONLY_TOKEN` if set, otherwise the token of the host's `gh` login with all of its permissions. Reviewers get none. See the container section of the [usage guide](site/guide/index.md).
+Prepare container workers once with `.toolkit/scripts/container-worker.sh build` and `.toolkit/scripts/container-worker.sh login` (add `--agent codex` or `--agent agy` to prepare Codex CLI or Antigravity CLI; planning and the PR review use the two agents other than the one running `/work`, and `agy` reviews when plans were not compared or `/review-merge` is called directly). A missing image, for example after a toolkit update, is built automatically on the next run; the login stays a manual step. Workers get a GitHub token to read PRs and issues while they investigate: `CLAUDE_CODE_KIT_GH_READONLY_TOKEN` if set, otherwise the token of the host's `gh` login with all of its permissions. Reviewers get none. See the container section of the [usage guide](site/guide/index.md).
 
 Site commands are under `site/`:
 
@@ -168,7 +168,7 @@ The CI workflow runs ShellCheck against every `*.sh` file, `tests/hooks/test-app
 
 The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, work-host, task-manager, parent issue delivery, playbook and principle, container worker, PR merge, backlog listing, PR-only ruleset, and pending log tests. A separate job tests the container worker's isolation with real Docker and fake agent CLIs. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
 
-`components/scripts/require-pr-for-main.sh` creates a GitHub ruleset that accepts changes to the default branch only through PRs and requires `ci-gate` where PRs report it. See [design decisions](docs/design_decisions.md) for the setup order and constraints.
+`.toolkit/scripts/admin/require-pr-for-main.sh` previews the plan by default. With `--apply`, it creates a GitHub ruleset that accepts changes to the default branch only through PRs and requires `ci-gate` where PRs report it. See [design decisions](docs/design_decisions.md) for the setup order and constraints.
 
 Run the same CI verification groups from an already prepared local environment with `bash tests/run-ci.sh`. The Docker test is separate because it needs a running Docker: `bash tests/run-ci.sh docker-integration`. GitHub Actions prepares its runner and calls the same script by group.
 
@@ -239,7 +239,7 @@ For cross-repository PR metrics, run `python3 scripts/analyze_playbook_principle
 components/                   installable toolkit assets
   AGENTS.md                   common instructions written into a target repo
   commands/                   workflow specifications (source of truth)
-  skills/                     Codex wrappers for the command specifications
+  skills/                     slash command entry points and other agent skills
   hooks/                      agent hooks and shared helpers
   playbooks/                  how /task approaches each kind of work
   principles/                 design principles and their index

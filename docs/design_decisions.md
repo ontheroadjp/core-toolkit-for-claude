@@ -53,9 +53,9 @@ Codex CLI はファイルを読むためにシェルを使うので、レビュ�
 
 ## `main` を PR 必須にする手順と制約
 
-`components/scripts/require-pr-for-main.sh` は、リポジトリの管理者が toolkit から直接実行する。
+リポジトリの管理者が `.toolkit/scripts/admin/require-pr-for-main.sh` で計画を確認する。`--apply` を付けたときだけ設定を変更する。
 
-1. PR で動くジョブを1つの workflow にまとめ、全ジョブを `needs` に持つ `ci-gate` を加える。雛形は `components/templates/ci-gate.yml` にある。
+1. PR で動くジョブを1つの workflow にまとめ、全ジョブを `needs` に持つ `ci-gate` を加える。雛形は `.toolkit/templates/ci-gate.yml` にある。
 2. その workflow の `pull_request` に、`paths`・`branches` の絞り込みを付けない。workflow が起動しない PR では `ci-gate` が待機のままになり、merge できない。
 3. この変更を PR で merge してから、スクリプトを `--apply` で実行する。先に適用すると、`ci-gate` を持たない他の PR は、取り込むまで merge できない。
 
