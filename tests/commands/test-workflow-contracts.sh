@@ -457,6 +457,9 @@ assert_contains "$REVIEW_MERGE" '判定が `approve` で、blocking 指摘が残
 assert_contains "$MERGE_SCRIPT" '--squash --match-head-commit "$head"' 'the shared merge is pinned to the approved head'
 assert_contains "$CONCEPT_MAKER" '`commands/review-merge.md` の「共通の merge 手順」' 'concept-maker uses the shared merge procedure'
 assert_contains "$CONCEPT_MAKER" 'Step 2 で承認された文言と `根拠:` 行だけであること' 'concept-maker merges only the approved wording'
+# Issue #795: a merge of its own left the merged branch behind; the shared procedure deletes it.
+assert_contains "$REBUILD_DOCS" '`commands/review-merge.md` の「共通の merge 手順」' 'rebuild-docs uses the shared merge procedure'
+assert_not_contains "$REBUILD_DOCS" 'gh pr merge' 'rebuild-docs does not merge on its own'
 assert_contains "$GIT_PR" '`/concept-maker` から呼ばれた場合: 常にスキップする' 'git-pr ignores stale docs-sync results for callers without docs-sync'
 assert_contains "$WORK" '**`/task-manager`**: `/task` Step 2 のプラン項目にせず' 'work applies the delivery snapshot to task-manager'
 
