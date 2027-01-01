@@ -1269,3 +1269,18 @@ impact: 編集への影響なし
 preventable_by: unknown
 improvement: commands/task.md の読み方の規則は既に明記されている。同種の記録が続く場合は、仕様ファイルへの cat・sed を hook で検出する方法を検討する
 status: open
+
+### 2027-01-01-055940482 docs-sync 引き継ぎノートを書かずに /docs-sync を実行した
+date: 2027-01-01
+agent: コンテナ worker
+workflow: task
+step: task Phase 2 Step 1
+issue_pr: #775
+category: other
+detected_by: self
+what_happened: Phase 2 Step 1 で PR タイトル・本文・docs-sync-handoff.md を用意する前に、Step 2 の /docs-sync を実行した。同じ会話で変更の意図を把握していたため、docs の更新は git diff に基づいて行った。
+root_cause: 仕様に従わなかった
+impact: なし（PR 文面は /docs-sync の後に作成した。docs の内容への影響は確認されていない）
+preventable_by: unknown
+improvement: なし
+status: open
