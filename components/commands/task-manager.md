@@ -4,7 +4,7 @@
 
 原文を残さず後日照合したい場合も、対象・安全性・ダイジェスト生成の明示許可が揃う場合だけ、下記 --save-input の代わりに --fingerprint-input を使える。無許可なら標準入力も両フラグも使わない。
 
-対象 repo で `python3 -IB .codex/scripts/implementation-history.py`（Claude は .claude）に以下を渡す。失敗時は比較不能と最終報告し通常の配送を妨げない。親や別案・レビューの session を代用しない。
+対象 repo で `python3 -IB .toolkit/scripts/implementation-history.py` に以下を渡す。失敗時は比較不能と最終報告し通常の配送を妨げない。親や別案・レビューの session を代用しない。
 
 - 採用 worker 初回 resume --approved 直前だけ `begin --entry work --session <worker-id> --agent <agent> --issue <N> --base <full-sha>`。入口が work-multi なら entry も合わせる。持ち込み変更、複数案件を分離不能、入力境界不明は --changed。原文保存の明示許可と機微情報なしの確認が揃う場合だけ --save-input と標準入力 JSON（request は元依頼、supplements は実装前の本人補足の文字列配列、issue_snapshot は受理時本文または null）を使う。原文をコマンド引数・一時ファイル・実行ログに残さない。計画や承認応答を含めない。
 - `<worker-id>` は常に実装者の ID とし、Phase 3 の修正 worker の ID で置き換えない。merge 後 completed 遷移時に `finish --session <worker-id> --head <最終実装SHA> --merge <merge_commit>`。途中の要件変更・担当変更・記録異常があれば --changed を付ける。Phase 3 で修正コミットが入った場合も --changed を付ける。修正の会話は計測されず、最終 head の内容と記録した時間・回数が対応しないためである。未 merge で打ち切り確定時のみ `abort --session <worker-id>`。記録欠損時に別案件で埋めない。
@@ -49,7 +49,7 @@ work_request: <issue 番号のない1件の作業内容>   # accepted_issues の
 
 ## コンテナ worker
 
-worker は、対象リポジトリだけが見えるコンテナ内の `worker_agent`（Claude Code、Codex CLI、Antigravity CLI `agy` のいずれか）として動かす。起動スクリプトは、親自身の `.claude/scripts/container-worker.sh`（Claude Code）または `.codex/scripts/container-worker.sh`（それ以外）である。親がどの agent でも手順は変わらない。セッション ID は `commands/work.md` の「親のセッション ID（共有契約）」に従う。親が使う toolkit のスクリプトは、通常は元の checkout（`/work-multi` では `ORIGINAL_WORKDIR`）で実行する。対象の worktree は `work-dir.txt` から決まる。worktree の中で実行した場合の扱いは `commands/work-multi.md` の 0.3 に従う。
+worker は、対象リポジトリだけが見えるコンテナ内の `worker_agent`（Claude Code、Codex CLI、Antigravity CLI `agy` のいずれか）として動かす。起動スクリプトは、`.toolkit/scripts/container-worker.sh` である。親がどの agent でも手順は変わらない。セッション ID は `commands/work.md` の「親のセッション ID（共有契約）」に従う。親が使う toolkit のスクリプトは、通常は元の checkout（`/work-multi` では `ORIGINAL_WORKDIR`）で実行する。対象の worktree は `work-dir.txt` から決まる。worktree の中で実行した場合の扱いは `commands/work-multi.md` の 0.3 に従う。
 
 **親が読む `task.md` の範囲**
 
@@ -62,7 +62,7 @@ worker は、対象リポジトリだけが見えるコンテナ内の `worker_a
 **起動と再開**
 
 1. 指示を `${SESSION_TMP_DIR}/worker-prompt.md` に Write し、`container-worker.sh start --agent <worker_agent> <prompt-file>` を実行する。以降の質問への回答・プランの修正指示・承認は、必ず `container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>` で同じ会話へ渡す。レビュー指摘と CI 失敗の修正だけは、毎回「修正 worker」の手順で新しい会話を始める。リポジトリは `start` と `resume` の既定で読み取り専用であり、書き込めるのは「plan 承認後」の手順を終えた後の `resume --agent <worker_agent> --approved <session_id> <prompt-file>` と、修正 worker の `start --agent <worker_agent> --approved <prompt-file>` だけである。長時間かかるため、完了通知を受け取れるバックグラウンド実行を使い、ポーリングしない。会話は開始した agent でだけ再開できるため、`--agent` は質問・承認・失敗後の再開を含むすべての `resume` に付ける。以降の記述で省略していても同じである。
-2. 初回の指示は Phase 1 の worker payload を使う。`Command root` は worker の CLI に合わせた絶対パス（`claude` は `.claude/commands`、`codex` と `agy` は `.codex/commands`）とする。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
+2. 初回の指示は Phase 1 の worker payload を使う。`Command root` は対象リポジトリの `.toolkit/commands` の絶対パスとする。`work_request` の場合は、`Issue` を `none`、`Input position` を `1/1` とし、`Work request: <作業内容>` を加え、`Branch` と Required 4 のブランチ名を「承認後に渡す issue 番号を使った `feat/<issue-number>-<slug>`」とする。Phase 1 手順1の `blockedBy` の再確認は省く。
 3. 出力は `worker_status`・`worker_agent`・`session_id`・`container` のヘッダーと、`---` 以降の worker の回答である。`start` のヘッダーの `worker_agent` と `session_id` を組で記録し、その `worker_agent` を以降の `resume` に渡す。指定した値と違う、または欠けている場合は、再開せず停止して報告する。親は回答だけを使い、worker が読んだソース・差分・テスト出力を読み直さない。詳細を読むのは失敗時と照合に必要な場合だけとする。
 
 **プランの比較（second-opinion）**
@@ -168,7 +168,7 @@ Base SHA: <full latest origin/main SHA at this worker's launch — worker の br
 Input position: <k>/<batch size>
 Included workspace changes: <今回の作業に乗せる差分 | none>
 Project-wide context: none (investigate by yourself)
-Command root: <absolute project-local commands dir for the executing agent: .claude/commands or .codex/commands>
+Command root: <absolute path to .toolkit/commands in the target repository>
 
 Required:
 1. Read <Command root>/task.md completely with the dedicated file-reading tool, not shell cat/sed/head. Only if your environment provides no such tool (for example Codex CLI), use read-only shell commands (cat/sed/head included) without asking for permission, in non-overlapping chunks that fit the output limit. A denied or failed call to a dedicated tool is not a missing tool: do not switch to the shell; report it. These rules (task.md "ファイルの読み方") apply to every spec, playbook, principle and doc. The coding-*.md siblings of task.md are in the same directory.

@@ -278,3 +278,31 @@ avoidance_idea: 利用可能になってから新しい読み取り専用コン�
 user_action: 続行を指示
 resumed: yes
 status: open
+
+### 2027-01-01-225327867 反証した blocking 指摘が再評価でも維持され、merge せずに停止した
+date: 2027-01-01
+workflow: task-manager
+stopped_at: task-manager Phase 3（2回目のレビュー後）
+issue_pr: #802 / PR #805
+stop_type: other
+stop_reason: install.sh が .toolkit を .gitignore に登録しない条件（手書きの .toolkit 行の後に否定規則がある場合、グローバル除外設定だけで除外されている場合）が blocking と指摘された。親は適格基準を満たさないとして再現結果を添えて反証したが、レビュアーは完了条件の未達として維持した。task-manager Phase 3 は、再評価後も未解消の対立があれば merge せず停止すると定めている。
+was_necessary: yes
+could_avoid_by: unknown
+avoidance_idea: なし
+user_action: 記録時点では判断待ち
+resumed: no
+status: open
+
+### 2027-01-01-144710841 親の導入リンクが worker の状態検査で未追跡として残った
+date: 2027-01-01
+workflow: task
+stopped_at: task Phase 2 ガード
+issue_pr: #803
+stop_type: environment_error
+stop_reason: task.md の clean 条件に対し、worktree-status.sh は開始時から存在する .claude と .codex を未追跡と報告した。指定の stash push では退避対象がなかった。
+was_necessary: unclear
+could_avoid_by: skill_change
+avoidance_idea: 親の manifest にある自己作成リンクを worker からも照合できるようにする。
+user_action: none
+resumed: no
+status: open

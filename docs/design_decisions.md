@@ -30,6 +30,12 @@ Docker は bind mount の宛先がシンボリックリンクならリンク先�
 
 ホストのリンクを実行中だけ空ディレクトリに置き換える案は、親や並行セッションから資産が見えなくなり、SIGKILL 後に空ディレクトリが残るため却下した。通常 checkout と worktree の両方で終了後の検出・復元と失敗報告を採用した。実行中の一時的な差し替えは防げず、終了前に元に戻された場合は検出できない。
 
+## ワークフローの完走を別リポジトリで確かめる理由
+
+本番のリポジトリに試験用の履歴を残さず、実際の issue・PR・CI を使って計画から merge まで確かめるため、非公開の `ontheroadjp/toolkit-e2e-sandbox`（既定ブランチ `main`）を常設している。実際の GitHub と各 agent の利用枠を使うため、この検証は CI で自動実行しない。
+
+検証用リポジトリのルートで、確かめたい版の toolkit の checkout にある `install.sh` を実行する。`.toolkit` がその版の `components/` を指すことを確認してから、小さな issue を作り、Claude Code などで `/work-multi #<番号>` を実行する。
+
 ## 親 issue を1つの PR で配送する理由
 
 sub-issue ごとに PR を作ると、PR 作成・レビュー・CI・merge を件数分だけ繰り返す。これを1回にするため、親のブランチに sub-issue ごと1コミットで集めて配送する（#775）。
@@ -53,9 +59,9 @@ Codex CLI はファイルを読むためにシェルを使うので、レビュ�
 
 ## `main` を PR 必須にする手順と制約
 
-`components/scripts/require-pr-for-main.sh` は、リポジトリの管理者が toolkit から直接実行する。
+リポジトリの管理者が `.toolkit/scripts/admin/require-pr-for-main.sh` で計画を確認する。`--apply` を付けたときだけ設定を変更する。
 
-1. PR で動くジョブを1つの workflow にまとめ、全ジョブを `needs` に持つ `ci-gate` を加える。雛形は `components/templates/ci-gate.yml` にある。
+1. PR で動くジョブを1つの workflow にまとめ、全ジョブを `needs` に持つ `ci-gate` を加える。雛形は `.toolkit/templates/ci-gate.yml` にある。
 2. その workflow の `pull_request` に、`paths`・`branches` の絞り込みを付けない。workflow が起動しない PR では `ci-gate` が待機のままになり、merge できない。
 3. この変更を PR で merge してから、スクリプトを `--apply` で実行する。先に適用すると、`ci-gate` を持たない他の PR は、取り込むまで merge できない。
 

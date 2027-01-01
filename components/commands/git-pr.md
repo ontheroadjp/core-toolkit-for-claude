@@ -4,15 +4,13 @@ PR 作成を担うスラッシュコマンド。`commands/*.md` から `/git-pr`
 
 セッション temp ディレクトリに呼び出し元（`/task`・`/concept-maker`）と `/docs-sync` が書き出したファイルを参照し、`git push` → `gh pr create` を実行します。
 
-template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
-- Claude Code: `.claude/templates`
-- Codex CLI: `.codex/templates`
+`TEMPLATES_DIR` は `.toolkit/templates` とする。
 
 ## 前提ゲート
 
 - main ブランチ以外にいること
 - `git log main..HEAD --oneline` の出力が 1 件以上あること（push するコミットが存在すること）
-- `/task` から呼ばれた場合は、Step 5（`git push`）の直前に `bash .claude/scripts/check-delivery-snapshot.sh`（Codex CLI は `.codex/scripts/...`）を 1 回実行し、連続する Step 5（push）〜Step 6（`gh pr create`）の配送先スナップショットを現在値と機械的に比較する（Step 5 と Step 6 の間に他操作や中断を挟まない。中断・他操作が入った場合のみ Step 6 直前に再実行する）。`OK` 以外（不一致・スナップショットなし・scope 不一致。出力はキー名のみ）は書き込み前に停止し、再承認を求めず呼び出し元へ報告する（`commands/task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。standalone と `/concept-maker` から呼ばれた場合は検証の対象となるスナップショットがないため、この比較は行わない。
+- `/task` から呼ばれた場合は、Step 5（`git push`）の直前に `bash .toolkit/scripts/check-delivery-snapshot.sh`を 1 回実行し、連続する Step 5（push）〜Step 6（`gh pr create`）の配送先スナップショットを現在値と機械的に比較する（Step 5 と Step 6 の間に他操作や中断を挟まない。中断・他操作が入った場合のみ Step 6 直前に再実行する）。`OK` 以外（不一致・スナップショットなし・scope 不一致。出力はキー名のみ）は書き込み前に停止し、再承認を求めず呼び出し元へ報告する（`commands/task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。standalone と `/concept-maker` から呼ばれた場合は検証の対象となるスナップショットがないため、この比較は行わない。
 
 ### `/work-host` から呼ばれた場合
 
@@ -30,8 +28,7 @@ template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
 
 呼び出し元（`/task`・`/concept-maker`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用し、`session-paths.sh` を再実行しない。未解決（standalone 実行等）の場合のみ以下で解決する（repository 別の絶対パスを 1 行で返す。失敗時は temp ファイルなしとして Step 2 へ進む、issue #316/#515）:
 
-- Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
-- Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
+- `bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir`
 
 ### Step 2: PR タイトルの準備
 

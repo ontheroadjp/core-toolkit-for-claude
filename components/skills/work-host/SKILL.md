@@ -6,7 +6,7 @@ description: Implement exactly one GitHub issue entirely on the host, from eligi
 # Work Host Skill
 
 
-When reading a toolkit `commands/<name>.md` referenced by this skill or its delegated workflows, use `.claude/commands/<name>.md` in Claude Code and `.codex/commands/<name>.md` in Codex CLI, relative to the target repository root. These are installed paths; do not read the target repository’s own `commands/` directory as the toolkit command root. Once `commands/work-host.md` has pinned the toolkit, read every toolkit file from the pinned copy instead.
+When reading a toolkit `commands/<name>.md` referenced by this skill or its delegated workflows, use `.toolkit/commands/<name>.md`, relative to the target repository root. These are installed paths; do not read the target repository’s own `commands/` directory as the toolkit command root. Once `commands/work-host.md` has pinned the toolkit, read every toolkit file from the pinned copy instead.
 
 ## Source Of Truth
 

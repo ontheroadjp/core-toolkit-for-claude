@@ -43,7 +43,7 @@ SRC_DIR="${TMP_DIR}/src"
 DST_DIR="${TMP_DIR}/dst"
 HOME_DIR="${TMP_DIR}/home"
 SESSION_TMP_DIR="${TMP_DIR}/session-tmp"
-mkdir -p "$SRC_DIR" "$DST_DIR" "${HOME_DIR}/.codex/hooks/lib"
+mkdir -p "$SRC_DIR" "$DST_DIR" "${HOME_DIR}/.toolkit/hooks/lib"
 
 (
     cd "$SRC_DIR"
@@ -64,12 +64,12 @@ mkdir -p "$SRC_DIR" "$DST_DIR" "${HOME_DIR}/.codex/hooks/lib"
     printf 'pkg\n' > site/node_modules/pkg.js
 )
 
-mkdir -p "${DST_DIR}/.codex/hooks/lib"
-cat > "${DST_DIR}/.codex/hooks/lib/session-paths.sh" <<EOF
+mkdir -p "${DST_DIR}/.toolkit/hooks/lib"
+cat > "${DST_DIR}/.toolkit/hooks/lib/session-paths.sh" <<EOF
 #!/usr/bin/env bash
 printf '%s\\n' "${SESSION_TMP_DIR}"
 EOF
-chmod +x "${DST_DIR}/.codex/hooks/lib/session-paths.sh"
+chmod +x "${DST_DIR}/.toolkit/hooks/lib/session-paths.sh"
 
 (
     cd "$DST_DIR"
@@ -221,14 +221,14 @@ mkdir -p "$WD_MAIN" "$WD_TMP"
     printf 'tracked\n' > tracked.txt
     git add .gitignore tracked.txt
     git commit -qm init
-    mkdir -p .claude/commands .codex/hooks/lib
+    mkdir -p .claude/skills .codex .toolkit/hooks/lib
     printf 'asset\n' > extra.txt
     git worktree add -q -b worktree-1 "$WD_WT"
-    cat > .codex/hooks/lib/session-paths.sh <<EOF
+    cat > .toolkit/hooks/lib/session-paths.sh <<EOF
 #!/usr/bin/env bash
 printf '%s\\n' "${WD_TMP}"
 EOF
-    chmod +x .codex/hooks/lib/session-paths.sh
+    chmod +x .toolkit/hooks/lib/session-paths.sh
 )
 printf '%s\n' "$WD_WT" > "${WD_TMP}/work-dir.txt"
 (
@@ -319,13 +319,13 @@ ck_setup() {
     ck_env git add -A
     ck_env git commit -qm init
     ck_env git worktree add -q --detach "$CK_WT"
-    session_dir="$(ck_env bash .codex/hooks/lib/session-paths.sh session-tmp-dir)"
+    session_dir="$(ck_env bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir)"
     mkdir -p "$session_dir"
     printf '%s\n' "$CK_WT" > "${session_dir}/work-dir.txt"
     ck_env bash "$SCRIPT" prepare "$CK_SRC"
 }
 
-# expect_check <exit code> <description> <agent...>; the output stays in CK_OUT.
+# expect_check <exit code> <description> [invalid argument]; the output stays in CK_OUT.
 expect_check() {
     local expected=$1 description=$2 rc=0
     shift 2
@@ -349,76 +349,40 @@ expect_output() {
 }
 
 ck_setup ck-valid
-expect_check 1 'check-toolkit fails before link-toolkit has run' claude
-expect_output 'is not linked' 'a missing link is answered with link-toolkit'
+expect_check 1 'check-toolkit fails before link-toolkit has run'
+expect_output 'link-toolkit again' 'a missing link is answered with link-toolkit'
 ck_env bash "$SCRIPT" link-toolkit
-for agent in claude codex agy; do
-    expect_check 0 "check-toolkit accepts a linked toolkit for $agent" "$agent"
-done
-expect_check 0 'check-toolkit accepts all agents together' claude codex agy
+expect_check 0 'check-toolkit accepts a shared installation'
 [[ -r "$CK_WT/.toolkit/commands/task.md" ]]
 ck_env bash "$SCRIPT" unlink
 [[ ! -L "$CK_WT/.toolkit" && -r "$CK_SRC/.toolkit/commands/task.md" ]]
 ck_env bash "$SCRIPT" link-toolkit
 unlink "$CK_WT/.toolkit"
-expect_check 1 'missing shared toolkit blocks all agents' claude codex agy
+expect_check 1 'missing shared toolkit blocks all agents'
 mv "$CK_SRC/.toolkit" "$CK_SRC/saved-toolkit"
-expect_check 0 'older installations still pass agent checks' codex
+expect_check 1 'older installations require reinstall'
 expect_output "rerun install.sh in $CK_SRC" 'warns where to install the shared link'
 mv "$CK_SRC/saved-toolkit" "$CK_SRC/.toolkit"
 ck_env bash "$SCRIPT" link-toolkit
-expect_check 2 'check-toolkit rejects an unknown agent' claude other
-expect_check 1 'check-toolkit needs an agent'
+expect_check 1 'check-toolkit rejects obsolete arguments' claude
+ck_setup tracked .claude/notes .codex/notes
+ck_env bash "$SCRIPT" link-toolkit
+expect_check 0 'agent directories do not shadow shared assets'
+test -f "$CK_WT/.claude/notes" && test -f "$CK_WT/.codex/notes"
+unlink "$CK_WT/.toolkit"
+ln -s "$TMP_DIR" "$CK_WT/.toolkit"
+expect_check 1 'foreign link rejected'
 
-mv "$CK_SRC/.codex/scripts/check-docs-sync-inputs.sh" "$CK_SRC/saved-check"
-expect_check 1 'missing docs-sync check blocks Codex and agy' codex agy
-expect_output '.codex/scripts/check-docs-sync-inputs.sh' 'names the missing Phase 2 check'
-expect_output "${REPO_DIR}/install.sh" 'suggests reinstalling the check'
-mv "$CK_SRC/saved-check" "$CK_SRC/.codex/scripts/check-docs-sync-inputs.sh"
-
-# A dangling link in the source is missing as well, and only the installer can repair it.
-rm -f "${CK_SRC}/.claude/commands/task.md"
-ln -s "${TMP_DIR}/gone.md" "${CK_SRC}/.claude/commands/task.md"
-expect_check 1 'check-toolkit fails when the source installation is incomplete' claude
-expect_output '.claude/commands/task.md' 'the incomplete installation names the missing asset'
-expect_output "${REPO_DIR}/install.sh" 'the incomplete installation points to install.sh'
-expect_check 0 'an incomplete .claude does not affect codex' codex
-
-# ck_conflict <toolkit dir> <tracked file> <affected agents> <unaffected agents>
-ck_conflict() {
-    local dir=$1 tracked=$2 agent before after
-    ck_setup "ck-conflict${dir}" "$tracked"
-    ck_env bash "$SCRIPT" link-toolkit
-    before="$(ck_env git -C "$CK_WT" status --porcelain; find "${CK_WT}/${dir}" -exec ls -ld {} +; cat "${CK_WT}/${tracked}")"
-    for agent in $3; do
-        expect_check 1 "a tracked $tracked fails the check for $agent" "$agent"
-        expect_output "${dir}/commands/task.md" "the $dir conflict names the missing asset for $agent"
-        expect_output "$tracked" "the $dir conflict names the tracked file for $agent"
-    done
-    for agent in $4; do
-        expect_check 0 "a tracked $tracked does not affect $agent" "$agent"
-    done
-    expect_check 1 "a tracked $tracked fails the check for all agents" claude codex agy
-    after="$(ck_env git -C "$CK_WT" status --porcelain; find "${CK_WT}/${dir}" -exec ls -ld {} +; cat "${CK_WT}/${tracked}")"
-    if [[ "$before" == "$after" ]]; then
-        printf 'PASS: %s\n' "check-toolkit leaves the existing $dir unchanged"
-    else
-        printf 'FAIL: %s\n' "check-toolkit leaves the existing $dir unchanged"
-        failures=$((failures + 1))
-    fi
-}
-ck_conflict .claude .claude/CLAUDE.md 'claude' 'codex agy'
-ck_conflict .codex .codex/config.toml 'codex agy' 'claude'
-
-# A real directory is fine as long as it holds the assets.
-cp -a "${CK_SRC}/.codex/." "${CK_WT}/.codex/"
-if [[ -d "${CK_WT}/.codex" && ! -L "${CK_WT}/.codex" ]]; then
-    printf 'PASS: %s\n' 'the installed worktree keeps a real .codex directory'
-else
-    printf 'FAIL: %s\n' 'the installed worktree keeps a real .codex directory'
-    failures=$((failures + 1))
-fi
-expect_check 0 'check-toolkit accepts a real directory with an installed toolkit' claude codex agy
+# Use a private fixture so a missing asset cannot affect the source checkout.
+ck_setup incomplete
+unlink "$CK_SRC/.toolkit"
+mkdir -p "$CK_SRC/assets/scripts"
+ln -s "$SCRIPT" "$CK_SRC/assets/scripts/link-worktree-untracked.sh"
+ln -s "$CK_SRC/assets" "$CK_SRC/.toolkit"
+ck_env bash "$SCRIPT" link-toolkit
+expect_check 1 'incomplete toolkit stops the worker'
+expect_output '.toolkit/scripts/check-docs-sync-inputs.sh' 'names the missing Phase 2 check'
+expect_output '.toolkit/commands/task.md' 'names the missing worker command'
 
 if ((failures > 0)); then
     printf '\n%d link-worktree-untracked test(s) failed.\n' "$failures"

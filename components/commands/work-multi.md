@@ -20,11 +20,10 @@
 git rev-parse --show-toplevel
 ```
 
-出力された絶対パスを `ORIGINAL_WORKDIR` として記録する。これは worktree の作成先算出、インストール済み toolkit ディレクトリ（`.claude` / `.codex`）のリンク、Step 0.4 の lazy linker `prepare` 引数、および親が toolkit のスクリプトを実行する場所（0.3）にのみリテラル値として使用する（AGENTS.md の resolve-then-embed 規約に従う）。
+出力された絶対パスを `ORIGINAL_WORKDIR` として記録する。これは worktree の作成先算出、インストール済み toolkit ディレクトリ（`.toolkit` / `.claude` / `.codex`）のリンク、Step 0.4 の lazy linker `prepare` 引数、および親が toolkit のスクリプトを実行する場所（0.3）にのみリテラル値として使用する（AGENTS.md の resolve-then-embed 規約に従う）。
 
 あわせてセッション一時ディレクトリを解決し、ディレクトリを作成する:
-- Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
-- Codex CLI / `agy`: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
+- `bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir`
 
 出力された絶対パスを `SESSION_TMP_DIR` として保持し、`mkdir -p "<SESSION_TMP_DIR>"` を実行する。
 
@@ -62,66 +61,39 @@ git worktree add --detach "<parent>/<repo>-worktree-<N>" origin/main
 
 1. **lazy linker の初期化**: まず元 worktree の絶対パスを current session に記録する（`node_modules` のような大きな ignored directory は開始時点では一括リンクしない）:
 
-Claude Code では次を実行する:
-
 ```bash
-bash .claude/scripts/link-worktree-untracked.sh prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"
+bash .toolkit/scripts/link-worktree-untracked.sh prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"
 ```
 
-Codex CLI / `agy` では次を実行する:
+2. **インストール済み toolkit ディレクトリ（`.toolkit` / `.claude` / `.codex`）のリンク**: 続いて `link-toolkit` を実行し、`ORIGINAL_WORKDIR` に存在する `.toolkit` / `.claude` / `.codex` を worktree へシンボリックリンクして `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に記録する（`worktree-status.sh` が自己作成リンクを自動除外し、`/work` Phase 3 の `unlink` で `git worktree remove` 前に安全に外せるようにするため。worktree 側に既存の tracked ディレクトリがある場合は上書きせずスキップする）:
 
 ```bash
-bash .codex/scripts/link-worktree-untracked.sh prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"
+bash .toolkit/scripts/link-worktree-untracked.sh link-toolkit
 ```
 
-2. **インストール済み toolkit ディレクトリ（`.claude` / `.codex`）のリンク**: 続いて `link-toolkit` を実行し、`ORIGINAL_WORKDIR` に存在する `.claude` / `.codex` を worktree へシンボリックリンクして `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に記録する（`worktree-status.sh` が自己作成リンクを自動除外し、`/work` Phase 3 の `unlink` で `git worktree remove` 前に安全に外せるようにするため。worktree 側に既存の tracked ディレクトリがある場合は上書きせずスキップする）:
-
-Claude Code では次を実行する:
+3. **toolkit の検査**: `ORIGINAL_WORKDIR` から共通リンクと worker の必須資産を検査する。
 
 ```bash
-bash .claude/scripts/link-worktree-untracked.sh link-toolkit
+bash .toolkit/scripts/link-worktree-untracked.sh check-toolkit
 ```
-
-Codex CLI / `agy` では次を実行する:
-
-```bash
-bash .codex/scripts/link-worktree-untracked.sh link-toolkit
-```
-
-3. **toolkit の検査**: `link-toolkit` は、worktree に実体の `.claude` / `.codex` があるとリンクせずに成功する（例: リポジトリが `.claude/CLAUDE.md` を追跡している場合）。そのため、使う可能性のある agent の資産が揃ったかを続けて検査する。衝突時は worktree 側に toolkit のスクリプトがないため、必ず `ORIGINAL_WORKDIR` で実行する。Claude Code では次を実行する:
-
-```bash
-bash .claude/scripts/link-worktree-untracked.sh check-toolkit <agent>...
-```
-
-Codex CLI / `agy` では `.codex/scripts/` を使う。`<agent>` は、`/work` に引き継ぐ option から決める。
-
-| option | `<agent>` |
-|---|---|
-| `--agent <X>` | `<X>` だけ |
-| なし | `claude codex agy` |
-
-`--agent <X>` で `<X>` だけを検査するのは、明示指定時に `second-opinion` を省略し、プラン作成・実装・PR レビューをすべて `<X>` で行う（他の agent を起動しない）ためである。
 
 0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない。表示された不足資産・原因・対処をユーザーへ報告して終了する。既存のファイルやディレクトリを、削除・移動・上書きして回避しない。worktree は残し、そのパスと、`ORIGINAL_WORKDIR` で `link-worktree-untracked.sh unlink`、`git worktree remove "<worktree>"` の順に実行すれば片付くことも報告する。
-
-`install.sh` が toolkit の `scripts/link-worktree-untracked.sh` をこれらの agent 別パスへ symlink として配布するため、対象 consumer repo にこのスクリプトが tracked file として存在する必要はない。詳細: `components/scripts/link-worktree-untracked.sh`
 
 作業中に untracked/ignored path が必要になった場合に限り、agent は次を実行する（例: `site/node_modules`）:
 
 ```bash
-bash .claude/scripts/link-worktree-untracked.sh link "site/node_modules"
+bash .toolkit/scripts/link-worktree-untracked.sh link "site/node_modules"
 ```
 
-Codex CLI / `agy` では `.codex/scripts/` を使う。linker は `${SESSION_TMP_DIR}/work-dir.txt` の worktree を対象とし、source 側でその path が untracked/ignored であること、相対 path が `.git`・`.claude`・親 directory traversal を含まないこと、worktree 側に衝突する実体がないことを検証する。作成した path だけを `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に一度だけ記録する。`commands/work.md` G-1・`commands/task.md` Phase 2 の `worktree-status.sh` は、この manifest と完全一致する path またはその親 directory だけを自動除外する。manifest が空なら status は通常どおりであり、単体 `/work` の挙動も変わらない。
+linker は `${SESSION_TMP_DIR}/work-dir.txt` の worktree を対象とし、source 側でその path が untracked/ignored であること、相対 path が `.git`・`.claude`・親 directory traversal を含まないこと、worktree 側に衝突する実体がないことを検証する。作成した path だけを `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に一度だけ記録する。`commands/work.md` G-1・`commands/task.md` Phase 2 の `worktree-status.sh` は、この manifest と完全一致する path またはその親 directory だけを自動除外する。manifest が空なら status は通常どおりであり、単体 `/work` の挙動も変わらない。
 
 **venv/.venv の例外**: Python の仮想環境（`venv`・`.venv`）はセッション中に `pip install` 等で書き込まれるため、`node_modules` と同様に symlink 経由で共有すると書き込み衝突を招く。この2つの path 名に限り `link` ではなく `venv <relative-path>` サブコマンドを使い、`uv` で worktree 内に独立した実体の仮想環境を構築する（symlink は作らない）:
 
 ```bash
-bash .claude/scripts/link-worktree-untracked.sh venv ".venv"
+bash .toolkit/scripts/link-worktree-untracked.sh venv ".venv"
 ```
 
-Codex CLI / `agy` では `.codex/scripts/` を使う。`venv` サブコマンドは、指定 path の basename が `venv`・`.venv` のいずれでもない場合、path が既に存在する場合、または対象 path が worktree の `.gitignore` で ignore されていない場合に失敗する（誤って `git add` の対象になることを防ぐため）。構築には `uv` があれば `uv venv` を、なければ標準ライブラリの `python3 -m venv`（pip 同梱）にフォールバックする。成功した path は他の lazy link と同じ manifest に記録され、`worktree-status.sh` の除外対象になる。
+`venv` サブコマンドは、指定 path の basename が `venv`・`.venv` のいずれでもない場合、path が既に存在する場合、または対象 path が worktree の `.gitignore` で ignore されていない場合に失敗する（誤って `git add` の対象になることを防ぐため）。構築には `uv` があれば `uv venv` を、なければ標準ライブラリの `python3 -m venv`（pip 同梱）にフォールバックする。成功した path は他の lazy link と同じ manifest に記録され、`worktree-status.sh` の除外対象になる。
 
 **書き込み境界（必須）**: lazy link した path は読み取り専用として扱う。単独・並行を問わず、symlink 経由でその path を書き換えるコマンドは実行してはならない。`npm install` など package manager による依存 directory への書き込みもこれに含まれる。書き込みが必要な path は link する前に、worktree 内へ独立して作成する。symlink を含む worktree を削除しても、リンク先の元 working tree に既に書き込まれた変更は元に戻らない。`venv` サブコマンドで構築した venv/.venv はこの制限の対象外であり、symlink ではなく worktree 内の独立した実体であるため、`pip install`・`uv pip install` 等の書き込みを行ってよい。
 

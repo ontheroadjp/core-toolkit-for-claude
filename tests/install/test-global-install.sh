@@ -40,6 +40,5 @@ test -L "$TEST_HOME/.claude/statusline.sh"
 
 # Reinstalling global components preserves the project-local installation.
 printf '1\n' | (cd "$TMP_DIR" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install_global.sh" >/dev/null)
-test -e "$PROJECT/.claude/commands/work.md"
-test -e "$PROJECT/.codex/commands/work.md"
+test -e "$PROJECT/.toolkit/commands/work.md"
 printf 'Global installer tests passed.\n'

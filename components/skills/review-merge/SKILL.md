@@ -6,11 +6,11 @@ description: Run a single-shot, read-only pull request review by the agent that 
 # Review Merge Skill
 
 
-When reading a toolkit `commands/<name>.md` referenced by this skill or its delegated workflows, use `.claude/commands/<name>.md` in Claude Code and `.codex/commands/<name>.md` in Codex CLI, relative to the target repository root. These are installed paths; do not read the target repository’s own `commands/` directory as the toolkit command root.
+When reading a toolkit `commands/<name>.md` referenced by this skill or its delegated workflows, use `.toolkit/commands/<name>.md`, relative to the target repository root. These are installed paths; do not read the target repository’s own `commands/` directory as the toolkit command root.
 
 ## Source Of Truth
 
-`commands/review-merge.md` (installed at `.claude/commands/review-merge.md` or `.codex/commands/review-merge.md`) is the single authoritative definition of the single-shot PR review, verdict validation, CI/merge verification, squash merge, local `main` sync, and `close-issue` invocation workflow.
+`commands/review-merge.md` (installed at `.toolkit/commands/review-merge.md`) is the single authoritative definition of the single-shot PR review, verdict validation, CI/merge verification, squash merge, local `main` sync, and `close-issue` invocation workflow.
 
 ## Required Behavior
 

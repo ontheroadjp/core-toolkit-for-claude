@@ -119,10 +119,8 @@ resolve_target_dir() {
     local script_path session_paths="" session_tmp work_dir_file work_dir
     script_path="${BASH_SOURCE[0]}"
     [ -L "$script_path" ] && script_path="$(readlink -f "$script_path")"
-    if [ -f ".claude/hooks/lib/session-paths.sh" ]; then
-        session_paths=".claude/hooks/lib/session-paths.sh"
-    elif [ -f ".codex/hooks/lib/session-paths.sh" ]; then
-        session_paths=".codex/hooks/lib/session-paths.sh"
+    if [ -f .toolkit/hooks/lib/session-paths.sh ]; then
+        session_paths=.toolkit/hooks/lib/session-paths.sh
     elif [ -f "$(dirname "$script_path")/../hooks/lib/session-paths.sh" ]; then
         session_paths="$(dirname "$script_path")/../hooks/lib/session-paths.sh"
     fi

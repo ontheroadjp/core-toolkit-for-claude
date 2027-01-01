@@ -11,13 +11,11 @@
 
 ## インストール済み toolkit 資産の参照
 
-workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbooks/<name>.md`・`principles/<name>.md` は toolkit 資産を指す。対象リポジトリの root ではなく、実行 agent のインストール先から読む（委譲先へも同じ root を渡す）:
-- Claude Code: `.claude/commands/<name>.md` / `.claude/templates/<name>.md`
-- Codex CLI: `.codex/commands/<name>.md` / `.codex/templates/<name>.md`
+workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbooks/<name>.md`・`principles/<name>.md`・`scripts/`・`hooks/lib/session-paths.sh` は toolkit 資産を指す。対象リポジトリの `.toolkit/` を起点に読む（例 `.toolkit/commands/<name>.md`）。委譲先にも同じ起点を渡す。
 
 `playbooks/`（作業の種類ごとの進め方）と `principles/`（設計判断の基準）も、`commands/` と同じ階層にある。`/task`、プランを比べる `/task-manager`、`/review-merge` のレビュアー、`/mtg` が、それぞれ `principles/INDEX.md` から選んで読む（Playbook は `/task` のみ）。
 
-対象リポジトリ自身の `commands/` は toolkit 仕様として扱わない。テンプレート実体は `components/templates/`（`issue.md` / `pr.md` / `readme.md` / `log_ai_mistakes.md` / `log_workflow_stops.md`）。
+対象リポジトリ自身の `commands/` は toolkit 仕様として扱わない。テンプレートは `.toolkit/templates/`（`issue.md` / `pr.md` / `readme.md` / `log_ai_mistakes.md` / `log_workflow_stops.md`）。
 
 ## Custom / Command の使い分け（AI向けルール）
 

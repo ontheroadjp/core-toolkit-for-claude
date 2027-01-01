@@ -40,8 +40,7 @@ open issue の中身を現状と照合し、着手できる issue を実装順�
 
 リポジトリルートで次を実行する。
 
-- Claude Code: `bash .claude/scripts/list-backlog.sh`
-- それ以外: `bash .codex/scripts/list-backlog.sh`
+- `bash .toolkit/scripts/list-backlog.sh`
 
 出力の `runnable`・`waiting`・`held`・`excluded` の意味は、スクリプト冒頭のコメントが正本である。除外・依存・循環を、本文や目視で判定し直さない。スクリプトが失敗したら、推測で補わず、理由を報告して終了する。
 

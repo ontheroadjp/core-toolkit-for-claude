@@ -12,9 +12,7 @@
 - 全ての作業は issue と紐づく（issue がない場合は自動生成する）
 - ワークフローは 3 フェーズで構成される
 
-template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
-- Claude Code: `.claude/templates`
-- Codex CLI・Antigravity CLI（`agy`）: `.codex/templates`
+`TEMPLATES_DIR` は `.toolkit/templates` とする。
 
 Phase 1 で使う Playbook（進め方）と、Phase 1・Phase 3 の修正で使う原則（設計判断の基準）は、`<Command root>/../principles/INDEX.md`（Playbook は `<Command root>/../playbooks/`）を参照する。選び方と運用規則の正本は `principles/INDEX.md` であり、ここには複製しない。
 
@@ -28,7 +26,7 @@ Phase 3: 親のレビューで指摘された場合の修正
 
 ## コンテナ worker の契約
 
-`/task-manager` がコンテナ内に起動した worker として実行する（payload の `Role: container task-worker`）。レビュー指摘と CI 失敗の修正だけは、別に起動される修正 worker（`Role: container fix-worker`）が、Phase 1・2 を行わずに Phase 3 だけを実行する（payload の正本は `commands/task-manager.md` の「修正 worker」）。task-worker の payload には accepted issue metadata（または `Work request`）、base SHA（起動時点の latest `origin/main`）、input position が必要。GitHub の認証情報は、読み取り専用の調査のために `GH_TOKEN` として渡されることがある。`.git/config`・`.git/hooks`・`.claude/`・`.codex/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/` は読み取り専用である。Antigravity CLI（`agy`）の worker は、toolkit 資産とスクリプトに Codex CLI と同じ `.codex/` のパスを使う。plan が承認されるまで（Step 3.0 の再承認待ちを含む）は、リポジトリ全体が読み取り専用である。承認後の再開でも書き込めない場合は、回避せず `state: needs_decision` で報告する。
+`/task-manager` がコンテナ内に起動した worker として実行する（payload の `Role: container task-worker`）。レビュー指摘と CI 失敗の修正だけは、別に起動される修正 worker（`Role: container fix-worker`）が、Phase 1・2 を行わずに Phase 3 だけを実行する（payload の正本は `commands/task-manager.md` の「修正 worker」）。task-worker の payload には accepted issue metadata（または `Work request`）、base SHA（起動時点の latest `origin/main`）、input position が必要。GitHub の認証情報は、読み取り専用の調査のために `GH_TOKEN` として渡されることがある。`.git/config`・`.git/hooks`・`.claude/`・`.codex/`・`.toolkit/`・`.agents/`・`.agent/`・`_agents/`・`_agent/`・`.gemini/` は読み取り専用である。plan が承認されるまで（Step 3.0 の再承認待ちを含む）は、リポジトリ全体が読み取り専用である。承認後の再開でも書き込めない場合は、回避せず `state: needs_decision` で報告する。
 
 - `task.md`・`coding-*.md` は payload の絶対パス（`Command root`）から直接読む。cwd 相対の解決やファイルシステム探索はしない。
 - `/work` の preflight と workspace/stash gate は行わない。自分ではレビュー起動・merge・ローカル main 取り込み・parent cleanup・stash restoration も行わない。
@@ -239,12 +237,11 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
         - `commands/new-issue.md` を Read し、**Step 4〜Step 5 のみ**実行して issue を作成する（Step 1〜3・Step 6・ユーザー確認はスキップ）。現在の GitHub repository（`gh repo view` で観測し `--repo` で固定）と新規ラベル作成の承認範囲を渡し、確定済みプランの内容を `${TEMPLATES_DIR}/issue.md` の各セクションに英語で埋める（`/work` G-2 の確認結果・根拠は除く）。作成した issue 番号を以降の起点（N）とする（`gh issue create` は session-approved の対象外）。計画中に `issue_pr: none` で保存した記録があれば、共有契約 5 の `link` で番号を補完する
     - **issue が作成済みの場合**: Step 0 で確定した issue 番号を N とする
     - 親: セッション temp ディレクトリを 1 回だけ解決する（`hooks/lib/session-paths.sh` が `session_id_resolve` を再利用して repository 別の絶対パスを 1 行で返す。brace expansion や代入への command substitution を避けるため単一コマンドで実行、issue #316/#515）:
-        - Claude Code: `bash .claude/hooks/lib/session-paths.sh session-tmp-dir`
-        - Codex CLI: `bash .codex/hooks/lib/session-paths.sh session-tmp-dir`
-        - どちらでもない親（`agy` など）: Codex CLI と同じパスを使い、`commands/work.md` の「親のセッション ID（共有契約）」に従って ID を付ける
+        - `bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir`
+        - `agy` などの親は `commands/work.md` の「親のセッション ID（共有契約）」に従って ID を付ける
       出力された 1 行の絶対パスを以降 `SESSION_TMP_DIR` として保持し、`/git-pr`・`/review-merge` で再利用する（解決に失敗した場合は worker を再開せず停止して報告する）。resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する。
     - 親: 承認範囲ブロックを書く: Write ツールで `${SESSION_TMP_DIR}/approved-scope.txt` に、plan でユーザーが承認した Phase 1 の entry だけを 1 行 1 エントリで書く。許可される entry は `file:<絶対パス>`（Phase 1 で新規作成・編集する実装・テストファイル）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない。**`session-approved` への手動二重書き込みは行わない**（検証スクリプトが未作成の `session-approved` を検証済み `approved-scope.txt` から原子的に生成する）。
-    - 親: 検証する: `bash .claude/scripts/verify-session-approved.sh`（Codex CLI は `.codex/scripts/...`。issue 番号は不要）を実行する。結果は 1 行で返る:
+    - 親: 検証する: `bash .toolkit/scripts/verify-session-approved.sh`（issue 番号は不要）を実行する。結果は 1 行で返る:
         - `OK`（exit 0）: 検証済み `approved-scope.txt` から `session-approved` を生成・検証し（`tool:git_write` がなければ追記）、検証マーカー（`session-approved.verified`）と配送先スナップショット（`session-paths.sh delivery-snapshot`、read-only・キー名要約を stderr 出力）を固定する。ユーザーへは worker の再開前に、この要約（キー名と有無のみ。URL・設定元パスは含めない）をチャットで報告する
         - 同じ session に検証済みの `session-approved` が既にある場合（同じ session で先に別の作業を承認した場合など）は、このプラン承認に基づき、代わりに `verify-session-approved.sh amend` を実行する
         - `NG: ...`（exit 1）: 理由に従って修正し再実行する（最大 3 回、各回の結果を短く報告）
@@ -262,7 +259,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 この Step の責務は実装のみ（コード・テスト・コード内 Why コメント）である。`docs/*` および `README.md` は一切更新しない（すべての docs 投影更新は Phase 2 Step 2 の `/docs-sync` の責務）。
 
 3.0 逸脱時の停止規則（Phase 1 の実装中のみ有効。Phase 2 以降には適用しない）:
-    - 承認済みプランの**方法・スコープ・完了条件**のいずれかに従えない、または従わない方が良いと判断した場合は、実装を止めて `state: needs_decision` で親へ返し、ユーザーの再承認を得てから続ける。session-approved は Write で書き換えない（write-once）。再承認は、内部プランを更新したうえで、何をなぜ変えるかを Step 2 の提示形式で示して求める。再承認後は、親が新しい作業範囲を確定し、新しい承認範囲ブロックを Write ツールで書いたうえで `bash .claude/scripts/verify-session-approved.sh amend`（Codex CLI は `.codex/scripts/...`）を実行する。`amend` は承認範囲ブロックから session-approved を作り直して再検証し、配送先スナップショットを取り直す。`amend` はユーザーの再承認後にだけ実行し、hook の自動承認対象ではない（通常の権限確認に従う）。実装範囲に追加が必要なファイルはユーザーへの報告に含める。この規則は Phase 1 の実装範囲にだけ適用し、`/docs-sync` が見つける docs 更新は対象外である。事後報告で済ませない。
+    - 承認済みプランの**方法・スコープ・完了条件**のいずれかに従えない、または従わない方が良いと判断した場合は、実装を止めて `state: needs_decision` で親へ返し、ユーザーの再承認を得てから続ける。session-approved は Write で書き換えない（write-once）。再承認は、内部プランを更新したうえで、何をなぜ変えるかを Step 2 の提示形式で示して求める。再承認後は、親が新しい作業範囲を確定し、新しい承認範囲ブロックを Write ツールで書いたうえで `bash .toolkit/scripts/verify-session-approved.sh amend`を実行する。`amend` は承認範囲ブロックから session-approved を作り直して再検証し、配送先スナップショットを取り直す。`amend` はユーザーの再承認後にだけ実行し、hook の自動承認対象ではない（通常の権限確認に従う）。実装範囲に追加が必要なファイルはユーザーへの報告に含める。この規則は Phase 1 の実装範囲にだけ適用し、`/docs-sync` が見つける docs 更新は対象外である。事後報告で済ませない。
     - ユーザー決定事項（Step 2）に反する方法への変更も同様に停止対象とする。
     - 作業の規模・検証の難しさ・リスクの高さは、方法を黙って変更・代替する理由にならない。困難ならそのまま報告して判断を仰ぐ。
     - 完了条件の一部が満たせない場合も、満たしたことにせず未達として報告する。
@@ -285,12 +282,12 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 - main ブランチ以外にいること
 - `git log main..HEAD --oneline` の出力が 1 件以上あること（実装コミットが存在すること）
 - ワークスペースがクリーンであること
-    - Claude Code では `bash .claude/scripts/worktree-status.sh`、Codex CLI では `bash .codex/scripts/worktree-status.sh` の出力を使用する。ヘルパーは worktree 隔離セッションの current session manifest に記録された自己作成 symlink（完全一致または親ディレクトリ一致）のみを自動除外し、それ以外の差分はそのまま返す
+    - `bash .toolkit/scripts/worktree-status.sh` の出力を使用する。ヘルパーは worktree 隔離セッションの current session manifest に記録された自己作成 symlink（完全一致または親ディレクトリ一致）のみを自動除外し、それ以外の差分はそのまま返す
     - 除外後もクリーンでない場合: `git stash push -m "task-phase2: auto stash"` で退避してから進む
 
 #### Step 1. PR 本文・タイトル・`/docs-sync` 引き継ぎの準備
 
-worker 自身の `SESSION_TMP_DIR` を使う（未解決なら、`bash .claude/hooks/lib/session-paths.sh session-tmp-dir` / Codex: `.codex/...` で解決し、resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する）。
+worker 自身の `SESSION_TMP_DIR` を使う（未解決なら、`bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir` で解決し、resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する）。
 
 - 最初に `pending-log.sh absorb "#<N>"` を実行し、変更があればログだけを commit する。出力に `other-work` があれば、共有契約 9 に従い、別作業の pending ログの自動合流であることと各記録の `issue_pr` を、PR 本文の `Changed Files` の `logs/...` の行と `Notes for Reviewers` の両方に書く
 - `${TEMPLATES_DIR}/pr.md` をもとに公開用 PR 本文を作成する（内部用 `/docs-sync` 引き継ぎセクションは含めない）。冒頭の `Deviations from the approved plan` には、承認済みプランからの逸脱・未達・代替を事実のみで書く（再承認を得たものも、その旨とともに記載する）。なければ `none`

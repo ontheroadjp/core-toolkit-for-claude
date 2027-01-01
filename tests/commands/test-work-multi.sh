@@ -59,15 +59,11 @@ assert_absent "$WORK_MULTI" 'git worktree add -b' 'work-multi creates no tempora
 assert_contains "$WORK_MULTI" '<parent>/<repo>-worktree-1' 'work-multi uses flat sibling worktree naming'
 assert_contains "$WORK_MULTI" '${SESSION_TMP_DIR}/work-dir.txt' 'work-multi records the worktree path in work-dir.txt'
 assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh link-toolkit' 'work-multi links .claude/.codex via link-worktree-untracked.sh link-toolkit'
-assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh check-toolkit <agent>...' 'work-multi checks the toolkit after linking it'
-assert_contains "$WORK_MULTI" '| `--agent <X>` | `<X>` だけ |' 'work-multi checks only the agent given with --agent'
-assert_contains "$WORK_MULTI" '明示指定時に `second-opinion` を省略し、プラン作成・実装・PR レビューをすべて `<X>` で行う' 'work-multi explains that explicit --agent skips second-opinion and uses only <X>'
-assert_contains "$WORK_MULTI" '| なし | `claude codex agy` |' 'work-multi checks every agent when none is given'
+assert_contains "$WORK_MULTI" 'link-worktree-untracked.sh check-toolkit' 'work-multi checks the toolkit after linking it'
 assert_contains "$WORK_MULTI" '0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない' 'work-multi stops before /work when the toolkit check fails'
 assert_contains "$REPO_DIR/components/commands/work-multi-auto.md" '| `/work-multi` の toolkit の検査で止まった | 着手前 | 片付けて、全体を止める |' 'work-multi-auto stops the whole run when the toolkit check fails'
 assert_contains "$WORK_MULTI" '必ずコンテナ worker で実行し、`--agent <claude|codex|agy>` はそのまま引き継ぐ' 'work-multi always uses the container worker'
-assert_contains "$WORK_MULTI" '.claude/scripts/link-worktree-untracked.sh' "work-multi invokes Claude Code's project-local linker script"
-assert_contains "$WORK_MULTI" '.codex/scripts/link-worktree-untracked.sh' "work-multi invokes Codex CLI's project-local linker script"
+assert_contains "$WORK_MULTI" '.toolkit/scripts/link-worktree-untracked.sh' "work-multi invokes the shared linker script"
 assert_contains "$WORK_MULTI" 'prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"' 'work-multi prepares the lazy linker without eager links'
 assert_contains "$WORK_MULTI" '共有 checkout（`ORIGINAL_WORKDIR`）側でブランチ切り替えや編集を行ってはならない' 'work-multi forbids mutations in the shared checkout'
 assert_contains "$WORK_MULTI" 'link "site/node_modules"' 'work-multi documents linking an explicitly needed path'

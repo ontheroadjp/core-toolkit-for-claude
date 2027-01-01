@@ -295,12 +295,12 @@ mkdir -p "${TMP_DIR}/no-repo"
 RC=0; (cd "${TMP_DIR}/no-repo" && bash "$SCRIPT" 516 >/dev/null 2>&1) || RC=$?
 assert_eq "$RC" "2" 'env: outside a git repository exits 2'
 
-# --- installed through a symlink (mirrors .claude/scripts/...) ---
+# --- installed through a symlink (mirrors .toolkit/scripts/...) ---
 new_session
 write_files "$PHASE1" "$PHASE1"
-mkdir -p "${TMP_DIR}/proj/.claude/scripts"
-ln -s "$SCRIPT" "${TMP_DIR}/proj/.claude/scripts/verify-session-approved.sh"
-RC=0; OUT="$(cd "$WORK" && PATH="${FAKE_BIN}:${PATH}" bash "${TMP_DIR}/proj/.claude/scripts/verify-session-approved.sh" 516 2>/dev/null)" || RC=$?
+mkdir -p "${TMP_DIR}/proj"
+ln -s "$REPO_DIR/components" "${TMP_DIR}/proj/.toolkit"
+RC=0; OUT="$(cd "$WORK" && PATH="${FAKE_BIN}:${PATH}" bash "${TMP_DIR}/proj/.toolkit/scripts/verify-session-approved.sh" 516 2>/dev/null)" || RC=$?
 assert_eq "$RC" "0" 'symlink: works when invoked through the installed symlink'
 
 # --- hook consults the marker written by the verifier (end-to-end) ---

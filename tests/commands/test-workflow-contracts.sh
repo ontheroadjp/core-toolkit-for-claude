@@ -309,7 +309,7 @@ check() { # <description> <command...>
   fi
 }
 CI_WORKFLOW="$REPO_DIR/.github/workflows/test.yml"
-gate=$(sed -n 's/^readonly GATE_CHECK=//p' "$REPO_DIR/components/scripts/require-pr-for-main.sh")
+gate=$(sed -n 's/^readonly GATE_CHECK=//p' "$REPO_DIR/components/scripts/admin/require-pr-for-main.sh")
 jobs=$(sed -n '/^jobs:/,$p' "$CI_WORKFLOW" | sed -nE 's/^  ([A-Za-z0-9_-]+):.*/\1/p' | sort)
 gate_job=$(awk -v gate="  ${gate}:" '$0 == gate { inside = 1; next } inside && /^  [^ ]/ { exit } inside' "$CI_WORKFLOW")
 needs=$(sed -nE 's/^    needs: \[(.*)\]$/\1/p' <<<"$gate_job" | tr -d ' ' | tr ',' '\n' | sort)
@@ -402,7 +402,7 @@ assert_contains "$DOCS_SYNC" '## Handoff Notes for /docs-sync' 'docs-sync uses c
 assert_not_contains "$DOCS_SYNC" '「/docs-sync への引き継ぎ事項」' 'docs-sync removes mismatched Japanese handoff heading'
 assert_contains "$DOCS_SYNC" '呼び出し元（`/task`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'docs-sync reuses caller SESSION_TMP_DIR'
 assert_contains "$DOCS_SYNC" '既に読み込み済みの `docs/.ai/repo.profile.json`' 'docs-sync reuses already-loaded repo.profile.json'
-assert_contains "$GIT_PR" 'Step 5（`git push`）の直前に `bash .claude/scripts/check-delivery-snapshot.sh`' 'git-pr runs delivery snapshot check once before contiguous push and PR create'
+assert_contains "$GIT_PR" 'Step 5（`git push`）の直前に `bash .toolkit/scripts/check-delivery-snapshot.sh`' 'git-pr runs delivery snapshot check once before contiguous push and PR create'
 assert_contains "$GIT_PR" '呼び出し元（`/task`・`/concept-maker`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'git-pr reuses caller SESSION_TMP_DIR'
 assert_contains "$GIT_PR" '内部引き継ぎファイルは公開 PR 本文に含めない' 'git-pr keeps internal handoff notes out of public PR bodies'
 assert_contains "$REVIEW_MERGE" 'Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`' 'review-merge reuses Step 1.2 gh pr view output for AGY'
@@ -610,12 +610,7 @@ assert_contains "$TASK" '読めなかった記録を「未確認」として続�
 
 for skill_file in "$REPO_DIR"/components/skills/*/SKILL.md; do
   skill_name=$(basename "$(dirname "$skill_file")")
-  if grep -qE '^`\.codex/commands/' "$skill_file"; then
-    printf 'FAIL: skill %s hardcodes .codex/commands/ under Source Of Truth\n' "$skill_name"
-    failures=$((failures + 1))
-  else
-    printf 'PASS: skill %s does not hardcode .codex/commands/ under Source Of Truth\n' "$skill_name"
-  fi
+  assert_contains "$skill_file" '.toolkit/commands/<name>.md' "$skill_name resolves toolkit commands"
 done
 
 if ((failures > 0)); then

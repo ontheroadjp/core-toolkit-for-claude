@@ -10,9 +10,7 @@
 - 形態の決定とドラフト作成が済んだら、作成前の確認を求めずに issue を作成し、使った形態と issue 番号を最後に報告します（Step 5・Step 6 参照）
 - 複数 issue に親子関係を持たせる際は、GitHub の native sub-issue で進捗を追跡する親（tracking）issue を作成します（Step 3 参照）
 
-template 参照時の `TEMPLATES_DIR` は実行 agent に応じて決定する:
-- Claude Code: `.claude/templates`
-- Codex CLI: `.codex/templates`
+`TEMPLATES_DIR` は `.toolkit/templates` とする。
 
 ---
 

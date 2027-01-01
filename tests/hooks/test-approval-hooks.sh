@@ -2383,8 +2383,8 @@ env_safe_commands=(
     $'cat > "$TMPDIR/x" <<\'EOF\'\nenv\nprintenv\nEOF'
     $'case "$1" in\n    env) echo a ;;\n    set) echo b ;;\nesac'
     "awk 'BEGIN { for (name in ENVIRON) print name }'"
-    'bash .claude/hooks/lib/session-paths.sh session-tmp-dir'
-    'CLAUDE_CODE_KIT_SESSION_ID=agy-1 bash .codex/hooks/lib/session-paths.sh session-tmp-dir'
+    'bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir'
+    'CLAUDE_CODE_KIT_SESSION_ID=agy-1 bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir'
 )
 for command in "${env_safe_commands[@]}"; do
     output=$(run_guard "$command")
