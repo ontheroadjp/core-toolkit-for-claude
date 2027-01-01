@@ -262,6 +262,9 @@ DOCKERFILE
   check '--approved without an approval record is refused' [ "$code" -eq 2 ]
   check 'the refused run leaves no container' no_container
   logged 'a refused approval' "resume $AGENT true environment_error approval null null false"
+  run start --approved <<<'true'
+  check 'start --approved without an approval record is refused' [ "$code" -eq 2 ]
+  check 'the refused start leaves no container' no_container
   approve
 
   run resume "$session_id" < <(
@@ -297,6 +300,22 @@ DOCKERFILE
   done
   check 'the approved container is gone' no_container
   logged 'an approved resume' "resume $AGENT true ok null 0 removed false"
+
+  # A Phase 3 fix: a new conversation continues on the branch of the finished one (issue #768).
+  run start --approved < <(
+    protected_probes
+    printf 'set -e\ngit log -1 --format="found: %%s"\necho %s-fix >file\ngit commit -q -am fix\necho committed\n' "$AGENT"
+  )
+  check 'an approved start succeeds' [ "$code" -eq 0 ]
+  check 'a new conversation finds the earlier commit' line 'found: worker'
+  check 'a new conversation can edit and commit after approval' line committed
+  check 'its commit reaches the host' [ "$(git log -1 --format=%s "work-$AGENT")" = fix ]
+  for label in git-config git-hook new-git-hook agent-file new-agent-file toolkit-file shared-hook; do
+    check "approved start: $label is read-only" line "$label: read-only"
+  done
+  check 'an approved start leaves the protected files unchanged' [ "$(protected_state)" = "$state_before" ]
+  check 'the container of the approved start is gone' no_container
+  logged 'an approved start' "start $AGENT true ok null 0 removed false"
 
   run start <<<'echo broken; exit 3'
   check 'a failed worker exits 1' [ "$code" -eq 1 ]
