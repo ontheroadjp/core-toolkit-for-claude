@@ -1239,3 +1239,33 @@ impact: 独立レビューで修正が必要になった。
 preventable_by: unknown
 improvement: test_implementation_history.py に Docker で合成履歴の追記を検証する試験を追加する。
 status: open
+
+### 2027-01-01-140549222 親が仕様と原則をシェルの cat・sed・head で読んだ
+date: 2027-01-01
+agent: 親
+workflow: work-multi / work / task-manager
+step: work-multi Step 0 から task-manager Phase 1 の worker 起動まで
+issue_pr: #775
+category: tool_misuse
+detected_by: self
+what_happened: work-multi.md、work.md、task-manager.md、原則の INDEX.md と原則2件、task.md の一部を、専用の読み取りツールではなくシェルの cat・sed・head・tail で読んだ。work.md の「親のファイルの読み書き（共有契約）」は、task.md の「ファイルの読み方」に親も従うと定めている。worker から同じ違反の報告を受けて規則を確認し、気付いた。
+root_cause: 仕様に従わなかった
+impact: task-manager.md などの出力が上限で切れ、分割して読み直した。編集への影響なし
+preventable_by: doc
+improvement: 親が規則を知るのは work.md を読んだ後である。work-multi と work の SKILL.md の手順1に、専用の読み取りツールで読むことを書く
+status: open
+
+### 2027-01-01-140549467 計画中の worker が仕様の一部をシェルの cat・sed で読んだ
+date: 2027-01-01
+agent: task worker（claude）
+workflow: task
+step: task Phase 1 Step 1
+issue_pr: #775
+category: tool_misuse
+detected_by: self
+what_happened: docs-sync.md の一部、SKILL.md 5件、coding-sh.md 以外の一部の仕様、specification_summary.md の一部を、専用の読み取りツールではなくシェルの cat・sed で読んだ。task.md の「ファイルの読み方」は、専用ツールがある環境でのシェルによる読み取りを禁じている。worker が自己検知して報告した。
+root_cause: 仕様に従わなかった
+impact: 編集への影響なし
+preventable_by: unknown
+improvement: commands/task.md の読み方の規則は既に明記されている。同種の記録が続く場合は、仕様ファイルへの cat・sed を hook で検出する方法を検討する
+status: open
