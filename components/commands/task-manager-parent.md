@@ -117,8 +117,9 @@ git switch --quiet --detach "$parent"
    - `--agent` が明示されていれば、その agent
    - なければ、子の計画で使った agent のうち、どの子も実装していないもの。いなければ、最後の子に記録した `reviewer_agent`
 5. レビューと CI の修正は、親ブランチの末尾に新しいコミットとして加える。履歴の書き換えと force push はしない。
-   - 指摘が属する子の worker を `resume --approved` で再開する。特定できなければ最後の子の worker とする。
-   - 指示には、作業ブランチが子のブランチではなく `parent/<P>-<slug>` であることと、`#<P> / PR #<PR>` を含める。修正は1回につき1コミットとし、ログは別のコミットにする。
+   - `commands/task-manager.md` の「修正 worker」に従い、指摘が属する子の `worker_agent` で新しい会話を始める。特定できなければ最後の子のものとする。
+   - payload は次を読み替える。`Issue` と `Approved plan` は指摘に関係する子のもの（特定できなければ取り込んだ子すべて。子の番号を付ける）、`Work` は `#<P> / PR #<PR>`、`Branch` は `parent/<P>-<slug>`、`Base SHA` は最初の子のもの（PR 全体の差分を見るため）とする。
+   - 修正は1回につき1コミットとし、ログは別のコミットにする（`commands/task.md` の「修正の手順」と同じ）。rebase merge でそのまま `main` に残るためである。
 6. merge は `merge-pr.sh` が rebase merge で行い、子ごとのコミットと修正のコミットが `main` に一直線に残る。rebase merge が拒否された場合は `stopped` とし、squash merge で代替しない。
 
 ## close の確認
