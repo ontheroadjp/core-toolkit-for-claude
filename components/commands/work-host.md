@@ -249,7 +249,7 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
     - `pr-title.txt`: `<type>(#<N>): <description>`。type は主要な実装コミットに合わせる。
     - `pr-body.md`: `Closes #<N>` で始める。`Deviations from the approved plan` には、逸脱・未達・代替を事実だけで書く（なければ `none`）。`Playbook and principles` は固定形式のまま、使ったすべての Playbook とその理由、判断を変えた原則だけを書く。`Plan Second Opinion` は `Not run: /work-host does not compare plans` の1行にする。
     - `docs-sync-handoff.md`: `## Handoff Notes for /docs-sync` の下に、`Design intent / background`・`Side effects not visible in git diff`・`Potential misreads by docs-sync`・`Specific docs sections to update` の4項目を書く。
-4. `<TOOLKIT>/commands/docs-sync.md` を読んで、必ず実行する。停止・失敗した場合は、PR を作らずに停止する。
+4. `<TOOLKIT>/commands/docs-sync.md` を読み、Phase 2 の指定・現在の issue 番号・`SESSION_TMP_DIR` を渡して実行する。G-0 は `<TOOLKIT>/scripts/check-docs-sync-inputs.sh` を使う。停止・失敗した場合は、PR を作らずに停止する。
 5. `<TOOLKIT>/commands/git-pr.md` を読み、`/work-host` の呼び出し契約に従って実行する。Ready PR を作成し、完全な PR URL を記録する。
 6. `pending-log.sh link "#<N> / PR #<P>"` を実行する。
 
@@ -365,7 +365,7 @@ blocking 指摘を1件ずつ、一次証拠に基づいて分類する。
 
 1. 分類と理由を、1指摘1行で PR にコメントする。結果コメントの目印は付けない。
 2. `hold` が1件でもあれば停止する。
-3. `fix` では、`INDEX.md` から当てはまる原則を選び直し、原因を特定して直す。表示だけを消す回避策で済ませない。変更した公開の振る舞いや docs に影響があれば、`docs-sync.md` を再実行する。
+3. `fix` では、`INDEX.md` から当てはまる原則を選び直し、原因を特定して直す。表示だけを消す回避策で済ませない。変更した公開の振る舞いや docs に影響があれば、Phase 3 の修正と明示して `docs-sync.md` を再実行する。
 4. 関連テストを実行し、ログを取り込み（`absorb "#<N> / PR #<P>"`）、コミットする。`check-delivery-snapshot.sh` が `OK` なら `git push --no-follow-tags --recurse-submodules=no <remote> HEAD:refs/heads/<作業ブランチ>` で同じ PR に push する。PR を作り直さない。
 5. 3.1 へ戻る。3回目でも `approve` にならなければ、merge せずに停止する。
 

@@ -3,6 +3,13 @@
 git diff main...HEAD を事実とする。以下は docs-sync タスクリストであり、承認済みタスクリストは参照も変更もしない。
 ## 実行前提ゲート（必須）
 
+### G-0: 実装時の入力検査
+
+1. Phase 3 の修正（`Role: container fix-worker` または `/work-host` の修正）は G-1 へ直行する。その他は、Phase 2 の指定がある場合または `CLAUDE_CODE_KIT_CONTAINER_WORKER=1` の場合だけ次の検査を行う。単独実行はスクリプトの存在確認もせず G-1 へ進む。
+2. 検査には呼び出し元の現在の issue 番号 N（数字のみ）と `SESSION_TMP_DIR` を使う。どちらかが不明なら停止する。タイトルから N を推測しない。
+3. `bash .claude/scripts/check-docs-sync-inputs.sh "<N>" "<SESSION_TMP_DIR>"` を実行する。Codex CLI・agy は `.codex/scripts/`、`/work-host` は固定した `<TOOLKIT>/scripts/` を使う。
+4. スクリプト欠落時は停止し、利用先で `install.sh` を再実行するよう案内する。固定資産の欠損は `/work-host` の「固定した資産が壊れている場合」にも従う。非ゼロ終了時は診断をそのまま示して停止する。入力を補った後は G-0 から再実行する。
+
 ### G-1: docs/.ai/repo.profile.json の存在確認
 - 不在なら同期不能として終了する。
 
@@ -32,7 +39,7 @@ git diff main...HEAD を事実とする。以下は docs-sync タスクリスト
 - `${SESSION_TMP_DIR}/docs-sync-handoff.md` が存在する場合:
     - `## Handoff Notes for /docs-sync` の各フィールド（`Design intent / background`・`Side effects not visible in git diff`・`Potential misreads by docs-sync`・`Specific docs sections to update`）を読み取る
     - Specific docs sections to update は設計判断の参照位置の補助に限る。
-- ファイルが存在しない場合: 補助情報なしとして git diff のみで判断する（エラーではない）
+- ファイルが存在しない場合: G-0 の検査対象なら停止する。単独実行・修正時は git diff のみで判断する。
 - `docs-sync-handoff.md` の内容と git diff が矛盾する場合は常に git diff を優先する
 
 #### Step 3. 関係ファイルの絞り込みとピンポイント diff 取得

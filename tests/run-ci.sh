@@ -20,6 +20,7 @@ approval_hooks() {
     tests/hooks/test-session-paths.sh \
     tests/scripts/test-verify-session-approved.sh \
     tests/scripts/test-check-delivery-snapshot.sh \
+    tests/scripts/test-check-docs-sync-inputs.sh \
     tests/commands/test-workflow-contracts.sh
 }
 
