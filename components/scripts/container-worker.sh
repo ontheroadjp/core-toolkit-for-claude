@@ -450,7 +450,7 @@ require_approval() {
 # agy reads all four .agents spellings, and .gemini/config.json can point it to yet another directory
 # (issue #659). Git hooks are protected separately under $COMMON_GIT_DIR/hooks so linked worktrees
 # protect the shared hooks directory rather than a non-existent worktree .git/hooks (issue #667).
-readonly PROTECTED_DIRS=(.claude .codex .agents .agent _agents _agent .gemini)
+readonly PROTECTED_DIRS=(.claude .codex .toolkit .agents .agent _agents _agent .gemini)
 
 CREATED_DIRS=()
 protect_dir() {
@@ -636,7 +636,27 @@ remove_container() {
     esac
 }
 
+# Docker protects the target, but the writable parent still permits unlink (#802).
+# Leave the link available to host sessions, then check it once the worker has stopped.
+check_toolkit_link() {
+    local path=$1 original=$2
+    if [[ -L "$path" ]]; then
+        [[ "$(readlink "$path" && printf .)" != "$original" ]] || return 0
+        unlink "$path" || { echo '.toolkit changed; cannot remove replacement link'; return; }
+    elif [[ -e "$path" ]]; then
+        echo '.toolkit changed; non-link replacement left in place, restore manually'
+        return
+    fi
+    # Strip only readlink's newline and the sentinel preserving trailing newlines.
+    if ln -s "${original%$'\n'.}" "$path"; then
+        echo '.toolkit changed; original link restored'
+    else
+        echo '.toolkit changed; restore failed'
+    fi
+}
+
 run_worker() {
+    local original_link="" link_error=""
     local access=$1 prompt_file=$2 exit_code=0 status removal started_at elapsed answer completed=no
     local default_timeout=$DEFAULT_TIMEOUT_SECONDS timeout_seconds worker_tmp github_options=()
     [ -z "$REVIEW_DIR" ] || default_timeout=$DEFAULT_REVIEW_TIMEOUT_SECONDS
@@ -673,6 +693,9 @@ run_worker() {
     WORK_DIR="$(mktemp -d)"
     trap on_signal INT TERM HUP
     collect_mounts "$access"
+    if [[ "$access" == writable && -L "$REPO_ROOT/.toolkit" ]]; then
+        original_link="$(readlink "$REPO_ROOT/.toolkit" && printf .)"
+    fi
     "${AGENT_INPUT[@]}" <"$prompt_file" >"$WORK_DIR/in"
 
     # The identity goes to the container's global config: GIT_AUTHOR_* would also override the
@@ -724,11 +747,17 @@ run_worker() {
         "${history[@]}" after --seconds "$elapsed" || echo 'History incomplete; replay disabled' >&2
     fi
     removal="$(remove_container)"
+    if [[ -n "$original_link" ]]; then
+        link_error="$(check_toolkit_link "$REPO_ROOT/.toolkit" "$original_link")"
+    fi
 
     [ -n "$SESSION_ID" ] || SESSION_ID="$("${AGENT}_session_id" "$WORK_DIR/out")"
     if answer="$("${AGENT}_answer" "$WORK_DIR/out" "$SESSION_ID")"; then completed=yes; fi
     answer="$(redact_gh_token <<<"$answer")"
-    if [ "$INTERRUPTED" = yes ]; then
+    if [[ -n "$link_error" ]]; then
+        status=failed
+        answer="$link_error"
+    elif [ "$INTERRUPTED" = yes ]; then
         status=interrupted
     elif [ "$exit_code" -eq "$TIMEOUT_EXIT_CODE" ]; then
         status=timeout

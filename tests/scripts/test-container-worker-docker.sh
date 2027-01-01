@@ -207,6 +207,21 @@ approve() {
   printf 'scope_sha256=%s\n' "$(sha256sum <"$SCOPE_FILE" | cut -d' ' -f1)" >"$SNAPSHOT_FILE"
 }
 
+test_toolkit_link() {
+  local root=$1 original
+  original=$(readlink "$root/.toolkit")
+  run start --approved < <(
+    printf '%s\n' "$PROBE" 'cat .toolkit/commands/task.md >/dev/null && echo readable' \
+      'probe shared .toolkit/commands/task.md'
+  )
+  check 'shared toolkit is readable' line readable
+  check 'shared toolkit refuses writes' line 'shared: read-only'
+  run start --approved <<<'unlink .toolkit && ln -s elsewhere .toolkit'
+  check 'link replacement fails the run' [ "$code" -eq 1 ]
+  check 'link replacement is reported' line '.toolkit changed; original link restored'
+  check 'host link is restored' [ "$(readlink "$root/.toolkit")" = "$original" ]
+}
+
 # test_agent <agent> <toolkit directory> <the other toolkit directory, not installed> <login volume>
 #            <mount point of the login volume below /opt/worker>
 test_agent() {
@@ -316,6 +331,11 @@ DOCKERFILE
   check 'an approved start leaves the protected files unchanged' [ "$(protected_state)" = "$state_before" ]
   check 'the container of the approved start is gone' no_container
   logged 'an approved start' "start $AGENT true ok null 0 removed false"
+  if [[ "$AGENT" == claude ]]; then
+    ln -s "$TOOLKIT/components" "$TARGET/.toolkit"
+    test_toolkit_link "$TARGET"
+    unlink "$TARGET/.toolkit"
+  fi
 
   run start <<<'echo broken; exit 3'
   check 'a failed worker exits 1' [ "$code" -eq 1 ]
@@ -585,7 +605,8 @@ test_selfhost_worktree() {
   mkdir -p "$TOOLKIT/.git/hooks" "$TOOLKIT/.claude/commands" "$TOOLKIT/.codex"
   printf 'hook\n' >"$TOOLKIT/.git/hooks/existing"
   printf 'task\n' >"$TOOLKIT/.claude/commands/task.md"
-  printf '.claude/\n.codex/\n' >"$TOOLKIT/.gitignore"
+  ln -s "$TOOLKIT/components" "$TOOLKIT/.toolkit"
+  printf '.claude/\n.codex/\n.toolkit\n' >"$TOOLKIT/.gitignore"
   printf 'original\n' >"$TOOLKIT/file"
   cd "$TOOLKIT"
   git add .
@@ -688,9 +709,11 @@ ENTRY
   done
   # Docker follows the links in the worktree, so .claude and .codex are mounted at their targets.
   check_mounts 'worktree after approval' "$worktree rw" "$TOOLKIT/.git rw" "$TOOLKIT ro" "$SHARED ro" \
+    "$TOOLKIT/components ro" \
     "$TOOLKIT/.git/config ro" "$TOOLKIT/.git/hooks ro" "$worktree/.git ro" \
     "$TOOLKIT/.claude ro" "$TOOLKIT/.codex ro" "$worktree"/{.agents,.agent,_agents,_agent,.gemini}' ro'
   check 'the approved worktree container is gone' no_container
+  test_toolkit_link "$worktree"
   check 'the main checkout is unchanged' [ -z "$(git status --porcelain)" ]
 
   # The cleanup of /work: status, unlink, then a removal without --force.
