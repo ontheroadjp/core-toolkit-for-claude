@@ -20,41 +20,14 @@ check() { # <description> <command...>
   if "$@"; then pass "$description"; else fail "$description"; fi
 }
 
-# The agreed set. Adding or removing an asset is a deliberate change that updates this list.
-PLAYBOOKS='bugfix.md
-feature.md
-general.md
-investigation.md
-prototype.md
-refactoring.md'
 # The base ToDo of task.md Phase 1. A playbook inserts its steps into one or more of these items (issue #747).
 TODO_ITEMS='現状確認
 プラン案策定
 実装
 検証とコミット'
-PRINCIPLES='attack-the-premise.md
-boundary-discipline.md
-build-the-lever.md
-curate-principles.md
-encode-lessons-in-structure.md
-exhaust-the-design-space.md
-fix-root-causes.md
-foundational-thinking.md
-guard-the-context-window.md
-laziness-protocol.md
-least-privilege-and-separation.md
-make-operations-idempotent.md
-migrate-callers-then-delete-legacy-apis.md
-minimize-reader-load.md
-model-the-domain.md
-prove-it-works.md
-redesign-from-first-principles.md
-sequence-verifiable-units.md
-subtract-before-you-add.md
-test-behavior-not-implementation.md
-type-system-discipline.md'
 
-markdown_files() { find "$1" -mindepth 1 -maxdepth 1 -name '*.md' -exec basename {} \; | LC_ALL=C sort; }
+# The *.md files of a directory, without the index itself.
+markdown_files() { find "$1" -mindepth 1 -maxdepth 1 -name '*.md' ! -name INDEX.md -exec basename {} \; | LC_ALL=C sort; }
 # File names in the first column of the INDEX.md table rows; duplicates are kept so they fail the comparison.
 indexed() { sed -nE "s/^\| \[[^]]*\]\($2([a-z-]+\.md)\) \|.*/\1/p" "$1/principles/INDEX.md" | LC_ALL=C sort; }
 
@@ -78,11 +51,16 @@ exploration_problems() {
 
 # Prints one line per problem in <components dir>; prints nothing when it is consistent.
 problems() {
-  local root=$1 file lines heading items item reference cited
-  [ "$(markdown_files "$root/playbooks")" = "$PLAYBOOKS" ] || echo 'the playbook files differ from the agreed set'
-  [ "$(markdown_files "$root/principles" | grep -vx 'INDEX.md')" = "$PRINCIPLES" ] || echo 'the principle files differ from the agreed set'
-  [ "$(indexed "$root" '')" = "$PRINCIPLES" ] || echo 'INDEX.md does not list each principle exactly once'
-  [ "$(indexed "$root" '\.\.\/playbooks\/')" = "$PLAYBOOKS" ] || echo 'INDEX.md does not list each playbook exactly once'
+  local root=$1 playbooks principles file lines heading items item reference cited
+  playbooks=$(markdown_files "$root/playbooks")
+  principles=$(markdown_files "$root/principles")
+  # Two empty lists would match each other, and every check below would pass without checking anything.
+  if [ -z "$playbooks" ] || [ -z "$principles" ]; then
+    echo 'no playbook or no principle file exists'
+    return
+  fi
+  [ "$(indexed "$root" '')" = "$principles" ] || echo 'INDEX.md does not list each principle file exactly once'
+  [ "$(indexed "$root" '\.\.\/playbooks\/')" = "$playbooks" ] || echo 'INDEX.md does not list each playbook file exactly once'
   for file in "$root"/principles/*.md; do
     [ "$(basename "$file")" != INDEX.md ] || continue
     lines=$(wc -l <"$file")
@@ -98,7 +76,7 @@ problems() {
     # INDEX.md and task.md state the ownership boundary once for every playbook.
     ! grep -qF 'が所有すること' "$file" || echo "$(basename "$file") repeats the ownership boundary"
     # Only principle files count; commands and other playbooks may be named freely.
-    cited=$(grep -oE '[a-z-]+\.md' "$file" | sort -u | grep -cxFf <(printf '%s\n' "$PRINCIPLES") || true)
+    cited=$(grep -oE '[a-z-]+\.md' "$file" | sort -u | grep -cxFf <(printf '%s\n' "$principles") || true)
     { [ "$cited" -ge 1 ] && [ "$cited" -le "$MAX_CORE_PRINCIPLES" ]; } || echo "$(basename "$file") cites $cited principles"
     items=$(awk '/^## / { inside = ($0 == "## 差し込む手順") } inside && sub(/^### /, "")' "$file")
     [ -n "$items" ] || echo "$(basename "$file") inserts no step"
@@ -138,11 +116,16 @@ detects() { # <description> <expected problem> <command run inside a copy of com
 }
 detects 'a principle missing from the index is noticed' 'INDEX.md does not list each principle' sed -i '/^| \[.*(prove-it-works\.md)/d' principles/INDEX.md
 detects 'a playbook missing from the index is noticed' 'INDEX.md does not list each playbook' sed -i '/playbooks\/bugfix\.md/d' principles/INDEX.md
-detects 'a missing principle file is noticed' 'the principle files differ' rm principles/prove-it-works.md
-detects 'an unlisted principle file is noticed' 'the principle files differ' cp principles/prove-it-works.md principles/extra.md
+detects 'a principle listed twice is noticed' 'INDEX.md does not list each principle' sed -i '/^| \[.*(prove-it-works\.md)/p' principles/INDEX.md
+detects 'a playbook listed twice is noticed' 'INDEX.md does not list each playbook' sed -i '/^| \[.*playbooks\/bugfix\.md/p' principles/INDEX.md
+detects 'a missing principle file is noticed' 'INDEX.md does not list each principle' rm principles/prove-it-works.md
+detects 'a missing playbook file is noticed' 'INDEX.md does not list each playbook' rm playbooks/bugfix.md
+detects 'an unlisted principle file is noticed' 'INDEX.md does not list each principle' cp principles/prove-it-works.md principles/extra.md
+detects 'an empty set is noticed' 'no playbook or no principle file exists' sh -c 'rm playbooks/*.md && sed -i "/playbooks\//d" principles/INDEX.md'
+detects 'an overlong principle is noticed' 'prove-it-works.md has' sed -i '1,$p' principles/prove-it-works.md
 detects 'a missing judgement test is noticed' 'lacks ## 判断テスト' sed -i '/^## 判断テスト$/d' principles/prove-it-works.md
 detects 'a broken reference is noticed' 'broken reference: gone.md' sed -i '$a `gone.md`' playbooks/general.md
-detects 'an unlisted playbook file is noticed' 'the playbook files differ' cp playbooks/general.md playbooks/extra.md
+detects 'an unlisted playbook file is noticed' 'INDEX.md does not list each playbook' cp playbooks/general.md playbooks/extra.md
 detects 'a playbook without a trigger is noticed' 'general.md lacks ## 発動条件' sed -i '/^## 発動条件$/d' playbooks/general.md
 detects 'a playbook that inserts nothing is noticed' 'general.md inserts no step' sed -i '/^### /d' playbooks/general.md
 detects 'an unknown ToDo item is noticed' 'unknown ToDo item: 公開' sed -i 's/^### 実装$/### 公開/' playbooks/general.md
@@ -160,9 +143,12 @@ check "a playbook may insert into only some ToDo items${partial:+: $partial}" [ 
 
 INDEX="$REPO_DIR/components/principles/INDEX.md"
 has() { check "$3" grep -qF -- "$2" "$1"; }
-has "$INDEX" '承認ゲート、L0 の直接編集禁止、セキュリティ・プライバシーの指摘は、この順位では解除されない' 'the priority order does not waive the safeguards'
-has "$INDEX" 'Step 3.0' 'the index sends scope changes to re-approval'
-has "$INDEX" '承認ゲート、コミットの規則、Phase 2 以降は `/task` が所有し、Playbook では変えない' 'the index states the ownership boundary for every playbook'
+# Only text can hold these approval boundaries, so they are checked, but by their key terms:
+# rewording a sentence must not fail the test (issue #763).
+states() { check "$3" grep -qE -- "$2" "$1"; }
+states "$INDEX" '承認ゲート.*L0.*セキュリティ.*解除されない' 'the priority order does not waive the safeguards'
+states "$INDEX" '承認ゲート.*Phase 2 以降.*`/task` が所有' 'the index states the ownership boundary for every playbook'
+states "$INDEX" '承認範囲.*Step 3\.0.*`hold`' 'the index sends scope changes to re-approval or hold'
 has "$INDEX" 'backnotprop/pstack' 'the index credits the source'
 
 LICENSE="$REPO_DIR/components/principles/LICENSE-pstack"
@@ -171,7 +157,7 @@ has "$LICENSE" 'Permission is hereby granted, free of charge' 'the source permis
 
 TASK="$REPO_DIR/components/commands/task.md"
 has "$TASK" '<Command root>/../principles/INDEX.md' 'workers resolve the index from the command root'
-has "$TASK" '承認済みの方法・範囲・完了条件を変える必要がある場合は、修正も push もせず `hold`' 'Phase 3 holds when a principle would change the approved plan'
+states "$TASK" '原則.*承認済み.*変える必要.*push もせず.*`hold`' 'Phase 3 holds when a principle would change the approved plan'
 # The PR body is the durable record that scripts/analyze_playbook_principles.py aggregates (issue #651).
 PR_TEMPLATE="$REPO_DIR/components/templates/pr.md"
 for line in '## Playbook and principles' 'Playbooks:' '- `[playbook name]`: [why it applied, in one line]' 'Principles that changed a decision:' '- `[principle name]`: [the decision it changed, in one line]'; do
@@ -182,7 +168,7 @@ has "$TASK" 'Playbook and principles' 'task names the record section of the PR b
 copied=''
 while IFS= read -r name; do
   if grep -qF -- "$name" "$TASK"; then copied+=" $name"; fi
-done <<<"$PRINCIPLES"
+done < <(markdown_files "$REPO_DIR/components/principles")
 check "task does not copy the principle list${copied:+:$copied}" [ -z "$copied" ]
 
 if ((failures > 0)); then
