@@ -11,7 +11,7 @@ from the summary for any source and agent, and ``--backfill`` fills them while t
 native logs still exist.
 
 Worker volumes that cannot be read never stop the host aggregation; ``container_logs``
-in the report names the reason.
+in the report names the reason, and ``container_log_errors`` the cause of ``read_failed``.
 
 Metric support:
 - tokens, cache ratio, sessions, turns: Claude Code and Codex.
@@ -26,16 +26,16 @@ import argparse
 import json
 import statistics
 import sys
-import tempfile
+import tarfile
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.analyze_common import emit_json, repo_root  # noqa: E402
-from lib.container_logs import WorkerLogs, export_worker_logs  # noqa: E402
+from lib.container_logs import OK, ReadResult, WorkerLogs, export_worker_logs, read_worker_logs  # noqa: E402
 
 # Embedded per output row so the append-only summary stays parseable across future schema changes.
 # 2: added `source`; rows without it are from the host (issue #690).
@@ -144,33 +144,36 @@ def repo_name(cwd: str) -> str:
     return Path(cwd.rstrip("/")).name
 
 
+def parse_json_lines(lines: Iterable[str], session: Session) -> Iterator[dict[str, object]]:
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            session.bad_lines += 1
+            continue
+        if isinstance(data, dict):
+            yield data
+        else:
+            session.bad_lines += 1
+
+
 def iter_json_lines(path: Path, session: Session) -> Iterator[dict[str, object]]:
     try:
         with path.open(encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                if not line.strip():
-                    continue
-                try:
-                    data = json.loads(line)
-                except json.JSONDecodeError:
-                    session.bad_lines += 1
-                    continue
-                if isinstance(data, dict):
-                    yield data
-                else:
-                    session.bad_lines += 1
+            yield from parse_json_lines(handle, session)
     except OSError:
         session.unreadable = True
 
 
-def parse_claude_session(path: Path) -> Session:
+def read_claude_turns(session: Session, rows: Iterable[dict[str, object]]) -> None:
     # Claude Code emits one JSONL line per content block of an assistant message, repeating
     # identical `usage` across blocks; merge turns by message.id and deduplicate tool calls
     # by tool_use.id to avoid double-counting.
-    session = Session(AGENT_CLAUDE, path.stem)
     by_message: dict[str, Turn] = {}
     seen_tool_ids: set[str] = set()
-    for data in iter_json_lines(path, session):
+    for data in rows:
         if data.get("type") != "assistant":
             continue
         message = data.get("message")
@@ -216,15 +219,13 @@ def parse_claude_session(path: Path) -> Session:
                 if isinstance(file_path, str) and turn.reads is not None:
                     turn.reads.append(file_path)
     session.turns.sort(key=lambda t: t.ts)
-    return session
 
 
-def parse_codex_session(path: Path) -> Session:
-    session = Session(AGENT_CODEX, path.stem)
+def read_codex_turns(session: Session, rows: Iterable[dict[str, object]]) -> None:
     cwd = ""
     model = ""
     last_total = -1
-    for data in iter_json_lines(path, session):
+    for data in rows:
         payload = data.get("payload")
         if not isinstance(payload, dict):
             continue
@@ -278,20 +279,49 @@ def parse_codex_session(path: Path) -> Session:
     for turn in session.turns:
         if not turn.cwd:
             turn.cwd = cwd
-    return session
 
 
-def discover_sessions(claude_dir: Path, codex_dir: Path, source: str) -> Iterator[Session]:
+def discover_host_sessions(claude_dir: Path, codex_dir: Path) -> Iterator[Session]:
     if claude_dir.is_dir():
         for path in sorted(claude_dir.glob("*/*.jsonl")):
-            session = parse_claude_session(path)
-            session.source = source
+            session = Session(AGENT_CLAUDE, path.stem)
+            read_claude_turns(session, iter_json_lines(path, session))
             yield session
     if codex_dir.is_dir():
         for path in sorted(codex_dir.glob("**/rollout-*.jsonl")):
-            session = parse_codex_session(path)
-            session.source = source
+            session = Session(AGENT_CODEX, path.stem)
+            read_codex_turns(session, iter_json_lines(path, session))
             yield session
+
+
+def is_session_log(agent: str, path: PurePosixPath) -> bool:
+    """Select the same files as discover_host_sessions. path starts with the transcript directory."""
+    if agent == AGENT_CLAUDE:
+        return len(path.parts) == 3  # deeper files belong to subagents
+    return path.name.startswith("rollout-")
+
+
+def read_container_sessions(logs: WorkerLogs) -> tuple[list[Session], ReadResult]:
+    found: dict[str, Session] = {}
+    read_turns = read_claude_turns if logs.agent == AGENT_CLAUDE else read_codex_turns
+
+    def parse(tar: tarfile.TarFile, member: tarfile.TarInfo) -> None:
+        path = PurePosixPath(member.name)
+        content = tar.extractfile(member)
+        if content is None or not is_session_log(logs.agent, path):
+            return
+        session = Session(logs.agent, path.stem, source=SOURCE_CONTAINER)
+        # Not a TextIOWrapper: it needs seekable(), which a streamed archive does not have.
+        lines = (line.decode("utf-8", errors="replace") for line in content)
+        read_turns(session, parse_json_lines(lines, session))
+        found[member.name] = session
+
+    result = read_worker_logs(logs, parse)
+    # An incomplete week would never be corrected, because the summary is append-only.
+    if result.status != OK:
+        return [], result
+    # tar lists files in directory order, which is not stable.
+    return [found[name] for name in sorted(found)], result
 
 
 def turn_identity(turn: Turn) -> tuple[datetime, str, int, int, int, int]:
@@ -317,27 +347,31 @@ def merge_sessions(sessions: Iterable[Session]) -> list[Session]:
     return list(merged.values())
 
 
-def export_container_logs(args: argparse.Namespace, root: Path) -> dict[str, str]:
-    """Copy the worker transcripts to root/<agent>/ and return the status of each agent."""
-    workers = (
+def container_workers(args: argparse.Namespace) -> tuple[WorkerLogs, ...]:
+    return (
         WorkerLogs(AGENT_CLAUDE, args.claude_volume, CLAUDE_LOGS_DIR),
         WorkerLogs(AGENT_CODEX, args.codex_volume, CODEX_LOGS_DIR),
     )
-    return {logs.agent: export_worker_logs(logs, root / logs.agent) for logs in workers}
 
 
-def load_sessions(args: argparse.Namespace) -> tuple[list[Session], dict[str, str] | None]:
-    """Return all sessions and the status of the worker volumes (None if they were not requested)."""
-    sessions = list(discover_sessions(args.claude_dir, args.codex_dir, SOURCE_HOST))
-    statuses = None
-    if args.container_logs:
-        with tempfile.TemporaryDirectory(prefix="native-logs-") as tmp:
-            root = Path(tmp)
-            statuses = export_container_logs(args, root)
-            claude_dir = root / AGENT_CLAUDE / CLAUDE_LOGS_DIR
-            codex_dir = root / AGENT_CODEX / CODEX_LOGS_DIR
-            sessions.extend(discover_sessions(claude_dir, codex_dir, SOURCE_CONTAINER))
-    return merge_sessions(sessions), statuses
+def container_report(results: dict[str, ReadResult]) -> dict[str, object]:
+    report: dict[str, object] = {"container_logs": {agent: result.status for agent, result in results.items()}}
+    errors = {agent: result.error for agent, result in results.items() if result.error is not None}
+    if errors:
+        report["container_log_errors"] = errors
+    return report
+
+
+def load_sessions(args: argparse.Namespace) -> tuple[list[Session], dict[str, object]]:
+    """Return all sessions and the report on the worker volumes."""
+    sessions = list(discover_host_sessions(args.claude_dir, args.codex_dir))
+    if not args.container_logs:
+        return merge_sessions(sessions), {"container_logs": None}
+    results: dict[str, ReadResult] = {}
+    for logs in container_workers(args):
+        container_sessions, results[logs.agent] = read_container_sessions(logs)
+        sessions.extend(container_sessions)
+    return merge_sessions(sessions), container_report(results)
 
 
 @dataclass
@@ -505,13 +539,14 @@ def export_only(args: argparse.Namespace) -> dict[str, object]:
     # Old files would look like part of this export.
     if root.exists() and (not root.is_dir() or any(root.iterdir())):
         raise SystemExit(f"--export-container-logs needs an empty or missing directory: {root}")
-    return {"container_logs": export_container_logs(args, root)}
+    results = {logs.agent: export_worker_logs(logs, root / logs.agent) for logs in container_workers(args)}
+    return container_report(results)
 
 
 def run(args: argparse.Namespace, now: datetime | None = None) -> tuple[dict[str, object], int]:
     now = now or datetime.now(UTC)
     last_week = last_completed_week(now.date())
-    sessions, container_status = load_sessions(args)
+    sessions, container_logs_report = load_sessions(args)
     collected = collect(sessions)
     existing_keys = load_summary(args.summary)
     summary_weeks = {key[0] for key in existing_keys}
@@ -539,7 +574,7 @@ def run(args: argparse.Namespace, now: datetime | None = None) -> tuple[dict[str
         "gaps_without_native_data": gaps,
         "skipped_sessions": collected.skipped,
         "bad_lines": collected.bad_lines,
-        "container_logs": container_status,
+        **container_logs_report,
     }
     if args.check:
         return report, 1 if missing else 0
