@@ -82,7 +82,7 @@ assert_contains "$WORK_MULTI" '`venv` サブコマンドで構築した venv/.ve
 assert_absent "$WORK_MULTI" 'bash scripts/link-worktree-untracked.sh' 'work-multi does not require a linker script in the consumer repository'
 assert_contains "$WORK_MULTI" 'commands/work.md' 'work-multi delegates to commands/work.md'
 assert_contains "$WORK_MULTI" '一字一句そのまま実行する' 'work-multi executes work.md verbatim, no reinterpretation'
-assert_contains "$WORK_MULTI" '親 issue の検出、未完了の子 issue の依存関係確認、次に実行すべき子 issue の報告と終了は、`commands/work.md` が一元的に担います' 'work-multi delegates parent-issue handling to work.md'
+assert_contains "$WORK_MULTI" '親 issue の検出と、親 issue 専用の経路への引き渡しは、`commands/work.md` が一元的に担います' 'work-multi delegates parent-issue handling to work.md'
 assert_absent "$WORK_MULTI" 'gh issue view <子issue番号> --json number,title,state,blockedBy' 'work-multi does not duplicate child dependency lookup'
 assert_absent "$WORK_MULTI" '### G-0' 'work-multi does not duplicate work.md gate definitions'
 assert_absent "$WORK_MULTI" '### G-1' 'work-multi does not duplicate work.md gate definitions'
@@ -111,9 +111,8 @@ assert_contains "$WORK" '親 issue・label の事前ルーティング' 'work.md
 assert_contains "$WORK" 'subIssues' 'work.md reads native GitHub sub-issues'
 assert_contains "$WORK" '本文の未完了 task list' 'work.md supports existing parent task lists'
 assert_contains "$WORK" 'blockedBy' 'work.md reads native GitHub issue dependencies'
-assert_contains "$WORK" '全 issue が `CLOSED`' 'work.md only selects children whose blockers are closed'
-assert_contains "$WORK" '次は `/work #<子issue番号>` を実行してください' 'work.md reports the next child issue and exits'
-assert_contains "$WORK" '選んだ子 issue の実装、`/task-manager` への委譲、ブランチ作成は行わない' 'work.md never implements a selected child automatically'
+assert_contains "$WORK" '単独で指定された issue に open な native sub-issue がある場合は、`commands/task-manager-parent.md` を Read し' 'work.md hands a parent issue over to its own path'
+assert_absent "$WORK" '次は `/work #<子issue番号>` を実行してください' 'work.md no longer only suggests the next child issue'
 assert_contains "$WORK" '子 issue が 0 件の場合に限り、以下の label 判定へ進む' 'work.md skips label routing for parent issues'
 
 # --- AGENTS.md (outside managed block) documents /work-multi for container-worker changes ---

@@ -2,7 +2,7 @@
 
 `commands/work.md` と全く同じワークフローを、標準の `git worktree add` で作成した専用の linked worktree 内で実行するための、親エージェント非依存の並行セッション利用向けエントリポイントです（Claude Code・Codex CLI・Antigravity CLI `agy` のいずれでも同じ手順で動作します）。並行セッションが同じ working tree を共有すると、一方の `git checkout` がもう一方の作業中ファイルを書き換えてしまう衝突が起こり得ます（issue #296）。worktree で物理的に working tree を分離することでこれを防ぎます。
 
-`commands/work.md` 自体の判定ロジックは変更しません。ここで行うのは、`commands/work.md` の option 規則の先行適用、専用 worktree の作成、`${SESSION_TMP_DIR}/work-dir.txt` への記録、および未追跡アセットのリンク準備だけです。親 issue の検出、未完了の子 issue の依存関係確認、次に実行すべき子 issue の報告と終了は、`commands/work.md` が一元的に担います。
+`commands/work.md` 自体の判定ロジックは変更しません。ここで行うのは、`commands/work.md` の option 規則の先行適用、専用 worktree の作成、`${SESSION_TMP_DIR}/work-dir.txt` への記録、および未追跡アセットのリンク準備だけです。親 issue の検出と、親 issue 専用の経路への引き渡しは、`commands/work.md` が一元的に担います。
 
 ---
 

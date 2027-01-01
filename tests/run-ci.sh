@@ -35,6 +35,7 @@ workflow_tests() {
     tests/commands/test-work-multi.sh \
     tests/commands/test-work-host.sh \
     tests/commands/test-task-manager.sh \
+    tests/commands/test-task-manager-parent.sh \
     tests/commands/test-playbooks-principles.sh \
     tests/scripts/test-container-worker.sh \
     tests/scripts/test-link-worktree-untracked.sh \

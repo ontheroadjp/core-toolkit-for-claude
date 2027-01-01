@@ -361,6 +361,8 @@ merge のスクリプトは、作業ツリーのものではなく toolkit の `
 
 呼び出し元は、merge してよいという判断（レビューの approve、または L0 文言のユーザー承認）を済ませてから実行する。スクリプトはこの判断を確認しない。
 
+merge の方法は squash merge である。例外として、作業ブランチが `parent/<番号>-` で始まる PR（`commands/task-manager-parent.md`）だけは、どの呼び出し元からでも rebase merge し、拒否されても squash merge で代替しない。
+
 ```bash
 bash "<SESSION_TMP_DIR>/merge-pr.sh" --pr <完全な PR URL> --head <merge してよいと判断した full SHA>
 ```
