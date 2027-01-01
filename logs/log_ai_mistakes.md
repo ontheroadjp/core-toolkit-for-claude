@@ -1404,3 +1404,33 @@ impact: この実装の履歴が記録されず、後日の比較ができない
 preventable_by: skill_change
 improvement: components/commands/task-manager.md の「plan 承認後（親が行う）」の手順に、begin の実行を番号付きの手順として含める。
 status: open
+
+### 2027-01-01-224943568 未導入の環境でも必須にする検査を加え、merge と同時に既存の導入先を止める変更を handoff した
+date: 2027-01-01
+agent: サブエージェント（codex worker）
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #802 / PR #805
+category: wrong_assumption
+detected_by: self
+what_happened: link-worktree-untracked.sh の check-toolkit で .toolkit を必須にした。スクリプトは symlink で配布されるため、merge した時点で、install.sh を再実行していない導入先の /work-multi が起動前の検査で止まる状態だった。worker は完了条件を満たしたとして handoff し、親が PR 作成前に再現して見つけた。
+root_cause: 不明
+impact: worker の再開1回。PR 作成前に修正し、導入先への影響はない
+preventable_by: unknown
+improvement: 配布スクリプトの検査を厳しくする変更では、install.sh を再実行していない導入先で実行した結果をテストに含める
+status: open
+
+### 2027-01-01-224944809 install.sh が途中で停止すると、除外設定のないリンクが残る順序で実装した
+date: 2027-01-01
+agent: サブエージェント（codex worker）
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #802 / PR #805
+category: wrong_assumption
+detected_by: self
+what_happened: install.sh で、CI workflow の検査より前に .toolkit のリンクを作成した。検査で停止すると、.gitignore に登録されていない .toolkit が導入先に残る状態だった。変更前は、この停止で導入先に変更は残らなかった。親が PR 作成前に再現して見つけた。
+root_cause: 不明
+impact: worker の再開1回（同じ再開で修正）。導入先への影響はない
+preventable_by: unknown
+improvement: install.sh に変更操作を加えるときは、既存の停止経路ごとに、導入先が無変更のままかをテストする
+status: open
