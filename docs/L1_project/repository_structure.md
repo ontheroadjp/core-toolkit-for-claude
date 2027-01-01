@@ -16,7 +16,7 @@ core-toolkit-for-claude/
 │   ├── hooks/                       # Claude Code / Codex hook scripts と共有 helper（lib/）
 │   ├── playbooks/                   # 作業の種類ごとの進め方（/task Phase 1 が使う）
 │   ├── principles/                  # 設計判断の基準と、その選び方の索引（INDEX.md）
-│   ├── scripts/                     # project-local 配布用 shell scripts
+│   ├── scripts/                     # project-local 配布用 shell / Python scripts
 │   ├── skills/                      # Claude Code / Codex skills（wrapper + 自身に手順を持つスキル）
 │   └── templates/                   # issue / PR / README / AI ログ templates
 ├── components_global/               # ユーザー環境全体へ導入する status line 資産
@@ -41,7 +41,7 @@ Claude Code / Codex CLI が読む Markdown command 仕様の正本を置く。`w
 
 ### `components/skills/`
 
-Claude Code と Codex のスキルを置く。コマンド用の wrapper は対応する `components/commands/*.md` を正本として読み、`skill-improvement` と `principle-improvement` は直接呼び出し型スキルとして、`second-opinion` は `/task-manager` が使う内部向けスキルとして、自身の `SKILL.md` に手順を持つ。全量一覧は `docs/.ai/repo.profile.json:skills` を正本とする。
+Claude Code と Codex のスキルを置く。コマンド用の wrapper は対応する `components/commands/*.md` を正本として読み、`quality-benchmark`、`skill-improvement` と `principle-improvement` は直接呼び出し型スキルとして、`second-opinion` は `/task-manager` が使う内部向けスキルとして、自身の `SKILL.md` に手順を持つ。全量一覧は `docs/.ai/repo.profile.json:skills` を正本とする。
 
 根拠: `components/skills/work/SKILL.md`, `components/skills/skill-improvement/SKILL.md`, `components/skills/principle-improvement/SKILL.md`, `components/skills/second-opinion/SKILL.md`, `docs/.ai/repo.profile.json:skills`
 

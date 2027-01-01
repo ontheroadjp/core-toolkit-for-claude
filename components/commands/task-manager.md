@@ -1,5 +1,14 @@
 # /task-manager
 
+### 実装履歴（親のみ、各 issue 独立）
+
+原文を残さず後日照合したい場合も、対象・安全性・ダイジェスト生成の明示許可が揃う場合だけ、下記 --save-input の代わりに --fingerprint-input を使える。無許可なら標準入力も両フラグも使わない。
+
+対象 repo で `python3 -IB .codex/scripts/implementation-history.py`（Claude は .claude）に以下を渡す。失敗時は比較不能と最終報告し通常の配送を妨げない。親や別案・レビューの session を代用しない。
+
+- 採用 worker 初回 resume --approved 直前だけ `begin --entry work --session <worker-id> --agent <agent> --issue <N> --base <full-sha>`。入口が work-multi なら entry も合わせる。持ち込み変更、複数案件を分離不能、入力境界不明は --changed。原文保存の明示許可と機微情報なしの確認が揃う場合だけ --save-input と標準入力 JSON（request は元依頼、supplements は実装前の本人補足の文字列配列、issue_snapshot は受理時本文または null）を使う。原文をコマンド引数・一時ファイル・実行ログに残さない。計画や承認応答を含めない。
+- 同じ実装者の再開と Phase 3 修正は同じ ID のまま。merge 後 completed 遷移時に `finish --session <worker-id> --head <最終実装SHA> --merge <merge_commit>`。途中の要件変更・担当変更・記録異常があれば --changed を付ける。未 merge で打ち切り確定時のみ `abort --session <worker-id>`。記録欠損時に別案件で埋めない。
+
 `/work` から accepted implementation issue を受け取り、コンテナ内の `/task` worker に入力順に**完全直列で1件ずつ**実装させ、親として push・PR 作成・レビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。1〜3件の issue、または issue 番号のない1件の作業（`work_request`）を受け取ります。
 
 ユーザーへのプラン提示や委譲結果の待機で応答を終える場合は、`commands/work.md` の「Slack 通知に渡す状態」に従う。batch の完了通知は最終 cleanup を担う `/work` の親が記載する。

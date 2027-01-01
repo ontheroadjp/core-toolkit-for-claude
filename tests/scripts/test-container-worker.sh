@@ -4,8 +4,10 @@ set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 SCRIPT="$REPO_DIR/components/scripts/container-worker.sh"
+export XDG_STATE_HOME
 TMP_DIR=$(mktemp -d)
 TMP_DIR=$(cd "$TMP_DIR" && pwd -P)
+XDG_STATE_HOME="$TMP_DIR/state"
 trap 'rm -rf "${TMP_DIR:?}"' EXIT
 
 failures=0

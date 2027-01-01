@@ -1,5 +1,7 @@
 # /work
 
+実装履歴用に入口（work / work-multi）と対象ごとの元依頼・受理時の issue・実装前補足の境界を親で区別して task-manager に引き継ぐ。会話全文を転記しない。原文のローカル保存は既定で無効。利用者が対象を明示して許可済みの場合だけ保存可。保存確認を通常のゲートに加えない。
+
 単一 issue と複数 issue の両方に対する唯一の実装エントリポイントです。入力全体の read-only preflight、workspace 管理、routing、委譲後の cleanup を所有します。
 
 ```text

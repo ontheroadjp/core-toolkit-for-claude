@@ -86,7 +86,7 @@ test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-broken.md")" = "$TMP_DIR
 test "$(readlink "$PROJECT_ROOT/.codex/commands/foreign-valid.md")" = "$TMP_DIR/custom-guide.md"
 test -f "$PROJECT_ROOT/.codex/commands/plain.md" && test ! -L "$PROJECT_ROOT/.codex/commands/plain.md"
 rm -f "$PROJECT_ROOT/.codex/commands/foreign-broken.md" "$PROJECT_ROOT/.codex/commands/foreign-valid.md" "$PROJECT_ROOT/.codex/commands/plain.md"
-for item in commands/work.md hooks/lib/session-id.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh scripts/pending-log.sh commands/work-multi-auto.md skills/work-multi-auto skills/work templates/pr.md; do
+for item in commands/work.md hooks/lib/session-id.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh scripts/pending-log.sh scripts/implementation-history.py skills/quality-benchmark commands/work-multi-auto.md skills/work-multi-auto skills/work templates/pr.md; do
   test "$(readlink "$PROJECT_ROOT/.codex/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$PROJECT_ROOT/.codex/$item"
 done
@@ -159,7 +159,7 @@ fi
 test ! -L "$CLAUDE_PROJECT/.claude/commands/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/skills/README.md"
 test ! -L "$CLAUDE_PROJECT/.claude/templates/README.md"
-for item in commands/work.md hooks/auto-approve-readonly.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh scripts/pending-log.sh commands/work-multi-auto.md skills/work-multi-auto skills/work templates/pr.md; do
+for item in commands/work.md hooks/auto-approve-readonly.sh scripts/worktree-status.sh scripts/verify-session-approved.sh scripts/check-delivery-snapshot.sh scripts/container-worker.sh scripts/merge-pr.sh scripts/list-backlog.sh scripts/pending-log.sh scripts/implementation-history.py skills/quality-benchmark commands/work-multi-auto.md skills/work-multi-auto skills/work templates/pr.md; do
   test "$(readlink "$CLAUDE_PROJECT/.claude/$item")" = "$TOOLKIT_ROOT/components/$item"
   test -e "$CLAUDE_PROJECT/.claude/$item"
 done
@@ -499,6 +499,10 @@ for agent in codex claude; do
     project=$CLAUDE_PROJECT
   fi
   instructions=$project/AGENTS.md
+  skill=$(realpath -e "$project/.$agent/skills/quality-benchmark/SKILL.md")
+  kit=$(dirname "$(dirname "$(dirname "$(dirname "$skill")")")")
+  test "$kit" = "$TOOLKIT_ROOT"
+  (cd "$kit" && python3 -B -m scripts.quality_benchmark --help >/dev/null)
   grep -Fq ".$agent/commands/<name>.md" "$instructions"
   grep -Fq 'AI エージェントがこのリポジトリで作業する際はここを先に読む。' "$instructions"
   test ! -e "$project/CLAUDE.md"
