@@ -572,7 +572,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 - **範囲**: 原則は承認範囲を広げる理由にならない。方法・範囲・完了条件を変える場合、Phase 1 では Step 3.0 の再承認を得て、Phase 3 では `hold` で停止する。
 - **記録**: Phase 1 の内部プランと PR 本文には、使ったすべての Playbook とそれぞれの1行の理由、判断を変えた原則だけを書く。PR 本文は `components/templates/pr.md` の `Playbook and principles` の固定形式に従い、`scripts/analyze_playbook_principles.py` が集計する。効果を後から確かめて見直すためである（issue #651）。
 - **配布**: `install.sh` が両 agent へ symlink する。Playbook と原則は backnotprop/pstack（MIT License）を参考に書き直したもので、ライセンス全文は `components/principles/LICENSE-pstack` に置く。原則の `curate-principles.md` と `least-privilege-and-separation.md` は pstack に由来しない独自のものである。
-- **サイト**: `site/` の英・日・中の開発者向けページに、全原則の名前と簡潔な説明を載せる。古くなるのを防ぐため、索引とサイトに原則の個数は書かない。
+- **サイト**: `site/` の英・日・中の開発者向けページに、原則の名前と簡潔な説明を載せる。サイトは参考資料であり、ユーザーが明示的に指示したときだけ更新する。サイト内で整合し、`site-build` が通る限り、現在の実装とのずれを許容する。原則の追加・変更のたびに3言語を同時に直す負担を避けるためで、テストでも一致を検査しない（issue #763）。索引とサイトに原則の個数は書かない。
 
 根拠: `components/principles/INDEX.md`, `components/playbooks/`, `components/commands/task.md:122-165`, `components/commands/task.md:342-349`, `components/commands/review-merge.md:208-219`, `components/commands/mtg.md:52-81`, `site/developer/index.md`, `site/ja/developer/index.md`, `site/zh/developer/index.md`, issue #628, issue #630, issue #640, issue #649, issue #661, issue #681
 
@@ -596,9 +596,9 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 根拠: `tests/commands/test-workflow-contracts.sh:1-630`
 
-`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、優先順位と適用場面、一括読みと再読の禁止、`/task` の Phase 1・Phase 3 からの参照、ライセンス表示、サイト3言語のページが全原則を1回ずつ説明していること、PR テンプレートの記録形式、上流の制約を扱う原則の文言を検証する。Playbook については、3つの見出し、所有範囲の節がないこと、挙げる原則が1〜3件であること（コマンドや他の Playbook は数えない）、差し込み先が基本 ToDo の項目であること、組み合わせの規則、廃止した Playbook や単一選択の記述が残っていないことも検証する。`investigation.md` は `/how`・`/why` への参照と手順を複製していないこと、`prototype.md` は書き込み先と3つの禁止事項を検査する。一時コピーで一覧の行・ファイル・見出し・差し込み先・参照・隔離の指定を崩し、検査が失敗することも確認する。
+`tests/commands/test-playbooks-principles.sh` は、`INDEX.md` の一覧と実ファイルの双方向の一致、各ファイルの構成と行数、参照切れ、`/task` からの索引の参照、ライセンス表示、PR テンプレートの記録形式を検証する。資産の一覧はテストに持たず、ファイルと索引を直接比べる。文言は、承認ゲートと保護の維持、`/task` の所有範囲、範囲変更時の再承認と `hold` という安全境界だけを、要点の語で検査する。表現を整えただけで失敗するのを防ぐためである（issue #763）。Playbook については、3つの見出し、所有範囲の節がないこと、挙げる原則が1〜3件であること（コマンドや他の Playbook は数えない）、差し込み先が基本 ToDo の項目であることも検証する。`investigation.md` は `/how`・`/why` への参照と手順を複製していないこと、`prototype.md` は書き込み先と3つの禁止事項を検査する。一時コピーで一覧の行・ファイル・見出し・差し込み先・参照・隔離の指定を崩し、検査が失敗することも確認する。
 
-根拠: `tests/commands/test-playbooks-principles.sh:1-243`, issue #628, issue #630, issue #640, issue #649, issue #765
+根拠: `tests/commands/test-playbooks-principles.sh:1-178`, issue #628, issue #763, issue #765
 
 `tests/install/test-install.sh` は project-local installer（agent 選択なしで両 agent を導入）の symlink 更新・hook 設定・既存指示保持・`AGENTS.md` 直接管理・旧 `CLAUDE.md` 構成からの自動移行・shadowing 警告・冪等性に加え、Playbook と原則の両 agent への導入、廃止した資産の symlink の除去、ユーザー所有ファイルの保持を検証する。`tests/install/test-global-install.sh` は global status line の導入と独立性を検証する。`tests/install/test-setup-statusline-for-codex.sh` は fresh config、`[tui]` 不在、既存 status line 置換、他設定の維持、再実行を個別に検証する。
 

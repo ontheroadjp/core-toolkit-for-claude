@@ -1299,3 +1299,18 @@ impact: task-manager.md の読み直し1回。実装と成果物への影響は�
 preventable_by: hook
 improvement: 同じ違反が続いているため、commands・skills・principles・playbooks の md をシェルの cat・sed・head で読む操作を、専用の読み取りツールを案内して止める PreToolUse hook を検討する
 status: open
+
+### 2027-01-01-155956004 docs-sync の引き継ぎノートを docs 更新の後に書いた
+date: 2027-01-01
+agent: コンテナ worker
+workflow: task
+step: task Phase 2 Step 1
+issue_pr: #768 / PR #779
+category: other
+detected_by: self
+what_happened: Phase 2 Step 1 で用意する docs-sync-handoff.md を、Step 2 の /docs-sync（HARD STOP による /init-docs の documentation-only 実行を含む）が終わった後に書いた。docs の更新は git diff に基づいて行い、ノートは入力に使っていない。worker が handoff で報告した。#775 の作業でも同じ手順の前後が記録されている。
+root_cause: 不明
+impact: 手戻りなし。PR 本文の Docs Sync Result に事実を記載した
+preventable_by: skill_change
+improvement: 同じ前後が2回起きたため、同じ会話で実装した worker にも docs-sync-handoff.md が必要かを見直す。必要なら、docs-sync.md の開始時にファイルの有無を確認する手順を加える
+status: open
