@@ -297,7 +297,7 @@ status: open
 date: 2027-01-01
 workflow: task
 stopped_at: task Phase 2 ガード
-issue_pr: #803
+issue_pr: #803 / PR #807
 stop_type: environment_error
 stop_reason: task.md の clean 条件に対し、worktree-status.sh は開始時から存在する .claude と .codex を未追跡と報告した。指定の stash push では退避対象がなかった。
 was_necessary: unclear

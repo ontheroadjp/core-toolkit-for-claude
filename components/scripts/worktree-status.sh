@@ -54,6 +54,24 @@ if [[ "$git_dir" != "$common_git_dir" || "$repo_root" == *"$WORKTREE_PATH_FRAGME
     is_managed_worktree=yes
 fi
 
+worker_manifest=${CLAUDE_CODE_KIT_WORKER_MANIFEST:-}
+if [[ ${CLAUDE_CODE_KIT_CONTAINER_WORKER:-} == 1 && "$git_dir" != "$common_git_dir" &&
+      -f "$worker_manifest" && ! -L "$worker_manifest" ]] &&
+    IFS= read -r snapshot_root < "$worker_manifest" && [[ "$snapshot_root" == "$repo_root" ]]; then
+    # Expand directories so a recorded link cannot hide an untracked sibling (#808).
+    git -C "$target_dir" status --porcelain -z --untracked-files=all |
+        while IFS= read -r -d '' entry; do
+            path=${entry:3}
+            if [[ ${entry:0:2} == '??' && -L "$repo_root/$path" && "$path" != *$'\n'* ]] &&
+                grep -Fxq -- "$path" "$worker_manifest" &&
+                [[ "$(readlink "$repo_root/$path")" == "${common_git_dir%/.git}/$path" ]]; then
+                continue
+            fi
+            printf '%s\n' "$entry"
+        done
+    exit 0
+fi
+
 if [[ "$is_managed_worktree" != yes || -z "$session_tmp_dir" ]]; then
     git -C "$target_dir" status --porcelain
     exit 0

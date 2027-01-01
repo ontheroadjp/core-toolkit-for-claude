@@ -130,6 +130,35 @@ if [[ "$workdir_status" != $' M tracked.txt\n?? real.txt' ]]; then
     printf 'FAIL: expected only tracked and untracked changes, got: %s\n' "$workdir_status"
     failures=$((failures + 1))
 fi
+unlink "$LINKED_WT/real.txt"
+printf 'tracked\n' > "$LINKED_WT/tracked.txt"
+
+worker_status() (
+    cd "$LINKED_WT"
+    CLAUDE_CODE_KIT_CONTAINER_WORKER=1 CLAUDE_CODE_KIT_SESSION_ID=other-worker \
+        CLAUDE_CODE_KIT_WORKER_MANIFEST="$LINKED_TMP/snapshot" bash "$SCRIPT"
+)
+printf '%s\n' "$LINKED_WT" linked.txt .claude .codex nested/link > "$LINKED_TMP/snapshot"
+mkdir "$LINKED_WT/nested"
+for name in .claude .codex nested/link; do
+    ln -s "$LINKED_MAIN/$name" "$LINKED_WT/$name"
+done
+result="$(worker_status)"
+[[ -z "$result" ]] || { printf 'FAIL: worker sees parent links: %s\n' "$result"; exit 1; }
+
+printf 'real\n' > "$LINKED_WT/real.txt"
+printf 'changed\n' > "$LINKED_WT/tracked.txt"
+
+touch "$LINKED_WT/nested/other"
+ln -s "$LINKED_MAIN/unknown" "$LINKED_WT/unknown"
+ln -sfn "$LINKED_MAIN/other" "$LINKED_WT/.codex"
+unlink "$LINKED_WT/.claude"
+touch "$LINKED_WT/.claude"
+result="$(worker_status)"
+[[ "$result" == $' M tracked.txt\n?? .claude\n?? .codex\n?? nested/other\n?? real.txt\n?? unknown' ]] ||
+    { printf 'FAIL: unexpected worker changes: %s\n' "$result"; exit 1; }
+printf '%s\n' "$LINKED_MAIN" linked.txt > "$LINKED_TMP/snapshot"
+[[ "$(worker_status)" == *'?? linked.txt'* ]]
 
 printf '%s\n' "${TMP_DIR}/missing-dir" > "${LINKED_TMP}/work-dir.txt"
 rc=0

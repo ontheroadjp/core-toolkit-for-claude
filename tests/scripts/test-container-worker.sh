@@ -1064,6 +1064,11 @@ approve
 TARGET_TMP_DIR=$(bash "$REPO_DIR/components/hooks/lib/session-paths.sh" session-tmp-dir)
 mkdir -p "$TARGET_TMP_DIR"
 printf '%s\n' "$LINKED" >"$TARGET_TMP_DIR/work-dir.txt"
+printf '.claude\n' >"$TARGET_TMP_DIR/worktree-untracked-symlinks.txt"
+has_worker_snapshot() {
+  grep -qxF 'CLAUDE_CODE_KIT_WORKER_MANIFEST=/run/claude-code-kit-links' "$FAKE_STATE/args" &&
+    grep -q ',dst=/run/claude-code-kit-links,readonly$' "$FAKE_STATE/args"
+}
 
 run ok start "$TMP_DIR/prompt"
 check 'work-dir.txt start succeeds' [ "$code" -eq 0 ]
@@ -1072,6 +1077,10 @@ check 'work-dir.txt start mounts worktree read-only' mounts "$LINKED" readonly
 
 run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
 check 'work-dir.txt approved resume uses caller approval record' [ "$code" -eq 0 ]
+check 'task worker gets read-only link snapshot' has_worker_snapshot
+run ok start --approved "$TMP_DIR/prompt"
+check 'fix worker gets read-only link snapshot' has_worker_snapshot
+check 'parent session directory stays private' test "$(grep -cF "$TARGET_TMP_DIR" "$FAKE_STATE/args")" -eq 0
 check 'work-dir.txt approved resume mounts worktree writable' mounts "$LINKED"
 
 run conflict start "$TMP_DIR/prompt"
