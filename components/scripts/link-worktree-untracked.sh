@@ -184,7 +184,7 @@ case "$1" in
                 ;;
         esac
         cd "$target_dir"
-        for toolkit_dir in .claude .codex; do
+        for toolkit_dir in .claude .codex .toolkit; do
             [[ -e "${source_dir}/${toolkit_dir}" ]] || continue
             if [[ -L "$toolkit_dir" ]]; then
                 if [[ "$(readlink "$toolkit_dir")" != "${source_dir}/${toolkit_dir}" ]]; then
@@ -219,8 +219,21 @@ case "$1" in
             exit 1
         fi
         source_dir="$(<"$source_file")"
+        toolkit_script="$(readlink -f "${BASH_SOURCE[0]}")"
         cd "$target_dir"
         result=0
+        # Installed scripts update before users rerun the installer (#802).
+        if [[ ! -e "$source_dir/.toolkit" && ! -L "$source_dir/.toolkit" ]]; then
+            echo "Warning: .toolkit is missing; rerun install.sh in $source_dir." >&2
+        elif [[ ! -L .toolkit || ! -L "$source_dir/.toolkit" ||
+              "$(readlink .toolkit)" != "$source_dir/.toolkit" ||
+              ! .toolkit/scripts/link-worktree-untracked.sh -ef "$toolkit_script" ]]; then
+            echo "Invalid .toolkit link. Run install.sh in $source_dir and link-toolkit again." >&2
+            result=1
+        elif [[ ! -r .toolkit/commands/task.md ]]; then
+            echo 'Missing or unreadable .toolkit/commands/task.md' >&2
+            result=1
+        fi
         [[ "$needs_claude" = no ]] || check_toolkit_dir "$source_dir" .claude 'codex or agy' || result=1
         [[ "$needs_codex" = no ]] || check_toolkit_dir "$source_dir" .codex claude || result=1
         exit "$result"

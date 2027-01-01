@@ -144,9 +144,10 @@ configure_codex_hooks() {
 
 ensure_gitignore_entries() {
   local agent_dir=$1 settings_name=$2 gitignore="$PROJECT_ROOT/.gitignore" marker='# core-toolkit-for-claude (install.sh)' path entry
-  for path in "$agent_dir/commands" "$agent_dir/hooks" "$agent_dir/scripts" "$agent_dir/skills" "$agent_dir/templates" "$agent_dir/playbooks" "$agent_dir/principles" "$agent_dir/$settings_name"; do
+  for path in .toolkit "$agent_dir/commands" "$agent_dir/hooks" "$agent_dir/scripts" "$agent_dir/skills" "$agent_dir/templates" "$agent_dir/playbooks" "$agent_dir/principles" "$agent_dir/$settings_name"; do
     entry="$path"
-    [ -d "$PROJECT_ROOT/$path" ] && entry="$path/"
+    # A trailing slash excludes real directories only (#802).
+    [ "$path" != .toolkit ] && [ -d "$PROJECT_ROOT/$path" ] && entry="$path/"
     # Skip exact duplicates and paths an existing rule already ignores.
     if [ -f "$gitignore" ] && grep -qxF "$entry" "$gitignore"; then continue; fi
     if git -C "$PROJECT_ROOT" check-ignore -q "$path"; then continue; fi
@@ -291,6 +292,13 @@ install_codex() {
   configure_codex_hooks
 }
 
+if [[ -e .toolkit || -L .toolkit ]]; then
+  if [[ ! -L .toolkit || ! .toolkit -ef "$TOOLKIT_ROOT/components" ]]; then
+    printf 'ERROR: .toolkit conflicts with %s/components\n' "$TOOLKIT_ROOT" >&2
+    exit 1
+  fi
+fi
+
 gate_path="$(bash "$TOOLKIT_ROOT/components/scripts/merge-pr.sh" --inspect-workflows)"
 if [ -z "$gate_path" ]; then
   mkdir -p .github/workflows
@@ -299,6 +307,9 @@ if [ -z "$gate_path" ]; then
   printf 'Created .github/workflows/ci-gate.yml\n'
 fi
 
+if [[ ! -L .toolkit ]]; then
+  ln -s "$TOOLKIT_ROOT/components" .toolkit
+fi
 install_claude
 install_codex
 # Run last so the instruction report is the final output before the completion line.

@@ -15,6 +15,27 @@ mkdir -p "$XDG_CONFIG_HOME"
 mkdir -p "$TEST_HOME/.claude/commands"
 git init -q "$PROJECT_ROOT"
 
+for kind in file directory symlink dangling missing-gate; do
+  repo="$TMP_DIR/$kind"
+  git init -q "$repo"
+  case "$kind" in
+    file) echo keep >"$repo/.toolkit" ;;
+    directory) mkdir "$repo/.toolkit" ;;
+    symlink) ln -s "$TEST_HOME" "$repo/.toolkit" ;;
+    dangling) ln -s missing "$repo/.toolkit" ;;
+    missing-gate)
+      mkdir -p "$repo/.github/workflows"
+      printf '%s\n' 'on: pull_request' 'jobs:' '  build: {runs-on: ubuntu-latest, steps: [{run: echo OK}]}' >"$repo/.github/workflows/build.yml"
+      ;;
+  esac
+  cp -a "$repo" "$repo.before"
+  if (cd "$repo" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); then
+    echo "Unexpected install over $kind" >&2
+    exit 1
+  fi
+  diff -r --no-dereference "$repo.before" "$repo"
+done
+
 ln -s "$TOOLKIT_ROOT/components/commands/work.md" "$TEST_HOME/.claude/commands/work.md"
 printf '{"hooks":{},"statusLine":{"command":"bash ~/.claude/statusline.sh"}}\n' >"$TEST_HOME/.claude/settings.json"
 mkdir -p "$TEST_HOME/.codex"
@@ -50,7 +71,11 @@ ln -s "$TOOLKIT_ROOT/components/templates/README.md" "$PROJECT_ROOT/.codex/templ
 printf 'user guide\n' > "$TMP_DIR/custom-guide.md"
 ln -s "$TMP_DIR/custom-guide.md" "$PROJECT_ROOT/.codex/skills/README.md"
 (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+[[ -L "$PROJECT_ROOT/.toolkit" && "$PROJECT_ROOT/.toolkit" -ef "$TOOLKIT_ROOT/components" ]]
+git -C "$PROJECT_ROOT" check-ignore -q .toolkit
+cp -a "$PROJECT_ROOT" "$TMP_DIR/installed"
 (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null)
+diff -r --no-dereference "$TMP_DIR/installed" "$PROJECT_ROOT"
 test ! -L "$PROJECT_ROOT/.codex/commands/README.md"
 test ! -L "$PROJECT_ROOT/.codex/templates/README.md"
 test "$(readlink "$PROJECT_ROOT/.codex/skills/README.md")" = "$TMP_DIR/custom-guide.md"

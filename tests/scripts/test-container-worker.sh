@@ -71,6 +71,10 @@ case "$1 ${2:-}" in
     printf '%s' "$2" >"$cidfile"
     touch "$FAKE_STATE/containers/$2"
     cat >"$FAKE_STATE/prompt"
+    if [[ -n "${CHANGE_LINK:-}" ]]; then
+      unlink "$CHANGE_LINK"
+      if [[ "$FAKE_MODE" == ok ]]; then ln -s elsewhere "$CHANGE_LINK"; fi
+    fi
     # Prove what the container's shell does before the agent starts, with this run's environment.
     if [ -n "${FAKE_ENTRY:-}" ]; then
       settings=()
@@ -211,12 +215,21 @@ check 'resume turns off commit attribution' no_commit_attribution
 for path in "$TARGET"/{.git/config,.git/hooks,.claude,.codex,.agents,.agent,_agents,_agent,.gemini} "$REPO_DIR" "$SHARED"; do
   check "read-only mount: ${path##*/}" grep -qxF "type=bind,src=$path,dst=$path,readonly" "$FAKE_STATE/args"
 done
-# The writable repository, the eleven read-only mounts above and the login volume.
-check 'nothing else is mounted' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 13 ]
+check 'absent .toolkit is protected' mounts "$TARGET/.toolkit" readonly
+check 'nothing else is mounted' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 14 ]
 for path in .codex .agents .agent _agents _agent .gemini; do
   check "a protected directory that was absent is removed again: $path" [ ! -e "$TARGET/$path" ]
 done
 check 'a protected directory that existed is kept' [ -d "$TARGET/.git/hooks" ]
+ln -s "$REPO_DIR/components" "$TARGET/.toolkit"
+for mode in ok crash timeout; do
+  CHANGE_LINK="$TARGET/.toolkit" run "$mode" resume --approved "$session_id" "$TMP_DIR/prompt"
+  check "$mode: link tampering fails" [ "$code" -eq 1 ]
+  check "$mode: failed header" grep -qx 'worker_status: failed' "$OUT"
+  check "$mode: restoration reported" grep -Fxq '.toolkit changed; original link restored' "$OUT"
+  check "$mode: original link restored" [ "$(readlink "$TARGET/.toolkit")" = "$REPO_DIR/components" ]
+done
+unlink "$TARGET/.toolkit"
 mv "$TARGET/.git/hooks" "$TMP_DIR/hooks-aside"
 run ok resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'absent Git hooks are protected too' grep -qxF "type=bind,src=$TARGET/.git/hooks,dst=$TARGET/.git/hooks,readonly" "$FAKE_STATE/args"
@@ -250,7 +263,8 @@ check 'an approved start makes the repository writable' mounts "$TARGET"
 for path in "$TARGET"/{.git/config,.git/hooks,.claude,.codex,.agents,.agent,_agents,_agent,.gemini} "$REPO_DIR" "$SHARED"; do
   check "approved start: read-only mount: ${path##*/}" mounts "$path" readonly
 done
-check 'an approved start mounts nothing else' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 13 ]
+check 'an approved start protects .toolkit' mounts "$TARGET/.toolkit" readonly
+check 'an approved start mounts nothing else' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 14 ]
 fresh_id=$(sed -n 's/^session_id: //p' "$OUT")
 check 'an approved start reports its session id' grep -qxF -- "$fresh_id" "$FAKE_STATE/args"
 check 'an approved start is a new conversation' [ "$fresh_id" != "$session_id" ]
@@ -1029,7 +1043,8 @@ for path in "$TARGET" "$TARGET/.git/config" "$TARGET/.git/hooks" \
   check "linked worktree read-only mount: ${path#"$TMP_DIR"/}" mounts "$path" readonly
 done
 # 2 writable (worktree, common git dir) + 13 read-only above + 1 login volume.
-check 'linked worktree approved resume mounts nothing else' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 16 ]
+check 'linked worktree protects .toolkit' mounts "$LINKED/.toolkit" readonly
+check 'linked worktree approved resume mounts nothing else' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 17 ]
 for path in .codex .agents .agent _agents _agent .gemini; do
   check "linked worktree placeholder removed: $path" [ ! -e "$LINKED/$path" ]
 done

@@ -356,6 +356,17 @@ for agent in claude codex agy; do
     expect_check 0 "check-toolkit accepts a linked toolkit for $agent" "$agent"
 done
 expect_check 0 'check-toolkit accepts all agents together' claude codex agy
+[[ -r "$CK_WT/.toolkit/commands/task.md" ]]
+ck_env bash "$SCRIPT" unlink
+[[ ! -L "$CK_WT/.toolkit" && -r "$CK_SRC/.toolkit/commands/task.md" ]]
+ck_env bash "$SCRIPT" link-toolkit
+unlink "$CK_WT/.toolkit"
+expect_check 1 'missing shared toolkit blocks all agents' claude codex agy
+mv "$CK_SRC/.toolkit" "$CK_SRC/saved-toolkit"
+expect_check 0 'older installations still pass agent checks' codex
+expect_output "rerun install.sh in $CK_SRC" 'warns where to install the shared link'
+mv "$CK_SRC/saved-toolkit" "$CK_SRC/.toolkit"
+ck_env bash "$SCRIPT" link-toolkit
 expect_check 2 'check-toolkit rejects an unknown agent' claude other
 expect_check 1 'check-toolkit needs an agent'
 
