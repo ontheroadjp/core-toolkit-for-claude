@@ -31,7 +31,6 @@
     "test:local-install": "bash tests/install/test-local-install.sh",
     "test:codex-statusline": "bash tests/install/test-setup-statusline-for-codex.sh",
     "test:link-worktree-untracked": "bash tests/scripts/test-link-worktree-untracked.sh",
-    "test:rename-thread": "bash tests/scripts/test-rename-thread.sh",
     "test:worktree-status": "bash tests/scripts/test-worktree-status.sh",
     "test:verify-session-approved": "bash tests/scripts/test-verify-session-approved.sh",
     "test:check-delivery-snapshot": "bash tests/scripts/test-check-delivery-snapshot.sh",

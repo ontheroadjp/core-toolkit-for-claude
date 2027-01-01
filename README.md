@@ -186,7 +186,6 @@ bash tests/commands/test-playbooks-principles.sh
 bash tests/install/test-install.sh
 bash tests/install/test-setup-statusline-for-codex.sh
 bash tests/scripts/test-link-worktree-untracked.sh
-bash tests/scripts/test-rename-thread.sh
 bash tests/scripts/test-worktree-status.sh
 bash tests/scripts/test-verify-session-approved.sh
 bash tests/scripts/test-check-delivery-snapshot.sh
