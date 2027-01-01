@@ -18,11 +18,11 @@ site は `site/` 配下で npm を使う。npm を利用する際は最初に `n
 ## Local Tooling Environment
 
 Observed by /init-docs:
-- gh: 2.108.0 (worker)
-- gh auth: unconfirmed
-- node: v24.24.0 (worker)
-- npm: 11.21.3 (worker)
-- Node runtime manager hints: unconfirmed
+- gh: 2.102.0
+- gh auth: logged in to github.com; active account available for repository operations
+- node: v24.16.0
+- npm: 11.13.0
+- Node runtime manager hints: mise (`node 24.16.0`)
 
 Notes:
 - If `gh` operations fail with API schema or compatibility errors, check `gh --version` first. Prefer upgrading `gh` when possible; if upgrading is impossible, use an equivalent `gh api` REST call or GitHub Web UI for the affected operation.
