@@ -15,7 +15,7 @@ mkdir -p "$XDG_CONFIG_HOME"
 mkdir -p "$TEST_HOME/.claude/commands"
 git init -q "$PROJECT_ROOT"
 
-for kind in file directory symlink dangling; do
+for kind in file directory symlink dangling missing-gate; do
   repo="$TMP_DIR/$kind"
   git init -q "$repo"
   case "$kind" in
@@ -23,6 +23,10 @@ for kind in file directory symlink dangling; do
     directory) mkdir "$repo/.toolkit" ;;
     symlink) ln -s "$TEST_HOME" "$repo/.toolkit" ;;
     dangling) ln -s missing "$repo/.toolkit" ;;
+    missing-gate)
+      mkdir -p "$repo/.github/workflows"
+      printf '%s\n' 'on: pull_request' 'jobs:' '  build: {runs-on: ubuntu-latest, steps: [{run: echo OK}]}' >"$repo/.github/workflows/build.yml"
+      ;;
   esac
   cp -a "$repo" "$repo.before"
   if (cd "$repo" && HOME="$TEST_HOME" bash "$TOOLKIT_ROOT/install.sh" >/dev/null 2>&1); then

@@ -297,8 +297,6 @@ if [[ -e .toolkit || -L .toolkit ]]; then
     printf 'ERROR: .toolkit conflicts with %s/components\n' "$TOOLKIT_ROOT" >&2
     exit 1
   fi
-else
-  ln -s "$TOOLKIT_ROOT/components" .toolkit
 fi
 
 gate_path="$(bash "$TOOLKIT_ROOT/components/scripts/merge-pr.sh" --inspect-workflows)"
@@ -309,6 +307,9 @@ if [ -z "$gate_path" ]; then
   printf 'Created .github/workflows/ci-gate.yml\n'
 fi
 
+if [[ ! -L .toolkit ]]; then
+  ln -s "$TOOLKIT_ROOT/components" .toolkit
+fi
 install_claude
 install_codex
 # Run last so the instruction report is the final output before the completion line.
