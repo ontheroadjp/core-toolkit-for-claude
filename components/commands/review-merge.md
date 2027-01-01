@@ -76,7 +76,7 @@ log_events: <ミス・想定外の停止の記録一覧 | none>
 6. issue と承認済みプランの扱い:
    - `issue` が未指定（`standalone` 等）の場合、PR 本文の `Closes` / `Fixes` / `Resolves` から取得する。なければ `issue: none` とする。
    - `approved_plan` が `none`（`standalone` 等）の場合、観点 1 の完了条件と観点 2 の範囲は PR タイトル・本文の記述を基準にし、承認済みプランがない旨をレビュアーに明示する。
-7. `docs/L3_implementation`（`specification_summary.md` 等）が repo に存在しない場合、観点 4 は `docs/` の純度ルールおよび既存 docs との同期のみを評価し、L3 が存在しない旨を理由に添える（`docs/` 自体が存在しない場合は `ok` で理由に「docs なし（N/A）」と書く）。`criteria` の6行は常に必須で、判定フォーマットを変えない。
+7. AGENTS.md の保存基準を適用し、旧文書の有無は判定に使わない。
 8. 親 chain の解決（`standalone` の事前宣言）:
    - `standalone` かつ `issue` が特定できた場合、開始時に `gh api repos/:owner/:repo/issues/<N>/parent` を親がなくなるまで辿って親・祖先 issue の番号を解決する（read のみ）。開始時の宣言（「approve なら squash merge まで進む」）に「merge 後に `commands/close-issue.md` で #N と親 chain #P1, #P2 を close し得る」ことを含める。明示呼び出しが承認であり、解決した番号だけを `close-issue` に渡す（ここに含まれない番号は close しない）。`issue` が `none` の場合は呼ばない。
 9. ミス・停止のログ記録:
@@ -210,7 +210,7 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
 1. issue の完了条件を満たしているか
 2. 承認済みプランと一致しているか: 範囲を超えた変更がないこと、および承認済みの方法・ユーザー決定事項が置換されておらず、完了条件・プラン項目に未達や代替がないこと。PR 本文の `Deviations from the approved plan` が実際の diff と整合していること。未申告の逸脱は blocking。`logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md` への記録の追加と `issue_pr` の番号の補完は、常設規則による自動の処理なので、範囲を超えた変更として扱わない。ただし、`issue_pr` が別の作業を指す記録が差分にあれば、別作業の pending ログの自動合流であることと対象の `issue_pr` が、PR 本文の `Changed Files` と `Notes for Reviewers` の両方に書かれていることを確認する。書かれていなければ未申告の変更として blocking とする
 3. テスト・検証が十分か
-4. docs 同期・SSOT 所有境界・`docs/` 純度ルールを満たしているか: 実装変更に対する `docs/`（`specification_summary.md`・`docs/.ai/repo.profile.json` 等）および `README.md` の同期が取れていること。単方向投影（`implementation code -> docs/`）と SSOT 所有マトリクスに従い、ファイル単位の L3 doc（per-file doc）の新規作成や、`docs/` への将来計画・未確定アイデア・open issue 参照・特定時点テストログの混入、空の `## 未確認事項` セクションの残置、`docs/L0_concept/` への直接書き込み、AI 運用ログの `docs/` 配下配置（正本はリポジトリルート `logs/`）がないこと
+4. 設計判断の記録漏れ、コードの説明の重複、README・profile・L0 候補の必要な更新漏れ、L0 直接編集を確認する。記録対象がなければ文書差分を要求しない。
 5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）。該当する原則にも沿っているか:
    - `principles/INDEX.md` を Read し、PR の差分と変更対象が発動条件に当てはまる原則だけを自分で選び、全文 Read してから評価する。全原則は読まない。適用した原則名を `5_conventions` の行に書く
    - 承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking とし、原則名と具体的な不具合を示す。承認範囲を超える再設計の提案は non-blocking とする。好みの違いは指摘しない

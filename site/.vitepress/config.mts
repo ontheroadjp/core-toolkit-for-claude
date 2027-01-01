@@ -43,7 +43,6 @@ export default defineConfig({
               text: 'Developer',
               items: [
                 { text: 'Overview', link: '/developer/' },
-                { text: 'Specification', link: '/developer/specification' }
               ]
             }
           ],
@@ -93,7 +92,6 @@ export default defineConfig({
               text: '開発者向け',
               items: [
                 { text: '概要', link: '/ja/developer/' },
-                { text: '仕様サマリ', link: '/ja/developer/specification' }
               ]
             }
           ],
@@ -143,7 +141,6 @@ export default defineConfig({
               text: '开发者',
               items: [
                 { text: '概述', link: '/zh/developer/' },
-                { text: '规范摘要', link: '/zh/developer/specification' }
               ]
             }
           ],

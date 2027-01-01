@@ -1,12 +1,12 @@
 # 開発者向けドキュメント
 
-詳細は [仕様サマリ](./specification)、作業の分岐と取り込み手順は [/work の流れ](../guide/#work) を参照してください。
+[/work](../guide/#work)
 
 ## 設計原則
 
 `install.sh` は対象リポジトリ内にツールキット資産（commands・hooks・scripts・skills・templates・playbooks・principles）への symlink を作成し、Claude Code と Codex CLI で共有する `AGENTS.md` の管理ブロックを更新します。PR ワークフローが未導入のリポジトリでは、`.github/workflows/ci-gate.yml` も作成します。
 
-ドキュメントはコードからの単方向投影（`implementation code -> docs/`）で管理します。`/task` の Phase 1 はコード・テスト・コード内 Why コメントの実装のみを行い、`docs/*` や `README.md` は編集しません。すべてのドキュメントと `docs/.ai/repo.profile.json` の同期は、Phase 2 の `/docs-sync` が Git の差分（`git diff main...HEAD`）を事実として担います。広範囲の再構築が必要な場合（HARD STOP）は `/init-docs` の documentation-only モードを自動実行し、同期を再開します。L0（`docs/L0_concept/`）はユーザー管理であり、既存 L0 への追記は `/concept-maker` 経由のユーザー承認後のみ行います。
+`/docs-sync` コードから分からない判断や制約だけを記録します。 `docs/design_decisions.md`
 
 ## Scripts
 

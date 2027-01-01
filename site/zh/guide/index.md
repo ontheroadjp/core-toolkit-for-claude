@@ -18,9 +18,9 @@
 | `/review-merge` | 对 PR 进行一次不修改代码的审查，然后检查 CI、执行 squash merge、同步本地 `main` 并调用 `/close-issue`。审查者默认在只读容器中运行。如果方案由两个 AI 分别制定，则由未负责实现的一方审查；其他情况由 Antigravity CLI（`agy`）审查。如果无法使用容器，命令会给出处理方法并停止。自行调用并指定 `--no-container` 时在宿主机上运行，无法使用 `agy` 时由新的子代理负责。如果审查要求修改，独立运行时会直接结束，不合并。`/task-manager` 也会使用它，且始终在容器中运行，但 `/work` 不会直接路由到它。 |
 | `/close-issue` | 关闭 issue。当父 issue 的所有子 issue 都已关闭时，会检查父 issue 的 Done Criteria，只有全部满足才关闭父 issue，然后对更上一级的父 issue 重复同样的检查。 |
 | `/task` | 唯一的实现流程，不区分改动大小，由容器 worker 执行。选择 [Playbook 和原则](/zh/developer/#playbooks-and-principles)并制定方案，获批后实施变更并同步文档。 |
-| `/docs-sync` | 根据实现差异更新文档，再由 `/git-pr` 创建 Ready PR。 |
-| `/init-docs` | 完整重新观测和重建项目设计文档。在 `/docs-sync` 遇到 HARD STOP 时运行。 |
-| `/rebuild-docs` | 诊断臃肿或过时的 `docs/`，经你批准后进行清理，并通过 `/init-docs` 重建。不会修改 `docs/L0_concept/`。 |
+| `/docs-sync` | 只记录无法从代码推断的决策和限制。 |
+| `/init-docs` | 首次创建 L0，并准备配置和设计决策文档。 |
+| `/rebuild-docs` | 列出迁移目标和待删除文件，经批准后整理。 |
 | `/concept-maker` | 将你批准的候选内容追加到 `docs/L0_concept/` 的概念与策略文档中，并通过 PR 合并。 |
 | `skill-improvement` | 针对一个 skill 分析本机的 Claude Code 或 Codex 日志（例如 `skill-improvement work`），提出改进方案，并通过 `/work` 实现你批准的方案。 |
 | `/coding-general`, `/coding-py`, `/coding-js`, `/coding-ts`, `/coding-sh`, `/coding-react`, `/coding-nextjs` | 各语言和框架的编码规范。`/task` 在修改源代码前会应用对应的规范。 |

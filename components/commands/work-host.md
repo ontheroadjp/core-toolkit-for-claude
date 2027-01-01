@@ -190,7 +190,7 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
 ### 1.1 調査
 
 1. 新しい作業で `main` にいる場合は、`git pull --ff-only origin main` を実行する。linked worktree では `git fetch origin main` だけを行い、HEAD を変えない。
-2. `docs/.ai/repo.profile.json` を読み、`primary_docs.investigation` は見出しを検索して必要な範囲だけを読む。読んだ範囲に期待した見出しや名前がなければ、検索し直す。
+2. `docs/.ai/repo.profile.json` を読み、`docs/design_decisions.md`（存在時のみ） は見出しを検索して必要な範囲だけを読む。読んだ範囲に期待した見出しや名前がなければ、検索し直す。
 3. `<TOOLKIT>/principles/INDEX.md` の規則に従って、該当する Playbook と原則を選び、全文を読む。
 4. 影響するコード・呼び出し元・テストを調べる。issue に書かれた事実は、現在のコードで確認してから使う。
 5. 結果を大きく変える不明点が残る場合は、プランを作る前にユーザーへ尋ねる。
@@ -301,7 +301,7 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
 1. issue の完了条件を満たしているか。
 2. 承認済みプランと一致しているか。範囲外の変更、方法の置き換え、未達がなく、`Deviations from the approved plan` が差分と合っているか。未申告の逸脱は blocking とする。`logs/` への記録の追加と番号の補完は範囲外とみなさないが、別作業の記録は `Changed Files` と `Notes for Reviewers` の両方に書かれていること。
 3. テストと検証が十分か。検証済みと未検証が正しく区別されているか。
-4. `docs/` と `README.md` が実装と同期しているか。将来計画、open issue の参照、特定時点のテスト結果、ファイル単位の L3 doc、`docs/L0_concept/` への直接の変更がないか。`docs/` がなければ `ok` とし、N/A と書く。
+4. 設計判断の記録漏れ、コードの説明の重複、README・profile・L0 候補の必要な更新漏れ、L0 直接編集を確認する。記録対象がなければ文書差分を要求しない。
 5. `coding-*` の規約と、差分に当てはまる原則に沿っているか。原則は `INDEX.md` から自分で選び、全文を読み、名前を書く。範囲内の明確な欠陥は blocking、範囲を超える再設計は non-blocking とする。
 6. 個人情報（氏名、メールアドレス、ユーザー固有のパス）と秘密情報が含まれていないか。あれば必ず blocking で、反証できない。場所だけを示し、値を引用しない。
 

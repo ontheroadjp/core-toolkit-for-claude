@@ -1,12 +1,12 @@
 # Developer Documentation
 
-Implementation details are available in the [specification](./specification). For routing and delivery, see [the /work flow](../guide/#work).
+[/work](../guide/#work)
 
 ## Design principles
 
 `install.sh` links toolkit assets (commands, hooks, scripts, skills, templates, playbooks, and principles) into each target repository and maintains the shared `AGENTS.md` managed block used by Claude Code and Codex CLI. When a target repository has no pull-request workflow, the installer also creates `.github/workflows/ci-gate.yml`.
 
-Documentation follows a unidirectional projection model (`implementation code -> docs/`). Phase 1 of `/task` edits only code, tests, and inline Why comments—never `docs/*` or `README.md`. Phase 2 runs `/docs-sync`, which updates all docs and `docs/.ai/repo.profile.json` from `git diff main...HEAD`. If the diff triggers a broad reconstruction (HARD STOP), `/docs-sync` automatically runs `/init-docs` in documentation-only mode and resumes. L0 (`docs/L0_concept/`) is user-owned; additions to existing L0 docs happen only through `/concept-maker` after explicit user approval.
+`/docs-sync` Record only decisions and constraints the code cannot explain. `docs/design_decisions.md`
 
 ## Scripts
 

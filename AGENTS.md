@@ -13,7 +13,7 @@ site は `site/` 配下で npm を使う。npm を利用する際は最初に `n
 
 ## ドキュメントの配置
 
-このリポジトリではドキュメントを `docs/` に集約し、`README.md` はリポジトリルートにのみ置く。スクリプトの一覧・利用手順は `docs/L2_development/scripts/guides/`、実装仕様は `docs/L3_implementation/` に置く。`scripts/` はこのリポジトリで使用する Python スクリプトの配置先であり、用途をログ分析に限定しない。
+README.md はルートにのみ置き、docs/ は下記の保存基準に従う。scripts/ は用途を限定せず Python スクリプトを置く。
 
 ## Local Tooling Environment
 
@@ -37,7 +37,8 @@ Notes:
 
 ## リポジトリ情報の起点
 
-- AI の主起点は `docs/.ai/repo.profile.json` と `docs/L3_implementation/specification_summary.md`（見出し grep による絞り込み読み）。
+- 調査は `docs/.ai/repo.profile.json` と実コードから始め、`primary_docs.investigation` が指す `docs/design_decisions.md` があれば必要箇所を読む。旧文書を指す場合も旧文書は起点・同期対象にせず /rebuild-docs を案内する。
+- 保存基準は「コードから分からないか」。複数ファイルにまたがる設計判断と理由、却下案、外部ツール・サービスの制約、コードにないセットアップ手順だけを設計判断文書に残す。局所的な理由はコード近傍へ。L0・候補キュー・機械用 profile は各専用手順で扱う。
 - `README.md` は人間向けの入口であり、起動時に必ず読む必要はない（必要な場合のみ参照する）。
 
 ## インストール済み toolkit 資産の参照
@@ -69,8 +70,8 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 | `/task` (`task.md`) | すべての実装に使う唯一の実装フロー。`/task-manager` が起動するコンテナ worker が実行し、handoff を返す |
 | `/review-merge` (`review-merge.md`) | 単発 read-only PR レビューと approve 後の squash merge・`close-issue` の正本。CI・merge・`main` 同期の共通手順も所有（`/work` 非経由） |
 | `/close-issue` (`close-issue.md`) | issue および全 sub-issue が closed な親 chain を close するスタンドアロン入口（`/work` 非経由） |
-| `/docs-sync` (`docs-sync.md`) | git diff を事実として docs を最小更新（HARD STOP 時は `/init-docs` doc-only を自動実行） |
-| `/init-docs` (`init-docs.md`) | repo の実態把握と設計 docs 再構築。既存 L0 は一切変更しない |
+| `/docs-sync` (`docs-sync.md`) | git diff を事実として docs を最小更新（記録対象がなければ変更なし） |
+| `/init-docs` (`init-docs.md`) | profile と設計判断文書を初期化。既存 L0 は一切変更しない |
 | `/rebuild-docs` (`rebuild-docs.md`) | 肥大化・陳腐化した `docs/` を L0 保護・承認付きで整理し `/init-docs`（doc-only）で再正規化するスタンドアロン入口 |
 | `/concept-maker` (`concept-maker.md`) | `docs/.ai/l0_candidates.md` からユーザー承認付きで L0 へ追記し、PR 経由で merge する唯一の経路 |
 
@@ -97,7 +98,7 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 2. **実行ステップ**: 得た値を変数ではなく**リテラル文字列**で次コマンドに埋め込む（例: `rm -f "<絶対パス>"`）。
 
 ### 絞り込み読み（citation-based narrowed read）の検証
-`docs/L3_implementation/specification_summary.md` 等の大きい集約 doc は全文 Read せず、見出しを Grep で特定してから該当範囲のみ読む。citation（`根拠: <file>:<line-range>`）や見出し grep に基づく絞り込み読みでは、読み取った内容が期待する目印（見出し・関数名・キーワード等）を実際に含むか確認してから信頼する（stale citation 対策）。含まれない場合は Glob/Grep で再検索または全文 Read にフォールバックし、起点 doc が古い可能性を報告する。
+`docs/design_decisions.md` 等の大きい集約 doc は全文 Read せず、見出しを Grep で特定してから該当範囲のみ読む。citation（`根拠: <file>:<line-range>`）や見出し grep に基づく絞り込み読みでは、読み取った内容が期待する目印（見出し・関数名・キーワード等）を実際に含むか確認してから信頼する（stale citation 対策）。含まれない場合は Glob/Grep で再検索または全文 Read にフォールバックし、起点 doc が古い可能性を報告する。
 
 ### /work フロー対象外の操作（git 管理操作）
 以下は実行前に理由を説明し、ユーザーの明示的な確認を取ること:

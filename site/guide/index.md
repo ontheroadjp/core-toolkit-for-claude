@@ -18,9 +18,9 @@
 | `/review-merge` | Reviews a PR once without editing it, then checks CI, squash merges it, syncs local `main`, and calls `/close-issue`. The reviewer runs in a read-only container by default. When two agents planned the work, the one that did not implement it reviews the PR; otherwise Antigravity CLI (`agy`) does. If the container cannot be used, the command stops with instructions. When you call it yourself with `--no-container`, `agy` runs on the host, and a fresh sub-agent takes over when it is unavailable. If changes are requested, a standalone run ends without merging. `/task-manager` also uses it, always in a container, but `/work` does not route to it. |
 | `/close-issue` | Closes an issue. When all sub-issues of its parent are closed, it checks the parent's Done Criteria and closes the parent only if every item is met. It then repeats the check for the next parent up. |
 | `/task` | The only implementation flow, whatever the size of the change. The container worker runs it: chooses the [playbooks and principles](/developer/#playbooks-and-principles), plans, implements after your approval, and syncs docs. |
-| `/docs-sync` | Updates docs from the implementation diff before `/git-pr` opens a Ready PR. |
-| `/init-docs` | Full re-observation and reconstruction of project design docs. Run when `/docs-sync` hits a HARD STOP. |
-| `/rebuild-docs` | Diagnoses bloated or outdated `docs/`, cleans them up after your approval, and rebuilds them with `/init-docs`. Never changes `docs/L0_concept/`. |
+| `/docs-sync` | Record only decisions and constraints the code cannot explain. |
+| `/init-docs` | Initialize L0 once, the profile and design decisions. |
+| `/rebuild-docs` | Review migration destinations and approve deletions. |
 | `/concept-maker` | Adds candidates that you approve to the concept and policy documents in `docs/L0_concept/`, then delivers the change through a PR. |
 | `skill-improvement` | Analyzes local Claude Code or Codex logs for one skill (for example, `skill-improvement work`), proposes improvements, and implements the ones you approve through `/work`. |
 | `/coding-general`, `/coding-py`, `/coding-js`, `/coding-ts`, `/coding-sh`, `/coding-react`, `/coding-nextjs` | Coding conventions for each language or framework. `/task` applies the matching ones before it changes source code. |

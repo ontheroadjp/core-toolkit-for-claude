@@ -60,7 +60,7 @@ gh issue view <number> --repo <owner>/<repo> --json number,title,state,body,comm
 前提・対象ファイル・挙動の記述を、次と照合する。
 
 - `docs/.ai/repo.profile.json`
-- `docs/L3_implementation/specification_summary.md`（全文 Read せず、AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従って該当範囲だけを読む）
+- `docs/design_decisions.md`（全文 Read せず、AGENTS.md の「絞り込み読み（citation-based narrowed read）の検証」に従って該当範囲だけを読む）
 - 実装候補として提示する issue とクローズ候補は、実際のコードと Git 履歴
 
 | 判定 | 条件 | 扱い |

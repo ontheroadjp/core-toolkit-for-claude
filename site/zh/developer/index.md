@@ -1,12 +1,12 @@
 # 开发者文档
 
-实现细节请见[规范摘要](./specification)，流程分支和合并步骤请见 [/work 的流程](../guide/#work)。
+[/work](../guide/#work)
 
 ## 设计原则
 
 `install.sh` 会在目标仓库中创建指向工具包资产（commands、hooks、scripts、skills、templates、playbooks、principles）的符号链接，并更新 Claude Code 和 Codex CLI 共用的 `AGENTS.md` 管理区块。如果目标仓库没有 PR 工作流，安装脚本还会生成 `.github/workflows/ci-gate.yml`。
 
-文档采用从代码出发的单向投影模型（`implementation code -> docs/`）。`/task` 的 Phase 1 只修改代码、测试和代码内的 Why 注释，不编辑 `docs/*` 或 `README.md`。所有文档和 `docs/.ai/repo.profile.json` 的同步都由 Phase 2 的 `/docs-sync` 以 `git diff main...HEAD` 为事实依据完成。需要大范围重建时（HARD STOP），会自动以 documentation-only 模式执行 `/init-docs`，再继续同步。L0（`docs/L0_concept/`）由用户管理，向现有 L0 追加内容只能通过 `/concept-maker` 在用户明确批准后进行。
+`/docs-sync` 只记录无法从代码推断的决策和限制。 `docs/design_decisions.md`
 
 ## Scripts
 
