@@ -19,6 +19,7 @@ def main() -> None:
     parser.add_argument("--ref")
     parser.add_argument("--language",choices=["py","sh","js","ts","react","nextjs"],default="")
     parser.add_argument("--test",type=Path)
+    parser.add_argument("--source",action="append",help="reviewed base source path, repeat as needed")
     parser.add_argument("--allow-local",action="store_true")
     restore = parser.add_mutually_exclusive_group()
     restore.add_argument("--restore-stdin",action="store_true")
@@ -32,7 +33,7 @@ def main() -> None:
         if args.restore_events:
             data = history.restored(sys.stdin)
         runner.freeze(out,args.repo.resolve(),args.ref,args.image,args.language,
-                      args.test.read_text() if args.test else None,data)
+                      args.test.read_text() if args.test else None,data,sources=set(args.source or []))
     m = runner.manifest(out)
     if args.action=="preflight":
         codex_backend.offline_check(m["cfg"])

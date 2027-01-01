@@ -86,27 +86,53 @@ def instructions(ref: str, language: str, issue: bool) -> dict:
 
 
 
-def freeze(out: Path, repo: Path, ref: str, image: str, language: str, test: str | None, restore: dict | None = None) -> None:
+def guard_guidance(kit: dict, language: str, issue: bool, delta: str) -> None:
+    import unicodedata
+
+    def normalize(text: str) -> str:
+        return re.sub(r"[\W_]", "", unicodedata.normalize("NFKC",text).casefold())
+
+    guidance = history.safe("\n".join(x["text"] for x in kit["excerpts"]))
+    normalized = normalize(guidance)
+    for line in delta.splitlines():
+        if not line.startswith("+") or line.startswith("+++ b/"):
+            continue
+        code = line[1:].split("#",1)[0].split("//",1)[0].strip()
+        if code and (not normalize(code) or normalize(code) in normalized):
+            raise ValueError("possible answer in toolkit")
+    # A ref may move or change unrelated files. Never accept arbitrary prose from it.
+    for trusted in ("b3d7d3b3d442ff0bebe9f078ac8a9dc99b9026fc",
+                    "69d61ebd71ab828b7e8e1ea48830ae0fde9116db"):
+        reference = instructions(trusted,language,issue)
+        if (kit["route"]==reference["route"] and
+                [(e["path"],e["text"]) for e in kit["excerpts"]] ==
+                [(e["path"],e["text"]) for e in reference["excerpts"]]):
+            return
+    raise ValueError("unverified toolkit guidance")
+
+
+def freeze(out: Path, repo: Path, ref: str, image: str, language: str, test: str | None,
+           restore: dict | None = None, *, sources: set[str]) -> None:
     record, request = history.latest(repo, restore)
     cfg = dict(image=image, **codex_backend.options(record["model"], record["effort"]))
     codex_backend.arguments(cfg, False)
-    base, omitted = replay.snapshot(repo,record["base"])
-    actual, other = replay.snapshot(repo,record["main"])
+    base, omitted = replay.snapshot(repo,record["base"],sources)
+    if not sources or set(base)!=sources:
+        raise ValueError("explicit reviewed source paths required")
+    added = history.git(repo,"diff","--no-renames","--diff-filter=A","--name-only",
+                        record["base"],record["main"]).splitlines()
+    actual, other = replay.snapshot(repo,record["main"],sources.union(added))
     if omitted != other or actual == base:
         raise ValueError("incomplete or empty baseline")
     for change in history.git(repo,"diff","--raw","--no-renames",record["base"],record["main"]).splitlines():
         if "100755" in change.split("\t")[0]:
             raise ValueError("executable change outside text contract")
     kit = instructions(ref,language,request["issue_snapshot"] is not None)
-    guidance = "\n".join(x["text"] for x in kit["excerpts"])
-    history.safe(guidance)
     delta = judge.diff(base,actual)
-    for line in delta.splitlines():
-        if line.startswith("+") and not line.startswith("+++") and len(line.strip())>12 and line[1:] in guidance:
-            raise ValueError("possible answer in toolkit")
+    guard_guidance(kit,language,request["issue_snapshot"] is not None,delta)
     if test:
         compile(history.safe(test),"<common>","exec")
-    frozen = dict(schema=2, location=str(out), history=record, request=request, toolkit=kit,
+    frozen = dict(schema=3, location=str(out), history=record, request=request, toolkit=kit,
                   base=base, A=actual, excluded=len(omitted), cfg=cfg, test=test)
     if any(out.is_relative_to(p) for p in (ROOT,repo,history.directory(repo))):
         raise ValueError("external output required")
@@ -128,7 +154,7 @@ def verified(path: Path) -> dict:
 
 def manifest(out: Path) -> dict:
     m = verified(out/"manifest.json")
-    if m["location"] != str(out) or m["schema"] != 2:
+    if m["location"] != str(out) or m["schema"] != 3:
         raise ValueError("wrong experiment")
     return m
 

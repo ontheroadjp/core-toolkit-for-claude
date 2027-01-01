@@ -34,7 +34,8 @@ def directory(repo: Path) -> Path:
 def safe(text: str) -> str:
     if not isinstance(text, str) or "\0" in text or re.search(
         r"(?i)-----BEGIN .*PRIVATE KEY|(?:sk-|gh[pousr]_|github_pat_|AKIA)[\w-]{8,}|"
-        r"bearer\s+\S+|(?:token|secret|password|api[_-]?key|authorization)\s*[:=]|"
+        r"bearer\s+\S+|(?:token|secret|password|passwd|api[_-]?key|authorization|"
+        r"credential|private[_-]?key|access[_-]?key|passphrase)[\"']?\s*[:=]|"
         r"://[^/\s]+:[^/\s]+@|(?m:^[A-Z_]{3,}=)", text
     ):
         raise ValueError("unsafe input")

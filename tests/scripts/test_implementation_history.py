@@ -38,8 +38,11 @@ def target(tmp_path,monkeypatch):
     git("config","user.name","fixture")
     (repo/"app.py").write_text("value = 0\n")
     (repo/".env").write_text("EXCLUDED")
-    (repo/"obsolete").write_text("old")
-    git("add","app.py",".env","obsolete")
+    (repo/"obsolete.py").write_text("old")
+    (repo/"settings.json").write_text('{"password":"DO_NOT_SEND"}')
+    (repo/"application.yml").write_text('"api_key": "DO_NOT_SEND"')
+    (repo/"unneeded.py").write_text("# DO_NOT_SEND")
+    git("add","app.py",".env","obsolete.py","settings.json","application.yml","unneeded.py")
     git("commit","-m","base")
     base = git("rev-parse","HEAD")
     assert invoke(repo,"begin","--session","chosen","--entry","work-multi","--issue","1",
@@ -115,6 +118,69 @@ def test_secret(target):
     assert not (history.directory(target)/"unsafe.input.json").exists()
 
 
+@pytest.mark.parametrize("code,hint", [("return 2","return(２)"),("X=3","X = 3"),
+                                      ("return True","the answer is affirmative")])
+def test_untrusted_guidance(code: str,hint: str) -> None:
+    kit=runner.instructions("v0.1.0","py",False)
+    kit["excerpts"][0]["text"] += hint
+    with pytest.raises(ValueError):
+        runner.guard_guidance(kit,"py",False,"+"+code)
+
+
+def test_config_rejected(target,tmp_path):
+    with pytest.raises(ValueError):
+        history.safe('{"password": "fixture"}')
+    with pytest.raises(ValueError):
+        runner.freeze(tmp_path/"out",target,"main",IMAGE,"py",None,sources={"app.py","settings.json"})
+    assert not (tmp_path/"out").exists()
+
+
+@pytest.mark.skipif(not os.getenv("BENCH_TEST_IMAGE"),reason="opt-in Docker")
+def test_volume_observation(target):
+    import uuid
+    import re
+
+    image=os.environ["BENCH_TEST_IMAGE"]
+    assert re.fullmatch("sha256:[a-f0-9]{64}",image)
+    volume="benchmark-fixture-"+uuid.uuid4().hex
+    subprocess.run(["docker","volume","create",volume],check=True)
+    try:
+        head=history.git(target,"rev-parse","HEAD")
+        base=history.git(target,"rev-parse","HEAD^")
+        for session in ("success","empty","missing"):
+            common=["--session",session]
+            args=[*common,"--image",image,"--volume",volume]
+            assert invoke(target,"begin",*common,"--issue","2","--base",base,
+                          "--save-input",data=REQUEST).returncode==0
+            def append(text: str) -> None:
+                subprocess.run(["docker","run","--rm","-i","--pull=never","--network=none",
+                                "--read-only","--user=0","--cap-drop=ALL","--mount",
+                                f"type=volume,src={volume},dst=/logs","--entrypoint=python3",image,
+                                "-I","-c","import pathlib,sys; p=pathlib.Path('/logs/sessions'); "
+                                "p.mkdir(exist_ok=True); "
+                                "open(p/('rollout-test-'+sys.argv[1]+'.jsonl'),'a').write(sys.stdin.read())",
+                                session],input=text,text=True,check=True)
+            if session=="missing":
+                assert invoke(target,"before",*args).returncode!=0
+            else:
+                append(event("session_meta",id=session))
+                for prior in ("planner","reviewer"):
+                    append(event("turn_context",model=prior,effort="low"))
+                    assert invoke(target,"before",*args).returncode==0
+                    if session=="success":
+                        append(event("turn_context",model="fixture",effort="high"))
+                    assert invoke(target,"after",*args,"--seconds","1").returncode==0
+            assert invoke(target,"finish",*common,"--head",head,"--merge",head).returncode==0
+            if session=="success":
+                run,_=history.latest(target)
+                assert (run["model"],run["effort"],len(run["turns"]))==("fixture","high",2)
+            else:
+                with pytest.raises(ValueError):
+                    history.latest(target)
+    finally:
+        subprocess.run(["docker","volume","rm",volume],check=True)
+
+
 def test_restore(target):
     events = event("event_msg",type="user_message",message=REQUEST["request"])
     events += event("event_msg",type="user_message",message="Use Python")
@@ -128,7 +194,7 @@ def test_restore(target):
 
 def test_limit(target,tmp_path,monkeypatch):
     out=tmp_path/"out"
-    runner.freeze(out,target,"main",IMAGE,"py",None)
+    runner.freeze(out,target,"main",IMAGE,"py",None,sources={"app.py"})
     m=runner.manifest(out)
     calls=[]
     def more(*args):
@@ -170,9 +236,10 @@ def fake_exchange(calls):
                                      line=1) for k in AXES},violations=[])
         else:
             assert "BASELINE_ONLY" not in prompt and "EXCLUDED" not in prompt
+            assert "DO_NOT_SEND" not in prompt and "settings.json" not in prompt
             steps=json.loads(prompt)["steps"]
             ops=[("read","app.py","")] if not steps else [
-                ("write","app.py","value = 2\n"),("delete","obsolete",""),("write","new","new")]
+                ("write","app.py","value = 2\n"),("delete","obsolete.py",""),("write","new","new")]
             answer=dict(plan="implement",operations=[dict(op=o,path=p,text=t) for o,p,t in ops],
                         done=bool(steps))
         return answer,dict(observed_model="fixture",observed_effort="medium")
@@ -193,14 +260,16 @@ def test_full_flow(target,tmp_path,monkeypatch,docker):
     monkeypatch.setattr(runner.codex_backend,"exchange",fake_exchange(calls))
     monkeypatch.setattr(runner.codex_backend,"offline_check",lambda cfg:None)
     out=tmp_path/"out"
-    runner.freeze(out,target,"v0.1.0",os.environ["BENCH_TEST_IMAGE"] if docker else IMAGE,"py",TEST)
+    runner.freeze(out,target,"v0.1.0",os.environ["BENCH_TEST_IMAGE"] if docker else IMAGE,"py",TEST,
+                  sources={"app.py","obsolete.py"})
+    assert "DO_NOT_SEND" not in (out/"manifest.json").read_text()
     m=runner.manifest(out)
     with pytest.raises(ValueError,match="approval"):
         runner.run(out,m,None)
     assert not calls
     permit=runner.ticket(m,"run")
     result=runner.run(out,m,permit)
-    assert "obsolete" not in result["files"] and result["files"]["new"]=="new"
+    assert "obsolete.py" not in result["files"] and result["files"]["new"]=="new"
     runner.run(out,m,None)
     for _ in range(2):
         checks=runner.machine(out,m)
@@ -224,7 +293,7 @@ def test_full_flow(target,tmp_path,monkeypatch,docker):
 
 def test_uncertain(target,tmp_path,monkeypatch):
     out=tmp_path/"out"
-    runner.freeze(out,target,"main",IMAGE,"py",None)
+    runner.freeze(out,target,"main",IMAGE,"py",None,sources={"app.py"})
     m=runner.manifest(out)
     monkeypatch.setattr(runner.codex_backend,"offline_check",lambda cfg:None)
     def lost(cfg,prompt,judge,reserve):

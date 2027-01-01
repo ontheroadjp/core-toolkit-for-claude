@@ -21,7 +21,13 @@ def path_ok(name: str) -> bool:
             and name.isprintable() and len(name)<512)
 
 
-def snapshot(repo: Path, sha: str) -> tuple[dict, dict]:
+def source(name: str) -> bool:
+    return (path_ok(name) and PurePosixPath(name).suffix in
+            {".py",".sh",".js",".ts",".jsx",".tsx",".go",".rs",".java",".c",".cpp",".h"}
+            and not re.search(r"(?i)settings|config|credentials|password|secret|private[_-]?key",name))
+
+
+def snapshot(repo: Path, sha: str, sources: set[str] | None = None) -> tuple[dict, dict]:
     def raw(*args: str) -> bytes:
         return subprocess.check_output(["git","--no-replace-objects",*args],
                                        cwd=repo, env=child_env())
@@ -36,7 +42,7 @@ def snapshot(repo: Path, sha: str) -> tuple[dict, dict]:
         mode, kind, oid = info.split()
         if kind != "blob" or mode not in ("100644","100755"):
             raise ValueError("symlink or submodule")
-        if not path_ok(name):
+        if not source(name) or (sources is not None and name not in sources):
             excluded[name] = info
             continue
         data = raw("cat-file","blob",oid)

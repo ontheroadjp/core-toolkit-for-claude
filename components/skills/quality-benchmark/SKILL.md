@@ -21,7 +21,9 @@ docker image ls --no-trunc
 
 ```bash
 out="$HOME/.local/state/benchmark-$(date +%s)"
-benchmark prepare --repo "$repo" --out "$out" --allow-local --ref v0.1.0 --image "$image" --language py --test "$check"
+# 元依頼と base から必要性と安全性を確認したソースだけを --source で列挙する。A の変更から選ばない。
+# 抽出指示が検証対象の v0.1.0 または 69d61eb と一致しない場合や解答混入の疑いがあれば停止する。
+benchmark prepare --repo "$repo" --out "$out" --allow-local --ref v0.1.0 --image "$image" --language py --source app.py --test "$check"
 benchmark preflight --out "$out"
 ```
 
