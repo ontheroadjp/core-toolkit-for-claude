@@ -146,6 +146,12 @@ assert_contains "$REVIEW_MERGE" '未達や代替がないこと' 'review criteri
 # Independent principle review and fixes (issue #640).
 assert_contains "$REVIEW_MERGE" 'PR の差分と変更対象が発動条件に当てはまる原則だけを自分で選び' 'the reviewer selects principles from the diff'
 assert_contains "$REVIEW_MERGE" '`<REVIEW_DIR>/principles/INDEX.md`' 'the AGY prompt receives a readable principles index path'
+assert_contains "$REVIEW_MERGE" 'cp -L ".toolkit/commands/coding-$name.md" "<REVIEW_DIR>/coding/"' 'review data contains real copies of installed rules'
+assert_contains "$REVIEW_MERGE" '全レビュアーに `<REVIEW_DIR>/coding/` の絶対パス' 'every reviewer gets the readable rule directory'
+assert_contains "$REVIEW_MERGE" '変更対象の言語・フレームワークに対応する規約とその前提規約' 'reviewers check applicable rules and prerequisites'
+assert_contains "$REVIEW_MERGE" '5_conventions: <ok|ng> <適用した規約名・読めなかった規約名' 'criterion 5 reports both applied and unreadable rules'
+assert_contains "$REVIEW_MERGE" '規約を読めないことだけで `ng` や停止にしない' 'missing rules alone do not block approval'
+assert_contains "$REVIEW_MERGE" '規約の確認状況がない場合も形式不正' 'a silent omission is invalid'
 assert_contains "$REVIEW_MERGE" '実装者が選んだ Playbook・原則とその理由は含めない' 'approved_plan excludes the implementer principle rationale'
 assert_contains "$REVIEW_MERGE" '承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking' 'clear in-scope principle violations are blocking'
 assert_contains "$REVIEW_MERGE" '承認範囲を超える再設計の提案は non-blocking' 'out-of-scope redesign suggestions are non-blocking'

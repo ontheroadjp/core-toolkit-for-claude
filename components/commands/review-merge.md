@@ -149,6 +149,22 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
 
 **レビュー用データの準備（共通）**
 
+Claude の制限付き読み取りでは repo 外を指す `.toolkit` のリンク先を開けない（#809）。フォールバックを含む各レビューの前に、次の手順で規約の実体を用意する。前回のコピーや途中までしか写せなかったファイルは使わない。
+
+```bash
+mkdir -p "<REVIEW_DIR>/coding/" &&
+for name in general sh py js ts react nextjs; do
+    rm -f "<REVIEW_DIR>/coding/coding-$name.md" || break
+    if cp -L ".toolkit/commands/coding-$name.md" "<REVIEW_DIR>/coding/"; then
+        printf 'available: coding-%s.md\n' "$name"
+    else
+        printf 'unavailable: coding-%s.md\n' "$name" >&2
+    fi
+done
+```
+
+プロンプトで全レビュアーに `<REVIEW_DIR>/coding/` の絶対パスと今回コピーに成功したファイル名、失敗・未処理の規約名を渡す。サブエージェントにも成功したコピーの読み取りを許可する。失敗・未処理の規約は読み取り不能として扱う。
+
 - レビュアーには GitHub の認証情報を渡さないため、親は起動前にセッション一時ディレクトリ（`/tmp/claude-code-kit/$SESSION_ID/` 配下。呼び出し元から `session_tmp_dir` を引き継いでいる場合はそのまま再利用し、未指定時のみ `hooks/lib/session-paths.sh session-tmp-dir` で解決して resolve-then-embed で `mkdir -p` する）の `<REVIEW_DIR>` へ次を書き出す:
   - Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`。上記のとおり節を除いたもの。`gh pr view` を再実行しない）
   - `gh pr diff` の出力（例: `pr-diff.patch`）
@@ -212,6 +228,8 @@ PR 本文の `Playbook and principles` には実装者が選んだ原則が、`P
 3. テスト・検証が十分か
 4. 設計判断の記録漏れ、コードの説明の重複、README・profile・L0 候補の必要な更新漏れ、L0 直接編集を確認する。記録対象がなければ文書差分を要求しない。
 5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）。該当する原則にも沿っているか:
+   - `<REVIEW_DIR>/coding/coding-general.md` を読み、変更対象の言語・フレームワークに対応する規約とその前提規約を同じディレクトリから直接読んで評価する（Shell は `coding-sh.md`、Python は `coding-py.md`、JS は `coding-js.md`、TS は `coding-ts.md`、JSX/TSX はさらに `coding-react.md`、Next.js はさらに `coding-nextjs.md`）。
+   - `5_conventions` に適用した規約名を書き、一部でも読めなければ該当名と読み取り不能の旨を併記する。すべて読めない場合も明記し、残りを評価する。規約を読めないことだけで `ng` や停止にしない。
    - `principles/INDEX.md` を Read し、PR の差分と変更対象が発動条件に当てはまる原則だけを自分で選び、全文 Read してから評価する。全原則は読まない。適用した原則名を `5_conventions` の行に書く
    - 承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking とし、原則名と具体的な不具合を示す。承認範囲を超える再設計の提案は non-blocking とする。好みの違いは指摘しない
    - 記録済みのユーザー決定事項に従った箇所は、原則違反として扱わない（観点 6 は例外なく適用する）
@@ -263,7 +281,7 @@ criteria:   # 必須。6観点すべてについて1行ずつ
   2_scope: <ok|ng> <確認結果1行>
   3_tests: <ok|ng> <確認結果1行>
   4_docs: <ok|ng> <確認結果1行>
-  5_conventions: <ok|ng> <確認結果1行>
+  5_conventions: <ok|ng> <適用した規約名・読めなかった規約名（あれば）・適用原則名と確認結果1行>
   6_security_privacy: <ok|ng> <確認結果1行>
 findings:   # 指摘がある場合のみ
   - severity: blocking | non-blocking
@@ -276,6 +294,7 @@ findings:   # 指摘がある場合のみ
 
 - blocking が1件でもあれば `changes_requested`。non-blocking のみ、または指摘なしなら `approve` とし、報告・PR コメントに残すだけで修正は要求しない。
 - `criteria` の6行は必須。1つでも欠落・空欄の出力は形式不正とする（レビュー形骸化の防止）。`ng` の観点には対応する finding が必要。
+- `5_conventions` に規約の確認状況がない場合も形式不正とする。
 - 形式不正の出力は `status: changes_requested`（理由: 形式不正）として返す（呼び出し元のループでは1回として数える）。
 - `reviewed_head_sha` が現在の PR head と異なる場合は無効とし、同じ単発呼び出し内で新規コンテキストのレビュアー（同じ選定規則）によりレビューをやり直す（呼び出し元の回数に数えない）。ただしこの無効判定の再試行は連続2回までとし、3回連続で無効なら merge せず `status: stopped` で停止して理由を報告する。
 - `rebuttals` の検証（再評価時のみ）:
