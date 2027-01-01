@@ -105,7 +105,9 @@ first=$(run_pin)
 pinned=$(value toolkit <<<"$first")
 check 'the pin reports the merged commit' [ "$(value commit <<<"$first")" = "$base" ]
 check 'the pin finds the toolkit, not the target repository' [ "$(value toolkit_root <<<"$first")" = "$TOOLKIT" ]
-for asset in scripts/merge-pr.sh scripts/check-delivery-snapshot.sh commands/work-host.md; do
+has "$COMMAND" '<TOOLKIT>/scripts/check-docs-sync-inputs.sh' 'Phase 2 uses the pinned input check'
+has "$COMMAND" 'Phase 3 の修正と明示' 'fix reruns identify Phase 3'
+for asset in scripts/merge-pr.sh scripts/check-delivery-snapshot.sh scripts/check-docs-sync-inputs.sh commands/work-host.md; do
   check "the pinned $asset is the merged version" cmp -s "$pinned/$asset" "$REPO_DIR/components/$asset"
 done
 printf 'new\n' >"$TARGET/untracked.txt"

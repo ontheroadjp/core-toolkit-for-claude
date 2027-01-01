@@ -13,6 +13,7 @@ readonly REQUIRED_ASSETS=(
     templates/pr.md
     hooks/lib/session-paths.sh
     scripts/worktree-status.sh scripts/verify-session-approved.sh
+    scripts/check-docs-sync-inputs.sh
 )
 
 usage() {

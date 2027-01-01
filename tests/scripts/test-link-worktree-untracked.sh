@@ -359,6 +359,12 @@ expect_check 0 'check-toolkit accepts all agents together' claude codex agy
 expect_check 2 'check-toolkit rejects an unknown agent' claude other
 expect_check 1 'check-toolkit needs an agent'
 
+mv "$CK_SRC/.codex/scripts/check-docs-sync-inputs.sh" "$CK_SRC/saved-check"
+expect_check 1 'missing docs-sync check blocks Codex and agy' codex agy
+expect_output '.codex/scripts/check-docs-sync-inputs.sh' 'names the missing Phase 2 check'
+expect_output "${REPO_DIR}/install.sh" 'suggests reinstalling the check'
+mv "$CK_SRC/saved-check" "$CK_SRC/.codex/scripts/check-docs-sync-inputs.sh"
+
 # A dangling link in the source is missing as well, and only the installer can repair it.
 rm -f "${CK_SRC}/.claude/commands/task.md"
 ln -s "${TMP_DIR}/gone.md" "${CK_SRC}/.claude/commands/task.md"

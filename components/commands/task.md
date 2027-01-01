@@ -314,7 +314,7 @@ worker 自身の `SESSION_TMP_DIR` を使う（未解決なら、`bash .claude/h
 
 #### Step 2. ドキュメントの更新（`/docs-sync` の実行）
 
-Step 1 の完了後、追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）。
+Phase 2 の指定・現在の issue 番号・`SESSION_TMP_DIR` を渡し、追加変更の有無などをユーザーに確認せず、`/docs-sync` を必ず自動実行する（スキップしない）。
 
 `/docs-sync` が停止または失敗として返った場合は処理を止め、`state: failed` で親へ報告する。
 

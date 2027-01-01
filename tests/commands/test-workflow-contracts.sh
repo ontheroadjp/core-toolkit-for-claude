@@ -56,6 +56,11 @@ assert_not_contains "$DOCS_SYNC" '/init-docs' 'sync never delegates initializati
 assert_contains "$DOCS_SYNC" 'Updated files: none' 'no change result'
 assert_contains "$DOCS_SYNC" 'コミットせず' 'no empty sync commit'
 assert_contains "$DOCS_SYNC" '横断的な設計判断や外部制約' 'record non-derivable changes'
+assert_contains "$TASK" 'Phase 2 の指定・現在の issue 番号・`SESSION_TMP_DIR`' 'task supplies current issue and session'
+gate=$(sed -n '1,/^### G-1:/p' "$DOCS_SYNC")
+for token in 'container fix-worker' '単独実行はスクリプトの存在確認もせず' 'CLAUDE_CODE_KIT_CONTAINER_WORKER=1' 'check-docs-sync-inputs.sh' '欠落時は停止' 'install.sh' '非ゼロ終了時'; do
+    grep -Fq "$token" <<<"$gate" || { echo "Missing docs-sync entry contract: $token" >&2; exit 1; }
+done
 assert_contains "$DOCS_SYNC" 'push・PR 作成を行わない' 'docs-sync preserves the PR responsibility boundary'
 assert_contains "$DOCS_SYNC" '未設定または空配列なら Step 1 の全件一覧を使い、以下の Python 処理は実行しない' 'legacy profiles use the full list without Python'
 assert_contains "$DOCS_SYNC" '`generated_paths` に一致したファイルと、従来の自動生成ファイル' 'declared generated paths are excluded from detailed diffs'
