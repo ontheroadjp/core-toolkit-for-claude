@@ -45,11 +45,13 @@ assert_contains "$WORK" '`new/`・`claimed/` 以下の `mistakes-*.md` を検索
 assert_contains "$WORK" 'カテゴリだけで決めず、操作と失敗内容を照合' 'compare actual failures'
 assert_contains "$WORK" '別の機会に同じ失敗が起きたら再発' 'distinguish separate occurrences'
 assert_contains "$WORK" '`improvement` に過去の記録の ID と見出し' 'cite the previous entry'
-assert_contains "$WORK" '型・lint・テスト・hook などで何をどう防ぐか、仕組み化できなければその理由' 'require a mechanism or a reason'
 assert_contains "$WORK" '保存と作業を続ける。検索結果も失敗も上記の判断を変えない' 'search failure cannot block saving or work'
-assert_contains "$WORK" '最終報告には再発したミス、過去の記録の ID と見出し、防止策または仕組み化できない理由' 'report recurrence and remedy'
-assert_contains "$WORK" '別 issue として提案し、ユーザーの明示的な承認なしに作成しない' 'issue creation requires consent'
-assert_contains "$WORK" '検索の未確認範囲を `log_entries` で親に渡す' 'workers relay report details'
+# The parent files the facts of a repeat; the plan of a later /work decides the solution (issue #792).
+assert_contains "$WORK" '`commands/new-issue.md` の「再発したミスの issue」を行う' 'work points to the procedure for repeats'
+assert_contains "$WORK" '関連する open issue があれば発生の事実をコメントし、なければ issue を作成し、調べきれなければどちらもしない' 'a repeat has three outcomes'
+assert_contains "$WORK" '確認を省くのは、この作成とコメントだけである' 'only these two writes skip the confirmation'
+assert_contains "$WORK" '再発の事実と検索の未確認範囲を `log_entries` で返すだけにする' 'workers report a repeat and write nothing'
+assert_contains "$WORK" 'コメントまたは作成した issue の番号を書く' 'the final report names the issue'
 
 assert_not_contains() {
   local file=$1
