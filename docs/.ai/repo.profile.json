@@ -35,6 +35,7 @@
     "test:worktree-status": "bash tests/scripts/test-worktree-status.sh",
     "test:verify-session-approved": "bash tests/scripts/test-verify-session-approved.sh",
     "test:check-delivery-snapshot": "bash tests/scripts/test-check-delivery-snapshot.sh",
+    "test:check-docs-sync-inputs": "bash tests/scripts/test-check-docs-sync-inputs.sh",
     "test:container-worker": "bash tests/scripts/test-container-worker.sh",
     "test:container-worker-docker": "bash tests/run-ci.sh docker-integration",
     "test:merge-pr": "bash tests/scripts/test-merge-pr.sh",
