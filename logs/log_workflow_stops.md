@@ -236,3 +236,17 @@ avoidance_idea: 再開可能時刻後に同じ worker で中断時の作業を�
 user_action: 利用枠の回復時刻後に続行を指示した。
 resumed: yes
 status: open
+
+### 2027-01-01-144645658 使い捨てリポジトリでの pending-log.sh の試行が main への commit 禁止の hook に止められた
+date: 2027-01-01
+workflow: task
+stopped_at: task Phase 1 Step 2（プラン作成中の試作）
+issue_pr: #775
+stop_type: hook_block
+stop_reason: worker が一時領域に作った使い捨てリポジトリで pending-log.sh の動作を試そうとしたところ、main への commit を禁じる PreToolUse hook がコマンド全体を実行前に止めた。対象は作業リポジトリではなかった。
+was_necessary: unclear
+could_avoid_by: hook
+avoidance_idea: 一時領域の使い捨てリポジトリを hook の対象から外すか、試作では main 以外のブランチ名を使うことを prototype の Playbook に書く
+user_action: なし
+resumed: partial
+status: open

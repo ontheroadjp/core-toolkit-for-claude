@@ -80,6 +80,7 @@ AI agent がセッション内で自由に読み書きできる汎用ディレ�
 | `review-prompt.md` | `/review-merge` Step 2（レビュアーへの指示） | `container-worker.sh review`、ホスト実行の `agy` |
 | `review/principles/` | `/review-merge` Step 2（プライマリレビュアーを使う場合。インストール済みの原則の実体コピー） | プライマリレビュアー |
 | `merge-pr.sh` | `/review-merge` の「main 版スクリプトの取り出し」 | `/review-merge`・`/concept-maker` |
+| `take-sub-issue.sh` | `task-manager-parent.md` の「取り込み」（同ファイルのコードブロックの写し） | 親 issue の経路（子のブランチを親ブランチへ1コミットで取り込む） |
 | `work-host/<commit>/components/` | `/work-host` Phase 0（toolkit の `origin/main` から取り出した資産。書き込み権限を外す） | `/work-host` の全工程（仕様・スクリプト・テンプレート・原則） |
 | `worktree-untracked-symlinks.txt` | `link-worktree-untracked.sh` | `worktree-status.sh` |
 | `work-dir.txt` | `/work-multi` Step 0.3（必要時） | `verify-session-approved.sh`・`check-delivery-snapshot.sh`・`merge-pr.sh`・`worktree-status.sh`・`link-worktree-untracked.sh`・`container-worker.sh`・`pending-log.sh`・`/work`（対象ディレクトリ解決）、`session-paths.sh`・`auto-approve-readonly.sh`（`<repo-key>` の解決） |

@@ -6,7 +6,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 
 この区別により、agent は固定された workflow の内部で十分に判断できる一方、方向性の決定、未承認の実装開始、required gate の省略を自律的に行わない。
 
-根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:70-121`, `components/commands/mtg.md:1-14`
+根拠: `components/skills/work/SKILL.md:1-30`, `components/skills/task/SKILL.md:1-28`, `components/skills/mtg/SKILL.md:1-28`, `components/commands/work.md:72-126`, `components/commands/mtg.md:1-14`
 
 ## 通常作業フローとルーティング
 
@@ -16,11 +16,12 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 - implementation-ready な 1〜3 件の issue、または issue 番号のない1件の作業: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。番号がない場合は、プラン承認後に親が issue を作成する。
   - **コンテナ専用**: worker とレビュアーは必ずコンテナで動く。Docker 未利用などコンテナ実行の前提を満たせない環境では、理由と、前提を満たして再実行することを案内して停止する。廃止した `--no-container` は、作業を始める前に拒否する。
   - **agent の選択**: 自明でない作業では、親以外の2つの agent が並行してプランを作り、採用した案の agent が実装する。`--agent claude|codex|agy` を指定すると、`second-opinion` を省略し、その agent がプラン作成・実装・PR レビュー（新しい読み取り専用コンテナと新しい会話）をすべて行う。自明な作業の worker は、指定がなければ `claude` である。
+- open な sub-issue を持つ親 issue（単独で指定した場合）: `components/commands/task-manager-parent.md` へ委譲する。子を依存順に1件ずつ、子ごとのプラン承認を得て実装し、`parent/<親番号>-<slug>` に子ごと1コミットで集め、1つの PR を rebase merge する。子が失敗した場合は PR を作らずに停止する。子のブランチは残り、最終報告に削除コマンドが載る。
 - `main`・新規の linked worktree 以外の作業ブランチ上: 既存の作業を上書きしないよう、変更せずに停止して報告する。
 
 Docker や通常の経路が使えないとき、または toolkit 自体を修理するときは、ユーザーの明示指示で `/work-host #N` を使う。エージェントが自分の判断で選ぶことも、他のコマンドの失敗時に自動で切り替えることもない。
 
-根拠: `components/commands/work.md:70-185`, `components/commands/work-multi.md:1-145`, `components/commands/work-host.md:1-19`
+根拠: `components/commands/work.md:72-191`, `components/commands/task-manager-parent.md`, `components/commands/work-multi.md:1-145`, `components/commands/work-host.md:1-19`
 
 ## 各ワークフローの役割
 
@@ -34,7 +35,7 @@ Docker や通常の経路が使えないとき、または toolkit 自体を修�
 - **triage-issues flow** (`components/commands/triage-issues.md`): open issue を現在のコードと docs に照合し、着手できるものを優先度と `blocked_by` の順に最大5件示す。不要と判断した issue は、根拠を付けて別枠のクローズ候補として示し、「OK」または番号で承認されたものだけをクローズする。単体実行では実装しない。
 - **work-multi-auto flow** (`components/commands/work-multi-auto.md`): `/triage-issues` を呼び、提示された候補からユーザーが選んだ1〜3件を `/work-multi`（`--no-worktree` では `/work`）へ渡して終了する。プランの承認は、これとは別に issue ごとに行う。着手前に止まったバッチは片付けて選択済みの残りを続け、エラーでは何も削除せず全体を止める。
 - **work-host flow** (`components/commands/work-host.md`): issue 1件を、適格性の確認、プラン承認、実装・関連テスト、`/docs-sync`、`/git-pr`、新しいコンテキストのサブエージェントによる独立レビュー（最大3回）、CI・merge・close まで、現在の checkout で完了する。worktree の作成、agent の選択、プランの比較はしない。承認・配送先の照合・`ci-gate`・ログ記録は通常経路と同じスクリプトを使い、開始時に toolkit の `origin/main` から取り出した版で動かす。
-- **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`--agent` 明示時は指定された agent、未指定時はプランを作り実装を担当しなかった agent、なければ `agy` を、既定では読み取り専用のコンテナで動かし、使えなければ対処を案内して停止する。単独実行の `--no-container` だけはホストで `agy` を動かし、使えなければサブエージェントが担当する。該当する原則はレビュアーが差分から独立に選ぶ）、レビュー結果の PR コメント投稿と次のレビューへの共有、CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチ削除の共通手順、`/close-issue` 呼び出しの正本。merge のスクリプトは toolkit の `origin/main` から取り出して実行する。`/concept-maker` も同じ手順を使う。
+- **review-merge / close-issue** (`components/commands/review-merge.md`, `components/commands/close-issue.md`): 単発 read-only PR レビュー（`--agent` 明示時は指定された agent、未指定時はプランを作り実装を担当しなかった agent、なければ `agy` を、既定では読み取り専用のコンテナで動かし、使えなければ対処を案内して停止する。単独実行の `--no-container` だけはホストで `agy` を動かし、使えなければサブエージェントが担当する。該当する原則はレビュアーが差分から独立に選ぶ）、レビュー結果の PR コメント投稿と次のレビューへの共有、CI 待機・squash merge（親 issue のブランチだけは rebase merge）・ローカル `main` 同期・merge 済みブランチ削除の共通手順、`/close-issue` 呼び出しの正本。merge のスクリプトは toolkit の `origin/main` から取り出して実行する。`/concept-maker` も同じ手順を使う。
 
 根拠: `components/commands/*.md`, `docs/L3_implementation/specification_summary.md`
 
@@ -52,7 +53,7 @@ Docker や通常の経路が使えないとき、または toolkit 自体を修�
 
 branch、Issue、commit、PR、session temp artifacts は、作業状態を後続の人間または agent が確認するための durable artifacts である。これらを束ねる checkpoint format、cross-session resume protocol、自動 restart、background monitor は現行 workflow に存在せず、`/task-manager` も batch state の永続化・cross-session resume を対象外としている。`/work-host` は、issue の作業ブランチ上で再実行すると、ブランチと PR の状態から続ける位置を決める。承認記録と承認済みプランが同じ会話に残っていなければ、承認を取り直す。
 
-根拠: `components/commands/work.md:160-185`, `components/commands/task-manager.md:255-259`, `components/commands/work-host.md:173-186`
+根拠: `components/commands/work.md:166-191`, `components/commands/task-manager.md:255-259`, `components/commands/work-host.md:173-186`
 
 ## インストール・ローカル開発コマンド
 
@@ -65,7 +66,7 @@ branch、Issue、commit、PR、session temp artifacts は、作業状態を後�
 - コンテナ worker の実行の集計: `python3 scripts/analyze_worker_friction.py`（詳細: 同上）
 - Playbook と原則の見直し: `principle-improvement` スキル（集計だけなら `python3 scripts/analyze_playbook_principles.py`）
 
-根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-81`
+根拠: `docs/.ai/repo.profile.json:commands`, `install.sh`, `install_global.sh`, `site/package.json:4-8`, `tests/run-ci.sh:1-82`
 
 ## Slack 通知・tmux ステータス表示の運用設定
 
@@ -86,4 +87,4 @@ AI のミス記録とワークフロー停止記録は、リポジトリルー�
 
 記録は、起きた時点で `pending-log.sh` が共有 Git ディレクトリに保存し、次の作業ブランチがログへ取り込む。追記のための `/work` や PR を手動で実行する必要はない。無関係な PR に過去の別作業の記録が入ることがあり、その場合は PR 本文に明記される。発生元は各記録の `issue_pr:` で分かる。
 
-根拠: `components/commands/work.md:14-37`, `components/scripts/pending-log.sh`, `.gitignore:9-13`
+根拠: `components/commands/work.md:16-38`, `components/scripts/pending-log.sh`, `.gitignore:9-13`

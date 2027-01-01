@@ -6,7 +6,7 @@
 
 | Command | Purpose |
 |---|---|
-| `/work` | **Main entry point** for all development tasks. Gates → investigates → runs the task flow. |
+| `/work` | **Main entry point** for all development tasks. Gates → investigates → runs the task flow. Given a parent issue, it implements the open sub-issues one by one, with your approval for each plan, and delivers them in a single PR that keeps one commit per sub-issue. |
 | `/work-multi` | Runs the same workflow as `/work` in its own Git worktree, so that several sessions can work on one repository at the same time. |
 | `/mtg` | Human-led discussion of an issue labeled `agenda`. Posts the minutes to the issue when you end the meeting. Does not implement. |
 | `/work-multi-auto` | Shows the top five issues from `/triage-issues`, lets you select one to three of them, implements your selection through `/work-multi`, and stops. You still approve each plan. |

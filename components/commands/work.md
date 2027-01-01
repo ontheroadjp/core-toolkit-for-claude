@@ -100,7 +100,7 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 - missing / `CLOSED`
 - 複数 issue の入力で、いずれかの issue に `agenda` label が完全一致で含まれる（該当 issue ごとに `/mtg #N` を案内する）
 - 入力順の中で解決できない open `blockedBy`（下記「blockedBy の判定」）
-- open sub-issue または本文の未完了 task list child を持つ management issue
+- open sub-issue または本文の未完了 task list child を持つ management issue（単独で指定された、open な native sub-issue を持つ親 issue は除く。下記「親 issue の引き渡し」）
 - conflicting branch/worktree/open PR、または他の実装作業が進行中
 
 #### blockedBy の判定
@@ -115,7 +115,11 @@ issue 番号がある場合、入力順に各 issue の `number,title,state,body
 
 停止する場合は、issue ごとに blocker 番号と理由（集合外 / 順序矛盾 / 循環）を報告する。単一 issue の invocation では集合内に blocker を持てないため、open な blocker があれば従来どおり停止する。入力集合内で解決される blocker を持つ issue は、実行時に blocker が merge されるまで `/task-manager` が起動しない。
 
-単一の親 issue に runnable child がある場合も親を暗黙に置換しない。open child の `blockedBy.nodes` の全 issue が `CLOSED` の場合だけ runnable とする。各 child の state と未完了 blocker を報告し、入力順で最初の runnable child に対して「次は `/work #<子issue番号>` を実行してください」と案内して終了する。選んだ子 issue の実装、`/task-manager` への委譲、ブランチ作成は行わない。子 issue が 0 件の場合に限り、以下の label 判定へ進む。
+#### 親 issue の引き渡し
+
+単独で指定された issue に open な native sub-issue がある場合は、`commands/task-manager-parent.md` を Read し、その「受付」をこの Phase 0 の続きとして行う。子を1件ずつ実装し、1つの PR で配送する経路である。通れば Phase 1 へ進み、R-1 では `commands/task-manager.md` の代わりにこのファイルへ委譲する。ファイルがなければ、対象リポジトリで `install.sh` を再実行するよう案内して終了する。
+
+子 issue が 0 件の場合に限り、以下の label 判定へ進む。
 
 単一 issue で label に `agenda` が完全一致で含まれる場合は、この Phase 0 で `commands/mtg.md` を Read してその workflow に委譲する。Phase 1 と implementation routing には進まない。
 
@@ -169,7 +173,7 @@ plan approval 前は、session temp 以外の Edit・Write を行わない。
 
 実装経路は、`/task` を実行するコンテナ worker だけである。件数、docs 変更の要否、変更の規模では分岐しない。
 
-1〜3件の accepted issue を、入力順、Phase 0 の検証結果、G-2 で整理した情報、workspace/stash ownership、`worker_agent`・`worker_agent_explicit` とともに `commands/task-manager.md` へ委譲する。issue token がない場合は、P-0 で確認した作業内容を `work_request` として1件だけ委譲する。issue は `/task-manager` が plan 承認後に作成する。
+1〜3件の accepted issue を、入力順、Phase 0 の検証結果、G-2 で整理した情報、workspace/stash ownership、`worker_agent`・`worker_agent_explicit` とともに `commands/task-manager.md` へ委譲する。issue token がない場合は、P-0 で確認した作業内容を `work_request` として1件だけ委譲する。issue は `/task-manager` が plan 承認後に作成する。Phase 0 で親 issue の受付を通した場合だけ、同じ情報に子の順番を加えて `commands/task-manager-parent.md` へ委譲する。以下の `/task-manager` の記述は、この経路にも適用する。
 
 - `/task-manager` に preflight と parent workspace cleanup を再実行させない。
 - plan approval wait 中の user interaction は `/task-manager` から relay されるが、session owner は `/work` のままとする。
@@ -184,4 +188,4 @@ plan approval 前は、session temp 以外の Edit・Write を行わない。
 3. 最初に承認済みプランからの逸脱・未達項目（なければ `none`）を報告する。続けて `/task-manager` が返した変更ファイル・テスト結果・レビューと merge・close の結果・worker の stash・ログ追記（共有契約 8）と、included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。`branch_cleanup=kept` の PR があれば、残ったブランチ・理由・手動手順（委譲先が返す merge 結果に含まれる）も必ず報告する。
 4. `/task-manager` の途中停止や一部 merge を rollback しない。
 
-件数にかかわらず、`/task-manager` が親として、Ready PR のレビュー（最大3回）、approve 後の squash merge、ローカル main への取り込みまでを入力順に行う。
+件数にかかわらず、`/task-manager` が親として、Ready PR のレビュー（最大3回）、approve 後の squash merge、ローカル main への取り込みまでを入力順に行う。親 issue では、レビューと merge（rebase merge）は全体で1回である。

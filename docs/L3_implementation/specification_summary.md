@@ -18,7 +18,7 @@
 
 ### `/work` (`components/commands/work.md`)
 
-単一 issue と2〜3 issue の通常の implementation entry（ユーザーが明示した場合だけ使う復旧用の入口は `/work-host`）。Phase 0 は token、repository/auth/profile、全 issue の state・exact label・native dependency（入力順で先行する issue が blocker の場合は解決済みとみなし、集合外の open・順序矛盾・循環のみ停止）・management child・conflicting work を read-only で検証し、1件でも invalid なら project-wide investigation や mutation より前に invocation 全体を停止する。親 issue の扱いを判定した後、適格な単一 issue に完全一致の `agenda` label があれば Phase 0 で `/mtg` へ委譲する。複数入力で1件でも該当すれば、該当 issue を報告し、調査や変更操作の前にバッチ全体を停止する。
+単一 issue と2〜3 issue の通常の implementation entry（ユーザーが明示した場合だけ使う復旧用の入口は `/work-host`）。Phase 0 は token、repository/auth/profile、全 issue の state・exact label・native dependency（入力順で先行する issue が blocker の場合は解決済みとみなし、集合外の open・順序矛盾・循環のみ停止）・management child・conflicting work を read-only で検証し、1件でも invalid なら project-wide investigation や mutation より前に invocation 全体を停止する。単独で指定された issue に open な native sub-issue があれば、`task-manager-parent.md` の受付を続けて行い、通れば `/task-manager` の代わりにそこへ委譲する（「親 issue の配送」節を参照）。親と他の issue の混在と、本文の task list だけを持つ親は停止する。親 issue の扱いを判定した後、適格な単一 issue に完全一致の `agenda` label があれば Phase 0 で `/mtg` へ委譲する。複数入力で1件でも該当すれば、該当 issue を報告し、調査や変更操作の前にバッチ全体を停止する。
 
 preflight 通過後だけ main/worktree branch（`${SESSION_TMP_DIR}/work-dir.txt` がある場合はその対象ディレクトリを linked worktree として扱い、`main` を checkout せず現在の HEAD を維持する）と dirty workspace を扱う。project-wide な調査は worker が行うため、`/work` は行わない。件数、規模、docs 変更の要否にかかわらず、issue metadata（または issue 番号のない1件の作業内容）と workspace/stash ownership を internal `/task-manager` へ渡し、実装はコンテナ内の `/task` worker だけが行う。ホストで実装する経路は持たない。復旧には独立した `/work-host` があり、二重の実装経路を保つと計画・実装・レビューの分岐が増えるためである（issue #739）。委譲後の Phase 3 cleanup では、全作業が merge 済みかつ `worktree-status.sh` で clean な owned worktree について、先に `link-worktree-untracked.sh unlink` で manifest 記録済みの自己作成シンボリックリンクを外してから、`--force` なしの `git worktree remove` で自動削除し（未完了・dirty な worktree は残してパスを報告）、自ら作成した stash の復元も `/work` が行う（issue #668）。新規作業とみなすのは、`main`、`worktree-` で始まるブランチ、`origin/main` にないコミットを持たない linked worktree の detached HEAD である。それ以外のブランチでは、既存の作業を上書きしないよう、変更せずに停止して報告する（issue #739）。`branch_cleanup=kept` で残ったブランチは、理由と手動手順を最終報告に含める（issue #688）。queue、自動 issue 選定は扱わず、`/work-multi-auto` が担う（issue #693）。
 
@@ -40,11 +40,11 @@ G-2 は、`verify-session-approved.sh`（`check-delivery-snapshot.sh --emit`）�
 - **コンテナの境界**: 承認前の worker とレビュアーは Git ディレクトリに書き込めない。権限は広げず、事象を回答で返して親が保存する。
 - **失敗**: 記録の失敗は作業の判定を変えない。記録済みとは報告せず、理由と未記録の事象を示す。記録処理自体の失敗は、記録の対象にしない。
 
-根拠: `components/commands/work.md:1-185`, `components/scripts/pending-log.sh`, issue #400, issue #583, issue #628, issue #653, issue #739
+根拠: `components/commands/work.md:1-191`, `components/scripts/pending-log.sh`, issue #400, issue #583, issue #628, issue #653, issue #739
 
 ### `/work-multi` (`components/commands/work-multi.md`)
 
-`/work` と全く同じワークフローを、標準の `git worktree add` で作成した専用の linked worktree 内で実行する、親エージェント非依存（Claude Code・Codex CLI・`agy` 共通）の並行セッション利用向け opt-in 入口（issue #296, #668）。最初に `/work` P-0 の option の規則だけを適用し、受け付けない option があれば、残骸を作らないよう worktree の作成前に終了する（issue #739）。続いて Step 0 でセッション ID と `SESSION_TMP_DIR`・`ORIGINAL_WORKDIR` を確定し、元リポジトリの兄弟ディレクトリ `<parent>/<repo>-worktree-N`（ディレクトリが存在せず、`git worktree list` にも登録されていない最小の連番 N）を `git worktree add --detach ... origin/main` で作成する。worktree 用の一時ブランチは、削除されずに残るため作らない（issue #688）。作成した worktree の絶対パスを `${SESSION_TMP_DIR}/work-dir.txt` に書き込むことで、親側の全 toolkit スクリプト（`verify-session-approved.sh`・`check-delivery-snapshot.sh`・`merge-pr.sh`・`worktree-status.sh`・`link-worktree-untracked.sh`・`container-worker.sh`・`pending-log.sh`）が一貫してこの worktree を対象とする。これらは通常 `ORIGINAL_WORKDIR` で実行するが、`work-dir.txt` が指す worktree の中で実行しても、同じセッション状態を使う（解決規則は `session-paths.sh` の節を参照。issue #759）。インストール済みの `.claude`・`.codex` ディレクトリは lazy linker の `prepare` 後に `link-toolkit` で元リポジトリから worktree へシンボリックリンクして manifest に記録し、その他の untracked/ignored path は必要になった path だけを `link <relative-path>` で作成し manifest に記録する。リンクの直後に `check-toolkit` で、使う可能性のある agent の資産を検査する（`--agent X` は `X` だけ、`second-opinion` を省略し `<X>` のみで計画・実装・PR レビューを行うため。指定がなければ3つすべて）。不足があれば `/work` へ進まず、worker を起動せずに報告して終了する（issue #719）。lazy link した path は読み取り専用であり、単独・並行を問わず symlink 経由で書き換えてはならない。書き込みが必要な path は link 前に worktree 内へ独立して作成する。venv/.venv だけは `link` の対象外で、`venv <relative-path>` サブコマンドを使う（issue #374）。basename が `venv`・`.venv` でない・path が既存・`.gitignore` で ignore されていない、のいずれかに該当すると拒否し、通過した場合のみ `uv`（無ければ `python3 -m venv`）で symlink ではない実体の仮想環境を worktree 内に構築する。構築した venv/.venv は書き込み境界の対象外で自由に書き込んでよく、symlink と同じ manifest に記録されて `worktree-status.sh` の除外対象になる。`worktree-status.sh` は `work-dir.txt` とその manifest を使い、後続の `components/commands/work.md` G-1・`components/commands/task.md` Phase 2 から自己作成 symlink（および venv 実体）を自動除外する。`/work-multi` で作成した worktree でも、`/work` と同じく必ずコンテナ worker で実行し、`--agent` はそのまま引き継ぐ。親 issue の検出と次に実行すべき子 issue の報告・終了は `components/commands/work.md` に一元化し、`work-multi` は worktree 準備後に同ファイルを一字一句そのまま実行する（ゲート・ルーティングロジックは重複定義しない）。完了時の clean かつ merge 済みの worktree 削除は `/work` Phase 3 が担う。
+`/work` と全く同じワークフローを、標準の `git worktree add` で作成した専用の linked worktree 内で実行する、親エージェント非依存（Claude Code・Codex CLI・`agy` 共通）の並行セッション利用向け opt-in 入口（issue #296, #668）。最初に `/work` P-0 の option の規則だけを適用し、受け付けない option があれば、残骸を作らないよう worktree の作成前に終了する（issue #739）。続いて Step 0 でセッション ID と `SESSION_TMP_DIR`・`ORIGINAL_WORKDIR` を確定し、元リポジトリの兄弟ディレクトリ `<parent>/<repo>-worktree-N`（ディレクトリが存在せず、`git worktree list` にも登録されていない最小の連番 N）を `git worktree add --detach ... origin/main` で作成する。worktree 用の一時ブランチは、削除されずに残るため作らない（issue #688）。作成した worktree の絶対パスを `${SESSION_TMP_DIR}/work-dir.txt` に書き込むことで、親側の全 toolkit スクリプト（`verify-session-approved.sh`・`check-delivery-snapshot.sh`・`merge-pr.sh`・`worktree-status.sh`・`link-worktree-untracked.sh`・`container-worker.sh`・`pending-log.sh`）が一貫してこの worktree を対象とする。これらは通常 `ORIGINAL_WORKDIR` で実行するが、`work-dir.txt` が指す worktree の中で実行しても、同じセッション状態を使う（解決規則は `session-paths.sh` の節を参照。issue #759）。インストール済みの `.claude`・`.codex` ディレクトリは lazy linker の `prepare` 後に `link-toolkit` で元リポジトリから worktree へシンボリックリンクして manifest に記録し、その他の untracked/ignored path は必要になった path だけを `link <relative-path>` で作成し manifest に記録する。リンクの直後に `check-toolkit` で、使う可能性のある agent の資産を検査する（`--agent X` は `X` だけ、`second-opinion` を省略し `<X>` のみで計画・実装・PR レビューを行うため。指定がなければ3つすべて）。不足があれば `/work` へ進まず、worker を起動せずに報告して終了する（issue #719）。lazy link した path は読み取り専用であり、単独・並行を問わず symlink 経由で書き換えてはならない。書き込みが必要な path は link 前に worktree 内へ独立して作成する。venv/.venv だけは `link` の対象外で、`venv <relative-path>` サブコマンドを使う（issue #374）。basename が `venv`・`.venv` でない・path が既存・`.gitignore` で ignore されていない、のいずれかに該当すると拒否し、通過した場合のみ `uv`（無ければ `python3 -m venv`）で symlink ではない実体の仮想環境を worktree 内に構築する。構築した venv/.venv は書き込み境界の対象外で自由に書き込んでよく、symlink と同じ manifest に記録されて `worktree-status.sh` の除外対象になる。`worktree-status.sh` は `work-dir.txt` とその manifest を使い、後続の `components/commands/work.md` G-1・`components/commands/task.md` Phase 2 から自己作成 symlink（および venv 実体）を自動除外する。`/work-multi` で作成した worktree でも、`/work` と同じく必ずコンテナ worker で実行し、`--agent` はそのまま引き継ぐ。親 issue の検出と専用の経路への引き渡しは `components/commands/work.md` に一元化し、`work-multi` は worktree 準備後に同ファイルを一字一句そのまま実行する（ゲート・ルーティングロジックは重複定義しない）。完了時の clean かつ merge 済みの worktree 削除は `/work` Phase 3 が担う。
 
 根拠: `components/commands/work-multi.md:1-145`, `install.sh:24-29,264-291`, issue #374, issue #668, issue #688, issue #719, issue #739
 
@@ -63,6 +63,22 @@ worker が中断を勧めている場合（`/task` の節を参照）は、通�
 GitHub・push の確認は plan 項目ではなく実行直前の確認契約で、書き込みが承認範囲から外れる場合は書き込み前に停止して報告する。
 
 根拠: `components/commands/task-manager.md:1-260`, issue #400, issue #406, issue #408, issue #414, issue #649, issue #653, issue #681, issue #684, issue #691, issue #712, issue #739, issue #750, issue #756, issue #758, issue #770
+
+### 親 issue の配送 (`components/commands/task-manager-parent.md`)
+
+open な native sub-issue（子）を持つ親 issue を、子ごとに実装し、1つの PR で配送する内部手順（issue #775）。`/work`・`/work-multi` からだけ到達し、スキルはない。子ごとの PR 作成・レビュー・CI・merge の繰り返しをなくしつつ、1 issue を1つの作業単位とし、worker の文脈を子ごとに新しく保つためである。親に固有の手順だけを持ち、worker の起動、プランの承認、レビューのループは `task-manager.md` を参照する。単独の issue の実行では読まない。
+
+- **受付**: open な子を native `blocked_by` の順、制約がなければ sub-issue の順に並べる。今回の子に含まれない open blocker、循環、`agenda` の子、open な sub-issue を持つ子、競合するブランチや PR があれば、変更前に停止する。件数の上限はない。
+- **ブランチ**: 最初の子の承認後に、`origin/main` から `parent/<親番号>-<slug>` を作る。子の worker はその先端から `feat/<子番号>-<slug>` を作る。子の計画中は先端に detach しておく。ブランチ上で保存した pending の記録は、次の子の worker に引き継げないためである。
+- **子の実装**: プランの承認と worker は子ごとに新しくする。`/docs-sync` などの比較元は `main` ではなく子の `Base SHA` とし、先行する子の差分を数えない。
+- **取り込み**: コードブロック `take-sub-issue` が、`git merge --squash` で子ごとにちょうど1コミットにする。commit の前に内容が子と一致することを確かめ、済んだ手順は飛ばすため、中断後も同じコマンドで続けられる。
+- **失敗**: 子が失敗したら push も PR 作成もせずに停止する。取り込み済みの子は親ブランチに残り、再開・取り込み済みの分だけの配送・終了をユーザーが選ぶ。
+- **配送**: PR・レビュー・CI・merge は親で1回だけ行う。修正は親ブランチの末尾に新しいコミットとして加え、`main` にも残る。force push と履歴の書き換えはしない。merge は、子ごとのコミットを一直線に残すため rebase merge とする。
+- **close**: 子は PR 本文の `Closes` で閉じる。親は close キーワードを付けず、`/close-issue` が完了条件を確かめて閉じる。
+- **子のブランチ**: squash で取り込んだブランチを Git は未 merge とみなすため、残して、最終報告にユーザー用の削除コマンドを載せる。
+- **対象外**: 実装履歴を記録しないため、品質ベンチマークの比較対象にならない。pending の記録には子の issue 番号だけが付き、PR 番号は付かない。
+
+根拠: `components/commands/task-manager-parent.md`, `components/commands/work.md:118-122`, `components/scripts/merge-pr.sh`, `tests/commands/test-task-manager-parent.sh`, issue #775
 
 ### コンテナ worker
 
@@ -349,12 +365,12 @@ issue 1件を、確認から merge・close まで、すべてホストで完了�
 `components/scripts/merge-pr.sh` は PR の状態と head SHA を確認し、CI を上限付きで待つ。
 
 - **CI 判定**: 対象 PR の GitHub Actions で同一の `ci-gate` 成功を2回確認する。失敗・スキップ・キャンセルは `ci_failed`、未完了は `pending`、欠落・重複・head のずれは `stopped`。
-- **merge と main 同期**: `--squash --match-head-commit` で行い、merge 後の確認は最大4回読み直す。merge が拒否され、PR が未 merge と読めた場合だけ `stopped` とし、それ以外で確認できなければ `unconfirmed` を返す。呼び出し元は同じコマンドを再実行し、未 merge とは報告しない（issue #609）。`${SESSION_TMP_DIR}/work-dir.txt` がある場合はその対象ディレクトリに対して実行し（不正値は exit 2）、linked worktree からの merge 時は `git fetch origin` の後、メインリポジトリが `main` ブランチ上かつクリーンな場合のみ自動で `git -C <main-repo> pull --ff-only origin main` を実行して `local_main=synced` を返す（それ以外は強制せず `local_main=fetched` を維持、issue #668）。ローカル `main` の同期失敗は merge の結果を変えない。
+- **merge と main 同期**: `--squash --match-head-commit` で行う。作業ブランチ名が `parent/<番号>-` で始まる場合だけは `--rebase` を使い、どの呼び出し元からでも同じである。rebase が拒否されても squash で代替しない。子ごとのコミットが1つにまとまるのを防ぐためである（issue #775）。merge 後の確認は最大4回読み直す。merge が拒否され、PR が未 merge と読めた場合だけ `stopped` とし、それ以外で確認できなければ `unconfirmed` を返す。呼び出し元は同じコマンドを再実行し、未 merge とは報告しない（issue #609）。`${SESSION_TMP_DIR}/work-dir.txt` がある場合はその対象ディレクトリに対して実行し（不正値は exit 2）、linked worktree からの merge 時は `git fetch origin` の後、メインリポジトリが `main` ブランチ上かつクリーンな場合のみ自動で `git -C <main-repo> pull --ff-only origin main` を実行して `local_main=synced` を返す（それ以外は強制せず `local_main=fetched` を維持、issue #668）。ローカル `main` の同期失敗は merge の結果を変えない。
 - **ブランチ削除**: merge した PR の作業ブランチだけを削除する（issue #600）。`git fetch -p origin` の後、存在するローカルと remote-tracking の先端がすべて merge した head と一致する場合に限り、`git branch -d`、`git push origin --delete` の順に実行する。squash merge 後の `-d` は upstream の `origin/<branch>` を根拠に成功するため、ローカルを先に消す。linked worktree では、作業ブランチを使用中のままだと `-d` が拒否され、`main` もメインリポジトリが使用中なので、先端の確認後に `origin/main` へ detach してから削除する。追跡中のファイルに未コミットの変更があれば detach も削除もしない。untracked は、自己作成リンクの `.claude`・`.codex` を含むため判定に使わない（issue #688）。強制削除はせず、不一致や `-d` の拒否（別の worktree で使用中、upstream なしなど）ではどちらも残す。結果は `branch_cleanup=deleted|kept: <理由>` で返し、`status=merged` と終了コードは変えない。
 
 `install.sh` は PR ワークフローがない場合に登録0件のゲートを作る。既存の PR ワークフローがある場合はゲートと全ジョブの登録を検証する。ローカル検証による代替はできない。
 
-根拠: `components/commands/review-merge.md:1-395`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649, issue #664, issue #688, issue #712, issue #739
+根拠: `components/commands/review-merge.md:1-397`, `components/scripts/merge-pr.sh`, issue #449, issue #573, issue #574, issue #575, issue #583, issue #599, issue #640, issue #649, issue #664, issue #688, issue #712, issue #739
 
 ### `/close-issue` (`components/commands/close-issue.md`)
 
@@ -591,7 +607,7 @@ Claude Code と Codex の `Stop`、利用可能な CLI の `Notification`、Code
 
 `tests/commands/test-work-multi.sh` は `components/commands/work-multi.md` が `EnterWorktree`/`ExitWorktree` に依存せず標準の `git worktree add --detach`（`<parent>/<repo>-worktree-N`、一時ブランチなし）・`${SESSION_TMP_DIR}/work-dir.txt`・`.claude`/`.codex` シンボリックリンク・コンテナ worker 有効化・`commands/work.md` への委譲で構成されゲート定義を重複していないこと、`components/skills/work-multi/SKILL.md` と `components/skills/work/SKILL.md` の契約、`components/commands/work.md` の `work-dir.txt`・linked worktree 検出・Phase 3 の clean merged owned worktree 自動削除、`AGENTS.md`（管理ブロック外）の `/work-multi` 案内、lazy linker と shared status helper の契約を静的検証する。`tests/scripts/test-worktree-status.sh` は manifest 記録済み symlink を除外しつつ、実際の変更、`work-dir.txt` 経由の linked worktree 解決と不正値拒否、単体 `/work` 相当の通常 status を保持することを functional に検証する。
 
-根拠: `tests/commands/test-work-multi.sh:1-139`
+根拠: `tests/commands/test-work-multi.sh:1-138`
 
 `tests/commands/test-work-host.sh` は、`work-host.md` に書かれたコマンドを取り出して実行する。入力の検証、toolkit の資産の固定（作業ツリーや対象リポジトリの偽の `components/` を使わないこと、取り出せない場合の停止）、レビュー用データから2つの節を除くこと、結果コメントを `/review-merge` のコマンドでも読めることを確かめる。通常経路の仕様に依存しないこと、参照する資産が実在すること、`git-pr.md` の呼び出し契約、`AGENTS.md` とサイト3言語への掲載も検査する。`install.sh` による両 agent への配布と再導入の確認には PyYAML が必要で、ローカルではなければその確認だけを省き、CI では失敗する。
 
@@ -603,6 +619,10 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/commands/test-task-manager.sh:1-613`
 
+`tests/commands/test-task-manager-parent.sh` は、`task-manager-parent.md` の `take-sub-issue` を取り出し、本物の Git で実行する（issue #775）。子ごとに1コミットの一直線の履歴になること、再実行と commit 前の中断からの継続、親ブランチから始まっていない子の拒否、失敗時に取り込み済みの子が残ること、子のブランチの残存を確かめる。`pending-log.sh` を通した記録の引き継ぎから、`main` に入った後の重複防止までの流れと、`work.md` からの引き渡し、参照する `task-manager.md` の節の存在も検査する。
+
+根拠: `tests/commands/test-task-manager-parent.sh`
+
 `tests/scripts/test-container-worker.sh` は偽の `docker` を使う `container-worker.sh` の functional test である。マウントの範囲と読み取り専用指定、承認後の再開だけが書き込み可になること、承認記録がない・一致しない場合の拒否、同じ `session_id` での再開、失敗・timeout・シグナル中断の報告とコンテナの除去、広すぎる共有フックのリポジトリを渡さないこと、存在しない保護対象の扱い、Docker に確認できない場合の報告、名前が衝突した別コンテナを消さないこと、worker に session temp の `TMPDIR` を渡し、CLI の起動前に作ること、agent の異なる読み取り専用の実行だけが並行でき、書き込みできる実行は他と重ならないこと、`stop` が対象リポジトリの全コンテナだけを消すこと、linked worktree での実行・マウント隔離、`work-dir.txt` 解決と不正値拒否、対象の worktree の中からでも main checkout 側の承認記録で再開でき、コンテナ名と `TMPDIR` は worktree ごとに分かれること、正規化後パスが `$TOOLKIT_ROOT` と一致する場合の拒否（自己ホスト隔離ガードとメイン==toolkit の重複排除）、別 Git ディレクトリ（submodule）の拒否を検証する。Codex では、実行・再開・login・build の引数、専用 volume、API キーを渡さないこと、JSONL の異常系の判定、timeout・中断時の `session_id` の回収も検証する。`agy` でも同じ項目に加え、指示が1件の `user` イベントとして変わらずに届くことを検証する。`review` では、3つの agent のそれぞれについて、起動引数、マウントの完全一致、専用 volume、省略時に `agy` を使うこと、承認記録があっても読み取り専用であること、広すぎるディレクトリと不正な option の拒否、Docker・ログインがない場合の失敗を検証する。イメージがない場合に `start`・`resume`・`review`・`login` が build して続行すること、イメージがあれば build しないこと、build の失敗と Docker に接続できない場合を別のエラーで報告することも検証する（issue #676）。Claude Code の `start` と `resume` が、コミットの attribution を空にする設定を渡すことも検証する（issue #729）。偽の `gh` を使い、3つの agent の `start`・`resume`・`resume --approved` で GitHub のトークンが決まった優先順位で渡ること、得られない場合も起動すること、`review` に渡らないこと、値が引数・出力・実行ログに出ないこと、トークンを渡す実行で Docker のログを止めることも検証する。
 
 根拠: `tests/scripts/test-container-worker.sh`
@@ -611,7 +631,7 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/scripts/test-container-worker-docker.sh`, `tests/fixtures/container-worker/`, issue #621, issue #657, issue #659, issue #664, issue #671, issue #676, issue #742
 
-`tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、ゲート初回導入と不正な成功の拒否、head のずれなどの停止条件、merge の SHA 固定、merge 後の確認失敗、同期失敗と linked worktree のメインリポジトリ自動 `main` 同期（clean/dirty/非 main/diverged）および `work-dir.txt` 解決・不正値拒否、merge 済みブランチの削除と、未 push・リモート不一致・upstream なし・worktree 使用中・リモート削除の拒否・fork での保持を検証する。linked worktree については、本物の Git で、detached worktree の作成から merge、ブランチ削除、強制なしの worktree 削除までを通し、未コミットの変更がある場合の保持も確かめる。
+`tests/scripts/test-merge-pr.sh` は偽の `gh` を使い、CI の成功・失敗・未完了・スキップ・0件、ゲート初回導入と不正な成功の拒否、head のずれなどの停止条件、merge の SHA 固定、merge 後の確認失敗、同期失敗と linked worktree のメインリポジトリ自動 `main` 同期（clean/dirty/非 main/diverged）および `work-dir.txt` 解決・不正値拒否、merge 済みブランチの削除と、未 push・リモート不一致・upstream なし・worktree 使用中・リモート削除の拒否・fork での保持を検証する。`parent/<番号>-` のブランチについては、rebase merge で SHA が書き換わった後の確認・同期・削除、拒否時に squash しないこと、似た名前が squash になることを確かめる（issue #775）。linked worktree については、本物の Git で、detached worktree の作成から merge、ブランチ削除、強制なしの worktree 削除までを通し、未コミットの変更がある場合の保持も確かめる。
 
 `tests/scripts/test-list-backlog.sh` は偽の `gh` を使い、`list-backlog.sh` の除外と似た issue の非除外、依存の連鎖、循環とその下流の区別、別リポジトリの同じ番号の blocker、`held` を含まない `unblocks`、取得の失敗・想定外の形・件数上限での停止を検証する（issue #693）。
 
@@ -698,4 +718,4 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 `.github/workflows/deploy.yml` は main push と `workflow_dispatch` を trigger とし、Node.js 24 と `site/` の npm 依存を準備し、`bash tests/run-ci.sh site-build` でビルドして、`site/.vitepress/dist` を GitHub Pages に deploy する。`.github/workflows/test.yml` の `site-build` は pull request で同じビルドを検証する。同 workflow の `ci-gate` は、pull request で他の全ジョブの結果を1つの check にまとめる。`tests/run-ci.sh` はスクリプトの引数で CI の検証グループを選び、引数なしなら、Docker が必要な `docker-integration` を除く全グループをローカルで検証する。
 
-根拠: `site/package.json:1-15`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-81`
+根拠: `site/package.json:1-15`, `site/package-lock.json:765-766`, `site/package-lock.json:2486-2487`, `site/.vitepress/config.mts:1-183`, `.github/workflows/deploy.yml:1-52`、`tests/run-ci.sh:1-82`
