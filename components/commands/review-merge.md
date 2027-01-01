@@ -343,7 +343,7 @@ CI の判定・待機・squash merge・ローカル `main` 同期は、下記「
 
 ## 共通の merge 手順
 
-CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチの削除の正本。Step 3 と `commands/concept-maker.md` が使う。
+CI 待機・squash merge・ローカル `main` 同期・merge 済みブランチの削除の正本。Step 3 と `commands/concept-maker.md`・`commands/rebuild-docs.md` が使う。
 
 ### main 版スクリプトの取り出し
 
@@ -359,7 +359,7 @@ merge のスクリプトは、作業ツリーのものではなく toolkit の `
 
 ### merge の実行
 
-呼び出し元は、merge してよいという判断（レビューの approve、または L0 文言のユーザー承認）を済ませてから実行する。スクリプトはこの判断を確認しない。
+呼び出し元は、merge してよいという判断（レビューの approve、L0 文言のユーザー承認、または `/rebuild-docs` の変更内容のユーザー承認）を済ませてから実行する。スクリプトはこの判断を確認しない。
 
 merge の方法は squash merge である。例外として、作業ブランチが `parent/<番号>-` で始まる PR（`commands/task-manager-parent.md`）だけは、どの呼び出し元からでも rebase merge し、拒否されても squash merge で代替しない。
 

@@ -115,7 +115,7 @@ Phase 4〜5 完了後、`origin` の fetch URL と push URL が同じ GitHub rep
 - 未確認事項（ある場合のみ）
 
 ```
-上記の変更内容を commit・push し、Ready PR の作成、squash merge、ローカル main への取り込みまで進めてよいですか？
+上記の変更内容を commit・push し、Ready PR の作成、squash merge、ローカル main への取り込み、merge 済み作業ブランチ（ローカルとリモート）の削除まで進めてよいですか？
 （作業ブランチ: docs/rebuild-docs-<YYYYMMDD>-<HHMMSS>）
 ```
 
@@ -140,15 +140,14 @@ gh pr create \
   --body-file "<PR body のファイル>"
 ```
 
-1. `gh pr view <PR> --repo "<origin の owner/repo>" --json state,isDraft,baseRefName,headRefOid,mergeable` で OPEN の Ready PR・base が `main`・head が push した SHA と一致することを確認する
-2. `gh pr checks <PR> --repo "<origin の owner/repo>" --required` で必須チェックを確認する（失敗・タイムアウト・取得エラー時は停止）
-3. `gh pr merge <PR> --repo "<origin の owner/repo>" --squash --match-head-commit <push した full SHA>` で squash merge し、`MERGED` を確認する
-4. `git checkout main && git pull --ff-only origin main` でローカル `main` に取り込む
-5. G-2 で stash した変更がある場合は `git stash pop` を案内（または conflict 時は停止して手動解決を依頼）する
+1. `commands/review-merge.md` の「共通の merge 手順」（「main 版スクリプトの取り出し」を含む）に従い、push した full SHA を `--head` に指定して merge する。CI の確認、ローカル `main` への取り込み、merge 済み作業ブランチの削除もこの手順が行う。AI レビューは行わない（6-1 のユーザー確認がレビューに当たる）。対象 head の `ci-gate` 成功が必須
+2. `ci_failed`・`stopped` の場合は停止し、PR URL と理由を報告する
+3. G-2 で stash した変更がある場合は `git stash pop` を案内（または conflict 時は停止して手動解決を依頼）する
 
 #### 6-4. 結果報告
 
 - PR URL・merge commit SHA・ローカル `main` 同期結果
+- 作業ブランチの削除結果（`branch_cleanup`）。`kept` の場合は、共通の merge 手順に従って理由と手動手順を示す
 - 削除 / 移動 / 更新 / Why コメント退避の件数サマリ
 - `docs/.ai/l0_candidates.md` が残存している場合は、`/concept-maker` で別途整理するよう案内する
 

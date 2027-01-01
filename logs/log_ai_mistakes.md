@@ -1350,7 +1350,7 @@ date: 2027-01-01
 agent: task worker（claude）
 workflow: task
 step: task Phase 1 Step 1
-issue_pr: #792
+issue_pr: #792 / PR #793
 category: tool_misuse
 detected_by: self
 what_happened: docs/design_decisions.md の全文を cat で、task-manager.md の一部を sed で読んだ。専用の読み取りツールは使える状態だった。task.md の「ファイルの読み方」は、その場合のシェルによる読み取りを禁じている。worker が自己検知して報告した。過去の同じ失敗: 2027-01-01-140549467「計画中の worker が仕様の一部をシェルの cat・sed で読んだ」。親による同種の失敗: 2027-01-01-140549222、2027-01-01-154127706。
@@ -1380,7 +1380,7 @@ date: 2027-01-01
 agent: task worker（claude）
 workflow: task
 step: task Phase 1 Step 2（プラン案策定）
-issue_pr: #792
+issue_pr: #792 / PR #793
 category: wrong_assumption
 detected_by: self
 what_happened: プランの「適用した原則と変えた判断」に make-operations-idempotent を書いたが、その時点で読んでいたのは principles/INDEX.md の1行だけだった。INDEX.md のルール3は、判断に使う前の全文 Read を求めている。Phase 2 の PR 本文の準備中に気付いて全文を読み、実装済みの規則と食い違いがないことを確かめた。
