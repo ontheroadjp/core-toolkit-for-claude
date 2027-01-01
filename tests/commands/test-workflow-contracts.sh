@@ -237,7 +237,14 @@ assert_contains "$WORK" '`absorb` の分類や issue 番号の一致を根拠に
 assert_contains "$TASK" '#### 修正時のログ' 'task owns the log steps of a fix'
 assert_contains "$TASK" '修正と同じ push に含める' 'task puts log entries into the fix push'
 assert_contains "$TASK" 'PR の作成直後に `pending-log.sh link' 'the parent links entries to the PR once it exists'
-assert_contains "$TASK_MANAGER" 'その回の事象のログを修正コミットの push に必ず含めるよう再開時に伝える' 'task-manager asks the worker for log entries in the fix'
+assert_contains "$TASK_MANAGER" 'その回の事象のログを修正コミットの push に必ず含める' 'task-manager asks the worker for log entries in the fix'
+# A fresh fix worker knows only its payload and the branch (issue #768).
+assert_contains "$TASK" '#### 修正の手順' 'task defines the steps of the fix worker'
+assert_contains "$TASK" 'payload とブランチの現状だけを根拠にする' 'the fix worker relies on no earlier conversation'
+assert_contains "$TASK" '違えば何も変更せず、`state: failed` と理由を返す' 'an unexpected branch or tree stops the fix'
+assert_contains "$TASK" '`git diff <Base SHA>...HEAD` で PR の内容を確かめ' 'the fix worker inspects the branch first'
+assert_contains "$TASK" '`hold` の場合は `state: hold` とし' 'the fix worker can escalate instead of changing the design'
+assert_contains "$TASK" 'payload の `Pending log IDs` に ID があれば' 'the fix worker takes over the entries of the parent'
 assert_contains "$REVIEW_MERGE" '未申告の変更として blocking とする' 'review-merge checks that entries of other work are declared'
 for command_file in "$WORK" "$TASK" "$REVIEW_MERGE"; do
   assert_contains "$command_file" '`Notes for Reviewers`' "$(basename "$command_file") requires the notice about entries of other work"
@@ -409,7 +416,7 @@ assert_not_contains "$SHARED_AGENTS" 'Stop hook が削除' 'shared AGENTS.md no 
 assert_contains "$SHARED_AGENTS" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared AGENTS.md /tmp cleanup matches cleanup-session.sh'
 
 # Issue #649: files already read are reused across phases, and reviewers skip the Phase 1 playbooks.
-assert_contains "$TASK" '同じ会話で読んだ内容は、Phase 1 から Phase 3 まで再利用し、読み直さない' 'task reuses files across phases'
+assert_contains "$TASK" '同じ会話で読んだ内容は、フェーズが変わっても再利用し、読み直さない' 'task reuses files across phases'
 assert_contains "$TASK" '読んだ後に変更された場合、内容が会話に残っていない場合、未読の範囲が必要な場合だけ' 'task still allows rereading stale or missing content'
 assert_contains "$DOCS_SYNC" 'container worker を含む `/task` の同じ会話での既読' 'docs-sync reuses the profile read earlier by the same worker'
 assert_contains "$DOCS_SYNC" '`/task` と同じ会話で既に読んだ範囲は再利用し' 'docs-sync reuses specification_summary.md ranges'

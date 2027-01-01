@@ -243,6 +243,32 @@ check 'an approval from another session is refused' [ "$code" -eq 2 ]
 run ok resume --unknown "$session_id" "$TMP_DIR/prompt"
 check 'an unknown resume option is refused' [ "$code" -eq 2 ]
 
+# A new conversation can be writable too, under the same approval (issue #768).
+run ok start --approved "$TMP_DIR/prompt"
+check 'an approved start succeeds' [ "$code" -eq 0 ]
+check 'an approved start makes the repository writable' mounts "$TARGET"
+for path in "$TARGET"/{.git/config,.git/hooks,.claude,.codex,.agents,.agent,_agents,_agent,.gemini} "$REPO_DIR" "$SHARED"; do
+  check "approved start: read-only mount: ${path##*/}" mounts "$path" readonly
+done
+check 'an approved start mounts nothing else' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 13 ]
+fresh_id=$(sed -n 's/^session_id: //p' "$OUT")
+check 'an approved start reports its session id' grep -qxF -- "$fresh_id" "$FAKE_STATE/args"
+check 'an approved start is a new conversation' [ "$fresh_id" != "$session_id" ]
+check 'an approved start resumes nothing' lacks '--resume' "$FAKE_STATE/args"
+printf 'tool:gh_label_write\n' >>"$SCOPE_FILE"
+run ok start --approved "$TMP_DIR/prompt"
+check 'start: an approval for another scope is refused' [ "$code" -eq 2 ]
+check 'start: an approval for another scope starts no container' never_ran
+rm -f "$SNAPSHOT_FILE"
+run ok start --approved "$TMP_DIR/prompt"
+check 'start: a missing approval record is refused' [ "$code" -eq 2 ]
+check 'start: a missing approval record is explained' has 'approval state is unknown' "$OUT"
+check 'start: a missing approval record starts no container' never_ran
+approve
+CLAUDE_CODE_KIT_SESSION_ID=other-session run ok start --approved "$TMP_DIR/prompt"
+check 'start: an approval from another session is refused' [ "$code" -eq 2 ]
+check 'start: an approval from another session starts no container' never_ran
+
 # Shared hooks inside a home directory that is itself a Git repository.
 FAKE_HOME="$TMP_DIR/home"
 git init -q "$FAKE_HOME"
@@ -348,6 +374,9 @@ for other in "$WRITER" "$WRITER-claude" "$WRITER-codex" "$WRITER-agy"; do
   beside "$other" resume --approved "$session_id" "$TMP_DIR/prompt"
   check "a writer is refused beside ${other#claude-code-kit-worker-}" [ "$code" -eq 2 ]
   check "the refused writer starts no container beside ${other#claude-code-kit-worker-}" never_ran
+  beside "$other" start --approved "$TMP_DIR/prompt"
+  check "a new writer is refused beside ${other#claude-code-kit-worker-}" [ "$code" -eq 2 ]
+  check "the refused new writer starts no container beside ${other#claude-code-kit-worker-}" never_ran
 done
 beside unrelated-worker resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'a writer starts when no worker runs' [ "$code" -eq 0 ]
@@ -454,6 +483,11 @@ for path in .git/config .git/hooks .claude .codex; do
   check "codex: read-only mount: $path" mounts "$TARGET/$path" readonly
 done
 check 'an absent .claude is removed again' [ ! -e "$TARGET/.claude" ]
+run events start --approved --agent codex "$TMP_DIR/prompt"
+check 'an approved codex start succeeds' [ "$code" -eq 0 ]
+check 'an approved codex start makes the repository writable' mounts "$TARGET"
+check 'an approved codex start keeps its directory read-only' mounts "$TARGET/.codex" readonly
+check 'an approved codex start is a new conversation' lacks resume "$FAKE_STATE/args"
 mv "$TMP_DIR/claude-aside" "$TARGET/.claude"
 rm -f "$SNAPSHOT_FILE"
 run events resume --agent codex --approved "$thread" "$TMP_DIR/prompt"
@@ -553,6 +587,11 @@ run events resume --approved --agent agy "$thread" "$TMP_DIR/prompt"
 check 'an approved agy resume succeeds' [ "$code" -eq 0 ]
 check 'an approved agy resume makes the repository writable' mounts "$TARGET"
 check 'agy: its directory is read-only' mounts "$TARGET/.agents" readonly
+run events start --agent agy --approved "$TMP_DIR/prompt"
+check 'an approved agy start succeeds' [ "$code" -eq 0 ]
+check 'an approved agy start makes the repository writable' mounts "$TARGET"
+check 'an approved agy start keeps its directory read-only' mounts "$TARGET/.agents" readonly
+check 'an approved agy start is a new conversation' lacks '--resume' "$FAKE_STATE/args"
 
 # agy_case <description> <expected status> <exit code of agy> <event>...
 agy_case() {
@@ -668,7 +707,7 @@ docker_log_off() { grep -xFA1 -- --log-driver "$FAKE_STATE/args" | grep -qxF non
 gh_not_called() { [ ! -e "$FAKE_STATE/gh-calls" ]; }
 approve
 for agent in claude codex agy; do
-  for arguments in start "resume $thread" "resume --approved $thread"; do
+  for arguments in start 'start --approved' "resume $thread" "resume --approved $thread"; do
     read -r subcommand options <<<"$arguments"
     # shellcheck disable=SC2086 # split into arguments on purpose
     CLAUDE_CODE_KIT_GH_READONLY_TOKEN=readonly-token FAKE_GH_TOKEN=host-token \
@@ -788,7 +827,7 @@ FAKE_IMAGE=missing login_with --agent codex
 check 'login without an image builds it' built_target codex
 check 'login without an image continues with the login' [ "$(tail -n 3 "$FAKE_STATE/args" | xargs)" = 'codex login --device-auth' ]
 
-for arguments in "start --agent other $TMP_DIR/prompt" 'build --agent' 'stop --agent codex' "start --approved $TMP_DIR/prompt"; do
+for arguments in "start --agent other $TMP_DIR/prompt" 'build --agent' 'stop --agent codex' 'build --approved' 'login --approved' 'start --approved'; do
   # shellcheck disable=SC2086 # split into arguments on purpose
   run ok $arguments
   check "refused: ${arguments%% /*}" [ "$code" -eq 2 ]
@@ -823,6 +862,9 @@ check 'log: the time is recent and in UTC' \
 approve
 run_logged ok resume --approved "$session_id" "$TMP_DIR/prompt"
 logged 'an approved resume' 'resume claude true ok null 0 0 removed false'
+run_logged ok start --approved "$TMP_DIR/prompt"
+logged 'an approved start' 'start claude true ok null 0 0 removed false'
+check 'log: an approved start keeps the schema' [ "$(jq .schema "$RUN_LOG")" = 1 ]
 run_logged is_error start "$TMP_DIR/prompt"
 logged 'an error reported by the agent' 'start claude false failed agent_error 1 0 removed false'
 run_logged crash start --agent codex "$TMP_DIR/prompt"
@@ -848,6 +890,8 @@ logged 'a failed build' 'start claude false environment_error image 2 null null 
 rm -f "$SNAPSHOT_FILE"
 run_logged ok resume --approved "$session_id" "$TMP_DIR/prompt"
 logged 'a refused approval' 'resume claude true environment_error approval 2 null null false'
+run_logged ok start --approved "$TMP_DIR/prompt"
+logged 'a refused approval of a start' 'start claude true environment_error approval 2 null null false'
 approve
 run_logged ok start --agent secret-text "$TMP_DIR/prompt"
 logged 'an unknown agent' 'start null false environment_error other 2 null null false'
@@ -990,6 +1034,9 @@ for path in .codex .agents .agent _agents _agent .gemini; do
   check "linked worktree placeholder removed: $path" [ ! -e "$LINKED/$path" ]
 done
 check 'linked worktree .claude symlink is kept' [ -L "$LINKED/.claude" ]
+run ok start --approved "$TMP_DIR/prompt"
+check 'linked worktree approved start makes worktree writable' mounts "$LINKED"
+check 'linked worktree approved start keeps the main repository read-only' mounts "$TARGET" readonly
 
 mv "$TARGET/.git/hooks" "$TMP_DIR/hooks-aside"
 run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
@@ -1116,6 +1163,9 @@ check 'self-hosting resume starts no container' never_ran
 run_selfhost ok resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'self-hosting approved resume in TOOLKIT_ROOT is refused' [ "$code" -eq 2 ]
 check 'self-hosting approved resume starts no container' never_ran
+run_selfhost ok start --approved "$TMP_DIR/prompt"
+check 'self-hosting approved start in TOOLKIT_ROOT is refused' [ "$code" -eq 2 ]
+check 'self-hosting approved start starts no container' never_ran
 
 events "$agy_init" "$agy_result"
 run_selfhost events review "$REVIEW" "$TMP_DIR/prompt"

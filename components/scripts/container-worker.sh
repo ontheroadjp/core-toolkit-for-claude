@@ -6,7 +6,7 @@
 # Usage (from the target repository):
 #   container-worker.sh build [--agent <agent>]            build the agent's image
 #   container-worker.sh login [--agent <agent>]            log in once (needs a terminal)
-#   container-worker.sh start [--agent <agent>] <prompt-file>
+#   container-worker.sh start [--agent <agent>] [--approved] <prompt-file>
 #                                                          start a new worker conversation
 #   container-worker.sh resume [--agent <agent>] [--approved] <session-id> <prompt-file>
 #                                                          continue the same conversation
@@ -62,7 +62,7 @@ readonly RUN_LOG_SCHEMA=1
 # and across resumes, and session-paths.sh in the container resolves to the same directory (issue #675).
 readonly WORKER_KIT_SESSION_ID=container-worker
 readonly WORKER_TMP_ROOT=/tmp/claude-code-kit
-readonly USAGE='usage: container-worker.sh build [--agent claude|codex|agy] | login [--agent claude|codex|agy] | start [--agent claude|codex|agy] <prompt-file> | resume [--agent claude|codex|agy] [--approved] <session-id> <prompt-file> | review [--agent claude|codex|agy] <review-dir> <prompt-file> | stop'
+readonly USAGE='usage: container-worker.sh build [--agent claude|codex|agy] | login [--agent claude|codex|agy] | start [--agent claude|codex|agy] [--approved] <prompt-file> | resume [--agent claude|codex|agy] [--approved] <session-id> <prompt-file> | review [--agent claude|codex|agy] <review-dir> <prompt-file> | stop'
 
 # Why the run did not succeed, as a fixed name for the run log.
 ERROR_REASON=other
@@ -686,6 +686,8 @@ run_worker() {
         limit=$1; shift
         exec timeout --kill-after=30 "$limit" "$@"'
 
+    # Only the resumed implementation is measured. A new writable conversation (a Phase 3 fix) has no ID
+    # yet and is not recorded, so task-manager.md marks such an implementation as changed (issue #768).
     local history=()
     if [[ "$access" == writable && "$AGENT" == codex && -n "$SESSION_ID" ]]; then
         history=(python3 -IB "$TOOLKIT_ROOT/components/scripts/implementation-history.py"
@@ -793,7 +795,7 @@ while [[ "${1:-}" == --* ]]; do
             agent=$2
             shift 2
             ;;
-        resume:--approved)
+        start:--approved|resume:--approved)
             access=writable
             shift
             ;;
@@ -812,7 +814,7 @@ case "$subcommand:$#" in
     stop:0) stop_workers ;;
     start:1)
         "${AGENT}_start"
-        run_worker readonly "$1"
+        run_worker "$access" "$1"
         ;;
     resume:2)
         [[ "$1" =~ $UUID_PATTERN ]] || die 'resume needs the session_id printed by start'

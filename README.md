@@ -121,7 +121,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
     container worker -> investigate -> plan (repository read-only; two agents in parallel unless trivial, merged into one plan)
                      -> (approval; creates the issue if missing) -> implement -> related tests -> commit
                      -> /docs-sync (no-op if nothing to update; HARD STOP runs /init-docs documentation-only)
-    host             -> push + ready PR -> review in a new container (max 3 rounds; fixes resume the same worker conversation)
+    host             -> push + ready PR -> review in a new container (max 3 rounds; each fix runs in a new worker conversation)
                      -> approve: squash merge + local main pull / 3 rounds failed: no merge, reason reported
   one parent issue with open sub-issues -> show the selection (approval only if `pending` ones are left out)
                      -> per sub-issue: plan approval -> new worker -> one commit on parent/<N>-<slug>
