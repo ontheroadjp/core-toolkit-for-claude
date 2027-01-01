@@ -1320,7 +1320,7 @@ date: 2027-01-01
 agent: コンテナ worker（codex）
 workflow: task
 step: task Phase 1 Step 2（プラン案策定）
-issue_pr: #780
+issue_pr: #780 / PR #788
 category: wrong_assumption
 detected_by: reviewer
 what_happened: `components/scripts/` に新しいスクリプトを追加するプランで、`install.sh` を「`components/scripts` は既存の配布対象」と書き、変更対象に含めなかった。実際には `install_project_scripts` が配布するスクリプト名を列挙しており、追加しなければ `install.sh` を再実行しても配布されない。ユーザーへの提示前に親がコードを確認して見つけ、プランの修正を指示した。`install.sh` の列挙を確認しなかった誤りは、利用ガイドの実行例に関する過去の記録にもある。
@@ -1328,4 +1328,19 @@ root_cause: 文脈不足
 impact: プランの再作成1回。実装前のため、コードの手戻りはない。
 preventable_by: hook
 improvement: `components/scripts/` の各ファイルが、`install.sh` の配布一覧か、配布しないことを明示した一覧のどちらかにあることを検査するテストを `tests/install/` に置き、漏れを CI で失敗させる。
+status: open
+
+### 2027-01-01-195742028 指定された絶対パスではなく、相対パスで task.md の前半を読んだ
+date: 2027-01-01
+agent: コンテナ worker（codex）
+workflow: task
+step: task Phase 1 開始時（task.md の読み取り）
+issue_pr: #781
+category: other
+detected_by: self
+what_happened: 親の指示は `task.md` を指定の絶対パスで読むことだったが、worker は前半を作業ディレクトリからの相対パスで読んだ。後半は指定の絶対パスで読んだ。どちらも同じファイルである。worker がプランと一緒に申告した。
+root_cause: 仕様に従わなかった
+impact: なし。読んだ内容は同じで、手戻りもない。
+preventable_by: none
+improvement: 同じファイルを読めており実害がないため、対策は加えない。別のファイルを読む事例が出た場合に見直す。
 status: open
