@@ -1,28 +1,42 @@
 # /task-manager（親 issue の経路）
 
-open な sub-issue（以下「子」）を持つ親 issue を、子ごとに実装し、1つの PR で配送する内部手順です。`/work`・`/work-multi` からだけ到達します。直接起動する入口ではなく、スキルもありません。
+open な sub-issue を持つ親 issue を、子ごとに実装し、1つの PR で配送する内部手順です。「子」は、open な sub-issue のうち `pending` ラベルのないものだけを指します。`/work`・`/work-multi` からだけ到達します。直接起動する入口ではなく、スキルもありません。
 
 このファイルは、親 issue に固有の手順だけを持ちます。`commands/task-manager.md` を完全に Read し、ここで読み替えを指定しない部分はすべてそれに従います。
 
 ```text
-受付 → 子ごとに（プラン承認 → 実装 → 親ブランチへ1コミットで取り込み）→ PR・レビュー・CI・merge を1回 → close の確認
+受付（作業対象の確認）→ 子ごとに（プラン承認 → 実装 → 親ブランチへ1コミットで取り込み）→ PR・レビュー・CI・merge を1回 → close の確認
 ```
 
 以下、`#<P>` は親 issue、`#<C>` は子の issue を指す。
 
 ## 受付（`/work` Phase 0 の続き）
 
-書き込みの前に、読み取りだけで行う。1つでも停止条件に当たれば、理由を報告して全体を終了する。
+書き込みの前に、読み取りだけで行う。1つでも停止条件に当たれば、理由と「全体の状況」（手順4）を報告して全体を終了する。この場合、承認は求めない。
 
-1. `#<P>` の open な native sub-issue ごとに、`commands/work.md` P-2 と同じ項目を取得する。closed の子は対象にしない。
+1. `#<P>` の open な native sub-issue ごとに、`commands/work.md` P-2 と同じ項目を取得する。closed の sub-issue は件数だけを数える。
+   - `pending` ラベル（完全一致）のある open な sub-issue は「対象外」とし、実装も、手順2の判定もしない。`pending` は実装するか未定の提案を表すためである。
 2. 次の場合は停止する。
+   - 子が1件もない（open な sub-issue がすべて対象外）
    - 子に `agenda` ラベルがある（`/mtg #<C>` を案内する）
    - 子が open な sub-issue を持つ
-   - 子に open な blocker があり、それが今回の子に含まれない
+   - 子に open な blocker があり、それが今回の子に含まれない（blocker が対象外の sub-issue なら、`pending` であることも報告する）
    - 子の `blockedBy` が循環している
    - `#<P>` または子の番号について、競合する branch・worktree・open PR がある（P-2 と同じ規則。`parent/<P>-` で始まるブランチも含む）
 3. 子の順番を決める。blocker を先にし、制約がなければ GitHub の sub-issue の順とする。件数の上限はない。
-4. 順番と件数をユーザーに知らせ、`commands/work.md` の Phase 1 へ進む。open な子が1件だけでも、この経路を使う。
+4. 「全体の状況」をユーザーに示す。sub-issue の総数と、closed・open・作業対象（子）・対象外の件数、作業対象の番号とタイトル（実装順）、対象外の番号・タイトル・理由を含める。
+
+   ```text
+   #746 の sub-issue: 全7件（closed 5 / open 2 → 作業対象 1・対象外 1）
+   作業対象（実装順）: 1. #763 Slim playbook/principle contract tests …
+   対象外: #751 Require read-only GitHub token … （pending）
+   ```
+
+5. 対象外が1件でもあれば、この作業対象で進めてよいかを1つの質問で尋ね、`commands/work.md` の「Slack 通知に渡す状態」に従って返答を待つ。承認されるまで Phase 1 へ進まない。
+   - 断られたら、何も変更せずに全体を終了する。
+   - 作業対象を変えたい場合は、`pending` ラベルを付け外しして再実行するよう案内し、終了する。
+   - この承認は作業対象の選定だけを決める。子ごとのプラン承認は省略しない。
+6. 対象外がなければ質問せずに、あれば承認を得てから、`commands/work.md` の Phase 1 へ進む。closed の sub-issue は、質問する理由にしない。子が1件だけでも、この経路を使う。
 
 ## 親ブランチ
 
@@ -97,7 +111,7 @@ git switch --quiet --detach "$parent"
    - 取り込んだ子ごとに `Closes #<C>` を1行ずつ書く。`#<P>` には close キーワードを付けない。付けると、完了条件の確認より先に GitHub が close するためである。
    - 逸脱・未達、Playbook と原則、`Plan Second Opinion`、変更ファイル、検証結果、別作業のログの明記、docs sync の結果は、どの子のものも落とさない。子によって違う内容には子の番号を付ける。
    - 集計される節の固定形式は変えない。同じ Playbook・原則は1行にまとめ、子の番号は理由の中に書く。
-   - 配送しない子があれば、その番号と理由を書く。
+   - 対象外の sub-issue と、配送しない子があれば、その番号と理由を書く。
 3. 「container handoff 後」の手順2（`/git-pr` の実行）と手順3を行う。head の照合には親ブランチの先端を使い、`link` には `#<P> / PR #<PR>` を渡す。
 4. `commands/task-manager.md` の Phase 3 を行う。`commands/review-merge.md` には、`issue: #<P>`、取り込んだ子すべての承認済みプラン（完了条件・範囲・方法・ユーザー決定事項を、子の番号つきで）、次の `reviewer_agent` を渡す。
    - `--agent` が明示されていれば、その agent
@@ -111,11 +125,13 @@ git switch --quiet --detach "$parent"
 
 子は PR 本文の `Closes` によって GitHub が close し、`#<P>` は `commands/review-merge.md` が呼ぶ `/close-issue #<P>` が、完了条件を満たす場合だけ close する。
 
-GitHub の close が遅れ、`/close-issue #<P>` が取り込んだ子を open として止まった場合は、open の子ごとに、親 chain（`#<P>` とその祖先）を渡して `commands/close-issue.md` を実行する。最後の子で `#<P>` の確認も行われる。配送していない子は close しない。
+GitHub の close が遅れ、`/close-issue #<P>` が取り込んだ子を open として止まった場合は、取り込んだ子のうち open のものごとに、親 chain（`#<P>` とその祖先）を渡して `commands/close-issue.md` を実行する。最後の子で `#<P>` の確認も行われる。
+
+対象外の sub-issue と、配送していない子は close しない。それらが open の間は `/close-issue` が `#<P>` を open のまま残す。これは正常な結果であり、失敗として扱わない。
 
 ## `/work` への報告
 
-`commands/task-manager.md` の Phase 4 の形式で返す。`issue_states` には `#<P>` とすべての子を含める。
+`commands/task-manager.md` の Phase 4 の形式で返す。`issue_states` には `#<P>` とすべての子を含め、対象外の sub-issue も「`pending` のため対象外」として書く。
 
 残した子のブランチは、`manual_recovery` に一覧と、ユーザーが実行できる削除コマンドを書く。squash で取り込んだブランチを Git は未 merge とみなすため、`-d` では削除できない。AI はこのコマンドを実行しない。
 

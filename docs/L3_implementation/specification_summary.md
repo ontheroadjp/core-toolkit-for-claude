@@ -66,19 +66,20 @@ GitHub・push の確認は plan 項目ではなく実行直前の確認契約で
 
 ### 親 issue の配送 (`components/commands/task-manager-parent.md`)
 
-open な native sub-issue（子）を持つ親 issue を、子ごとに実装し、1つの PR で配送する内部手順（issue #775）。`/work`・`/work-multi` からだけ到達し、スキルはない。子ごとの PR 作成・レビュー・CI・merge の繰り返しをなくしつつ、1 issue を1つの作業単位とし、worker の文脈を子ごとに新しく保つためである。親に固有の手順だけを持ち、worker の起動、プランの承認、レビューのループは `task-manager.md` を参照する。単独の issue の実行では読まない。
+open な native sub-issue を持つ親 issue を、子ごとに実装し、1つの PR で配送する内部手順（issue #775）。「子」は、open な sub-issue のうち `pending` ラベルのないものを指す。`/work`・`/work-multi` からだけ到達し、スキルはない。子ごとの PR 作成・レビュー・CI・merge の繰り返しをなくしつつ、1 issue を1つの作業単位とし、worker の文脈を子ごとに新しく保つためである。親に固有の手順だけを持ち、worker の起動、プランの承認、レビューのループは `task-manager.md` を参照する。単独の issue の実行では読まない。
 
-- **受付**: open な子を native `blocked_by` の順、制約がなければ sub-issue の順に並べる。今回の子に含まれない open blocker、循環、`agenda` の子、open な sub-issue を持つ子、競合するブランチや PR があれば、変更前に停止する。件数の上限はない。
+- **作業対象の確認**: `pending` は実装するか未定の提案を表すため、その sub-issue は対象外とする。変更前に、件数と、作業対象・対象外の一覧を示す。対象外があれば、承認されるまで進まない。なければ質問せずに続ける。この承認は選定だけを決め、子ごとのプラン承認に代わらない（issue #777）。
+- **受付**: 子を native `blocked_by` の順、制約がなければ sub-issue の順に並べる。子が1件もない場合、今回の子に含まれない open blocker（対象外の sub-issue を含む）、循環、`agenda` の子、open な sub-issue を持つ子、競合するブランチや PR があれば、変更前に停止する。件数の上限はない。
 - **ブランチ**: 最初の子の承認後に、`origin/main` から `parent/<親番号>-<slug>` を作る。子の worker はその先端から `feat/<子番号>-<slug>` を作る。子の計画中は先端に detach しておく。ブランチ上で保存した pending の記録は、次の子の worker に引き継げないためである。
 - **子の実装**: プランの承認と worker は子ごとに新しくする。`/docs-sync` などの比較元は `main` ではなく子の `Base SHA` とし、先行する子の差分を数えない。
 - **取り込み**: コードブロック `take-sub-issue` が、`git merge --squash` で子ごとにちょうど1コミットにする。commit の前に内容が子と一致することを確かめ、済んだ手順は飛ばすため、中断後も同じコマンドで続けられる。
 - **失敗**: 子が失敗したら push も PR 作成もせずに停止する。取り込み済みの子は親ブランチに残り、再開・取り込み済みの分だけの配送・終了をユーザーが選ぶ。
 - **配送**: PR・レビュー・CI・merge は親で1回だけ行う。修正は親ブランチの末尾に新しいコミットとして加え、`main` にも残る。force push と履歴の書き換えはしない。merge は、子ごとのコミットを一直線に残すため rebase merge とする。
-- **close**: 子は PR 本文の `Closes` で閉じる。親は close キーワードを付けず、`/close-issue` が完了条件を確かめて閉じる。
+- **close**: 子は PR 本文の `Closes` で閉じる。親は close キーワードを付けず、`/close-issue` が完了条件を確かめて閉じる。対象外の sub-issue は閉じず、それが open の間は親も open のまま残る。
 - **子のブランチ**: squash で取り込んだブランチを Git は未 merge とみなすため、残して、最終報告にユーザー用の削除コマンドを載せる。
 - **対象外**: 実装履歴を記録しないため、品質ベンチマークの比較対象にならない。pending の記録には子の issue 番号だけが付き、PR 番号は付かない。
 
-根拠: `components/commands/task-manager-parent.md`, `components/commands/work.md:118-122`, `components/scripts/merge-pr.sh`, `tests/commands/test-task-manager-parent.sh`, issue #775
+根拠: `components/commands/task-manager-parent.md`, `components/commands/work.md:118-122`, `components/scripts/merge-pr.sh`, `tests/commands/test-task-manager-parent.sh`, issue #775, issue #777
 
 ### コンテナ worker
 
@@ -619,7 +620,7 @@ worker への指示が、専用のファイル読み取りツールの使用と�
 
 根拠: `tests/commands/test-task-manager.sh:1-613`
 
-`tests/commands/test-task-manager-parent.sh` は、`task-manager-parent.md` の `take-sub-issue` を取り出し、本物の Git で実行する（issue #775）。子ごとに1コミットの一直線の履歴になること、再実行と commit 前の中断からの継続、親ブランチから始まっていない子の拒否、失敗時に取り込み済みの子が残ること、子のブランチの残存を確かめる。`pending-log.sh` を通した記録の引き継ぎから、`main` に入った後の重複防止までの流れと、`work.md` からの引き渡し、参照する `task-manager.md` の節の存在も検査する。
+`tests/commands/test-task-manager-parent.sh` は、`task-manager-parent.md` の `take-sub-issue` を取り出し、本物の Git で実行する（issue #775）。子ごとに1コミットの一直線の履歴になること、再実行と commit 前の中断からの継続、親ブランチから始まっていない子の拒否、失敗時に取り込み済みの子が残ること、子のブランチの残存を確かめる。`pending-log.sh` を通した記録の引き継ぎから、`main` に入った後の重複防止までの流れと、`work.md` からの引き渡し、参照する `task-manager.md` の節の存在も検査する。`pending` の sub-issue を外し、承認を待ち、close しない契約も検査する（issue #777）。
 
 根拠: `tests/commands/test-task-manager-parent.sh`
 

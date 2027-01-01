@@ -172,6 +172,9 @@ check 'work.md stops when the file is not installed' contains "$WORK" 'ファイ
 check 'work.md delegates only an accepted parent issue' contains "$WORK" '親 issue の受付を通した場合だけ'
 check 'work.md still stops when parents are mixed with other issues' contains "$WORK" '単独で指定された、open な native sub-issue を持つ親 issue は除く'
 check 'the standalone path does not load the file' not contains "$TASK_MANAGER" task-manager-parent
+check 'pending sub-issues are not implemented' contains "$CMD" '`pending` ラベル（完全一致）のある open な sub-issue は「対象外」とし'
+check 'a selection that leaves sub-issues out waits for approval' contains "$CMD" '承認されるまで Phase 1 へ進まない'
+check 'sub-issues that were left out stay open' contains "$CMD" '対象外の sub-issue と、配送していない子は close しない'
 check 'each sub-issue has its own approval and worker' contains "$CMD" 'プランの承認は子ごとに行い、worker も子ごとに新しく `start` する'
 check 'a failure creates no PR' contains "$CMD" 'push も PR 作成もせず、次の子も始めない'
 check 'sub-issues are closed by the PR and the parent is not' contains "$CMD" '`#<P>` には close キーワードを付けない'

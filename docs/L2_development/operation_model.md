@@ -16,7 +16,7 @@ workflow の開始権限は user-controlled workflow、internal workflow / stage
 - implementation-ready な 1〜3 件の issue、または issue 番号のない1件の作業: worker をコンテナ内で動かす `components/commands/task-manager.md` へ委譲する。番号がない場合は、プラン承認後に親が issue を作成する。
   - **コンテナ専用**: worker とレビュアーは必ずコンテナで動く。Docker 未利用などコンテナ実行の前提を満たせない環境では、理由と、前提を満たして再実行することを案内して停止する。廃止した `--no-container` は、作業を始める前に拒否する。
   - **agent の選択**: 自明でない作業では、親以外の2つの agent が並行してプランを作り、採用した案の agent が実装する。`--agent claude|codex|agy` を指定すると、`second-opinion` を省略し、その agent がプラン作成・実装・PR レビュー（新しい読み取り専用コンテナと新しい会話）をすべて行う。自明な作業の worker は、指定がなければ `claude` である。
-- open な sub-issue を持つ親 issue（単独で指定した場合）: `components/commands/task-manager-parent.md` へ委譲する。子を依存順に1件ずつ、子ごとのプラン承認を得て実装し、`parent/<親番号>-<slug>` に子ごと1コミットで集め、1つの PR を rebase merge する。子が失敗した場合は PR を作らずに停止する。子のブランチは残り、最終報告に削除コマンドが載る。
+- open な sub-issue を持つ親 issue（単独で指定した場合）: `components/commands/task-manager-parent.md` へ委譲する。始める前に、作業対象と対象外の全体を示す。`pending` の sub-issue は対象外とし、1件でもあれば承認を得てから進む。残りの子を依存順に1件ずつ、子ごとのプラン承認を得て実装し、`parent/<親番号>-<slug>` に子ごと1コミットで集め、1つの PR を rebase merge する。子が失敗した場合は PR を作らずに停止する。子のブランチは残り、最終報告に削除コマンドが載る。
 - `main`・新規の linked worktree 以外の作業ブランチ上: 既存の作業を上書きしないよう、変更せずに停止して報告する。
 
 Docker や通常の経路が使えないとき、または toolkit 自体を修理するときは、ユーザーの明示指示で `/work-host #N` を使う。エージェントが自分の判断で選ぶことも、他のコマンドの失敗時に自動で切り替えることもない。
