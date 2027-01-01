@@ -39,6 +39,18 @@ assert_contains() {
   fi
 }
 
+# Repeat mistakes must reach the final report even when a worker saves them (#781).
+assert_contains "$WORK" 'ミスの保存前に、保存担当（代理保存する親を含む）が `logs/log_ai_mistakes.md`' 'saver searches the log before saving'
+assert_contains "$WORK" '`new/`・`claimed/` 以下の `mistakes-*.md` を検索' 'search covers pending mistakes in both states'
+assert_contains "$WORK" 'カテゴリだけで決めず、操作と失敗内容を照合' 'compare actual failures'
+assert_contains "$WORK" '別の機会に同じ失敗が起きたら再発' 'distinguish separate occurrences'
+assert_contains "$WORK" '`improvement` に過去の記録の ID と見出し' 'cite the previous entry'
+assert_contains "$WORK" '型・lint・テスト・hook などで何をどう防ぐか、仕組み化できなければその理由' 'require a mechanism or a reason'
+assert_contains "$WORK" '保存と作業を続ける。検索結果も失敗も上記の判断を変えない' 'search failure cannot block saving or work'
+assert_contains "$WORK" '最終報告には再発したミス、過去の記録の ID と見出し、防止策または仕組み化できない理由' 'report recurrence and remedy'
+assert_contains "$WORK" '別 issue として提案し、ユーザーの明示的な承認なしに作成しない' 'issue creation requires consent'
+assert_contains "$WORK" '検索の未確認範囲を `log_entries` で親に渡す' 'workers relay report details'
+
 assert_not_contains() {
   local file=$1
   local pattern=$2
