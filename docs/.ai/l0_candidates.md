@@ -1,1 +1,0 @@
-- docs/L3_implementation/specification_summary.md:575 — `site/` is a reference site updated only on explicit user instruction; drift from the implementation is tolerated while the site stays internally consistent and `site-build` passes (issue #763)
