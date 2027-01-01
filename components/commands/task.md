@@ -1,5 +1,7 @@
 # /task
 
+比較用履歴は親が管理する。worker は保存領域や過去ログを読まない。初回の実装開始以降に要件変更・作業範囲変更があった場合は handoff の deviations で親に知らせる。
+
 このファイルは、`/work` → `/task-manager` が起動するコンテナ worker が Read して実行する、すべての実装に使う issue-specific implementation workflow です。変更の規模、件数、docs 変更の要否では分岐しません。ゲート確認・stash 管理は `work.md` が、承認の中継・push・PR 作成・レビュー・merge は `task-manager.md` が担います。本文の「親」は `/task-manager` を指します。
 
 - 想像・憶測は一切禁止

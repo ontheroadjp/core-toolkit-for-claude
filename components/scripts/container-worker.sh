@@ -686,6 +686,12 @@ run_worker() {
         limit=$1; shift
         exec timeout --kill-after=30 "$limit" "$@"'
 
+    local history=()
+    if [[ "$access" == writable && "$AGENT" == codex && -n "$SESSION_ID" ]]; then
+        history=(python3 -IB "$TOOLKIT_ROOT/components/scripts/implementation-history.py"
+            --session "$SESSION_ID" --volume "$AGENT_VOLUME" --image "$(image_name)")
+        "${history[@]}" before || echo 'History unavailable; replay disabled' >&2
+    fi
     started_at=$SECONDS
     # Run in the background: bash handles a trap during `wait`, but not during a foreground command.
     # Docker takes the value of GH_TOKEN from its own environment, so that `ps` does not show it.
@@ -711,6 +717,9 @@ run_worker() {
         kill -0 "$DOCKER_PID" 2>/dev/null || break
     done
     elapsed=$((SECONDS - started_at))
+    if [[ ${#history[@]} -gt 0 ]]; then
+        "${history[@]}" after --seconds "$elapsed" || echo 'History incomplete; replay disabled' >&2
+    fi
     removal="$(remove_container)"
 
     [ -n "$SESSION_ID" ] || SESSION_ID="$("${AGENT}_session_id" "$WORK_DIR/out")"

@@ -1,0 +1,1 @@
+"""Manual, offline quality comparisons."""
