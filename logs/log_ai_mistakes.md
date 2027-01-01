@@ -1434,3 +1434,33 @@ impact: worker の再開1回（同じ再開で修正）。導入先への影響�
 preventable_by: unknown
 improvement: install.sh に変更操作を加えるときは、既存の停止経路ごとに、導入先が無変更のままかをテストする
 status: open
+
+### 2027-01-02-005942513 親が仕様・スキル・原則の索引をまたシェルの cat・sed で読んだ
+date: 2027-01-02
+agent: 親
+workflow: work-multi / work / task-manager / review-merge
+step: work-multi Step 0 から task-manager Phase 3 の CI 失敗の調査まで
+issue_pr: #810 / PR #811
+category: tool_misuse
+detected_by: self
+what_happened: work-multi.md、work.md、task-manager.md、task-manager-parent.md、second-opinion の SKILL.md、原則の INDEX.md、git-pr.md、review-merge.md と、task.md の一部を、専用の読み取りツールではなくシェルの cat・sed で読んだ。CI 失敗の記録のために過去のミスを検索して気付いた。work.md の「親のファイルの読み書き（共有契約）」は読んでいたが、参照先の task.md の「ファイルの読み方」を読んだのは気付いた後だった。過去の同じ失敗: 2027-01-01-140549222、2027-01-01-154127706、2027-01-01-202544898。
+root_cause: 仕様に従わなかった
+impact: task-manager.md と review-merge.md の出力が上限を超え、分割して読み直した。実装と成果物への影響はない
+preventable_by: hook
+improvement: 対策は既存の open issue #790 で決める。過去の記録は 2027-01-01-140549222「親が仕様と原則をシェルの cat・sed・head で読んだ」、2027-01-01-154127706「親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ」、2027-01-01-202544898「親が仕様・スキル・原則の索引をシェルの cat・sed で読み、最終報告にも書かなかった」
+status: open
+
+### 2027-01-02-005942521 一覧のコピーに付けたファイル権限が読み取り専用マウントの確認を妨げ、Docker 統合テストが CI で失敗した
+date: 2027-01-02
+agent: コンテナ worker（codex）
+workflow: task
+step: task Phase 1 Step 3
+issue_pr: #810 / PR #811
+category: wrong_assumption
+detected_by: ci
+what_happened: #808 の実装で、container-worker.sh が worker に渡すリンク一覧のコピーに chmod 444 を付け、読み取り専用でマウントした。Docker 統合テストの probe は、マウントによる拒否（Read-only file system）だけを read-only と判定する。実際にはファイル権限による Permission denied が返り、追加した確認「worker cannot edit the snapshot」が失敗した。worker のコンテナでは Docker を使えず、プランどおり CI で初めて実行した。
+root_cause: 不明
+impact: 修正 worker の起動1回と CI の再実行。merge 前に見つかり、導入先への影響はない
+preventable_by: unknown
+improvement: 親がホストで Docker を使える場合に、追加した Docker 統合テストを PR 作成前に実行できるかを検討する
+status: open
