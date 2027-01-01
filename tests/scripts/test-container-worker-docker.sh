@@ -578,8 +578,9 @@ test_log_aggregation() {
 
 # Prints the mounts below TMP_DIR as the kernel sees them; a duplicate mount would be an extra line.
 mounts_probe() {
+  local snapshot=$1
   # shellcheck disable=SC2016 # awk program for the shell inside the container
-  printf 'awk -v root=%q '\''index($5, root "/") == 1 { print "mount " $5 " " substr($6, 1, 2) }'\'' /proc/self/mountinfo\n' "$TMP_DIR"
+  printf 'awk -v root=%q -v snapshot=%q '\''index($5, root "/") == 1 || $5 == snapshot { print "mount " $5 " " substr($6, 1, 2) }'\'' /proc/self/mountinfo\n' "$TMP_DIR" "$snapshot"
 }
 # check_mounts <description> <"path ro|rw">...
 check_mounts() {
@@ -595,6 +596,7 @@ check_mounts() {
 # One agent is enough: the mounts do not depend on the CLI.
 test_selfhost_worktree() {
   local worktree="$TMP_DIR/toolkit-worktree-1" session_id label entry_id
+  local snapshot=/run/claude-code-kit-links
   local link_script="$TOOLKIT/components/scripts/link-worktree-untracked.sh"
   local status_script="$TOOLKIT/components/scripts/worktree-status.sh"
   local pending_log="$TOOLKIT/components/scripts/pending-log.sh"
@@ -657,7 +659,7 @@ ENTRY
     printf 'probe %q %q\n' file file new-file new common-git-dir "$TOOLKIT/.git/new" main-file "$TOOLKIT/file"
     printf 'bash %q add mistakes pre-pr %q || echo "pending add: exit $?"\n' "$pending_log" "$worktree/entry"
     printf 'bash %q | sed "s/^/status: /"\n' "$status_script"
-    mounts_probe
+    mounts_probe "$snapshot"
     # shellcheck disable=SC2016 # expanded inside the container
     printf 'echo "workdir: $PWD"\n'
   )
@@ -667,7 +669,7 @@ ENTRY
   for label in file new-file common-git-dir main-file; do
     check "worktree before approval: $label is read-only" line "$label: read-only"
   done
-  check_mounts 'worktree before approval' "$TOOLKIT ro" "$TOOLKIT/.git ro" "$worktree ro" "$SHARED ro"
+  check_mounts 'worktree before approval' "$TOOLKIT ro" "$TOOLKIT/.git ro" "$worktree ro" "$SHARED ro" "$snapshot ro"
   check 'before approval, a worker cannot save a log entry and says so' line 'pending add: exit 2'
   check 'the worktree container is gone' no_container
   session_id=$(sed -n 's/^session_id: //p' "$OUT")
@@ -690,17 +692,18 @@ ENTRY
     for label in .claude .codex .agents .agent _agents _agent .gemini; do
       printf 'probe %q %q\n' "new-file-in-$label" "$label/new"
     done
-    mounts_probe
+    mounts_probe "$snapshot"
     printf 'set -e\ngit switch -q -c work-selfhost\necho selfhost >file\ngit commit -q -am worker\necho committed\n'
     printf 'bash %q link "#1" %q\n' "$pending_log" "$entry_id"
     printf 'bash %q absorb "#1"\ngit add logs\ngit commit -q -m logs\n' "$pending_log"
     # shellcheck disable=SC2016 # Evaluate status inside the worker.
     printf 'status=$(bash %q) && test -z "$status" && echo clean\n' "$status_script"
-    printf 'probe snapshot /run/claude-code-kit-links\n'
+    # Mode 0444 can deny the open before the mount check. Verify ro independently in check_mounts.
+    printf 'if test -r %q && ! : >>%q; then echo "snapshot: write denied"; fi\n' "$snapshot" "$snapshot"
   )
   check 'an approved resume through work-dir.txt succeeds' [ "$code" -eq 0 ]
   check 'resumed worker sees a clean worktree' line clean
-  check 'worker cannot edit the snapshot' line 'snapshot: read-only'
+  check 'worker cannot edit the snapshot' line 'snapshot: write denied'
   check 'the worker brings in the entry that the parent saved' grep -qE '^### [0-9-]+ saved by the parent$' "$worktree/logs/log_ai_mistakes.md"
   check 'the worker sees the handed-over entry as its own work' has 'this-work'
   check 'the entry stays pending until it is in main' \
@@ -715,7 +718,7 @@ ENTRY
   done
   # Docker follows the links in the worktree, so .claude and .codex are mounted at their targets.
   check_mounts 'worktree after approval' "$worktree rw" "$TOOLKIT/.git rw" "$TOOLKIT ro" "$SHARED ro" \
-    "$TOOLKIT/components ro" \
+    "$snapshot ro" "$TOOLKIT/components ro" \
     "$TOOLKIT/.git/config ro" "$TOOLKIT/.git/hooks ro" "$worktree/.git ro" \
     "$TOOLKIT/.claude ro" "$TOOLKIT/.codex ro" "$worktree"/{.agents,.agent,_agents,_agent,.gemini}' ro'
   check 'the approved worktree container is gone' no_container
