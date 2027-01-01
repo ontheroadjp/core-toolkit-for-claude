@@ -9,7 +9,7 @@
 | `container-worker.sh` | `/work`（既定のコンテナ実行）の worker を、対象リポジトリに範囲を限定したコンテナ内で起動・再開する。`/review-merge` のレビュアーも `review` で読み取り専用に動かす |
 | `rename-thread.sh` | Claude Code の会話スレッド名を更新する |
 | `check-delivery-snapshot.sh` | verifier が固定した配送先スナップショット（GitHub 対象 repository・base・push 先・push 関連設定・サブモジュールの有無）と現在値を比較し、不一致なら停止させる（`--emit` で現在値を出力、`--scope` で現在の承認範囲に対する記録の有無だけを確認） |
-| `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
+| `merge-pr.sh` | CI を待ち、head SHA を固定して squash merge（`parent/<番号>-` で始まるブランチだけは rebase merge）し、ローカル `main` を同期して、merge 済みの作業ブランチを削除する |
 | `list-backlog.sh` | open issue を `runnable`・`waiting`・`held`・`excluded` に分類し、JSON で出力する（読み取り専用。`/triage-issues` と `/work-multi-auto` が使う） |
 | `pending-log.sh` | AI のミスと停止の記録を、共有 Git ディレクトリの pending に保存し（`add`）、発生元の PR 番号を補い（`link`）、作業ブランチのログへ取り込む（`absorb`） |
 | `require-pr-for-main.sh` | 既定ブランチへの変更を PR だけに限定し、CI の `ci-gate` を必須にする GitHub の ruleset を作る（`install.sh` のリンク対象外） |
