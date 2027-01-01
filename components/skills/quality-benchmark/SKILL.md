@@ -22,7 +22,7 @@ docker image ls --no-trunc
 ```bash
 out="$HOME/.local/state/benchmark-$(date +%s)"
 # 元依頼と base から必要性と安全性を確認したソースだけを --source で列挙する。A の変更から選ばない。
-# 抽出指示が検証対象の v0.1.0 または 69d61eb と一致しない場合や解答混入の疑いがあれば停止する。
+# 互換 ref の SHA と抽出指示全文をローカル表示する。自動検査だけでは意味の一致を判定できない。
 benchmark prepare --repo "$repo" --out "$out" --allow-local --ref v0.1.0 --image "$image" --language py --source app.py --test "$check"
 benchmark preflight --out "$out"
 ```
@@ -30,7 +30,9 @@ benchmark preflight --out "$out"
 3. manifest の対象・送信範囲（依頼、補足、元コード、指示、操作結果）、資産・除外、機微情報や解答混入の有無、同一モデルと推論、共通検査をローカルで確認。不明なら送信禁止。A は固定 main、起動ゼロ。B は最大8 exec、各180秒、入力各48 KiB、再試行なし。内部要求・トークン・利用枠・料金は保証しない。**B 再送の明示承認後だけ**表示済みの B 承認値を b に指定。公式 Codex CLI 0.180.0 のファイル式 ChatGPT ログイン必須。更新失敗時は停止し利用者側で正規の更新を行う。
 
 ```bash
-benchmark run --out "$out" --approve "$b"
+# 利用者が表示された SHA・指示全文に解答混入がないと確認し、その内容で B を承認した場合だけ
+# Guidance の値を g に指定する。表示の欠落や判断不能時は停止し、自動承認しない。
+benchmark run --out "$out" --reviewed-guidance "$g" --approve "$b"
 benchmark check --out "$out"
 benchmark report --out "$out"
 ```

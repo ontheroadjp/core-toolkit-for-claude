@@ -86,29 +86,28 @@ def instructions(ref: str, language: str, issue: bool) -> dict:
 
 
 
-def guard_guidance(kit: dict, language: str, issue: bool, delta: str) -> None:
+def guard_guidance(kit: dict, delta: str) -> None:
     import unicodedata
 
     def normalize(text: str) -> str:
         return re.sub(r"[\W_]", "", unicodedata.normalize("NFKC",text).casefold())
 
     guidance = history.safe("\n".join(x["text"] for x in kit["excerpts"]))
+    if not guidance.strip() or any(unicodedata.category(c) in ("Cf","Cc") and c not in "\n\t"
+                                   for c in guidance):
+        raise ValueError("unreadable guidance")
+    if re.search(r"(?i)the\s+answer\s+is|solution\s+is|return[\s(]*\d|(?:正解|解答)\s*[は:：]", guidance):
+        raise ValueError("possible answer in toolkit")
     normalized = normalize(guidance)
     for line in delta.splitlines():
         if not line.startswith("+") or line.startswith("+++ b/"):
             continue
-        code = line[1:].split("#",1)[0].split("//",1)[0].strip()
-        if code and (not normalize(code) or normalize(code) in normalized):
+        code = re.split(r"\s+(?:#|//)",line[1:],maxsplit=1)[0].strip()
+        key = normalize(code)
+        if not key or re.fullmatch(r"(?:return|pass|else|try|finally|break|continue)\s*[;:]?",code):
+            continue
+        if key in normalized:
             raise ValueError("possible answer in toolkit")
-    # A ref may move or change unrelated files. Never accept arbitrary prose from it.
-    for trusted in ("b3d7d3b3d442ff0bebe9f078ac8a9dc99b9026fc",
-                    "69d61ebd71ab828b7e8e1ea48830ae0fde9116db"):
-        reference = instructions(trusted,language,issue)
-        if (kit["route"]==reference["route"] and
-                [(e["path"],e["text"]) for e in kit["excerpts"]] ==
-                [(e["path"],e["text"]) for e in reference["excerpts"]]):
-            return
-    raise ValueError("unverified toolkit guidance")
 
 
 def freeze(out: Path, repo: Path, ref: str, image: str, language: str, test: str | None,
@@ -129,7 +128,7 @@ def freeze(out: Path, repo: Path, ref: str, image: str, language: str, test: str
             raise ValueError("executable change outside text contract")
     kit = instructions(ref,language,request["issue_snapshot"] is not None)
     delta = judge.diff(base,actual)
-    guard_guidance(kit,language,request["issue_snapshot"] is not None,delta)
+    guard_guidance(kit,delta)
     if test:
         compile(history.safe(test),"<common>","exec")
     frozen = dict(schema=3, location=str(out), history=record, request=request, toolkit=kit,
@@ -160,7 +159,7 @@ def manifest(out: Path) -> dict:
 
 
 def ticket(m: dict, phase: str, evidence: dict | None = None) -> str:
-    return digest([phase,m,evidence])
+    return digest(["reviewed-guidance-v1" if phase=="run" else phase,m,evidence])
 
 
 def ask(out: Path, m: dict, label: str, payload: dict, approval: str | None, evidence: dict | None = None) -> dict:

@@ -119,12 +119,49 @@ def test_secret(target):
 
 
 @pytest.mark.parametrize("code,hint", [("return 2","return(２)"),("X=3","X = 3"),
-                                      ("return True","the answer is affirmative")])
+                                      ("return True","the answer is affirmative"),
+                                      ("return 1","例: `RETURN ( １ );`"),
+                                      ("return answer","例: return(answer);")])
 def test_untrusted_guidance(code: str,hint: str) -> None:
     kit=runner.instructions("v0.1.0","py",False)
     kit["excerpts"][0]["text"] += hint
     with pytest.raises(ValueError):
-        runner.guard_guidance(kit,"py",False,"+"+code)
+        runner.guard_guidance(kit,"+"+code)
+
+
+def test_changed_compatible_guidance(target,tmp_path,monkeypatch,capsys):
+    from scripts.quality_benchmark.__main__ import main
+
+    kit=tmp_path/"kit"
+    commands=kit/"commands"
+    commands.mkdir(parents=True)
+    history.git(kit,"init","-b","third")
+    (commands/"coding-general.md").write_text("## 原則\nPrefer explicit return and pass statements.\n")
+    (commands/"task.md").write_text("## Step 3: 実装\n境界をテストする。\n")
+    history.git(kit,"add","commands")
+    history.git(kit,"-c","user.name=fixture","-c","user.email=fixture@localhost","commit","-m","third")
+    monkeypatch.setattr(runner,"ROOT",kit)
+    out=tmp_path/"experiment"
+    monkeypatch.setattr(sys,"argv",["bench","prepare","--repo",str(target),"--out",str(out),
+        "--ref","third","--image",IMAGE,"--allow-local","--source","app.py"])
+    main()
+    shown=capsys.readouterr().out
+    m=runner.manifest(out)
+    guidance=m["toolkit"]
+    assert history.commit(kit,"third") in shown and runner.digest(guidance) in shown
+    assert all(row["text"] in shown for row in guidance["excerpts"])
+    runner.guard_guidance(guidance,"+def run():\n+    pass\n+    return\n+    )\n+}")
+    args=["bench","run","--out",str(out),"--approve",runner.ticket(m,"run")]
+    calls=[]
+    monkeypatch.setattr(runner,"run",lambda *a:calls.append(a))
+    for extra in ([],["--reviewed-guidance","stale"]):
+        monkeypatch.setattr(sys,"argv",args+extra)
+        with pytest.raises(SystemExit):
+            main()
+    assert not calls
+    monkeypatch.setattr(sys,"argv",args+["--reviewed-guidance",runner.digest(guidance)])
+    main()
+    assert len(calls)==1
 
 
 def test_config_rejected(target,tmp_path):

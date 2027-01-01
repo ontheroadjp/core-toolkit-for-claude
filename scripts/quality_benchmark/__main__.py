@@ -14,6 +14,7 @@ def main() -> None:
     parser.add_argument("action",choices=["prepare","preflight","run","check","evaluate","report"])
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--approve")
+    parser.add_argument("--reviewed-guidance",help="digest of instructions reviewed for B")
     parser.add_argument("--repo",type=Path)
     parser.add_argument("--image")
     parser.add_argument("--ref")
@@ -40,8 +41,18 @@ def main() -> None:
     if args.action in ("prepare","preflight"):
         print("Target",m["history"]["issue"],m["history"]["main"],"Toolkit",m["toolkit"]["sha"])
         print(m["cfg"],"common check",bool(m["test"]),"excluded",m["excluded"])
+        kit = m["toolkit"]
+        runner.guard_guidance(kit,runner.judge.diff(m["base"],m["A"]))
+        for row in kit["excerpts"]:
+            print(row["path"],row["line"],json.dumps(row["text"],ensure_ascii=False))
+        print("Review SHA and excerpts before authorizing B. If uncertain, stop.")
+        print("Guidance",runner.digest(kit))
         print("B approval",runner.ticket(m,"run"))
     elif args.action=="run":
+        if not (out/"B.json").exists():
+            runner.guard_guidance(m["toolkit"],runner.judge.diff(m["base"],m["A"]))
+            if args.reviewed_guidance!=runner.digest(m["toolkit"]):
+                parser.error("review the pinned SHA and complete excerpts in preflight first")
         runner.run(out,m,args.approve)
     elif args.action=="check":
         evidence = runner.machine(out,m)
