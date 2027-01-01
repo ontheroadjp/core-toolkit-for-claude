@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
+import resource
 import shutil
+import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -214,6 +217,7 @@ def test_rejects_incomplete_week(tmp_path: Path) -> None:
 
 CLAUDE_VOLUME = "claude-code-kit-worker-config"
 CODEX_VOLUME = "claude-code-kit-worker-config-codex"
+FILE_SIZE_LIMIT = 64 * 1024
 
 # Stands in for the Docker CLI: a volume is a directory below $FAKE_DOCKER/volumes, a local image is
 # a line in $FAKE_DOCKER/images. `run` executes the given shell script on the volume directory.
@@ -224,13 +228,14 @@ case "$1 $2" in
   'volume ls') ls "$FAKE_DOCKER/volumes" ;;
   'image ls') grep "^${*: -1}:" "$FAKE_DOCKER/images" || true ;;
   'run --rm')
-    [ ! -e "$FAKE_DOCKER/broken" ] || { echo partial; exit 125; }
+    [ ! -e "$FAKE_DOCKER/broken" ] || { echo partial; echo 'cannot start the container' >&2; exit 125; }
     while [ "$1" != --mount ]; do shift; done
     volume=${2#*src=}; volume=${volume%%,*}
     [[ ",$2," == *,readonly,* ]] || { echo 'volume is writable' >&2; exit 125; }
     while [ "$1" != -c ]; do shift; done
     script=${2//\/volume/"$FAKE_DOCKER/volumes/$volume"}
     shift 2
+    [ ! -e "$FAKE_DOCKER/fails-late" ] || { sh -c "$script" "$@"; echo 'read error' >&2; exit 2; }
     exec sh -c "$script" "$@" ;;
   *) echo "unexpected: $*" >&2; exit 64 ;;
 esac
@@ -360,6 +365,74 @@ def test_unreadable_volume_does_not_stop_host_aggregation(
     assert code == 0
     assert report["container_logs"]["claude"] == status  # type: ignore[index]
     assert [r["source"] for r in summary_rows(tmp_path)] == ["host"]
+
+
+def run_with_file_size_limit(tmp_path: Path, *arguments: str) -> dict[str, object]:
+    """Run the script where no file can grow beyond the limit, as on a file system without space."""
+    paths = ["--claude-dir", str(tmp_path / "claude"), "--codex-dir", str(tmp_path / "codex")]
+    summary = ["--summary", str(tmp_path / "out" / "summary.jsonl")]
+    result = subprocess.run(
+        [sys.executable, str(agg.__file__), *paths, *summary, *arguments],
+        preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_SIZE_LIMIT, FILE_SIZE_LIMIT)),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(result.stdout)
+
+
+def add_transcript_above_limit(docker: Path) -> int:
+    turns = 1000
+    volume = add_claude_volume(docker, *(claude_line(f"c{i}", W49) for i in range(turns)))
+    assert (volume / "projects" / "proj" / "worker.jsonl").stat().st_size > FILE_SIZE_LIMIT
+    return turns
+
+
+def test_aggregation_does_not_store_the_container_logs(tmp_path: Path, docker: Path) -> None:
+    turns = add_transcript_above_limit(docker)
+    report = run_with_file_size_limit(tmp_path, "--week", "2026-W49")
+    assert report["container_logs"] == {"claude": "ok", "codex": "volume_missing"}
+    assert "container_log_errors" not in report
+    assert [(r["source"], r["turns"]) for r in summary_rows(tmp_path)] == [("container", turns)]
+
+
+def test_export_without_space_reports_the_cause_and_leaves_no_partial_copy(tmp_path: Path, docker: Path) -> None:
+    add_transcript_above_limit(docker)
+    target = tmp_path / "export"
+    report = run_with_file_size_limit(tmp_path, "--export-container-logs", str(target))
+    assert report["container_logs"] == {"claude": "read_failed", "codex": "volume_missing"}
+    assert os.strerror(errno.EFBIG) in report["container_log_errors"]["claude"]  # type: ignore[index]
+    assert not (target / "claude").exists()
+
+
+def test_docker_failure_reports_the_cause(tmp_path: Path, docker: Path) -> None:
+    add_claude_volume(docker)
+    (docker / "broken").touch()
+    report, _ = agg.run(cli_args(tmp_path), NOW)
+    cause = report["container_log_errors"]["claude"]  # type: ignore[index]
+    assert "125" in cause
+    assert "cannot start the container" in cause
+
+
+def test_logs_read_before_a_failure_are_not_aggregated(tmp_path: Path, docker: Path) -> None:
+    add_claude_volume(docker)
+    (docker / "fails-late").touch()
+    report, _ = agg.run(cli_args(tmp_path), NOW)
+    assert report["container_logs"]["claude"] == "read_failed"  # type: ignore[index]
+    assert report["rows_appended"] == 0
+
+    (docker / "fails-late").unlink()
+    report, _ = agg.run(cli_args(tmp_path), NOW)
+    assert report["rows_appended"] == 1
+
+
+def test_container_logs_select_the_same_files_as_the_host(tmp_path: Path, docker: Path) -> None:
+    claude = add_claude_volume(docker)
+    write_jsonl(claude / "projects" / "proj" / "worker" / "subagents" / "agent.jsonl", [claude_line("s1", W49)])
+    codex = add_codex_volume(docker)
+    codex_session(codex / "sessions" / "2026" / "other.jsonl", W49)
+    agg.run(cli_args(tmp_path), NOW)
+    assert [(r["agent"], r["sessions"]) for r in summary_rows(tmp_path)] == [("claude", 1), ("codex", 1)]
 
 
 def test_no_container_logs_reads_only_the_host(tmp_path: Path, docker: Path) -> None:

@@ -511,11 +511,15 @@ test_review_builds_image() {
 # image and volume that test_agent left. The codex volume name does not exist.
 test_log_aggregation() {
   local transcript state_before summary="$TMP_DIR/summary.jsonl" missing="$VOLUME-missing" line
+  local export_dir="$TMP_DIR/export" limit_kib=64 padding_lines=50000
   AGENT=claude
   printf '\n==> aggregation of worker logs\n'
   transcript=/opt/worker/.claude/projects/proj/worker.jsonl
   line='{"type":"assistant","timestamp":"2026-12-02T10:00:00Z","cwd":"/work/repo-a","message":{"id":"m1","model":"claude-test","content":[],"usage":{"input_tokens":10,"output_tokens":5}}}'
-  run start < <(printf 'mkdir -p %q\nprintf "%%s\\n" %q >%q\n' "$(dirname "$transcript")" "$line" "$transcript")
+  # The padding makes the transcript larger than limit_kib. The line comes last, so it is only counted
+  # if the transcript is read to its end.
+  run start < <(printf 'mkdir -p %q\n{ seq %d; printf "%%s\\n" %q; } >%q\n' \
+    "$(dirname "$transcript")" "$padding_lines" "$line" "$transcript")
   check 'the transcript is written by a worker' [ "$code" -eq 0 ]
   volume_state() {
     docker run --rm --network none --mount "type=volume,src=$VOLUME,dst=/volume,readonly" --entrypoint sh \
@@ -523,16 +527,32 @@ test_log_aggregation() {
   }
   state_before=$(volume_state)
 
+  # No file can grow beyond the limit, so a copy of the logs would fail as without space (issue #797).
   code=0
-  python3 "$REPO_DIR/scripts/aggregate_native_logs.py" --week 2026-W49 --summary "$summary" \
-    --claude-dir "$TMP_DIR/no-logs" --codex-dir "$TMP_DIR/no-logs" \
-    --claude-volume "$VOLUME" --codex-volume "$missing" >"$OUT" || code=$?
+  (
+    ulimit -f "$limit_kib"
+    python3 "$REPO_DIR/scripts/aggregate_native_logs.py" --week 2026-W49 --summary "$summary" \
+      --claude-dir "$TMP_DIR/no-logs" --codex-dir "$TMP_DIR/no-logs" \
+      --claude-volume "$VOLUME" --codex-volume "$missing"
+  ) >"$OUT" || code=$?
   cat "$OUT"
   check 'the aggregation succeeds' [ "$code" -eq 0 ]
   check 'the volume statuses are reported' \
     [ "$(jq -c .container_logs "$OUT")" = '{"claude":"ok","codex":"volume_missing"}' ]
   check 'the worker transcript becomes a container row' \
     [ "$(jq -c '[.source, .agent, .repo, .input_tokens]' "$summary")" = '["container","claude","repo-a",10]' ]
+  code=0
+  (
+    ulimit -f "$limit_kib"
+    python3 "$REPO_DIR/scripts/aggregate_native_logs.py" --export-container-logs "$export_dir" \
+      --claude-volume "$VOLUME" --codex-volume "$missing"
+  ) >"$OUT" || code=$?
+  cat "$OUT"
+  check 'an export without space reports the failure' \
+    [ "$code $(jq -r .container_logs.claude "$OUT")" = '0 read_failed' ]
+  check 'an export without space reports the cause' \
+    jq -e '.container_log_errors.claude | contains("File too large")' "$OUT"
+  check 'an export without space leaves no partial copy' [ ! -e "$export_dir/claude" ]
   check 'the volume is unchanged' [ "$(volume_state)" = "$state_before" ]
   check 'a missing volume is not created' [ -z "$(docker volume ls -q --filter "name=$missing")" ]
 }
