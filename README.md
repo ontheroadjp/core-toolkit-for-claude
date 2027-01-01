@@ -85,7 +85,7 @@ See `docs/L0_concept/` for project policy and `docs/design_decisions.md` for des
 | `/coding-react` | Generic React conventions and common anti-patterns. |
 | `/coding-nextjs` | Generic Next.js conventions and common anti-patterns. |
 
-Use `quality-benchmark <ref>` to compare the latest recorded implementation with an isolated replay using another Toolkit revision. [Preparation and permissions](docs/L2_development/scripts/guides/python_scripts.md) cover local input storage and separate approvals for replay and review.
+Use `quality-benchmark <ref>` to compare the latest recorded implementation with an isolated replay using another Toolkit revision. The [skill](components/skills/quality-benchmark/SKILL.md) describes the preparation and permissions, including local input storage and separate approvals for replay and review.
 
 ## Installation
 
@@ -106,7 +106,7 @@ After updating the toolkit, run `install.sh` again in each target repository to 
 
 Run `install_global.sh` from any directory to select Claude Code or Codex CLI. It currently configures the selected agent's status line in the user environment; it does not install project-local assets. Re-run it to update an old status-line link after moving the toolkit. Codex omits unavailable status items; restart the relevant CLI after changing its configuration.
 
-For Antigravity CLI and App, run the project-local installer first, then follow the [Antigravity setup guide](docs/L2_development/scripts/guides/antigravity.md).
+For Antigravity CLI and App, run the project-local installer first, then follow the Antigravity section of the [installation guide](site/guide/installation.md). See `docs/design_decisions.md` for the constraints of Antigravity.
 
 ## Usage
 
@@ -151,7 +151,7 @@ For Antigravity CLI and App, run the project-local installer first, then follow 
   not a speedup: a 3-issue batch's wall time is ~3x one issue
 ```
 
-Prepare container workers once with `container-worker.sh build` and `container-worker.sh login` (add `--agent codex` or `--agent agy` to prepare Codex CLI or Antigravity CLI; planning and the PR review use the two agents other than the one running `/work`, and `agy` reviews when plans were not compared or `/review-merge` is called directly). A missing image, for example after a toolkit update, is built automatically on the next run; the login stays a manual step. Workers get a GitHub token to read PRs and issues while they investigate: `CLAUDE_CODE_KIT_GH_READONLY_TOKEN` if set, otherwise the token of the host's `gh` login with all of its permissions. Reviewers get none. See the [project scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
+Prepare container workers once with `container-worker.sh build` and `container-worker.sh login` (add `--agent codex` or `--agent agy` to prepare Codex CLI or Antigravity CLI; planning and the PR review use the two agents other than the one running `/work`, and `agy` reviews when plans were not compared or `/review-merge` is called directly). A missing image, for example after a toolkit update, is built automatically on the next run; the login stays a manual step. Workers get a GitHub token to read PRs and issues while they investigate: `CLAUDE_CODE_KIT_GH_READONLY_TOKEN` if set, otherwise the token of the host's `gh` login with all of its permissions. Reviewers get none. See the container section of the [usage guide](site/guide/index.md).
 
 Site commands are under `site/`:
 
@@ -166,7 +166,7 @@ The CI workflow runs ShellCheck against every `*.sh` file, `tests/hooks/test-app
 
 The same workflow runs the local and global installer tests, the Codex status-line setup test, and the work-multi, work-host, task-manager, parent issue delivery, playbook and principle, container worker, PR merge, backlog listing, PR-only ruleset, and pending log tests. A separate job tests the container worker's isolation with real Docker and fake agent CLIs. Pull requests also build the VitePress site without deploying it, and the `ci-gate` job passes only when no other job failed or was cancelled.
 
-`components/scripts/require-pr-for-main.sh` creates a GitHub ruleset that accepts changes to the default branch only through PRs and requires `ci-gate` where PRs report it. See the [project-local scripts guide](docs/L2_development/scripts/guides/project_scripts.md).
+`components/scripts/require-pr-for-main.sh` creates a GitHub ruleset that accepts changes to the default branch only through PRs and requires `ci-gate` where PRs report it. See [design decisions](docs/design_decisions.md) for the setup order and constraints.
 
 Run the same CI verification groups from an already prepared local environment with `bash tests/run-ci.sh`. The Docker test is separate because it needs a running Docker: `bash tests/run-ci.sh docker-integration`. GitHub Actions prepares its runner and calls the same script by group.
 

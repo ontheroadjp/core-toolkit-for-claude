@@ -110,7 +110,7 @@ read_gate() { # <repo> <default branch>
         'any(.[]; .name == $gate and .event == "pull_request" and .bucket == "pass")' >/dev/null <<<"$checks"; then
         ci=required
     elif [ "$(jq length <<<"$checks")" -gt 0 ]; then
-        ci="not required: PR #${pr} has CI but no passed ${GATE_CHECK} check; add a ${GATE_CHECK} job that needs every PR job (see the toolkit's project scripts guide), merge it, then run this again"
+        ci="not required: PR #${pr} has CI but no passed ${GATE_CHECK} check; add a ${GATE_CHECK} job that needs every PR job (see the toolkit's components/templates/ci-gate.yml), merge it, then run this again"
     else
         ci="not required: PR #${pr} has no CI"
     fi
