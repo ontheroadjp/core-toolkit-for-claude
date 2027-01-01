@@ -222,7 +222,10 @@ case "$1" in
         toolkit_script="$(readlink -f "${BASH_SOURCE[0]}")"
         cd "$target_dir"
         result=0
-        if [[ ! -L .toolkit || ! -L "$source_dir/.toolkit" ||
+        # Installed scripts update before users rerun the installer (#802).
+        if [[ ! -e "$source_dir/.toolkit" && ! -L "$source_dir/.toolkit" ]]; then
+            echo "Warning: .toolkit is missing; rerun install.sh in $source_dir." >&2
+        elif [[ ! -L .toolkit || ! -L "$source_dir/.toolkit" ||
               "$(readlink .toolkit)" != "$source_dir/.toolkit" ||
               ! .toolkit/scripts/link-worktree-untracked.sh -ef "$toolkit_script" ]]; then
             echo "Invalid .toolkit link. Run install.sh in $source_dir and link-toolkit again." >&2
