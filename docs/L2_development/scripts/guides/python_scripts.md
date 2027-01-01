@@ -1,5 +1,13 @@
 # scripts/
 
+## 直前の実装を比較する
+
+配布済みの利用者 repo で `quality-benchmark v0.1.0` のようにローカルの比較版を指定する。既存環境は配布元の install.sh で implementation-history.py とスキルのリンクを更新する。通常の /work 系では原文保存は既定で無効。保存を許可する場合は実装開始前に対象依頼と補足を明示する。記録は `${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit/implementation-history/` に置く。ダイジェストだけを許可した場合は、復元の許可を別途得て --restore-stdin で元の入力 JSON を照合する。照合できない案件は比較できない。
+
+配布元で `python3 -B -m scripts.quality_benchmark --help` を確認する。スキルの prepare 手順で対象 repo、外部保存先、信頼済み Docker イメージ ID、比較版、独立した Python assert 検査を固定する。保存先にはコードと原文が含まれるため共有しない。preflight は通信なしで CLI 互換性を確認する。除外ファイル、機微情報、解答混入、指示の選択を人が確認し、判断できない場合は停止する。
+
+run は ChatGPT ファイル認証の Codex CLI 0.180.0 を最大8回起動する。check と report は保存結果だけで再実行できる。evaluate は別承認で最大1回。各承認値はスキルの手順に従い明示承認後だけ使う。内部リクエスト数や利用枠は保証しない。結果は report.md と summary.json を参照する。Docker 境界を検証するには信頼済みイメージの ID を BENCH_TEST_IMAGE に設定して関連 pytest を実行する。
+
 このディレクトリには、このリポジトリで使用する Python スクリプトを置く。ログと PR 履歴を分析するスクリプトがある。対象リポジトリに配布する shell スクリプトは `components/scripts/`、ユーザー環境全体に導入する status line の資産は `components_global/scripts/` に置く。
 
 ## ファイル一覧

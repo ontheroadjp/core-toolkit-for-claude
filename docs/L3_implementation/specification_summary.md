@@ -416,6 +416,16 @@ Playbook と原則は「残す・磨く・削る・仕組み化・データ不�
 
 根拠: `components/skills/second-opinion/SKILL.md`
 
+### quality-benchmark
+
+親が採用した実装 worker の最初の承認済み再開直前に入力境界を確定する。Git 共通ディレクトリの絶対パスをハッシュ化し、XDG 状態領域の implementation-history にある index.json を排他更新する。Codex の書き込み可能な再開ごとに該当セッションの追記位置を記録し、追記部分の turn_context からモデルと推論設定を照合する。計画・レビューを代用しない。
+
+最新の完了記録の squash の親が base、tree が最終 head と同一、ローカル main がその squash である場合に限り A を固定する。進行中の記録、要件変更、入力欠損、設定の混在では停止する。B には base のテキストと比較版から抽出した指示、元依頼と補足を提供する。ファイル操作と検査はネットワークなしの別コンテナで実行する。応答不明の予約は再送しない。
+
+機械検査は共通 Python 検査の結果を保存する。任意審査では匿名の差分・変更前コード・依頼・検査結果を渡し、6項目の根拠行を検証する。検査不能時は判定不能とし、失格、正確性と安全性、残りの項目の順に判定する。効率は別集計する。
+
+根拠: `scripts/quality_benchmark/history.py`, `scripts/quality_benchmark/runner.py`, `scripts/quality_benchmark/judge.py`, `components/scripts/container-worker.sh`
+
 ## Hooks
 
 ### `components/hooks/auto-approve-readonly.sh`

@@ -85,6 +85,8 @@ The platform-independent philosophy is defined in `docs/L0_concept/`. Its system
 | `/coding-react` | Generic React conventions and common anti-patterns. |
 | `/coding-nextjs` | Generic Next.js conventions and common anti-patterns. |
 
+Use `quality-benchmark <ref>` to compare the latest recorded implementation with an isolated replay using another Toolkit revision. [Preparation and permissions](docs/L2_development/scripts/guides/python_scripts.md) cover local input storage and separate approvals for replay and review.
+
 ## Installation
 
 Choose either or both independent installers:
