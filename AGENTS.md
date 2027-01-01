@@ -1,14 +1,10 @@
 # AGENTS.md
 
-### npm 関連の操作
-site は `site/` 配下で npm を使う。npm を利用する際は最初に `node --version` を実行して node をロードする。
-
 ## このリポジトリへの変更作業
 
 このリポジトリ自体を変更する場合は `/work-multi` を呼ぶ（本リポジトリは配布元のため、メイン checkout 上でのコンテナ実行は自己書き換え防止ガードで拒否される）。復旧のためにホストで変更するのは、ユーザーが `/work-host` を明示した場合だけである。作業時の注意:
 - コマンド仕様・hooks・skills は Markdown + Bash が中心
 - `site/` は VitePress + npm で、CI は `cd site && npm run docs:build` を実行する
-- 変更後は `docs/` の更新が必要になることが多い（/docs-sync を呼ぶ）
 - シンボリックリンクはリンク先の実体を変更するだけで反映される
 
 ## ドキュメントの配置
@@ -17,14 +13,6 @@ README.md はルートにのみ置き、docs/ は下記の保存基準に従う�
 
 ## Local Tooling Environment
 
-Observed by /init-docs:
-- gh: 2.102.0
-- gh auth: logged in to github.com; active account available for repository operations
-- node: v24.16.0
-- npm: 11.13.0
-- Node runtime manager hints: mise (`node 24.16.0`)
-
-Notes:
 - If `gh` operations fail with API schema or compatibility errors, check `gh --version` first. Prefer upgrading `gh` when possible; if upgrading is impossible, use an equivalent `gh api` REST call or GitHub Web UI for the affected operation.
 - Before npm operations, run `node --version` and `npm --version` to confirm Node.js and npm are available in the current shell. This also initializes Node.js in lazy-loaded runtime manager environments such as nvm or mise.
 - Do not install or upgrade `gh`, Node.js, or npm automatically without explicit user confirmation.

@@ -562,6 +562,7 @@ cleanup() {
 }
 
 # --- Run log (issue #709). ---
+# It is kept outside sessions/, which the Stop hook deletes, because the analysis spans sessions.
 RUN_STATUS="" # empty until the worker has ended
 RUN_STARTED_AT=""
 WORKER_EXIT_CODE=""
