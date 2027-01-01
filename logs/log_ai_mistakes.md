@@ -1374,3 +1374,18 @@ impact: task-manager.md と review-merge.md の出力が上限を超え、専用
 preventable_by: hook
 improvement: 暫定案は、2027-01-01-154127706 と同じく、仕様の md をシェルで読む操作を専用の読み取りツールへ案内して止める PreToolUse hook である。規則の目的は出力の欠落と読み直しを防ぐことなので、hook を作る前に、欠落しない短い読み取りまで禁じる必要があるかを見直す
 status: open
+
+### 2027-01-01-114305448 全文を読んでいない原則を、判断を変えた原則としてプランに書いた
+date: 2027-01-01
+agent: task worker（claude）
+workflow: task
+step: task Phase 1 Step 2（プラン案策定）
+issue_pr: #792
+category: wrong_assumption
+detected_by: self
+what_happened: プランの「適用した原則と変えた判断」に make-operations-idempotent を書いたが、その時点で読んでいたのは principles/INDEX.md の1行だけだった。INDEX.md のルール3は、判断に使う前の全文 Read を求めている。Phase 2 の PR 本文の準備中に気付いて全文を読み、実装済みの規則と食い違いがないことを確かめた。
+root_cause: 仕様に従わなかった
+impact: 実装の手戻りはない。承認時の要約に、読んでいない原則を適用済みとして示した
+preventable_by: unknown
+improvement: プランを返す前に、書いた原則ごとに全文を読んだかを照合する
+status: open
