@@ -102,6 +102,8 @@ The installer writes `components/AGENTS.md` as a managed block directly into the
 
 Installation and shared merges require Python 3 with PyYAML available to `python3 -I`. With no PR workflow, the installer adds `.github/workflows/ci-gate.yml`. Commit it with the installation. If PR jobs already exist, register them all in one workflow under `ci-gate.needs` before reinstalling. The shared merge script requires the gate even in repositories that have not yet rerun the installer.
 
+The installer also links `.toolkit` to `components/`. If that path already exists and points elsewhere or is a regular file or directory, installation stops before making changes. Resolve the conflict and rerun the installer before preparing a worktree.
+
 After updating the toolkit, run `install.sh` again in each target repository to replace symlinks to the previous layout. Restart the agent to discover installed commands and skills. Global links and hook registrations from older installations are not automatically removed; inspect those user settings separately before removing obsolete entries.
 
 Run `install_global.sh` from any directory to select Claude Code or Codex CLI. It currently configures the selected agent's status line in the user environment; it does not install project-local assets. Re-run it to update an old status-line link after moving the toolkit. Codex omits unavailable status items; restart the relevant CLI after changing its configuration.
