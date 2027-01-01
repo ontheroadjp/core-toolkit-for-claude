@@ -292,3 +292,17 @@ avoidance_idea: なし
 user_action: 記録時点では判断待ち
 resumed: no
 status: open
+
+### 2027-01-01-144710841 親の導入リンクが worker の状態検査で未追跡として残った
+date: 2027-01-01
+workflow: task
+stopped_at: task Phase 2 ガード
+issue_pr: #803
+stop_type: environment_error
+stop_reason: task.md の clean 条件に対し、worktree-status.sh は開始時から存在する .claude と .codex を未追跡と報告した。指定の stash push では退避対象がなかった。
+was_necessary: unclear
+could_avoid_by: skill_change
+avoidance_idea: 親の manifest にある自己作成リンクを worker からも照合できるようにする。
+user_action: none
+resumed: no
+status: open
