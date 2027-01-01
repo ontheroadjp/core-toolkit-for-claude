@@ -24,3 +24,5 @@ site/.vitepress/cache/
 
 # TEMPORARY DIAGNOSTIC (issue #543): machine-local investigation dir (README.md + debug.log), remove with the diagnostic
 diagnostics/tmux-agent-status/
+# core-toolkit-for-claude (install.sh)
+.toolkit
