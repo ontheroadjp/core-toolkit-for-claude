@@ -60,6 +60,7 @@ ln -s "$TOOLKIT_ROOT/components/commands/gone.md" "$PROJECT_ROOT/.codex/commands
 ln -s "$TOOLKIT_ROOT/components/hooks/lib/gone.sh" "$PROJECT_ROOT/.codex/hooks/lib/gone.sh"
 # Links left by the name used before issue #695.
 for agent in .claude .codex; do
+  ln -s "$TOOLKIT_ROOT/components/scripts/gone.sh" "$PROJECT_ROOT/$agent/scripts/gone.sh"
   ln -s "$TOOLKIT_ROOT/components/commands/work-backlog.md" "$PROJECT_ROOT/$agent/commands/work-backlog.md"
   ln -s "$TOOLKIT_ROOT/components/skills/work-backlog" "$PROJECT_ROOT/$agent/skills/work-backlog"
   rm "$PROJECT_ROOT/$agent/commands/work-multi-auto.md" "$PROJECT_ROOT/$agent/skills/work-multi-auto"
@@ -74,6 +75,7 @@ printf 'plain\n' >"$PROJECT_ROOT/.codex/commands/plain.md"
 test ! -L "$PROJECT_ROOT/.codex/commands/gone.md"
 test ! -L "$PROJECT_ROOT/.codex/hooks/lib/gone.sh"
 for agent in .claude .codex; do
+  test ! -L "$PROJECT_ROOT/$agent/scripts/gone.sh"
   test ! -L "$PROJECT_ROOT/$agent/commands/work-backlog.md"
   test ! -L "$PROJECT_ROOT/$agent/skills/work-backlog"
   test "$(readlink "$PROJECT_ROOT/$agent/commands/work-multi-auto.md")" = "$TOOLKIT_ROOT/components/commands/work-multi-auto.md"

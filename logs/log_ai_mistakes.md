@@ -1389,3 +1389,18 @@ impact: 実装の手戻りはない。承認時の要約に、読んでいない
 preventable_by: unknown
 improvement: プランを返す前に、書いた原則ごとに全文を読んだかを照合する
 status: open
+
+### 2027-01-01-214454405 worker の承認つき再開の前に implementation-history.py begin を実行しなかった
+date: 2027-01-01
+agent: 親
+workflow: task-manager
+step: plan 承認後（worker の resume --approved の直前）
+issue_pr: #797 / PR #798
+category: other
+detected_by: self
+what_happened: task-manager.md 冒頭の「実装履歴」は、採用 worker の初回 resume --approved の直前に implementation-history.py begin を実行すると定めている。親は「plan 承認後」の手順1〜4だけを行い、begin を実行せずに worker を再開した。PR 作成後に気付いた。
+root_cause: 仕様に従わなかった
+impact: この実装の履歴が記録されず、後日の比較ができない。配送には影響なし
+preventable_by: skill_change
+improvement: components/commands/task-manager.md の「plan 承認後（親が行う）」の手順に、begin の実行を番号付きの手順として含める。
+status: open

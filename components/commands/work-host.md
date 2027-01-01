@@ -225,8 +225,7 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
     - `NG`: 理由に従って直す（最大3回）。
     - `STOP`、終了コード 2: 停止して報告する。
 3. 作業ブランチ `<type>/<N>-<slug>` を作る（再開時は作らない）。`<type>` は `feat`・`fix`・`refactor`・`chore`・`style`・`test`・`docs` から選ぶ。`main` では `git switch -c <branch>`、linked worktree では `git switch --no-track -c <branch> origin/main` を使う。
-4. Claude Code では `bash <TOOLKIT>/scripts/rename-thread.sh "<branch>" || true` を実行する。
-5. `pending-log.sh absorb "#<N>"` を実行する（「ミス・停止の記録」）。
+4. `pending-log.sh absorb "#<N>"` を実行する（「ミス・停止の記録」）。
 
 ### 1.4 実装
 
