@@ -656,12 +656,14 @@ ENTRY
     printf '%s\n' "$PROBE"
     printf 'probe %q %q\n' file file new-file new common-git-dir "$TOOLKIT/.git/new" main-file "$TOOLKIT/file"
     printf 'bash %q add mistakes pre-pr %q || echo "pending add: exit $?"\n' "$pending_log" "$worktree/entry"
+    printf 'bash %q | sed "s/^/status: /"\n' "$status_script"
     mounts_probe
     # shellcheck disable=SC2016 # expanded inside the container
     printf 'echo "workdir: $PWD"\n'
   )
   check 'start through work-dir.txt succeeds' [ "$code" -eq 0 ]
   check 'the worker runs in the worktree' line "workdir: $worktree"
+  check 'worker sees only the real untracked entry' test "$(grep '^status: ' "$OUT")" = 'status: ?? entry'
   for label in file new-file common-git-dir main-file; do
     check "worktree before approval: $label is read-only" line "$label: read-only"
   done
@@ -692,8 +694,13 @@ ENTRY
     printf 'set -e\ngit switch -q -c work-selfhost\necho selfhost >file\ngit commit -q -am worker\necho committed\n'
     printf 'bash %q link "#1" %q\n' "$pending_log" "$entry_id"
     printf 'bash %q absorb "#1"\ngit add logs\ngit commit -q -m logs\n' "$pending_log"
+    # shellcheck disable=SC2016 # Evaluate status inside the worker.
+    printf 'status=$(bash %q) && test -z "$status" && echo clean\n' "$status_script"
+    printf 'probe snapshot /run/claude-code-kit-links\n'
   )
   check 'an approved resume through work-dir.txt succeeds' [ "$code" -eq 0 ]
+  check 'resumed worker sees a clean worktree' line clean
+  check 'worker cannot edit the snapshot' line 'snapshot: read-only'
   check 'the worker brings in the entry that the parent saved' grep -qE '^### [0-9-]+ saved by the parent$' "$worktree/logs/log_ai_mistakes.md"
   check 'the worker sees the handed-over entry as its own work' has 'this-work'
   check 'the entry stays pending until it is in main' \

@@ -310,6 +310,7 @@ login() {
 # Resolve the target directory from ${SESSION_TMP_DIR}/work-dir.txt when present, falling back to
 # the current directory when absent (issue #667).
 TARGET_DIR=""
+PARENT_MANIFEST=""
 resolve_target_dir() {
     local session_tmp work_dir_file work_dir
     if session_tmp="$(bash "$TOOLKIT_ROOT/components/hooks/lib/session-paths.sh" session-tmp-dir 2>/dev/null)" \
@@ -325,6 +326,7 @@ resolve_target_dir() {
             esac
             [ -d "$work_dir" ] || die "target directory in work-dir.txt not found: $work_dir"
             TARGET_DIR="$(cd "$work_dir" && pwd -P)"
+            PARENT_MANIFEST="$session_tmp/worktree-untracked-symlinks.txt"
             return 0
         fi
     fi
@@ -688,6 +690,16 @@ run_worker() {
     WORK_DIR="$(mktemp -d)"
     trap on_signal INT TERM HUP
     collect_mounts "$access"
+    # Share only this worktree's recorded paths across the session boundary (#808).
+    local snapshot="$WORK_DIR/links" destination=/run/claude-code-kit-links
+    if [[ -z "$REVIEW_DIR" && "$IS_LINKED_WORKTREE" == yes && "$TARGET_DIR" == "$REPO_ROOT" &&
+          -f "$PARENT_MANIFEST" && ! -L "$PARENT_MANIFEST" ]]; then
+        printf '%s\n' "$REPO_ROOT" > "$snapshot"
+        cat "$PARENT_MANIFEST" >> "$snapshot"
+        chmod 444 "$snapshot"
+        MOUNTS+=(--mount "type=bind,src=$snapshot,dst=$destination,readonly"
+                 --env "CLAUDE_CODE_KIT_WORKER_MANIFEST=$destination")
+    fi
     if [[ "$access" == writable && -L "$REPO_ROOT/.toolkit" ]]; then
         original_link="$(readlink "$REPO_ROOT/.toolkit" && printf .)"
     fi
