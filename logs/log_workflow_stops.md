@@ -222,3 +222,17 @@ avoidance_idea: 校正時は十分な容量のあるセッション専用 TMPDIR
 user_action: なし
 resumed: yes
 status: open
+
+### 2027-01-01-130155376 再承認後の実装中に Codex 利用枠の上限で停止
+date: 2027-01-01
+workflow: task-manager
+stopped_at: task Phase 1 Step 3 実装中
+issue_pr: #772
+stop_type: environment_error
+stop_reason: コンテナが利用上限を報告し worker_status が failed で終了した。task-manager.md の失敗と中断の手順に従った。
+was_necessary: yes
+could_avoid_by: none
+avoidance_idea: 再開可能時刻後に同じ worker で中断時の作業を確認して続行する。
+user_action: 利用枠の回復時刻後に続行を指示した。
+resumed: yes
+status: open
