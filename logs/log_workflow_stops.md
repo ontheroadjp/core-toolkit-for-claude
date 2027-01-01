@@ -241,7 +241,7 @@ status: open
 date: 2027-01-01
 workflow: task
 stopped_at: task Phase 1 Step 2（プラン作成中の試作）
-issue_pr: #775
+issue_pr: #775 / PR #776
 stop_type: hook_block
 stop_reason: worker が一時領域に作った使い捨てリポジトリで pending-log.sh の動作を試そうとしたところ、main への commit を禁じる PreToolUse hook がコマンド全体を実行前に止めた。対象は作業リポジトリではなかった。
 was_necessary: unclear

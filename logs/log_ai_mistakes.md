@@ -1245,7 +1245,7 @@ date: 2027-01-01
 agent: 親
 workflow: work-multi / work / task-manager
 step: work-multi Step 0 から task-manager Phase 1 の worker 起動まで
-issue_pr: #775
+issue_pr: #775 / PR #776
 category: tool_misuse
 detected_by: self
 what_happened: work-multi.md、work.md、task-manager.md、原則の INDEX.md と原則2件、task.md の一部を、専用の読み取りツールではなくシェルの cat・sed・head・tail で読んだ。work.md の「親のファイルの読み書き（共有契約）」は、task.md の「ファイルの読み方」に親も従うと定めている。worker から同じ違反の報告を受けて規則を確認し、気付いた。
@@ -1260,7 +1260,7 @@ date: 2027-01-01
 agent: task worker（claude）
 workflow: task
 step: task Phase 1 Step 1
-issue_pr: #775
+issue_pr: #775 / PR #776
 category: tool_misuse
 detected_by: self
 what_happened: docs-sync.md の一部、SKILL.md 5件、coding-sh.md 以外の一部の仕様、specification_summary.md の一部を、専用の読み取りツールではなくシェルの cat・sed で読んだ。task.md の「ファイルの読み方」は、専用ツールがある環境でのシェルによる読み取りを禁じている。worker が自己検知して報告した。
@@ -1275,7 +1275,7 @@ date: 2027-01-01
 agent: コンテナ worker
 workflow: task
 step: task Phase 2 Step 1
-issue_pr: #775
+issue_pr: #775 / PR #776
 category: other
 detected_by: self
 what_happened: Phase 2 Step 1 で PR タイトル・本文・docs-sync-handoff.md を用意する前に、Step 2 の /docs-sync を実行した。同じ会話で変更の意図を把握していたため、docs の更新は git diff に基づいて行った。
