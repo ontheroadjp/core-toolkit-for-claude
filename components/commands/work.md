@@ -160,7 +160,7 @@ plan approval 前は、session temp 以外の Edit・Write を行わない。
    - 全作業の merge、worktree 削除、必要な stash 復元がすべて成功し、残存 worktree がない場合だけ `python3 -IB .toolkit/scripts/cleanup-session-tmp.py complete` を実行する。完了時は、各エージェント自身の scratchpad に今回の作業で作成した大容量成果物（リポジトリコピーや導入済み依存など、自分が作成したものと確認できる範囲）も削除する（scratchpad ディレクトリ全体は削除しない）。
    - 途中停止・失敗・中断（stash conflict や worktree 残存を含む）の場合は削除せず、`python3 -IB .toolkit/scripts/cleanup-session-tmp.py failed`（中断時は `interrupted`）を実行して一時ディレクトリのパスと保持理由を報告する。
    - `cleanup-session-tmp.py` が警告を出して失敗しても、元の実装・merge 結果は変更せず、警告と残存パスを最終報告へ記載する。
-4. 最初に承認済みプランからの逸脱・未達項目（なければ `none`）を報告する。続けて `/task-manager` が返した変更ファイル・テスト結果・レビューと merge・close の結果・worker の stash・ログ追記（共有契約 8）と、included workspace changes、stash restoration、issue/PR state、残存 worktree、一時ディレクトリの片付け結果（保持パス・理由または削除失敗の警告）、manual recovery を報告する。`branch_cleanup=kept` の PR があれば、残ったブランチ・理由・手動手順（委譲先が返す merge 結果に含まれる）も必ず報告する。
+4. 最初に承認済みプランからの逸脱・未達項目（なければ `none`）を報告する。続けて `/task-manager` が返した変更ファイル・テスト結果・レビューと merge・close の結果・worker の stash・ログ追記（共有契約 8）と、included workspace changes、stash restoration、issue/PR state、一時ディレクトリの片付け結果（保持パス・理由または削除失敗の警告）、残存 worktree、manual recovery を報告する。`branch_cleanup=kept` の PR があれば、残ったブランチ・理由・手動手順（委譲先が返す merge 結果に含まれる）も必ず報告する。
 5. `/task-manager` の途中停止や一部 merge を rollback しない。
 
 件数にかかわらず、`/task-manager` が親として、Ready PR のレビュー（最大3回）、approve 後の squash merge、ローカル main への取り込みまでを入力順に行う。親 issue では、レビューと merge（rebase merge）は全体で1回である。
