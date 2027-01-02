@@ -1403,7 +1403,7 @@ root_cause: 仕様に従わなかった
 impact: この実装の履歴が記録されず、後日の比較ができない。配送には影響なし
 preventable_by: skill_change
 improvement: components/commands/task-manager.md の「plan 承認後（親が行う）」の手順に、begin の実行を番号付きの手順として含める。
-status: open
+status: addressed(#814)
 
 ### 2027-01-01-224943568 未導入の環境でも必須にする検査を加え、merge と同時に既存の導入先を止める変更を handoff した
 date: 2027-01-01
@@ -1508,7 +1508,7 @@ root_cause: 仕様に従わなかった
 impact: この実装の履歴が記録されず、後日の比較ができない。配送には影響なし
 preventable_by: skill_change
 improvement: 対策は issue で決める。過去の記録は 2027-01-01-214454405「worker の承認つき再開の前に implementation-history.py begin を実行しなかった」
-status: open
+status: addressed(#814)
 
 ### 2027-01-02-011131484 task.md の一括読み取りで出力が切れた
 date: 2027-01-02
