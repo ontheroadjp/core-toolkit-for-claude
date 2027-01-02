@@ -37,7 +37,7 @@ assert_absent() {
 
 # The overview alone did not prevent skipped history starts (#814).
 approval=$(sed -n '/^\*\*plan 承認後（親が行う）/,/^\*\*container handoff 後/p' "$TASK_MANAGER")
-if [[ $approval != *'verify-session-approved.sh release'*'初回'*'`begin`'*'失敗しても'*'`resume --approved`'*'再承認後'*'`begin` は繰り返さない'* ]]; then
+if [[ $approval != *'verify-session-approved.sh amend'*'resume-approved --agent'*'reapproved'* || $approval == *'verify-session-approved.sh release'* ]]; then
   printf 'FAIL: attempt history start only before the first approved resume without blocking delivery\n'
   failures=$((failures + 1))
 fi
@@ -444,8 +444,7 @@ fi
 assert_contains "$TASK_MANAGER" 'container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>' 'task-manager resumes the same container conversation'
 assert_contains "$TASK_MANAGER" '自動で再実行もホスト実行への切り替えもせず' 'task-manager stops and reports on container failure'
 assert_contains "$TASK_MANAGER" '配送コマンドだけを fix' 'fixes use the existing PR'
-assert_contains "$TASK_MANAGER" '`OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する' 'the host releases the Phase 1 guard before the container worker resumes'
-assert_contains "$TASK_MANAGER" '承認結果を `resume --approved` で worker へ渡す' 'the approval is what makes the repository writable'
+assert_contains "$TASK_MANAGER" 'resume-approved --agent <worker_agent> <session_id> <prompt-file> <entry> <N> <Base SHA>' 'first approval identifies the implementation'
 assert_contains "$TASK_MANAGER" '再承認までの再開には `--approved` を付けない' 'a worker waiting for re-approval stays read-only'
 assert_absent "$TASK_MANAGER" 'Phase 3 の修正は worker に `resume --approved` で行わせる' 'review fixes no longer resume the implementer'
 assert_contains "$TASK" 'リポジトリ全体が読み取り専用である' 'task tells the container worker that the repository is read-only before approval'

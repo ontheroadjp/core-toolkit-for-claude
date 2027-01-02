@@ -303,7 +303,7 @@ for command_file in "$REPO_DIR"/components/commands/*.md; do
   [ "$command_name" = task.md ] || assert_not_contains "$command_file" '全検証' "$command_name does not restate the test rule"
 done
 
-assert_contains "$TASK" '代わりに `verify-session-approved.sh amend` を実行する' 'task uses amend when a verified scope already exists'
+assert_contains "$TASK_MANAGER" 'verify-session-approved.sh amend' 'later approvals explicitly amend the session'
 for group in approval-hooks installer-tests workflow-tests site-build shellcheck docker-integration; do
   assert_contains "$REPO_DIR/.github/workflows/test.yml" "run: bash tests/run-ci.sh $group" "CI uses the shared $group verification"
 done
@@ -350,7 +350,7 @@ assert_not_contains "$TASK" '承認範囲ブロックと session-approved を書
 assert_contains "$DOCS_SYNC" '参照も変更もしない' 'docs-sync neither reads nor changes the task session-approved scope'
 assert_contains "$DOCS_SYNC" 'docs-sync タスクリスト' 'docs-sync names its own task list distinctly from the approved plan'
 assert_contains "$TASK" 'session-approved は Phase 1 Step 3 のガードだけで、Phase 2 以降はその責務外である' 'task limits session-approved to the Phase 1 Step 3 guard'
-assert_contains "$TASK" 'verify-session-approved.sh release' 'task releases the Phase 1 guard at the start of Phase 2'
+assert_not_contains "$TASK" 'verify-session-approved.sh release' 'the approval command owns release'
 assert_contains "$TASK" 'verify-session-approved.sh amend' 'task re-verifies a re-approved Phase 1 scope with amend'
 assert_contains "$TASK" '`amend` はユーザーの再承認後にだけ実行し、hook の自動承認対象ではない' 'task runs amend only after user re-approval and keeps it outside the hook allowlist'
 assert_not_contains "$TASK" 'verify-session-approved.sh <N>' 'task no longer passes an issue number to the verifier'

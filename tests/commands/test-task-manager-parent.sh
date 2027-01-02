@@ -182,6 +182,7 @@ check 'a failure creates no PR' contains "$CMD" 'push も PR 作成もせず、�
 check 'sub-issues are closed by the PR and the parent is not' contains "$CMD" '`#<P>` には close キーワードを付けない'
 check 'fixes start a fresh worker of the sub-issue' contains "$CMD" '指摘が属する子の `worker_agent` で新しい会話を始める'
 check 'fixes resume no implementer' not contains "$CMD" 'resume --approved'
+check 'child approval skips history' contains "$CMD" '`<entry>` 以降を `parent`'
 check 'fixes work on the parent branch' contains "$CMD" '`Branch` は `parent/<P>-<slug>`'
 check 'task-manager.md has the section: **修正 worker' contains "$COMMANDS/task-manager.md" '**修正 worker（'
 check 'fixes never rewrite the history' contains "$CMD" '履歴の書き換えと force push はしない'

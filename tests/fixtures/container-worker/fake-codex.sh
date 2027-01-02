@@ -7,6 +7,8 @@ set -euo pipefail
 if [ "${2:-}" = resume ]; then
   # codex exec resume <options> <thread id> -
   thread_id=${*: -2:1}
+  IFS= read -r RESUME_NOTICE
+  export RESUME_NOTICE
 else
   thread_id=$(cat /proc/sys/kernel/random/uuid)
 fi

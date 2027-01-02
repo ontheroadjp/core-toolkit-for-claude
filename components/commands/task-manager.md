@@ -6,7 +6,7 @@
 
 対象 repo で `python3 -IB .toolkit/scripts/implementation-history.py` に以下を渡す。失敗時は比較不能と最終報告し通常の配送を妨げない。親や別案・レビューの session を代用しない。
 
-- 採用 worker 初回 resume --approved 直前だけ `begin --entry work --session <worker-id> --agent <agent> --issue <N> --base <full-sha>`。入口が work-multi なら entry も合わせる。持ち込み変更、複数案件を分離不能、入力境界不明は --changed。原文保存の明示許可と機微情報なしの確認が揃う場合だけ --save-input と標準入力 JSON（request は元依頼、supplements は実装前の本人補足の文字列配列、issue_snapshot は受理時本文または null）を使う。原文をコマンド引数・一時ファイル・実行ログに残さない。計画や承認応答を含めない。
+- `resume-approved` の通常初回には入口に合わせて `work` または `work-multi` を指定する。持ち込み変更、複数案件を分離不能、入力境界不明は --changed。原文保存の明示許可と機微情報なしの確認が揃う場合だけ --save-input と標準入力 JSON（request は元依頼、supplements は実装前の本人補足の文字列配列、issue_snapshot は受理時本文または null）を使う。原文をコマンド引数・一時ファイル・実行ログに残さない。計画や承認応答を含めない。
 - `<worker-id>` は常に実装者の ID とし、Phase 3 の修正 worker の ID で置き換えない。merge 後 completed 遷移時に `finish --session <worker-id> --head <最終実装SHA> --merge <merge_commit>`。途中の要件変更・担当変更・記録異常があれば --changed を付ける。Phase 3 で修正コミットが入った場合も --changed を付ける。修正の会話は計測されず、最終 head の内容と記録した時間・回数が対応しないためである。未 merge で打ち切り確定時のみ `abort --session <worker-id>`。記録欠損時に別案件で埋めない。
 
 `/work` から accepted implementation issue を受け取り、コンテナ内の `/task` worker に入力順に**完全直列で1件ずつ**実装させ、親として push・PR 作成・レビュー・merge まで行う internal batch orchestrator です。standalone implementation entry point ではありません。1〜3件の issue、または issue 番号のない1件の作業（`work_request`）を受け取ります。
@@ -86,11 +86,10 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 `commands/task.md` Step 2 の「issue が未作成の場合」に従って issue を作成し、番号を 4 で worker へ渡す。計画中に `issue_pr: none` で保存した記録があれば、`pending-log.sh link` で番号を補完する。プランの承認が作成の承認を兼ねる。作成できなければ worker を再開せず停止して報告する。以降はこの issue を accepted issue と同じに扱う。
 
 1. `${SESSION_TMP_DIR}/approved-scope.txt` に、承認された plan の承認範囲を `commands/task.md` Step 2 の形式で Write する。
-2. `verify-session-approved.sh` を実行し、配送先スナップショットを固定する。同じ session に以前の作業の `session-approved` が既にある場合は、この作業の plan 承認に基づき `verify-session-approved.sh amend` を実行する。`OK` 以外なら worker を再開せず停止して報告する。
-3. `OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する。親は実装ファイルを編集しないため Phase 1 のガードは不要で、残すと自動承認が続く。配送先スナップショットは残る。失敗した場合は停止して報告する。
-4. もう一方の候補の実行が残っていないことを確かめる。採用 worker の初回の承認付き再開直前に「実装履歴」に従い、その worker の ID で `begin` を実行する。記録に失敗しても比較不能として最終報告し、次へ進む。
-5. 承認結果を `resume --approved` で worker へ渡す。親がこの issue のために pending へ保存した記録があれば、その ID も渡す。worker は親のセッションを知らず、渡さないと別作業の記録に分類するためである。スクリプトは、現在の承認範囲に対する承認記録を確認できなければ、コンテナを起動せず終了コード 2 で拒否する。
-6. worker が `state: needs_decision` で停止した場合、再承認までの再開には `--approved` を付けない。再承認後に 1〜3（2 は `amend`）を行い、5 で再開する。`begin` は繰り返さない。
+2. 同じ session に前の作業の `session-approved` があれば、今回の承認に基づき `bash .toolkit/scripts/verify-session-approved.sh amend` を別途実行する。成功時だけ進む。
+3. もう一方の候補の実行が残っていないことを確かめる。承認結果を prompt に書き、この issue のために pending へ保存した記録があれば、その ID も渡す。
+4. 初回は `bash .toolkit/scripts/container-worker.sh resume-approved --agent <worker_agent> <session_id> <prompt-file> <entry> <N> <Base SHA> [--changed] [--save-input]` を「実装履歴」に従って実行する。配送先の要約（キー名と有無のみ）を報告し、履歴の警告は比較不能として最終報告する。検証 NG は理由に従い修正し各回を報告（最大3回）。STOP・入力不備・解除失敗は停止して報告する。解除成功後の同一範囲の再試行は `resume --approved` を使う。
+5. `state: needs_decision` で停止した場合、再承認までの再開には `--approved` を付けない。再承認後は 1〜3（2 は必須）を行い、4 の `<entry>` 以降を `reapproved` に置き換える。
 
 **container handoff 後（親が行う）**
 

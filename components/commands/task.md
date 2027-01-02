@@ -242,13 +242,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
         - `agy` などの親は `commands/work.md` の「親のセッション ID（共有契約）」に従って ID を付ける
       出力された 1 行の絶対パスを以降 `SESSION_TMP_DIR` として保持し、`/git-pr`・`/review-merge` で再利用する（解決に失敗した場合は worker を再開せず停止して報告する）。resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する。
     - 親: 承認範囲ブロックを書く: Write ツールで `${SESSION_TMP_DIR}/approved-scope.txt` に、plan でユーザーが承認した Phase 1 の entry だけを 1 行 1 エントリで書く。許可される entry は `file:<絶対パス>`（Phase 1 で新規作成・編集する実装・テストファイル）と、必須の `tool:git_write` / `tool:gh_label_write` のみ。相対パス・glob・リポジトリ外のパス・番号付き `tool:gh_*`・ログ追記先は書かない。**`session-approved` への手動二重書き込みは行わない**（検証スクリプトが未作成の `session-approved` を検証済み `approved-scope.txt` から原子的に生成する）。
-    - 親: 検証する: `bash .toolkit/scripts/verify-session-approved.sh`（issue 番号は不要）を実行する。結果は 1 行で返る:
-        - `OK`（exit 0）: 検証済み `approved-scope.txt` から `session-approved` を生成・検証し（`tool:git_write` がなければ追記）、検証マーカー（`session-approved.verified`）と配送先スナップショット（`session-paths.sh delivery-snapshot`、read-only・キー名要約を stderr 出力）を固定する。ユーザーへは worker の再開前に、この要約（キー名と有無のみ。URL・設定元パスは含めない）をチャットで報告する
-        - 同じ session に検証済みの `session-approved` が既にある場合（同じ session で先に別の作業を承認した場合など）は、このプラン承認に基づき、代わりに `verify-session-approved.sh amend` を実行する
-        - `NG: ...`（exit 1）: 理由に従って修正し再実行する（最大 3 回、各回の結果を短く報告）
-        - `STOP: ...`（exit 3）: 3 回連続 NG、承認範囲ブロック自体が不正、またはリポジトリ外のパスが必要な場合。作業を止めて報告し、plan の変更は Step 2 から再承認を得る
-        - exit 2（環境・入力不備）: スキップせず報告する
-    - 注: マーカーは検証スクリプトだけが書き、検証後の `session-approved` は write-once（Phase 1 の実装範囲のみ）。親は worker の再開前に `verify-session-approved.sh release` でマーカーを外す（配送先スナップショットは残る）。Phase 1 中の範囲変更は Step 3.0 に従い再承認後に `amend` を使う。
+    - 親: `commands/task-manager.md` の「plan 承認後」に従い `resume-approved` で再開する。
     - worker: 「コンテナ worker の契約」に従って作業ブランチを作成する
     - worker: 作業ブランチの作成直後に `pending-log.sh absorb "#<N>"` を実行し（親から記録の ID を渡されていれば、先に `pending-log.sh link "#<N>" <ID>...` で引き継ぐ）、変更があればログだけを commit する（`commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」5・6）
     - worker: 承認済みプランのタスクリストに沿って Step 3 へ進む

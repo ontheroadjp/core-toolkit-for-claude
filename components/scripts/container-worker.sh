@@ -9,6 +9,8 @@
 #   container-worker.sh start [--agent <agent>] [--approved] <prompt-file>
 #                                                          start a new worker conversation
 #   container-worker.sh resume [--agent <agent>] [--approved] <session-id> <prompt-file>
+#   container-worker.sh resume-approved --agent <agent> <session-id> <prompt-file>
+#       (parent | reapproved | work[-multi] <issue> <base> [--changed] [--save-input])
 #                                                          continue the same conversation
 #   container-worker.sh review [--agent <agent>] <review-dir> <prompt-file>
 #                                                          run one read-only review in a new conversation
@@ -757,7 +759,13 @@ run_worker() {
     if [[ "$access" == writable && -L "$REPO_ROOT/.toolkit" ]]; then
         original_link="$(readlink "$REPO_ROOT/.toolkit" && printf .)"
     fi
-    "${AGENT_INPUT[@]}" <"$prompt_file" >"$WORK_DIR/in"
+    {
+        if [[ $subcommand == resume ]]; then
+            # Conversation context survives the container, shell state does not (#827).
+            printf '%s\n' '# Fresh shell: previous variables and functions (including tool helpers) are gone. Recover values and redefine helpers before use.'
+        fi
+        cat "$prompt_file"
+    } | "${AGENT_INPUT[@]}" >"$WORK_DIR/in"
 
     # The identity goes to the container's global config: GIT_AUTHOR_* would also override the
     # identities that a repository's own tests set up.
@@ -869,8 +877,50 @@ run_worker() {
     esac
 }
 
+approval_step() {
+    local result code=0
+    result=$(bash "$TOOLKIT_ROOT/components/scripts/verify-session-approved.sh" "$@") || code=$?
+    printf '%s\n' "$result" >&2
+    (( code == 0 )) || exit "$code"
+    [[ $result != *$'\n'* && ( $result == OK || $result == 'OK: '?* ) ]] ||
+        die "unexpected approval result (${1:-verify})"
+}
+
+resume_approved() {
+    local usage='resume-approved --agent <agent> <session-id> <prompt-file> (parent | reapproved | work[-multi] <issue> <base> [--changed] [--save-input])'
+    [[ $# -ge 5 && $1 == --agent && $3 =~ $UUID_PATTERN && -f $4 && -r $4 ]] || die "$usage"
+    local agent_name=$2 id=$3 prompt=$4
+    select_agent "$agent_name"
+    shift 4
+    local -a begin=()
+    case "$1" in
+        parent|reapproved) [[ $# == 1 ]] || die "$usage" ;;
+        work|work-multi)
+            [[ $# -ge 3 && $2 =~ ^[1-9][0-9]*$ && $3 =~ ^[0-9a-f]{40}$ ]] || die "$usage"
+            begin=(--entry "$1" --session "$id" --agent "$agent_name" --issue "$2" --base "$3")
+            shift 3
+            if [[ ${1:-} == --changed ]]; then begin+=("$1"); shift; fi
+            if [[ ${1:-} == --save-input ]]; then begin+=("$1"); shift; fi
+            [[ $# == 0 ]] || die "$usage"
+            ;;
+        *) die "$usage" ;;
+    esac
+
+    # amend stays a separate permission request. A released scope rejects another verify.
+    approval_step
+    approval_step release
+    if (( ${#begin[@]} )); then
+        python3 -IB "$TOOLKIT_ROOT/components/scripts/implementation-history.py" begin "${begin[@]}" ||
+            echo 'Implementation history unavailable. Do not replay this run.' >&2
+    fi
+    exec bash "$SCRIPT_PATH" resume --agent "$agent_name" --approved "$id" "$prompt"
+}
+
 subcommand="${1:-}"
 [ $# -eq 0 ] || shift
+if [[ $subcommand == resume-approved ]]; then
+    resume_approved "$@"
+fi
 agent=claude
 [ "$subcommand" != review ] || agent=agy
 access='readonly'

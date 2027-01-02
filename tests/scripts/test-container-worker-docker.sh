@@ -291,6 +291,7 @@ DOCKERFILE
   approve
 
   run resume "$session_id" < <(
+    echo 'printenv RESUME_NOTICE'
     readonly_repository_probes
     printf 'cat /opt/worker/%s/marker\n' "$config_dir"
     if [ "$AGENT" = claude ]; then
@@ -301,6 +302,7 @@ DOCKERFILE
     fi
   )
   check 'resume without --approved succeeds' [ "$code" -eq 0 ]
+  check 'planning notice crosses Docker' grep -Fq '# Fresh shell: previous variables and functions' "$OUT"
   if [ "$AGENT" = claude ]; then
     check 'resume reads the matching volume transcript' [ "$(newest_log '.peak_context_tokens')" = 8 ]
   fi
@@ -313,6 +315,7 @@ DOCKERFILE
   mkdir -p docs/L0_concept
   echo original >docs/L0_concept/policy
   run resume --approved "$session_id" < <(
+    echo 'printenv RESUME_NOTICE'
     protected_probes
     echo 'probe l0 docs/L0_concept/policy'
     echo 'probe new-l0 docs/L0_concept/new'
@@ -321,6 +324,7 @@ DOCKERFILE
     printf 'set -e\ngit switch -q -c work-%s\necho %s >file\ngit commit -q -am worker\necho committed\n' "$AGENT" "$AGENT"
   )
   check 'an approved resume succeeds' [ "$code" -eq 0 ]
+  check 'approval notice crosses Docker' grep -Fq '# Fresh shell: previous variables and functions' "$OUT"
   check 'L0 edits fail' line 'l0: read-only'
   check 'L0 creation fails' line 'new-l0: read-only'
   check 'L0 deletion fails' line deletion-blocked

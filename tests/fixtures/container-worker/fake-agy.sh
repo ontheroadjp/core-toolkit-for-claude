@@ -17,6 +17,8 @@ done
 expected='--no-server --input-format stream-json --output-format stream-json --dangerously-skip-permissions'
 [ "${options[*]}" = "$expected" ] || [ "${options[*]}" = "$review ${options[*]: -1}" ] || { echo "unexpected options: ${options[*]}" >&2; exit 2; }
 prompt=$(jq -er 'select(.event == "user") | .message.content')
+RESUME_NOTICE=${prompt%%$'\n'*}
+export RESUME_NOTICE
 
 jq -nc --arg id "$conversation_id" '{event: "init", conversation_id: $id, init: {}}'
 finish() {
