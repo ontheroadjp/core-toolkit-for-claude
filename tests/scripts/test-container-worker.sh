@@ -215,12 +215,75 @@ check 'the agent does not start without its temp directory' [ ! -e "$FAKE_STATE/
 approve
 run ok start "$TMP_DIR/prompt"
 check 'start stays read-only even with an approval record' only_readonly_binds
+check 'start keeps the original prompt' cmp "$TMP_DIR/prompt" "$FAKE_STATE/prompt"
 run ok resume "$session_id" "$TMP_DIR/prompt"
 check 'resume without --approved mounts the repository read-only' mounts "$TARGET" readonly
 check 'resume without --approved has no writable bind mount' only_readonly_binds
+notice='# Fresh shell: previous variables and functions (including tool helpers) are gone. Recover values and redefine helpers before use.'
+check 'planning resume starts with a reset notice' test "$(head -1 "$FAKE_STATE/prompt")" = "$notice"
+
+# Isolate the host scripts so a test cannot change real implementation history.
+test_approval() {
+  local scripts="$TMP_DIR/kit/components/scripts"
+  mkdir -p "$scripts"
+  cp "$SCRIPT" "$scripts/"
+  local SCRIPT="$scripts/container-worker.sh"
+  ln -s "$REPO_DIR/components/hooks" "$scripts/../hooks"
+  for dep in check-delivery-snapshot.sh gh-readonly-token.sh worker-metrics.py; do
+    ln -s "$REPO_DIR/components/scripts/$dep" "$scripts/$dep"
+  done
+  cat >"$scripts/verify-session-approved.sh" <<'VERIFY'
+echo "${1:-verify}" >>"$FAKE_STATE/steps"
+if [[ ${1:-} == release ]]; then
+  echo 'OK: released'
+  exit "${RELEASE_CODE:-0}"
+fi
+echo "${VERDICT:-OK: verified}"
+exit "${VERIFY_CODE:-0}"
+VERIFY
+  cat >"$scripts/implementation-history.py" <<'HISTORY'
+import os, sys
+if sys.argv[1] == "begin":
+    with open(os.environ["FAKE_STATE"] + "/steps", "a") as output:
+        print(*sys.argv[1:], file=output)
+    sys.exit(int(os.getenv("BEGIN_CODE", "0")))
+HISTORY
+  args=(resume-approved --agent claude "$session_id" "$TMP_DIR/prompt")
+  first=(work-multi 834 0123456789012345678901234567890123456789)
+  run ok "${args[@]}" parent --changed
+  check 'invalid mode arguments have no side effects' test ! -e "$FAKE_STATE/steps"
+  VERDICT=NG run ok "${args[@]}" "${first[@]}"
+  check 'bad verdict stops before release' test "$(cat "$FAKE_STATE/steps")" = verify
+  check 'bad verdict never resumes' never_ran
+  VERIFY_CODE=3 run ok "${args[@]}" "${first[@]}"
+  check 'failed verification stops despite OK' test "$code" = 3
+  check 'failed verification never resumes' never_ran
+  RELEASE_CODE=1 run ok "${args[@]}" "${first[@]}"
+  check 'failed release never resumes' never_ran
+  check 'failed release skips history' lacks begin "$FAKE_STATE/steps"
+  run ok "${args[@]}" "${first[@]}" --changed
+  check 'first approval resumes' test "$code" = 0
+  check 'verify, release and record once' test "$(cat "$FAKE_STATE/steps")" = "verify
+release
+begin --entry work-multi --session $session_id --agent claude --issue 834 --base ${first[2]} --changed"
+  check 'first approval delivers notice' test "$(head -1 "$FAKE_STATE/prompt")" = "$notice"
+  for route in parent reapproved; do
+    run ok "${args[@]}" "$route"
+    check "$route resumes" test "$code" = 0
+    check "$route skips begin" test "$(cat "$FAKE_STATE/steps")" = $'verify\nrelease'
+  done
+  run ok resume --approved "$session_id" "$TMP_DIR/prompt"
+  check 'retry skips all approval steps' test ! -e "$FAKE_STATE/steps"
+  BEGIN_CODE=1 run ok "${args[@]}" work 835 "${first[2]}"
+  check 'history warning reaches parent' has 'Implementation history unavailable' "$OUT"
+  check 'history failure allows resume' test "$code" = 0
+}
+test_approval
 
 run ok resume --approved "$session_id" "$TMP_DIR/prompt"
 check 'an approved resume succeeds' [ "$code" -eq 0 ]
+check 'approved resume preserves the prompt after notice' test "$(cat "$FAKE_STATE/prompt")" = "$notice
+do it"
 check 'an approved resume continues the same session' grep -qxF -- "$session_id" "$FAKE_STATE/args"
 check 'an approved resume makes the repository writable' mounts "$TARGET"
 check 'resume sets the same session temp directory' temp_settings
@@ -498,6 +561,7 @@ check 'host API key values are not passed on' lacks 'host-secret' "$FAKE_STATE/a
 
 run events resume --agent codex "$thread" "$TMP_DIR/prompt"
 check 'codex resume succeeds' [ "$code" -eq 0 ]
+check 'codex receives notice' test "$(head -1 "$FAKE_STATE/prompt")" = "$notice"
 check 'codex resume continues the thread' [ "$(tail -n 9 "$FAKE_STATE/args" | xargs)" = "codex exec resume --json --dangerously-bypass-approvals-and-sandbox -c shell_environment_policy.ignore_default_excludes=true $thread -" ]
 check 'codex resume without --approved has no writable bind mount' only_readonly_binds
 run events resume --agent codex "$other" "$TMP_DIR/prompt"
@@ -508,6 +572,7 @@ approve
 mv "$TARGET/.claude" "$TMP_DIR/claude-aside"
 run events resume --approved --agent codex "$thread" "$TMP_DIR/prompt"
 check 'an approved codex resume succeeds' [ "$code" -eq 0 ]
+check 'approved codex receives notice' test "$(head -1 "$FAKE_STATE/prompt")" = "$notice"
 check 'an approved codex resume makes the repository writable' mounts "$TARGET"
 for path in .git/config .git/hooks .claude .codex; do
   check "codex: read-only mount: $path" mounts "$TARGET/$path" readonly
@@ -607,6 +672,8 @@ check 'agy: host API key values are not passed on' lacks 'host-secret' "$FAKE_ST
 
 run events resume --agent agy "$thread" "$TMP_DIR/prompt"
 check 'agy resume succeeds' [ "$code" -eq 0 ]
+check 'agy receives notice' test "$(jq -r '.message.content' "$FAKE_STATE/prompt")" = "$notice
+do it"
 check 'agy resume continues the conversation' [ "$(tail -n 9 "$FAKE_STATE/args" | xargs)" = "$agy_command --resume $thread" ]
 check 'agy resume without --approved has no writable bind mount' only_readonly_binds
 run events resume --agent agy "$other" "$TMP_DIR/prompt"
@@ -615,6 +682,8 @@ check 'agy: a failed resume keeps the requested id' has "session_id: $other" "$O
 approve
 run events resume --approved --agent agy "$thread" "$TMP_DIR/prompt"
 check 'an approved agy resume succeeds' [ "$code" -eq 0 ]
+check 'approved agy receives notice' test "$(jq -r '.message.content' "$FAKE_STATE/prompt")" = "$notice
+do it"
 check 'an approved agy resume makes the repository writable' mounts "$TARGET"
 check 'agy: its directory is read-only' mounts "$TARGET/.agents" readonly
 run events start --agent agy --approved "$TMP_DIR/prompt"

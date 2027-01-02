@@ -1613,7 +1613,7 @@ root_cause: 不明
 impact: payload の絶対パスで取得し直した。
 preventable_by: none
 improvement: 再開後は payload の Command root を直接使う。
-status: open
+status: addressed(#834)
 
 ### 2027-01-02-043811656 出力超過時のプレビューサイズを出力上限と取り違えた
 date: 2027-01-02
@@ -1658,7 +1658,7 @@ root_cause: 不明
 impact: 関数を定義し直し1回再実行した。
 preventable_by: skill_change
 improvement: 2027-01-02-043557053 worker が再開後に未定義の変数で規約を読もうとした の再発。対策は issue で決める。
-status: open
+status: addressed(#834)
 
 ### 2027-01-02-140754030 worker が再開後に前回の実行で定義した補助関数を呼び出した
 date: 2027-01-02
@@ -1673,7 +1673,7 @@ root_cause: 不明
 impact: ツール呼び出しの失敗が1回。シェルへの切り替えや再読はなく、リポジトリの変更もない。
 preventable_by: unknown
 improvement: 対策は issue で決める。過去の記録は 2027-01-02-043557053「worker が再開後に未定義の変数で規約を読もうとした」、2027-01-02-045101656「worker が再開後に未定義のツール用関数を呼び出した」
-status: open
+status: addressed(#834)
 
 ### 2027-01-02-142121565 親が作業ブランチ版の worker を、その worktree 自身に対して起動しガードに止められた
 date: 2027-01-02
