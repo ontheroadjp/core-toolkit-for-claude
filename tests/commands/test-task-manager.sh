@@ -35,6 +35,17 @@ assert_absent() {
   fi
 }
 
+# The overview alone did not prevent skipped history starts (#814).
+approval=$(sed -n '/^\*\*plan 承認後（親が行う）/,/^\*\*container handoff 後/p' "$TASK_MANAGER")
+if [[ $approval != *'verify-session-approved.sh release'*'初回'*'`begin`'*'失敗しても'*'`resume --approved`'*'再承認後'*'`begin` は繰り返さない'* ]]; then
+  printf 'FAIL: attempt history start only before the first approved resume without blocking delivery\n'
+  failures=$((failures + 1))
+fi
+if ! rg -q 'status: merged.*completed.*`finish`.*失敗しても.*配送を続ける' "$TASK_MANAGER"; then
+  printf 'FAIL: finish history on merge without blocking delivery\n'
+  failures=$((failures + 1))
+fi
+
 # /work is the atomic, unified entry point.
 assert_contains "$WORK" '/work #123 #456 #789' 'work documents multi-issue input'
 assert_contains "$WORK" 'Phase 0: atomic read-only preflight' 'work owns atomic preflight'
