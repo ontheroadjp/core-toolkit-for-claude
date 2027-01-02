@@ -2672,6 +2672,11 @@ if [ "$COMMIT_TARGET" = main ]; then
 fi
 
 # Step 1: session-approved fast path — all segments must match a session-approved category
+if [[ -n $(approval_safety_workflow "$command") ]]; then
+    # PreToolUse owns the decision. Never override it with a session grant.
+    emit_fallback
+    exit 0
+fi
 if [ "$SESSION_ID_IS_FALLBACK" = "0" ] && [ -f "$SESSION_APPROVED_FILE" ]; then
     _sa_norm=$(printf '%s' "$command_for_analysis" \
         | sed 's/\\|/__ESCAPED_PIPE__/g; s/[0-9]*>>\/dev\/null//g; s/[0-9]*>\/dev\/null//g; s/&>>\/dev\/null//g; s/&>\/dev\/null//g')

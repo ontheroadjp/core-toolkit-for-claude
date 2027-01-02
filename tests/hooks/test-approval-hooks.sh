@@ -2207,6 +2207,25 @@ rm -f "$SESSION_FILE" "${SESSION_FILE}.verified"
 # Temporary files of container workers (issue #675)
 run_worker_guard() { CLAUDE_CODE_KIT_CONTAINER_WORKER=1 run_guard "$1"; }
 
+for cmd in 'git add -A' 'git add --all' 'git add -- .' 'git push --no-verify && git -C repo add .'; do
+    for guard in run_guard run_worker_guard; do
+        "$guard" "$cmd" | jq -e '.decision == "block" and (.reason | contains("git add --"))' >/dev/null
+    done
+done
+for cmd in 'git push --no-verify' 'git commit --no-verify'; do
+    run_guard "$cmd" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' >/dev/null
+    run_worker_guard "$cmd" | jq -e '.decision == "block"' >/dev/null
+done
+for cmd in 'git push' 'gh issue create' 'gh auth setup-git' 'gh api -XDELETE repos/o/r' \
+    'gh api repos/o/r -F x=y' 'gh api graphql -f "query=mutation { x }"' \
+    'gh api graphql --input file' 'gh unknown' 'echo "$(gh pr comment 1)"'; do
+    run_worker_guard "$cmd" | jq -e '.decision == "block" and (.reason | contains("parent"))' >/dev/null
+done
+for cmd in 'git add -- README.md' 'echo "git push"' 'gh pr view 1 --comments' 'gh issue view 2' \
+    'gh api repos/o/r' 'gh api -f x=y --method GET repos/o/r' 'gh api graphql -f "query=query { viewer { login } }"'; do
+    [[ -z $(run_worker_guard "$cmd") ]] || exit 1
+done
+
 forbidden_tmp_commands=(
     'echo x > /tmp/result'
     'echo x >/tmp/result'

@@ -128,6 +128,12 @@ approval_safety_emit_block() {
 # --- Temporary files of container workers (issue #675) ---
 # container-worker.sh sets the marker. Host sessions are not checked: their harness has temp
 # directories of its own below /tmp.
+approval_safety_workflow() {
+    local mode=host
+    if approval_safety_is_container_worker; then mode=worker; fi
+    _approval_safety_scan "$mode" <<< "$1" || printf 'Cannot classify command. Run a single literal command.'
+}
+
 approval_safety_is_container_worker() {
     [ "${CLAUDE_CODE_KIT_CONTAINER_WORKER:-}" = "1" ]
 }
@@ -337,6 +343,7 @@ _approval_safety_scan() {
         end_word(); pending[sp] = ""
         if (mode == "env") check_env_dump()
         else if (mode == "git") check_git()
+        else if (mode == "host" || mode == "worker") check_git()
         else check_write()
         argc[sp] = 0
     }
@@ -388,12 +395,73 @@ _approval_safety_scan() {
         line = name "\037" dir "\037" branch "\037" kind
         gsub(/\n/, " ", line); print line
     }
+    # Fields imply POST unless GET was explicit. GraphQL reads normally use POST.
+    function read_api(i,n,    a,value,path,method,fields,q) {
+        for (; i<n; i++) {
+            a = argv[sp,i]
+            if (a ~ /^(-X|--method)(=|$)/ || a ~ /^-X./) {
+                if (method != "") return 0
+                method = a
+                sub(/^(-X|--method)=?/, "", method)
+                if (!length(method)) method = argv[sp,++i]
+                if (method !~ /^(GET|POST)$/) return 0
+            } else if (a ~ /^-[fF]/ || a ~ /^--(raw-)?field(=|$)/) {
+                fields++
+                value = a
+                sub(/^(-[fF]|--(raw-)?field)=?/, "", value)
+                if (!length(value)) value = argv[sp,++i]
+                if (value !~ /^[a-zA-Z_][a-zA-Z_0-9]*=/) return 0
+                if (value ~ /^query=/) {
+                    if (q != "") return 0
+                    q = substr(value,7)
+                }
+            } else if (a ~ /^(-q|--jq|-t|--template|-H|--header|--hostname|--cache)$/) i++
+            else if (a ~ /^--(jq|template|header|hostname|cache)=/ || a ~ /^(--paginate|--slurp|--silent|--include|-i)$/) continue
+            else if (a ~ /^-/ || path != "") return 0
+            else path = a
+        }
+        if (path ~ /^\/?graphql\/?$/)
+            return q ~ /^[[:space:]]*(query([[:space:]({]|$)|[{])/ && q !~ /(^|[^[:alnum:]_])(mutation|subscription)([^[:alnum:]_]|$)/
+        return path != "" && (method == "GET" || (method == "" && !fields))
+    }
+    function read_gh(i,n,    cmd,action) {
+        while (i<n && argv[sp,i] ~ /^(-R|--repo|--hostname)$/) i+=2
+        if (i>=n) return 0
+        cmd = argv[sp,i++]
+        if (cmd == "api") return read_api(i,n)
+        if (i>=n) return 0
+        action = argv[sp,i]
+        return (cmd ~ /^(issue|pr|repo|run|release|label|workflow)$/ && action ~ /^(view|list)$/) ||
+               (cmd == "pr" && action ~ /^(diff|checks|status)$/) ||
+               (cmd == "search" && action ~ /^(issues|prs|commits|repos|code)$/)
+    }
+    function workflow_git(cmd,i,n,    a,paths) {
+        if (cmd == "push" && mode == "worker") {
+            deny = "Workers cannot push. Return commits to the parent."
+            return
+        }
+        for (; i<n; i++) {
+            a = argv[sp,i]
+            if (a == "--" && !paths) { paths=1; continue }
+            if (cmd == "add" && (a ~ /^\.\/?$/ || (!paths && a ~ /^(--all|-[a-zA-Z]*A[a-zA-Z]*)$/)))
+                deny = "Bulk staging is forbidden. Use git add -- <file>."
+            if (paths || cmd !~ /^(commit|push)$/) continue
+            if (cmd == "commit" && a ~ /^(-m|--message|-F|--file)$/) { i++; continue }
+            if (a == "--no-verify" || (cmd == "commit" && a == "-n")) {
+                if (mode == "worker") deny = "Run git commit with verification and fix hook failures."
+                else ask = 1
+            }
+        }
+    }
     function check_git(    i, n, name, arg, dir, sub_name, operands, first, kind) {
         n = argc[sp]
         for (i = 0; i < n; i++) if (!is_prefix(argv[sp, i])) break
         if (i >= n) return
         name = argv[sp, i]; sub(/^.*\//, "", name)
+        if (mode == "worker" && name == "gh" && !read_gh(i+1,n))
+            deny = "Cannot confirm a GitHub read. Use gh issue view, GET or a GraphQL query. Leave writes to the parent."
         if (name == "cd") {
+            if (mode != "git") return
             arg = i < n - 1 ? argv[sp, n - 1] : "~"
             event("cd", arg == "-" ? "$OLDPWD" : arg)
             return
@@ -408,6 +476,7 @@ _approval_safety_scan() {
         }
         if (i >= n) return
         sub_name = argv[sp, i]
+        if (mode != "git") { workflow_git(sub_name,i+1,n); return }
         if (sub_name == "commit") { event("commit", dir); return }
         if (sub_name !~ /^(switch|checkout)$/) return
         kind = sub_name
@@ -562,6 +631,8 @@ _approval_safety_scan() {
             add(c)
         }
         while (sp > 0) pop()
+        if (deny != "") print deny
+        else if (ask) print "ask"
     }'
 }
 

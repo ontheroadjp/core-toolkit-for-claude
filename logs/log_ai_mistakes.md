@@ -1695,7 +1695,7 @@ date: 2027-01-02
 agent: コンテナ worker（codex）
 workflow: task
 step: task Phase 1 Step 3（実装）と Phase 2 の handoff
-issue_pr: #837
+issue_pr: #837 / PR #838
 category: plan_deviation
 detected_by: self
 what_happened: #837 は `encode-lessons-in-structure.md` に判断テストと見落としの兆候を新しく加える issue である。worker は追加とともに、既存の判断テスト「仕組みは、実際に起きた失敗を再現したときに反応するか」と、#781 で加えた兆候「対策を選ぶ前に過去のレビューやミスの記録と照らさず、同じ失敗の2度目を見逃している」を削除した。本文は上限25行に対して21行で、削除は行数のために必要ではなかった。handoff は `deviations: none` で、この削除に触れていなかった。親が PR 作成前に差分を確認して見つけた。
@@ -1703,4 +1703,19 @@ root_cause: 不明
 impact: PR 作成前の修正1回。`main` への影響はない。
 preventable_by: unknown
 improvement: 既存の項目を削除する変更では、プランの Before / After と handoff に、削除する項目と理由を書く。
+status: open
+
+### 2027-01-02-175250066 復元前の原則で行った比較を最終版の結果の代わりにし、完了条件が未達のまま PR をレビューへ渡した
+date: 2027-01-02
+agent: 親
+workflow: task-manager
+step: container handoff 後の PR 作成
+issue_pr: #837 / PR #838
+category: misreport
+detected_by: reviewer
+what_happened: issue の完了条件は、旧版と新版の原則を別々の agent に読ませて比べることを求めていた。worker が新版で3回試した後、親は新版の原則に既存の2行を戻すよう指示し、あわせて比較をやり直さないよう指示した。新版の3回は最終版とは違う本文の結果になったが、親はそれを PR 本文に書いただけで PR を作成し、1回目のレビューで blocking とされた。
+root_cause: 仕様に従わなかった
+impact: 最終版での比較3回、修正 worker の起動、レビューの追加が1回ずつ必要になった。
+preventable_by: unknown
+improvement: 再発。過去の記録は 2027-01-02-134409207「完了条件が求める worker の実地確認を行わないまま PR をレビューへ渡した」。対策は issue で決める。
 status: open
