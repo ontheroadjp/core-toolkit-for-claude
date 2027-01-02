@@ -40,6 +40,7 @@
     "test:read-spec": "bash tests/scripts/test-read-spec.sh",
     "test:merge-pr": "bash tests/scripts/test-merge-pr.sh",
     "test:deliver-pr": "bash tests/scripts/test-deliver-pr.sh",
+    "test:review-pr": "bash tests/scripts/test-review-pr.sh",
     "test:list-backlog": "bash tests/scripts/test-list-backlog.sh",
     "test:require-pr-for-main": "bash tests/scripts/test-require-pr-for-main.sh",
     "test:pending-log": "bash tests/scripts/test-pending-log.sh",

@@ -146,20 +146,17 @@ done
 assert_contains "$TASK" '停止して再承認を得る' 'task requires stop and re-approval on deviation from the approved plan'
 assert_contains "$TASK" 'ユーザー決定事項' 'task records interactive user decisions in the plan'
 assert_contains "$TASK" '「達成 / 未達 / 代替」に分類' 'task checks each Done Criteria item with evidence before PR creation'
+PROMPT="$REPO_DIR/components/templates/review-prompt.md"
 assert_contains "$REVIEW_MERGE" '評価を誘導し得る情報' 'review-merge forbids steering notes in the reviewer input'
-assert_contains "$REVIEW_MERGE" '未達や代替がないこと' 'review criterion 2 detects unmet or substituted plan items'
+assert_contains "$PROMPT" '未達や代替がないこと' 'review criterion 2 detects unmet or substituted plan items'
 # Independent principle review and fixes (issue #640).
-assert_contains "$REVIEW_MERGE" 'PR の差分と変更対象が発動条件に当てはまる原則だけを自分で選び' 'the reviewer selects principles from the diff'
-assert_contains "$REVIEW_MERGE" '`<REVIEW_DIR>/principles/INDEX.md`' 'the AGY prompt receives a readable principles index path'
-assert_contains "$REVIEW_MERGE" 'cp -L ".toolkit/commands/coding-$name.md" "<REVIEW_DIR>/coding/"' 'review data contains real copies of installed rules'
-assert_contains "$REVIEW_MERGE" '全レビュアーに `<REVIEW_DIR>/coding/` の絶対パス' 'every reviewer gets the readable rule directory'
-assert_contains "$REVIEW_MERGE" '変更対象の言語・フレームワークに対応する規約とその前提規約' 'reviewers check applicable rules and prerequisites'
-assert_contains "$REVIEW_MERGE" '5_conventions: <ok|ng> <適用した規約名・読めなかった規約名' 'criterion 5 reports both applied and unreadable rules'
-assert_contains "$REVIEW_MERGE" '規約を読めないことだけで `ng` や停止にしない' 'missing rules alone do not block approval'
-assert_contains "$REVIEW_MERGE" '規約の確認状況がない場合も形式不正' 'a silent omission is invalid'
+assert_contains "$PROMPT" 'PR の差分と変更対象が発動条件に当てはまる原則だけを自分で選び' 'the reviewer selects principles from the diff'
+assert_contains "$PROMPT" '変更対象の言語・フレームワークに対応する規約とその前提規約' 'reviewers check applicable rules and prerequisites'
+assert_contains "$PROMPT" '5_conventions: <ok|ng> <適用した規約名・読めなかった規約名' 'criterion 5 reports both applied and unreadable rules'
+assert_contains "$PROMPT" '規約を読めないことだけで `ng` や停止にしない' 'missing rules alone do not block approval'
 assert_contains "$REVIEW_MERGE" '実装者が選んだ Playbook・原則とその理由は含めない' 'approved_plan excludes the implementer principle rationale'
-assert_contains "$REVIEW_MERGE" '承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking' 'clear in-scope principle violations are blocking'
-assert_contains "$REVIEW_MERGE" '承認範囲を超える再設計の提案は non-blocking' 'out-of-scope redesign suggestions are non-blocking'
+assert_contains "$PROMPT" '承認範囲内で品質・保守性・安全性の明確な欠陥を生む違反は blocking' 'clear in-scope principle violations are blocking'
+assert_contains "$PROMPT" '承認範囲を超える再設計の提案は non-blocking' 'out-of-scope redesign suggestions are non-blocking'
 assert_contains "$TASK_MANAGER" '`commands/task.md` Phase 3 の「修正時の原則」' 'task-manager fixes follow the shared principle rule'
 assert_contains "$WORK" '最初に承認済みプランからの逸脱・未達項目' 'final report lists deviations first'
 assert_not_contains "$TASK" 'docs-sync HARD STOP 時の復旧（毎回プランに次の注記を含める）' 'task plan no longer carries Phase 2 recovery notes'
@@ -244,7 +241,7 @@ assert_contains "$WORK" '更新の前に、両方のログを契約 4 の方法�
 assert_contains "$TASK" 'pending-log.sh address "#<N>" <ID>...' 'task updates the status in Phase 2'
 assert_contains "$GIT_PR" 'pending-log check' 'git-pr returns pending failures'
 assert_contains "$TASK_MANAGER" '同じ worker を `resume --approved` で1回だけ再開し' 'the worker completes a forgotten update once'
-assert_contains "$REPO_DIR/components/commands/review-merge.md" '`status` を `addressed(#<N>)` にする変更も同じである' 'the reviewer accepts the status update'
+assert_contains "$PROMPT" '`status` を `addressed(#<N>)` にする変更も同じである' 'the reviewer accepts the status update'
 
 # Every entry is saved at once and reaches main without its own PR or CI run (issue #732).
 assert_contains "$WORK" '`approve` 済みでこれから merge する reviewed head だけである' 'only an approved head is frozen for log entries'
@@ -266,8 +263,8 @@ assert_contains "$TASK" '違えば何も変更せず、`state: failed` と理由
 assert_contains "$TASK" '`git diff <Base SHA>...HEAD` で PR の内容を確かめ' 'the fix worker inspects the branch first'
 assert_contains "$TASK" '`hold` の場合は `state: hold` とし' 'the fix worker can escalate instead of changing the design'
 assert_contains "$TASK" 'payload の `Pending log IDs` に ID があれば' 'the fix worker takes over the entries of the parent'
-assert_contains "$REVIEW_MERGE" '未申告の変更として blocking とする' 'review-merge checks that entries of other work are declared'
-for command_file in "$WORK" "$TASK" "$REVIEW_MERGE"; do
+assert_contains "$PROMPT" '未申告の変更として blocking とする' 'review-merge checks that entries of other work are declared'
+for command_file in "$WORK" "$TASK" "$PROMPT"; do
   assert_contains "$command_file" '`Notes for Reviewers`' "$(basename "$command_file") requires the notice about entries of other work"
 done
 for command_file in "$WORK" "$TASK" "$TASK_MANAGER" "$REVIEW_MERGE"; do
@@ -392,8 +389,8 @@ assert_contains "$TASK" 'Phase 1 Step 3 は実装のみ（コード・テスト�
 assert_not_contains "$TASK" 'L3 per-file doc' 'task removes L3 per-file doc references'
 assert_not_contains "$TASK_MANAGER" 'L3 doc root:' 'task-manager removes L3 doc root from worker payload'
 
-assert_contains "$REVIEW_MERGE" '設計判断の記録漏れ' 'review decisions'
-assert_not_contains "$REVIEW_MERGE" 'L3 per-file doc' 'review-merge removes L3 per-file doc check'
+assert_contains "$PROMPT" '設計判断の記録漏れ' 'review decisions'
+assert_not_contains "$PROMPT" 'L3 per-file doc' 'review-merge removes L3 per-file doc check'
 
 assert_contains "$WORK" '`logs/log_ai_mistakes.md`' 'work places log_ai_mistakes.md under logs/'
 assert_contains "$WORK" '`logs/log_workflow_stops.md`' 'work places log_workflow_stops.md under logs/'
@@ -421,7 +418,7 @@ assert_contains "$DOCS_SYNC" '呼び出し元（`/task`）から `SESSION_TMP_DI
 assert_contains "$DOCS_SYNC" '既に読み込み済みの `docs/.ai/repo.profile.json`' 'docs-sync reuses already-loaded repo.profile.json'
 assert_contains "$GIT_PR" '呼び出し元（`/task`・`/concept-maker`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'git-pr reuses caller SESSION_TMP_DIR'
 assert_contains "$GIT_PR" '内部引き継ぎファイルは公開 PR 本文に含めない' 'git-pr keeps internal handoff notes out of public PR bodies'
-assert_contains "$REVIEW_MERGE" 'Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`' 'review-merge reuses Step 1.2 gh pr view output for AGY'
+assert_contains "$REVIEW_MERGE" 'Step 1.2 を再利用' 'review uses verified PR view'
 assert_contains "$REVIEW_MERGE" '親 chain の解決は重複走査しない' 'review-merge avoids triple-walking parent chain'
 assert_contains "$CLOSE_ISSUE" 'parent_chain=${2:-}' 'close-issue-plan accepts pre-resolved parent chain argument'
 assert_contains "$TRIAGE" 'docs/design_decisions.md' 'triage uses decisions'
@@ -433,12 +430,11 @@ assert_contains "$TASK" '同じ会話で読んだ内容は、フェーズが変�
 assert_contains "$TASK" '読んだ後に変更された場合、内容が会話に残っていない場合、未読の範囲が必要な場合だけ' 'task still allows rereading stale or missing content'
 assert_contains "$DOCS_SYNC" 'container worker を含む `/task` の同じ会話での既読' 'docs-sync reuses the profile read earlier by the same worker'
 assert_contains "$DOCS_SYNC" '既に読んだ範囲は再利用' 'reuse previous reads'
-assert_contains "$REVIEW_MERGE" '`playbooks/` は Phase 1 の実装者専用なので読まない' 'reviewers do not read playbooks'
-assert_contains "$REVIEW_MERGE" '同じレビュー内で読んだファイル（`pr-diff.patch`・`pr-view.json`・選んだ原則・仕様など）は読み直さず' 'reviewers do not reread files within a review'
-check 'both reviewer inputs carry the reading scope' [ "$(grep -cF '下記の「レビュアーの読み取り範囲」' "$REVIEW_MERGE")" -eq 2 ]
+assert_contains "$PROMPT" '`playbooks/` は Phase 1 の実装者専用なので読まない' 'reviewers do not read playbooks'
+assert_contains "$PROMPT" '同じレビュー内で読んだファイル（`pr-diff.patch`・`pr-view.json`・選んだ原則・仕様など）は読み直さず' 'reviewers do not reread files within a review'
+REBUILD_DOCS="$REPO_DIR/components/commands/rebuild-docs.md"
 
 # Issue #592: standalone /rebuild-docs command and skill contracts.
-REBUILD_DOCS="$REPO_DIR/components/commands/rebuild-docs.md"
 REBUILD_DOCS_SKILL="$REPO_DIR/components/skills/rebuild-docs/SKILL.md"
 assert_contains "$REBUILD_DOCS" '削除候補ごとに理由と移行先' 'show migration before approval'
 assert_contains "$REBUILD_DOCS" 'docs/design_decisions.md' 'retain decisions'
@@ -592,16 +588,9 @@ done
 # Issue #651: the PR records the playbook and principles, but the reviewer must not see the implementer's choice.
 assert_contains "$REVIEW_MERGE" '--add-dir <REVIEW_DIR>' 'the AGY reviewer gets only the review directory'
 assert_not_contains "$REVIEW_MERGE" '--add-dir <SESSION_TMP_DIR>' 'the AGY reviewer does not get the unfiltered PR body'
-assert_contains "$REVIEW_MERGE" '`<REVIEW_DIR>` には入れない' 'the review prompt stays out of the review directory'
-assert_contains "$REVIEW_MERGE" '`gh pr view` で本文を取得しない' 'the sub-agent reviewer reads the filtered PR body'
+assert_contains "$REVIEW_MERGE" '<BASE> 全体を公開しない' 'review inputs are isolated'
+assert_contains "$PROMPT" '`gh pr view` で本文を取得しない' 'the sub-agent reviewer reads the filtered PR body'
 assert_contains "$REVIEW_MERGE" '除いた節に個人情報・秘密情報がないことは、レビュアーが見られないため親が確認する' 'the parent checks the hidden section for private data'
-# Run the documented filter itself, so a broken command cannot pass as text.
-record_filter=$(sed -n "/^    jq '/,/' \"<SESSION_TMP_DIR>/p" "$REVIEW_MERGE" | sed "1s/^    jq '//; \$s/' \"<SESSION_TMP_DIR>.*//")
-filtered() { jq -n --arg body "$1" '{number: 1, body: $body}' | jq -c "$record_filter"; }
-check 'the filter removes only the record section' [ "$(filtered $'Closes #1\n\n## Playbook and principles\r\nPlaybook: `feature`\n- `x`: y\n\n## Summary\nkept')" = '{"number":1,"body":"Closes #1\n\n## Summary\nkept"}' ]
-check 'the filter removes a record at the end' [ "$(filtered $'## Summary\nkept\n## Playbook and principles\nsecret')" = '{"number":1,"body":"## Summary\nkept"}' ]
-check 'the filter removes the plan comparison too' [ "$(filtered $'## Playbook and principles\nx\n\n## Plan Second Opinion\nAdopted base: `codex` - y\n\n## Summary\nkept')" = '{"number":1,"body":"## Summary\nkept"}' ]
-check 'the filter keeps a body without a record' [ "$(filtered $'## Summary\nkept\n')" = '{"number":1,"body":"## Summary\nkept\n"}' ]
 
 PRINCIPLE_SKILL="$REPO_DIR/components/skills/principle-improvement/SKILL.md"
 assert_contains "$PRINCIPLE_SKILL" 'Stay read-only: do not change files, Git state, or GitHub' 'principle-improvement is read-only'
