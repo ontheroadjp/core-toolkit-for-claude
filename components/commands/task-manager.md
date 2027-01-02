@@ -260,22 +260,22 @@ worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復�
 
 初回のレビュー仕様取得も専用ツールでは範囲を指定し、シェルでは `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/review-merge.md 0 16000` の開始位置を NEXT の値に替え、END まで1回1区間ずつ読む。出力予算は環境に合わせる。
 
-`commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する（最大3回の上限には `rebuttals` による再評価ラウンドも含む）。入力順の先行 issue がすべて `completed` で、対象 issue の Ready PR を作成済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
+`commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を実行する。返された round と next を使い、next=0 なら最終 disposition だけを残し、修正・再評価を行わない。入力順の先行 issue がすべて `completed` で、対象 issue の Ready PR を作成済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
 
 - `commands/review-merge.md` への入力: `caller_mode: task-manager`、`pr: <承認済み repository と base・head を照合した完全な PR URL>`、`issue: <#N>`、`approved_plan: <完了条件・範囲・承認済みの方法・ユーザー決定事項>`（worker が選んだ Playbook・原則とその理由は渡さない）、`rebuttals: <初回は none。再評価時のみ前回の rebut 対象と一次証拠の一覧>`、`reviewer_agent: <「プランの比較」で記録した claude・codex・agy のいずれか>`（取得済みなら `session_tmp_dir`・`parent_issue` も渡す）。`reviewer_agent` は必ず渡し、再評価を含む全ラウンドで変えない。
 - worker の handoff に承認済みプランからの逸脱・未達がある場合は、`/work` への報告の先頭に事実のまま含める。worker は Phase 1 の実装中に逸脱が必要になった時点で停止し、`/task-manager` 経由で対象 issue のユーザー再承認を得る（`task.md` Step 3.0）。Phase 2 以降の異常は再承認を求めず停止して報告する。
 - `status: merged`: `completed` への遷移時に「実装履歴」に従い、開始時と同じ worker の ID で `finish` を実行する。記録に失敗しても比較不能として最終報告し、配送を続ける。`review_result`・`merge_result`・`close_issue_result`・`log_events` を `/work` への報告に保持する。
 - worker に修正させる場合（`fix`・`ci_failed` とも）は、「修正 worker」の手順で新しい会話を始める。修正 worker は `commands/task.md` Phase 3 の「修正時の原則」と「修正時のログ」に従い、その回の事象のログを修正コミットの push に必ず含める。親が検知した事象は、起動の前に pending へ保存し、ID を渡す。worker が `hold` を返したら、下記の `hold` と同じく停止する。
-- `status: changes_requested`（1〜2回目）:
-  - 形式不正による `changes_requested` は worker を再開せず1回消費して次回呼び出しへ進む。
+- `status: changes_requested`（next=1）:
+  - 形式不正による `changes_requested` は worker を再開せず次回呼び出しへ進む。
   - それ以外の blocking 指摘は、1件ごとに一次証拠に基づいて `fix` / `rebut` / `hold` に分類する:
     - `fix`: 承認済み契約・既存挙動に照らして確認された不具合。`/task-manager` が修正 worker を起動し、blocking の指摘（個人情報・秘密情報の指摘は該当箇所のみで値を含めない）を渡して修正（レビュアーの修正案をそのまま採用する必要はなく、仕様・既存挙動に沿う適切な修正でよい）・コミット・関連テストを行わせ、新しい head SHA を返させる。push は「container handoff 後」の手順4に従い親が行う。PR 番号・レビュー履歴・issue リンクを保つため、PR の作り直しや `/git-pr` の再実行はしない。
-    - `rebut`: 一次証拠（issue の目的・完了条件・承認済み仕様・呼び出し経路・テスト）で反証可能な指摘。事実の誤りだけでなく、コード上は成立しても、対象機能の用途・脅威モデルの外か通常運用で起きない極低確率のケースで、実害も限定的なものを含む。基準は `commands/review-merge.md` の「blocking の適格基準」とし、到達経路・発生条件・実害を欠く指摘も、自動的に `fix` とせずこの基準に照らす。一次証拠を添えて `rebuttals` に載せ、`commands/review-merge.md` で**1つの blocking 指摘につき最大1回**の再評価を依頼する（最大3回の上限に含む）。観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）。既に1回 `rebut` して再評価を受けた指摘がなお blocking のまま（未解消の対立）であれば、merge せず `failed` とし、後続 issue を起動せず batch を停止して人間へエスカレーションする。
+    - `rebut`: 一次証拠（issue の目的・完了条件・承認済み仕様・呼び出し経路・テスト）で反証可能な指摘。事実の誤りだけでなく、コード上は成立しても、対象機能の用途・脅威モデルの外か通常運用で起きない極低確率のケースで、実害も限定的なものを含む。基準は `templates/review-prompt.md` の「blocking の適格基準」とし、到達経路・発生条件・実害を欠く指摘も、自動的に `fix` とせずこの基準に照らす。一次証拠を添えて `rebuttals` に載せ、`commands/review-merge.md` で**1つの blocking 指摘につき最大1回**の再評価を依頼する（最大3回の上限に含む）。観点 6（セキュリティ・プライバシー）は常に blocking かつ反証不可（`rebut` 不可）。既に1回 `rebut` して再評価を受けた指摘がなお blocking のまま（未解消の対立）であれば、merge せず `failed` とし、後続 issue を起動せず batch を停止して人間へエスカレーションする。
     - `hold`: 証拠不足、または承認済み設計の変更が必要な指摘。merge せず `failed` とし、後続 issue を起動せず batch を停止して人間へエスカレーションする。
   - PR コメントへの1行 disposition ログ記録: 各 blocking 指摘の disposition（`fix` / `rebut` / `hold` と理由の1行エントリ）を、merge 前（次回の `commands/review-merge.md` 呼び出し前）または停止時に PR コメント（`gh pr comment <PR>`、直前に `check-delivery-snapshot.sh` 検証）として記録する。個人情報・秘密情報の値そのものはコメントに含めない。これは実装側の対応ログであり、`commands/review-merge.md` が投稿するレビュー結果コメントとは別に残す。結果コメントの目印（`<!-- review-merge:result:v1 -->`）は付けない。前回のレビュー結果は `commands/review-merge.md` が PR から取得するため、呼び出し時に渡さない。
   - 1件でも `hold` または再評価後も未解消の `rebut` がある場合は上記 PR コメントを記録して `failed` で停止する。`fix` と初回 `rebut` が混在する場合は `fix` を worker が修正し、親が push したうえで `rebut` を `rebuttals` に渡して次回を呼び出し、初回 `rebut` のみの場合はコード修正・push を行わず `rebuttals` を渡して次回を呼び出す。
-- `status: ci_failed`（1〜2回目）: `stop_reason` の失敗 check が修正可能（fixable）であれば、`/task-manager` が修正 worker を起動して修正・コミット・関連テストを行わせ、親が同じ手順4で push し、次回の `commands/review-merge.md` 呼び出しへ戻る。修正不能な場合は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
-- `status: stopped`（1〜2回目の merge 前 head ずれは回数を1回消費して次回呼び出しへ戻ってよい）または 3回目でも `merged` にならなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止し、理由（最終回の blocking 指摘・`stop_reason`・各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を `/work` へ返す（3回目に `changes_requested` で終了した場合も最終回の disposition 1行ログを PR コメントへ記録する）。
+- `status: ci_failed`（next=1）: `stop_reason` の失敗 check が修正可能（fixable）であれば、`/task-manager` が修正 worker を起動して修正・コミット・関連テストを行わせ、親が同じ手順4で push し、次回の `commands/review-merge.md` 呼び出しへ戻る。修正不能な場合は merge せず `failed` とし、後続 issue を起動せず batch を停止して理由を `/work` へ返す。
+- `status: stopped`（next=1 の merge 前 head ずれだけ次回呼び出しへ戻ってよい）または next=0 で `merged` にならなければ、その issue は merge せず `failed` とし、後続 issue を起動せず batch を停止し、理由（最終回の blocking 指摘・`stop_reason`・各回の要約）、PR URL、ブランチ、ユーザーが取れる次の手を `/work` へ返す（最終回に `changes_requested` で終了した場合も最終回の disposition 1行ログを PR コメントへ記録する）。
 - `#k` は `#(k-1)` が squash merge 済みの latest `origin/main` から分岐しているため、通常は latest-main refresh は no-op か clean fast-forward である。conflict は `commands/review-merge.md` に従い merge せず報告する。
 
 merge 成功時は `completed`、merge 失敗・3回未通過は `failed` へ遷移させる。

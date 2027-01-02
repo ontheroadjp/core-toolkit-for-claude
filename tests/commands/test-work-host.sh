@@ -8,7 +8,7 @@ REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 COMMAND="$REPO_DIR/components/commands/work-host.md"
 SKILL="$REPO_DIR/components/skills/work-host/SKILL.md"
 GIT_PR="$REPO_DIR/components/commands/git-pr.md"
-REVIEW_MERGE="$REPO_DIR/components/commands/review-merge.md"
+
 TMP_DIR=$(cd "$(mktemp -d)" && pwd -P)
 # Pinned copies are read-only on purpose.
 trap 'chmod -R u+w "$TMP_DIR"; rm -rf "$TMP_DIR"' EXIT
@@ -38,7 +38,7 @@ block() { # <info string>
     inside && substr($0, indent + 1) == fence { exit }
     inside { print substr($0, indent + 1) }' "$COMMAND"
 }
-for name in input pin review-input; do
+for name in input pin; do
   block "bash work-host-$name" >"$TMP_DIR/$name.sh"
   check "the block work-host-$name exists" [ -s "$TMP_DIR/$name.sh" ]
   check "the block work-host-$name parses" bash -n "$TMP_DIR/$name.sh"
@@ -137,33 +137,7 @@ mkdir -p "$TARGET/.toolkit/commands"
 printf 'copy\n' >"$TARGET/.toolkit/commands/work-host.md"
 check 'a copied file does not name a toolkit' stops 'not a link into the toolkit'
 
-# --- Review input: the reviewer sees neither the implementer choices nor unrelated comments. ---
-REVIEW="$SESSION/review"
-review_input() { # <PR body> <comments JSON array>
-  jq -n --arg body "$1" '{number: 1, body: $body}' >"$SESSION/pr-view.full.json"
-  jq -n --argjson comments "$2" '{comments: $comments}' >"$SESSION/pr-comments.json"
-  bash "$TMP_DIR/review-input.sh" "$SESSION"
-}
-mkdir -p "$REVIEW"
-printf 'stale\n' | tee "$REVIEW/previous-review.md" >"$REVIEW/fix-diff.patch"
-review_input $'Closes #1\n\n## Playbook and principles\r\nhidden-a\n\n## Plan Second Opinion\nhidden-b\n\n## Summary\nkept' '[]'
-check 'the two record sections are removed' [ "$(jq -r .body "$REVIEW/pr-view.json")" = $'Closes #1\n\n## Summary\nkept' ]
-check 'a first review has no previous result' [ ! -e "$REVIEW/previous-review.md" ]
-check 'a stale fix diff is removed' [ ! -e "$REVIEW/fix-diff.patch" ]
-
-# The comment that /work-host posts must be found by its own next round and by the existing review command.
-sha=$(printf 'a%.0s' {1..40})
-result=$(block 'text work-host-result' | sed -e "s/<full sha>/$sha/" -e 's/<approve|changes_requested>/changes_requested/')
-comments=$(jq -n --arg result "$result" '[
-  {viewerDidAuthor: true, createdAt: "2026-01-01T00:00:00Z", body: ($result | sub("work-host"; "older"))},
-  {viewerDidAuthor: true, createdAt: "2026-01-02T00:00:00Z", body: $result},
-  {viewerDidAuthor: false, createdAt: "2026-01-03T00:00:00Z", body: ($result | sub("work-host"; "stranger"))},
-  {viewerDidAuthor: true, createdAt: "2026-01-04T00:00:00Z", body: "- [fix] a.sh:1 reason"}]')
-review_input 'body' "$comments"
-check 'the latest own result is found again' [ "$(cat "$REVIEW/previous-review.md")" = "$result" ]
-existing_filter=$(sed -n "/^    jq -r '\[\.comments/,/' \"<SESSION_TMP_DIR>/p" "$REVIEW_MERGE" | sed "1s/^    jq -r '//; \$s/' \"<SESSION_TMP_DIR>.*//")
-check 'the existing review command finds the same result' [ "$(jq -r "$existing_filter" "$SESSION/pr-comments.json")" = "$result" ]
-refute 'unreadable input fails instead of passing the full body' bash "$TMP_DIR/review-input.sh" "$TMP_DIR/no-session" 2>/dev/null
+has "$COMMAND" '<TOOLKIT>/scripts/review-pr.py' 'reviews use pinned assets'
 
 # --- Safeguards that only the text can hold. ---
 has "$COMMAND" 'AI が自分の判断で選んだり、他のコマンドの失敗時に自動で切り替えたりしない' 'only the user starts the recovery route'

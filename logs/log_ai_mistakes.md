@@ -998,7 +998,7 @@ root_cause: 仕様に従わなかった
 impact: レビュー 1 ラウンド分の手戻り（コード変更なし）
 preventable_by: doc
 improvement: review-merge.md のレビュープロンプト作成時は 6 観点を独自に要約せず、正本の文面をそのまま転記する。
-status: open
+status: addressed(#833)
 
 ### 2026-12-31-001653350 worktree へ cd してから container-worker.sh resume --approved を実行し、承認スナップショット参照に失敗した
 date: 2026-12-31
@@ -1718,4 +1718,34 @@ root_cause: 仕様に従わなかった
 impact: 最終版での比較3回、修正 worker の起動、レビューの追加が1回ずつ必要になった。
 preventable_by: unknown
 improvement: 再発。過去の記録は 2027-01-02-134409207「完了条件が求める worker の実地確認を行わないまま PR をレビューへ渡した」。対策は issue で決める。
+status: open
+
+### 2027-01-02-103040066 レビュー手順移行中に編集前の行番号を再利用し別の行を置換した
+date: 2027-01-02
+agent: task-worker
+workflow: task
+step: Phase 1 Step 3
+issue_pr: #833
+category: tool_misuse
+detected_by: self
+what_happened: 先行する編集で行番号が変わった後、古い番号で work-host の手順と workflow 契約テストを置換した。テストと差分確認で発見し、コミット前に復元した。
+root_cause: 不明
+impact: 再作業
+preventable_by: skill_change
+improvement: task.md のファイルの書き方で、連続する範囲編集は対象行の内容を照合してから適用するようにする。
+status: open
+
+### 2027-01-02-103227360 テストの Git 著者設定がメールアドレス形式で pre-commit に拒否された
+date: 2027-01-02
+agent: task-worker
+workflow: task
+step: Phase 1 Step 3.2
+issue_pr: #833
+category: wrong_assumption
+detected_by: hook
+what_happened: test-review-pr.sh でダミーの user.email にメールアドレス形式を使い、機密情報検査に拒否された。アドレス形式を含まない値に直してテストを再実行した。
+root_cause: 不明
+impact: 再作業
+preventable_by: skill_change
+improvement: 2026-12-30-020105303 新しいテストのダミーの Git 著者をメールアドレスの形で書き、pre-commit に拒否された、の再発。対策は issue で決める。
 status: open
