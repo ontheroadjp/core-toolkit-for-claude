@@ -1539,3 +1539,33 @@ impact: 2ファイルの読み直し。実装と成果物への影響はない
 preventable_by: unknown
 improvement: 対策は issue で決める。過去の記録は 2027-01-01-154127706「親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ」、2027-01-01-202544898「親が仕様・スキル・原則の索引をシェルの cat・sed で読み、最終報告にも書かなかった」、2027-01-02-085308911「worker が task.md をシェルで一括取得し、出力の上限を超えて一部が欠落した」
 status: open
+
+### 2027-01-02-103533472 親 issue を渡すとき、現状照合で外した子まで実装対象に戻る手順を書いた
+date: 2027-01-02
+agent: task-worker
+workflow: task / work-multi-auto
+step: task Phase 1 Step 3
+issue_pr: #812 / PR #819
+category: wrong_assumption
+detected_by: reviewer
+what_happened: /work-multi-auto から親 issue を渡す手順に、着手可能な子と、見直しが必要として除外した pending ではない子が混在する場合の扱いを書かなかった。委譲先の task-manager-parent.md は pending 以外の open な子をすべて実装対象にし、除外番号は渡らないため、提示した範囲と配送対象が一致しない。プランを確認した親も気付かなかった。
+root_cause: 文脈不足
+impact: 修正コミットと再レビューが1回必要になった
+preventable_by: unknown
+improvement: 親を渡す直前に、親経路が実装対象にする子と照合済みの子を突き合わせ、差があれば保留する（PR #819 で対応する）
+status: open
+
+### 2027-01-02-103533687 worker が PR 本文の見出しをテンプレートより1段深く書いた
+date: 2027-01-02
+agent: task-worker
+workflow: task
+step: task Phase 2 Step 1
+issue_pr: #812 / PR #819
+category: other
+detected_by: self
+what_happened: handoff の PR 本文で、templates/pr.md では `##` の見出しを `###`、`###` の見出しを `####` と書いた。review-merge は `## Playbook and principles` と `## Plan Second Opinion` の節を見出しの完全一致で取り除くため、そのままではレビュアーに渡る本文にこの2節が残る状態だった。親が PR の作成前に気付き、テンプレートの段に直した。
+root_cause: 仕様に従わなかった
+impact: 親による PR 本文の修正。公開した PR とレビューへの影響はない
+preventable_by: unknown
+improvement: 不明
+status: open
