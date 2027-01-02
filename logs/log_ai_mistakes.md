@@ -1644,3 +1644,18 @@ impact: 検証用の worker の起動とレビューの追加が1回ずつ発生
 preventable_by: unknown
 improvement: 完了条件に verify の手順がある場合は、handoff の validation と1項目ずつ照合してから PR を作成する。
 status: open
+
+### 2027-01-02-045101656 worker が再開後に未定義のツール用関数を呼び出した
+date: 2027-01-02
+agent: task-worker
+workflow: task
+step: task Phase 1 Step 2
+issue_pr: #821
+category: wrong_assumption
+detected_by: self
+what_happened: 承認前の関数を再利用しようとしてコマンド実行前に TypeError が発生した。
+root_cause: 不明
+impact: 関数を定義し直し1回再実行した。
+preventable_by: skill_change
+improvement: 2027-01-02-043557053 worker が再開後に未定義の変数で規約を読もうとした の再発。対策は issue で決める。
+status: open
