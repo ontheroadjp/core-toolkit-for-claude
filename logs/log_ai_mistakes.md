@@ -1605,7 +1605,7 @@ date: 2027-01-02
 agent: container task-worker
 workflow: task
 step: Phase 1 Step 3
-issue_pr: #818
+issue_pr: #818 / PR #825
 category: wrong_assumption
 detected_by: self
 what_happened: 承認前に保存したパスを再開後も参照できると考え、undefined/coding-general.md 等の取得に失敗した。
@@ -1620,7 +1620,7 @@ date: 2027-01-02
 agent: container task-worker
 workflow: task
 step: Phase 1 Step 3
-issue_pr: #818
+issue_pr: #818 / PR #825
 category: wrong_assumption
 detected_by: reviewer
 what_happened: 切断後の約2KBのプレビューを上限と解釈し、取得例を1600バイトにした。push 前の親の確認で判明した。
@@ -1629,3 +1629,18 @@ impact: 例どおりに review-merge.md を読むと31回の呼び出しが必�
 preventable_by: none
 improvement: read-spec.py の予算は実際の取得結果と呼び出し回数で検証する。
 status: addressed(#818)
+
+### 2027-01-02-134409207 完了条件が求める worker の実地確認を行わないまま PR をレビューへ渡した
+date: 2027-01-02
+agent: 親
+workflow: task-manager
+step: container handoff 後の PR 作成
+issue_pr: #818 / PR #825
+category: misreport
+detected_by: reviewer
+what_happened: issue の完了条件は、計画を行う container worker の実例を1件動かし、仕様の出力が切れないことを確かめるよう求めていた。worker の確認は変更後の手順で task.md の最初の1区間を読んだだけだった。親は handoff と PR 本文を確認したが、この不足に気付かずに PR を作成し、1回目のレビューで blocking とされた。
+root_cause: 仕様に従わなかった
+impact: 検証用の worker の起動とレビューの追加が1回ずつ発生した。コードの変更は不要だった。
+preventable_by: unknown
+improvement: 完了条件に verify の手順がある場合は、handoff の validation と1項目ずつ照合してから PR を作成する。
+status: open
