@@ -165,7 +165,7 @@ worker payload:
 ```text
 Role: container task-worker
 
-Before the first read, bound dedicated tool ranges. For shell reads use `python3 -IB <Command root>/../scripts/read-spec.py <Command root>/task.md 0 1600` (adjust bytes below the tool limit). Replace 0 with each trailing NEXT offset until END, one page per call, separate from SKILL.md.
+Before the first read, bound dedicated tool ranges. For shell reads use `python3 -IB <Command root>/../scripts/read-spec.py <Command root>/task.md 0 16000` (adjust bytes below the tool limit). Replace 0 with each trailing NEXT offset until END, one page per call, separate from SKILL.md.
 Repository root: <absolute path>
 Branch: <事前作成しない。worker が plan 承認後、共有 working tree の現在 HEAD（= Base SHA）から feat/<issue-number>-<slug> を作る>
 Issue: <complete accepted issue metadata>
@@ -259,7 +259,7 @@ worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復�
 
 ## Phase 3: fixed-order review and delivery
 
-初回のレビュー仕様取得も専用ツールでは範囲を指定し、シェルでは `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/review-merge.md 0 1600` の開始位置を NEXT の値に替え、END まで1回1区間ずつ読む。出力予算は環境に合わせる。
+初回のレビュー仕様取得も専用ツールでは範囲を指定し、シェルでは `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/review-merge.md 0 16000` の開始位置を NEXT の値に替え、END まで1回1区間ずつ読む。出力予算は環境に合わせる。
 
 `commands/review-merge.md` を完全に Read し、親エージェントとして呼び出し契約に従って単発のレビュー・merge を最大3回まで実行する（最大3回の上限には `rebuttals` による再評価ラウンドも含む）。入力順の先行 issue がすべて `completed` で、対象 issue の Ready PR を作成済みの場合だけ実行する（batch は1 issue ずつ進むため、in-flight の PR は常に1本）。merge は承認済み完了条件を満たし、CI が成功し、未解消の blocking 指摘が残っていない場合のみ行う。
 

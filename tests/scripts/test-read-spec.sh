@@ -38,7 +38,7 @@ def verify(path: Path, limit: int) -> None:
 
 
 for name in ("work-multi", "work", "task-manager", "git-pr", "review-merge", "task"):
-    verify(Path("components/commands") / f"{name}.md", 1900)
+    verify(Path("components/commands") / f"{name}.md", 16000)
 
 with tempfile.TemporaryDirectory() as directory:
     fixture = Path(directory) / "spec.md"

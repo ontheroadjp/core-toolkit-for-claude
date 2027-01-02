@@ -8,7 +8,7 @@
 
 ## Step 0: 隔離 worktree の作成と `work-dir.txt` の記録
 
-次の `work.md` も専用ツールでは範囲を指定し、シェルでは `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/work.md 0 1600` の開始位置を末尾の NEXT の値に替え、END まで1回1区間ずつ読む。バイト数は環境の上限より小さくする。
+次の `work.md` も専用ツールでは範囲を指定し、シェルでは `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/work.md 0 16000` の開始位置を末尾の NEXT の値に替え、END まで1回1区間ずつ読む。バイト数は環境の上限より小さくする。
 
 ### 0.0 option を確認する
 
