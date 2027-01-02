@@ -78,9 +78,14 @@ export TMPDIR="$TMP_DIR/tmp"
 export CLAUDE_CONFIG_DIR="$TMP_DIR/host-claude"
 # Must never reach a worker.
 export GEMINI_API_KEY=host-secret OPENAI_API_KEY=host-secret CODEX_API_KEY=host-secret ANTHROPIC_API_KEY=host-secret
-# Must reach planning and implementing workers, but never a reviewer (issue #748). It also keeps the
-# script from reading a real gh login.
+# Must reach planning and implementing workers, but never a reviewer (issue #748). The fake gh of the host
+# accepts it, so that the script neither asks GitHub nor reads a real gh login (issue #751).
 export CLAUDE_CODE_KIT_GH_READONLY_TOKEN=readonly-token
+mkdir "$TMP_DIR/bin"
+# shellcheck disable=SC2016 # expanded by the fake gh
+printf '#!/bin/sh\n[ "$1" = api ]\n' >"$TMP_DIR/bin/gh"
+chmod +x "$TMP_DIR/bin/gh"
+export PATH="$TMP_DIR/bin:$PATH"
 export GIT_CONFIG_GLOBAL="$TMP_DIR/gitconfig"
 git config --global user.name tester
 git config --global user.email test-fixture.invalid

@@ -140,6 +140,7 @@ Forbidden:
 - イメージがない場合（Dockerfile の変更後を含む）は、`container-worker.sh` が自動で build して続行する。その分だけ時間がかかるが、異常ではない。
 - 終了コード 2 のエラーが `cannot build the worker image` の場合は、表示された理由とともに `container-worker.sh build --agent <worker_agent>` での再試行を案内する。`Docker is unavailable` の場合は build を案内せず、Docker を使えるようにしてから再実行するよう案内する。
 - 未ログインの場合は、別の端末での `container-worker.sh login --agent <worker_agent>` を案内する。
+- 標準エラーに `warning: the read-only GitHub token` が出た場合は、作業を続けたまま、警告の理由と更新コマンドをユーザーに伝える。同じ警告は1度だけ伝えればよい。
 - `container: LEFT BEHIND`・`UNKNOWN` の場合、または実行を強制終了した場合は、`container-worker.sh stop` で片付けて結果を報告する。`UNKNOWN` は Docker に確認できなかったことを示すため、`stop` が成功するまで削除済みとして扱わない。
 
 ## Phase 1: serial worker lifecycle
