@@ -170,9 +170,9 @@ check 'the file says that it is internal' contains "$CMD" '`/work`・`/work-mult
 check 'no skill is registered' not test -e "$REPO_DIR/components/skills/task-manager-parent"
 check 'work.md stops when the file is not installed' contains "$WORK" 'ファイルがなければ、対象リポジトリで `install.sh` を再実行するよう案内して終了する'
 check 'work.md delegates only an accepted parent issue' contains "$WORK" '親 issue の受付を通した場合だけ'
-check 'work.md still stops when parents are mixed with other issues' contains "$WORK" '単独で指定された、open な native sub-issue を持つ親 issue は除く'
+check 'work.md delegates the parent route' contains "$WORK" '`parent` なら `commands/task-manager-parent.md`'
 check 'the standalone path does not load the file' not contains "$TASK_MANAGER" task-manager-parent
-check 'pending sub-issues are not implemented' contains "$CMD" '`pending` ラベル（完全一致）のある open な sub-issue は「対象外」とし'
+check 'the parent uses checked child order' contains "$CMD" 'メタデータと order をそのまま引き継ぐ'
 check 'a selection that leaves sub-issues out waits for approval' contains "$CMD" '承認されるまで Phase 1 へ進まない'
 check 'child checks gate intake' contains "$CMD" 'child で実行する。成功時だけ「取り込み」'
 check 'combined delivery uses parent mode' contains "$CMD" '`/git-pr` を parent で実行'

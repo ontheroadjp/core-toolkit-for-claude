@@ -2,7 +2,6 @@
 
 `commands/work.md` と全く同じワークフローを、標準の `git worktree add` で作成した専用の linked worktree 内で実行するための、親エージェント非依存の並行セッション利用向けエントリポイントです（Claude Code・Codex CLI・Antigravity CLI `agy` のいずれでも同じ手順で動作します）。並行セッションが同じ working tree を共有すると、一方の `git checkout` がもう一方の作業中ファイルを書き換えてしまう衝突が起こり得ます（issue #296）。worktree で物理的に working tree を分離することでこれを防ぎます。
 
-`commands/work.md` 自体の判定ロジックは変更しません。ここで行うのは、`commands/work.md` の option 規則の先行適用、専用 worktree の作成、`${SESSION_TMP_DIR}/work-dir.txt` への記録、および未追跡アセットのリンク準備だけです。親 issue の検出と、親 issue 専用の経路への引き渡しは、`commands/work.md` が一元的に担います。
 
 ---
 
@@ -10,9 +9,9 @@
 
 次の `work.md` も専用ツールでは範囲を指定し、シェルでは `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/work.md 0 16000` の開始位置を末尾の NEXT の値に替え、END まで1回1区間ずつ読む。バイト数は環境の上限より小さくする。
 
-### 0.0 option を確認する
+### 0.0 作成前の受付
 
-`commands/work.md` を Read し、P-0 の option の規則だけを先に適用する。受け付けない option（廃止した `--no-container` を含む）や不正な `--agent` があれば、worktree も一時ファイルも作らず、理由を報告して終了する。残骸の worktree を作らないためである。
+`commands/work.md` を Read し、Phase 0（check-work.py と受付・承認）をここで完了する。停止・辞退・会議への委譲なら一時ファイルも worktree も作らず終了する。
 
 ### 0.1 セッション ID・セッション一時ディレクトリ・元リポジトリを記録する
 
@@ -106,7 +105,7 @@ bash .toolkit/scripts/link-worktree-untracked.sh venv ".venv"
 `/work-multi` で作成した linked worktree はコンテナ worker に対応している。`/work` と同じく必ずコンテナ worker で実行し、`--agent <claude|codex|agy>` はそのまま引き継ぐ。
 
 1. Step 0.0 で Read した `commands/work.md` を使う（読み直さない）。
-2. その内容を一字一句そのまま実行する。再解釈・簡略化・他ワークフローとの統合はしない。
+2. 作成先で Git の root・git-dir と git-common-dir・branch・status と profile の存在を再確認する。linked worktree として確認でき、profile がある場合だけ Step 0.0 の結果を引き継ぎ、issue を再取得せず Phase 1 から実行する。
 3. 指示が自分の想定と矛盾する場合は `commands/work.md` に従う。
 
 ## Scope Guard
