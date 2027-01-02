@@ -311,7 +311,7 @@ status: open
 date: 2027-01-02
 workflow: task
 stopped_at: task Phase 1 Step 3.0
-issue_pr: #843
+issue_pr: #843 / PR #844
 stop_type: other
 stop_reason: components/AGENTS.md の更新に対してルート AGENTS.md が承認済みプランの変更対象に含まれておらず、tests/commands/test-work-host.sh の管理ブロック一致検査を満たせないため、commands/task.md Phase 1 Step 3.0（承認済みプランの範囲変更時は実装を止めて再承認を得る）に従い停止した。原因のミス記録: 2027-01-02-125534805 components/AGENTS.md の編集に対してルート AGENTS.md が承認範囲から漏れた。
 was_necessary: yes
@@ -325,12 +325,26 @@ status: open
 date: 2027-01-02
 workflow: task-manager
 stopped_at: task-manager Phase 1 の実装 worker（resume-approved 後、テスト作成中）
-issue_pr: #843
+issue_pr: #843 / PR #844
 stop_type: environment_error
 stop_reason: Codex が利用上限を報告し、worker_status が failed で終了した。task-manager.md の「失敗と中断」に従い、自動の再実行も他の agent への切り替えもせず停止した。
 was_necessary: yes
 could_avoid_by: unknown
 avoidance_idea: 起動前に残りの利用枠を確認できれば、枠の回復後に始めるかを先に選べる。
+user_action: 未定（停止を報告した時点）
+resumed: no
+status: open
+
+### 2027-01-02-220455960 docs-sync.md の指定どおりのコミット件名が deliver-pr.py の検査で拒否され、PR 作成前に停止
+date: 2027-01-02
+workflow: git-pr
+stopped_at: task-manager「container handoff 後」手順2（deliver-pr.py task の commits 検査）
+issue_pr: #843 / PR #844
+stop_type: spec_ambiguity
+stop_reason: docs-sync.md Phase 2 Step 3 は `docs: sync documentation` という件名を指定しているが、deliver-pr.py は全コミットに `<type>(#<issue番号>): ` の形式を要求し、`STOP: commit subject` で終了した。git-pr.md の「その他の異常は停止して報告する」に従い停止した。push と PR 作成は行われていない。
+was_necessary: no
+could_avoid_by: doc
+avoidance_idea: docs-sync.md のコミット件名を、/task から呼ばれた場合は `docs(#<N>): sync documentation` にして、task.md のコミットの規則と deliver-pr.py の検査に合わせる。
 user_action: 未定（停止を報告した時点）
 resumed: no
 status: open
