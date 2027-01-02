@@ -1749,3 +1749,18 @@ impact: 再作業
 preventable_by: skill_change
 improvement: 2026-12-30-020105303 新しいテストのダミーの Git 著者をメールアドレスの形で書き、pre-commit に拒否された、の再発。対策は issue で決める。
 status: open
+
+### 2027-01-02-201917839 親がレビュアーに渡した承認済みプランの要約で、worktree の削除条件を省いた
+date: 2027-01-02
+agent: 親（claude）
+workflow: task-manager
+step: Phase 3 の1回目のレビュー（review-merge Step 2 のレビュープロンプト作成）
+issue_pr: #830 / PR #840
+category: other
+detected_by: reviewer
+what_happened: #836 の承認済みプランには、着手前に止まった場合の worktree の削除条件（HEAD に既存ブランチまたは origin/main から到達できないコミットがないこと）が書かれていた。親がレビュアー向けに6件のプランを要約した際、この条件を書かなかった。1回目のレビュアーは、この条件の実装が承認済みプランと一致しないとして blocking の指摘を2件出した。条件を示した2回目のレビューで、どちらも解消した。
+root_cause: 不明
+impact: blocking の指摘3件のうち2件への反証が必要になった。コードの変更はない。
+preventable_by: skill_change
+improvement: task-manager.md の review-merge への入力で、approved_plan は要約ではなく、承認済みプランの完了条件・範囲・方法の記述をそのまま渡すと定める（Playbook・原則の節は除く）。
+status: open
