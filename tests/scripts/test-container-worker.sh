@@ -230,6 +230,11 @@ for path in "$TARGET"/{.git/config,.git/hooks,.claude,.codex,.agents,.agent,_age
 done
 check 'installed .toolkit is protected' mounts "$TARGET/.toolkit" readonly
 check 'nothing else is mounted' [ "$(grep -c '^type=' "$FAKE_STATE/args")" -eq 14 ]
+check 'approval does not create L0' [ ! -e "$TARGET/docs/L0_concept" ]
+mkdir -p "$TARGET/docs/L0_concept"
+run ok resume --approved "$session_id" "$TMP_DIR/prompt"
+check 'existing L0 stays read-only' mounts "$TARGET/docs/L0_concept" readonly
+rmdir "$TARGET/docs/L0_concept"
 for path in .codex .agents .agent _agents _agent .gemini; do
   check "a protected directory that was absent is removed again: $path" [ ! -e "$TARGET/$path" ]
 done
@@ -1095,6 +1100,11 @@ check 'linked worktree resume without --approved has no writable bind mount' onl
 run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
 check 'linked worktree approved resume succeeds' [ "$code" -eq 0 ]
 check 'linked worktree approved resume makes worktree writable' mounts "$LINKED"
+mkdir -p "$LINKED/docs/L0_concept"
+run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
+check 'linked L0 stays read-only' mounts "$LINKED/docs/L0_concept" readonly
+rmdir "$LINKED/docs/L0_concept"
+run ok resume --approved "$linked_sid" "$TMP_DIR/prompt"
 check 'linked worktree approved resume makes common git dir writable' mounts "$TARGET/.git"
 for path in "$TARGET" "$TARGET/.git/config" "$TARGET/.git/hooks" \
   "$LINKED"/{.git,.claude,.codex,.agents,.agent,_agents,_agent,.gemini} "$REPO_DIR" "$SHARED"; do

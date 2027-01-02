@@ -37,4 +37,10 @@ if approval_safety_is_container_worker && tmp_target=$(approval_safety_forbidden
     exit 0
 fi
 
+decision=$(approval_safety_workflow "$command")
+case "$decision" in
+    ask) jq -cn '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"ask",permissionDecisionReason:"Skip Git verification? Prefer fixing hook failures."}}' ;;
+    "") ;;
+    *) approval_safety_emit_block "$decision" ;;
+esac
 exit 0

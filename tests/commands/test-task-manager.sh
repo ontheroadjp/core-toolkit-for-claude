@@ -518,9 +518,7 @@ assert_contains "$TASK_MANAGER" '再承認までの再開には `--approved` を
 assert_absent "$TASK_MANAGER" 'Phase 3 の修正は worker に `resume --approved` で行わせる' 'review fixes no longer resume the implementer'
 assert_contains "$TASK" 'リポジトリ全体が読み取り専用である' 'task tells the container worker that the repository is read-only before approval'
 assert_contains "$TASK_MANAGER_SKILL" 'Use `--approved` (writable repository) only to resume the implementer or to start a fix worker' 'task-manager skill limits writable runs to approved plans'
-assert_contains "$TASK" 'push・PR 作成・GitHub への書き込みは実行しない' 'container workers never write to GitHub'
-assert_contains "$TASK_MANAGER" 'pushing, creating a PR, or any other GitHub write (issues, labels, PRs, comments, GraphQL mutations)' 'the worker payload forbids every GitHub write'
-assert_contains "$TASK_MANAGER" 'Read-only `gh` investigation is allowed as task.md "コンテナ worker の契約" defines' 'the worker payload allows read-only investigation'
+assert_contains "$TASK" 'issue・label・PR の書き込みと push は親が行い' 'parent owns delivery'
 assert_contains "$TASK_MANAGER_SKILL" 'Always run workers in containers' 'task-manager skill requires containers'
 
 # Worker agent selection, independent of the parent agent (issue #658).

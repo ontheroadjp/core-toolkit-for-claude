@@ -473,6 +473,14 @@ mount_writable_repository() {
         bind_mount "$COMMON_GIT_DIR"
     fi
     bind_mount "$REPO_ROOT"
+    # Docker follows bind destination symlinks. Never redirect L0 protection elsewhere.
+    local l0="$REPO_ROOT/docs/L0_concept"
+    if [[ -L "$REPO_ROOT/docs" || -L "$l0" ]]; then
+        die "cannot protect L0 through a symbolic link: $l0"
+    elif [[ -e "$l0" ]]; then
+        [[ -d "$l0" ]] || die "expected an L0 directory: $l0"
+        bind_mount "$l0" readonly
+    fi
     # The host later runs Git and an agent in this tree; the worker must not change what they execute.
     bind_mount "$COMMON_GIT_DIR/config" readonly
     protect_dir "$COMMON_GIT_DIR/hooks"

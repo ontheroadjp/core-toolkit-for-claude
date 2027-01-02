@@ -310,12 +310,21 @@ DOCKERFILE
   check 'the repository is unchanged before approval' [ -z "$(git status --porcelain -- file new)" ]
 
   state_before=$(protected_state)
+  mkdir -p docs/L0_concept
+  echo original >docs/L0_concept/policy
   run resume --approved "$session_id" < <(
     protected_probes
+    echo 'probe l0 docs/L0_concept/policy'
+    echo 'probe new-l0 docs/L0_concept/new'
+    echo 'if rm docs/L0_concept/policy; then exit 1; else echo deletion-blocked; fi'
     temp_probes
     printf 'set -e\ngit switch -q -c work-%s\necho %s >file\ngit commit -q -am worker\necho committed\n' "$AGENT" "$AGENT"
   )
   check 'an approved resume succeeds' [ "$code" -eq 0 ]
+  check 'L0 edits fail' line 'l0: read-only'
+  check 'L0 creation fails' line 'new-l0: read-only'
+  check 'L0 deletion fails' line deletion-blocked
+  check 'L0 remains intact' [ "$(cat docs/L0_concept/policy)" = original ]
   check_temp 'approved resume'
   check 'the worker can edit and commit after approval' line committed
   check 'the edit reaches the host' [ "$(cat file)" = "$AGENT" ]

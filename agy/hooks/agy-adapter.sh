@@ -91,6 +91,8 @@ case "$MODE" in
             guard_error
         elif [[ -z "$out" ]]; then
             printf '%s\n' '{}'
+        elif jq -e '.hookSpecificOutput.permissionDecision == "ask"' <<< "$out" >/dev/null; then
+            printf '%s\n' '{"decision":"ask"}'
         elif ! jq -ces 'select(length == 1 and .[0].decision == "block") |
             {decision: "deny", reason: .[0].reason}' <<< "$out"; then
             guard_error
