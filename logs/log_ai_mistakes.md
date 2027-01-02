@@ -1253,7 +1253,7 @@ root_cause: 仕様に従わなかった
 impact: task-manager.md などの出力が上限で切れ、分割して読み直した。編集への影響なし
 preventable_by: doc
 improvement: 親が規則を知るのは work.md を読んだ後である。work-multi と work の SKILL.md の手順1に、専用の読み取りツールで読むことを書く
-status: open
+status: addressed(#818)
 
 ### 2027-01-01-140549467 計画中の worker が仕様の一部をシェルの cat・sed で読んだ
 date: 2027-01-01
@@ -1298,7 +1298,7 @@ root_cause: 仕様に従わなかった
 impact: task-manager.md の読み直し1回。実装と成果物への影響はない
 preventable_by: hook
 improvement: 同じ違反が続いているため、commands・skills・principles・playbooks の md をシェルの cat・sed・head で読む操作を、専用の読み取りツールを案内して止める PreToolUse hook を検討する
-status: open
+status: addressed(#818)
 
 ### 2027-01-01-155956004 docs-sync の引き継ぎノートを docs 更新の後に書いた
 date: 2027-01-01
@@ -1373,7 +1373,7 @@ root_cause: 仕様に従わなかった
 impact: task-manager.md と review-merge.md の出力が上限を超え、専用の読み取りツールで読み直した。最終報告のミスの記録に漏れがあった。実装と成果物への影響はない
 preventable_by: hook
 improvement: 暫定案は、2027-01-01-154127706 と同じく、仕様の md をシェルで読む操作を専用の読み取りツールへ案内して止める PreToolUse hook である。規則の目的は出力の欠落と読み直しを防ぐことなので、hook を作る前に、欠落しない短い読み取りまで禁じる必要があるかを見直す
-status: open
+status: addressed(#818)
 
 ### 2027-01-01-114305448 全文を読んでいない原則を、判断を変えた原則としてプランに書いた
 date: 2027-01-01
@@ -1448,7 +1448,7 @@ root_cause: 仕様に従わなかった
 impact: task-manager.md と review-merge.md の出力が上限を超え、分割して読み直した。実装と成果物への影響はない
 preventable_by: hook
 improvement: 対策は既存の open issue #790 で決める。過去の記録は 2027-01-01-140549222「親が仕様と原則をシェルの cat・sed・head で読んだ」、2027-01-01-154127706「親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ」、2027-01-01-202544898「親が仕様・スキル・原則の索引をシェルの cat・sed で読み、最終報告にも書かなかった」
-status: open
+status: addressed(#818)
 
 ### 2027-01-02-005942521 一覧のコピーに付けたファイル権限が読み取り専用マウントの確認を妨げ、Docker 統合テストが CI で失敗した
 date: 2027-01-02
@@ -1493,7 +1493,7 @@ root_cause: 仕様に従わなかった
 impact: 欠落した範囲の読み直し1回。リポジトリとプランへの影響はない
 preventable_by: unknown
 improvement: 専用ツールがない環境で仕様を分割して読むときの範囲の目安が必要かを、再発した場合に検討する
-status: open
+status: addressed(#818)
 
 ### 2027-01-02-091100440 worker の承認つき再開の前に implementation-history.py begin をまた実行しなかった
 date: 2027-01-02
@@ -1523,7 +1523,7 @@ root_cause: 仕様に従わなかった
 impact: 欠けた範囲の再取得
 preventable_by: skill_change
 improvement: 対策は issue で決める。過去の記録は 2027-01-01-154127706「親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ」
-status: open
+status: addressed(#818)
 
 ### 2027-01-02-101351114 親が task-manager.md と review-merge.md を一括で読み、出力が切れて読み直した
 date: 2027-01-02
@@ -1538,7 +1538,7 @@ root_cause: 仕様に従わなかった
 impact: 2ファイルの読み直し。実装と成果物への影響はない
 preventable_by: unknown
 improvement: 対策は issue で決める。過去の記録は 2027-01-01-154127706「親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ」、2027-01-01-202544898「親が仕様・スキル・原則の索引をシェルの cat・sed で読み、最終報告にも書かなかった」、2027-01-02-085308911「worker が task.md をシェルで一括取得し、出力の上限を超えて一部が欠落した」
-status: open
+status: addressed(#818)
 
 ### 2027-01-02-103533472 親 issue を渡すとき、現状照合で外した子まで実装対象に戻る手順を書いた
 date: 2027-01-02
