@@ -284,7 +284,7 @@ assert_contains "$REVIEW_MERGE" 'stop_reason:' 'review-merge defines stop_reason
 assert_contains "$REVIEW_MERGE" 'log_events:' 'review-merge defines log_events output field'
 assert_contains "$REVIEW_MERGE" '保存は呼び出し元だけが行う' 'review-merge leaves saving log events to its caller'
 assert_contains "$TASK_MANAGER" '`/review-merge` が返した `log_events` を、その時点で pending に保存する' 'task-manager saves the returned log events'
-assert_contains "$TASK_MANAGER" 'pending-log.sh link "#<N> / PR #<P>"' 'task-manager links entries to the PR it created'
+assert_contains "$TASK_MANAGER" 'unlinked を共有契約 5' 'manager handles unresolved log ownership'
 assert_contains "$TASK_MANAGER" '`this-work` の分類や issue 番号の一致を根拠にしない' 'task-manager names only IDs that this work saved'
 assert_contains "$TASK_MANAGER" 'pending へ保存した記録があれば、その ID も渡す' 'task-manager hands its own entries to the worker'
 assert_contains "$REVIEW_MERGE" '毎回**サブエージェントを新規コンテキストで起動**する' 'review-merge launches a fresh reviewer sub-agent'
@@ -511,7 +511,7 @@ else
 fi
 assert_contains "$TASK_MANAGER" 'container-worker.sh resume --agent <worker_agent> <session_id> <prompt-file>' 'task-manager resumes the same container conversation'
 assert_contains "$TASK_MANAGER" '自動で再実行もホスト実行への切り替えもせず' 'task-manager stops and reports on container failure'
-assert_contains "$TASK_MANAGER" '`check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する' 'the host checks the delivery target before pushing container fixes'
+assert_contains "$TASK_MANAGER" '配送コマンドだけを fix' 'fixes use the existing PR'
 assert_contains "$TASK_MANAGER" '`OK` の後、worker を再開する前に `verify-session-approved.sh release` を実行する' 'the host releases the Phase 1 guard before the container worker resumes'
 assert_contains "$TASK_MANAGER" '承認結果を `resume --approved` で worker へ渡す' 'the approval is what makes the repository writable'
 assert_contains "$TASK_MANAGER" '再承認までの再開には `--approved` を付けない' 'a worker waiting for re-approval stays read-only'
