@@ -1,6 +1,6 @@
 ---
 name: work-multi-auto
-description: Present the top five open issues through /triage-issues, let the user select one to three of them, implement the selection through /work-multi, and stop, via commands/work-multi-auto.md. Use when the user requests /work-multi-auto or asks to pick open issues to implement from a recommended order.
+description: Use /triage-issues to propose PR bundles and rank up to five candidates. Run one to three selected parents and single issues in order, each parent separately, via commands/work-multi-auto.md. Use for /work-multi-auto or to choose recommended issues.
 ---
 
 # Work Multi Auto Skill
@@ -23,5 +23,5 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 - Do not edit `commands/work-multi-auto.md` from this skill.
 - If the file is missing or unreadable, report that you cannot run work-multi-auto workflow until it is restored.
-- Do not edit pull requests or repository files from this skill; `/work` and its delegates own every such change. The only issue change is closing approved close candidates through `commands/triage-issues.md`.
+- Leave PRs and repository edits to /work and its delegates. Use commands/triage-issues.md only for approved closes and explicitly requested bundle creation and linking. Refresh candidates after creation.
 - Do not start before the user has selected one to three of the presented issues. The selection approves the run, so do not ask again whether to implement each issue. The plan approval inside `/work` stays mandatory.

@@ -1,6 +1,6 @@
 ---
 name: triage-issues
-description: Check open issues against the current code and docs, present up to five that are ready in implementation order, list issues that are no longer needed as separate close candidates, and close the approved ones, via commands/triage-issues.md. Use when the user requests /triage-issues or when work-multi-auto needs its candidates.
+description: Check open issues, rank up to five candidates including parents, suggest PR bundles and list close candidates via commands/triage-issues.md. Use for /triage-issues and work-multi-auto.
 ---
 
 # Triage-Issues Skill
@@ -23,5 +23,5 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 - Do not edit `commands/triage-issues.md` from this skill.
 - If the file is missing or unreadable, report that you cannot run triage-issues workflow until it is restored.
-- The only issue changes are the reason comment and the close of a presented close candidate, after the user approves it with "OK" or by number. A refusal or an unclear answer is not an approval.
+- Only comment on and close approved close candidates. Create a PR bundle and link native children only on an explicit request. "OK" alone never creates a bundle.
 - Do not implement issues from this skill.

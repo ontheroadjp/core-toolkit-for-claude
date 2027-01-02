@@ -38,7 +38,8 @@ issues() {
       | [($f.by // "") | split(",")[] | select(. != "") | blocker] as $by
       | {number: ($number | tonumber), title: "Issue \($number)", url: url("acme/app"; $number),
          body: (($f.body // "") | gsub("\\\\n"; "\n")), labels: [$f.label // empty | {name: .}],
-         author: {login: "octo"}, updatedAt: "2026-01-01T00:00:00Z", parent: null,
+         author: {login: "octo"}, updatedAt: "2026-01-01T00:00:00Z",
+         parent: (if $f.parent then ($f.parent | blocker) else null end),
          subIssues: {nodes: [], totalCount: (($f.subs // "0") | tonumber)},
          blockedBy: {nodes: $by, totalCount: (($by | length) + (($f.more // "0") | tonumber))}}
     ' | jq -s . > "$TMP_DIR/issues.json"
@@ -76,6 +77,19 @@ expect 'out-of-scope issues are excluded, similar ones are kept' "$LISTS" \
     '{"runnable":[1,6,7,8],"waiting":[],"held":[],"excluded":[2,3,4,5]}'
 expect 'every exclusion has its reason' '.excluded | map(.reason)' \
     '["label:pending","label:agenda","management:sub-issues","management:task-list"]'
+
+issues '50|subs=2;body=- [ ] #51' '51|parent=50' '52|parent=50;label=pending' '53|by=50'
+expect 'native parent retains both open children for triage' '.runnable | map([.number,.children])' '[[50,[51,52]],[51,[]]]'
+expect 'excluding the only ready child also holds dependents' "$LISTS" \
+    '{"runnable":[],"waiting":[],"held":[53],"excluded":[50,51,52]}' --exclude 51
+issues '54|subs=2' '55|parent=54' '56|parent=54'
+expect 'ready sibling keeps parent visible with excluded non-pending child' \
+    '[(.runnable | map([.number,.children])), (.excluded | map([.number,.reason]))]' \
+    '[[[54,[55,56]],[55,[]]],[[56,"requested"]]]' --exclude 56
+
+issues '60|subs=1' '61|parent=60;label=pending' '62|subs=1' '63|parent=62;by=61'
+expect 'pending and held children cannot make a parent ready' "$LISTS" \
+    '{"runnable":[],"waiting":[],"held":[63],"excluded":[60,61,62]}'
 
 issues '10|by=11' '11|by=12' '12' '13|by=99x'
 expect 'dependencies wait for their blockers and closed blockers are ignored' "$LISTS" \
