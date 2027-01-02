@@ -548,7 +548,7 @@ root_cause: 仕様に従わなかった
 impact: 値は出力されていない。調査コマンドを1回やり直した。
 preventable_by: none
 improvement: 環境変数を確認するときは、必要な名前を指定した `printenv <NAME>` を使う。一覧を出力してから絞り込まない。
-status: open
+status: addressed(#821)
 
 ### 2026-12-29-01 wip コミットの squash を飛ばして commit し、追跡対象外の symlink を履歴に入れた
 date: 2026-12-29
@@ -863,7 +863,7 @@ root_cause: 仕様に従わなかった
 impact: コマンドの再実行が1回発生した。値の漏洩や作業停止はなし。
 preventable_by: doc
 improvement: 特定の環境変数の有無確認には env ではなく printenv <変数名> を使う規約を worker 向けの調査手順でも徹底する。
-status: open
+status: addressed(#821)
 
 ### 2026-12-30-184911062 worktree に cd してから container-worker.sh resume --approved を実行し delivery-snapshot 未検出で拒否された
 date: 2026-12-30
@@ -1583,7 +1583,7 @@ root_cause: 仕様に従わなかった
 impact: コマンドの再実行が1回発生した。値の漏洩や作業停止はなし。
 preventable_by: doc
 improvement: 2026-12-28-01「環境変数を一覧表示するコマンドを調査中に実行しようとした」と同じ失敗の再発。対策は issue で決める。
-status: open
+status: addressed(#821)
 
 ### 2027-01-02-114953547 PR 本文の説明文が closing keyword と解釈され、完了条件の確認前に別の issue が自動で閉じた
 date: 2027-01-02
@@ -1605,7 +1605,7 @@ date: 2027-01-02
 agent: container task-worker
 workflow: task
 step: Phase 1 Step 3
-issue_pr: #818
+issue_pr: #818 / PR #825
 category: wrong_assumption
 detected_by: self
 what_happened: 承認前に保存したパスを再開後も参照できると考え、undefined/coding-general.md 等の取得に失敗した。
@@ -1620,7 +1620,7 @@ date: 2027-01-02
 agent: container task-worker
 workflow: task
 step: Phase 1 Step 3
-issue_pr: #818
+issue_pr: #818 / PR #825
 category: wrong_assumption
 detected_by: reviewer
 what_happened: 切断後の約2KBのプレビューを上限と解釈し、取得例を1600バイトにした。push 前の親の確認で判明した。
@@ -1629,3 +1629,33 @@ impact: 例どおりに review-merge.md を読むと31回の呼び出しが必�
 preventable_by: none
 improvement: read-spec.py の予算は実際の取得結果と呼び出し回数で検証する。
 status: addressed(#818)
+
+### 2027-01-02-134409207 完了条件が求める worker の実地確認を行わないまま PR をレビューへ渡した
+date: 2027-01-02
+agent: 親
+workflow: task-manager
+step: container handoff 後の PR 作成
+issue_pr: #818 / PR #825
+category: misreport
+detected_by: reviewer
+what_happened: issue の完了条件は、計画を行う container worker の実例を1件動かし、仕様の出力が切れないことを確かめるよう求めていた。worker の確認は変更後の手順で task.md の最初の1区間を読んだだけだった。親は handoff と PR 本文を確認したが、この不足に気付かずに PR を作成し、1回目のレビューで blocking とされた。
+root_cause: 仕様に従わなかった
+impact: 検証用の worker の起動とレビューの追加が1回ずつ発生した。コードの変更は不要だった。
+preventable_by: unknown
+improvement: 完了条件に verify の手順がある場合は、handoff の validation と1項目ずつ照合してから PR を作成する。
+status: open
+
+### 2027-01-02-045101656 worker が再開後に未定義のツール用関数を呼び出した
+date: 2027-01-02
+agent: task-worker
+workflow: task
+step: task Phase 1 Step 2
+issue_pr: #821
+category: wrong_assumption
+detected_by: self
+what_happened: 承認前の関数を再利用しようとしてコマンド実行前に TypeError が発生した。
+root_cause: 不明
+impact: 関数を定義し直し1回再実行した。
+preventable_by: skill_change
+improvement: 2027-01-02-043557053 worker が再開後に未定義の変数で規約を読もうとした の再発。対策は issue で決める。
+status: open
