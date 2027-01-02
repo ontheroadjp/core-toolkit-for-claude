@@ -55,6 +55,8 @@ done
 
 # --- Independence: the host branches of these assets are removed later. ---
 # One section names them to forbid them and to redirect references in shared assets.
+has "$COMMAND" '出力が切れない範囲で読み取り専用のシェルコマンドも使える' 'bounded shell reads work independently'
+has "$COMMAND" 'シェルに切り替えず報告する' 'failed reads cannot be bypassed'
 redirect_heading='## 共有資産の読み替え'
 redirects=$(awk -v heading="$redirect_heading" '/^## / { inside = ($0 == heading) } inside' "$COMMAND")
 body=$(awk -v heading="$redirect_heading" '/^## / { inside = ($0 == heading) } !inside' "$COMMAND"; cat "$SKILL")

@@ -14,11 +14,11 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Required Behavior
 
-1. Read `commands/mtg.md` completely with the dedicated file-reading tool (such as `Read`), not shell `cat`/`sed`/`head`.
+1. Read `commands/mtg.md` completely, splitting the read as needed to stay within the output limit.
 2. Execute that workflow exactly as written.
 3. Do not reinterpret, simplify, or merge it with other workflows unless `commands/mtg.md` explicitly instructs you to do so.
 4. If any instruction conflicts with your assumptions, follow `commands/mtg.md`.
-5. Read other repository files the same way. Do not concatenate large files or `gh issue view` output into a single shell command; if output is truncated, read the rest before continuing.
+5. Do not concatenate large files or `gh issue view` output into a single shell command; if output is truncated, read the rest before continuing.
 
 ## Scope Guard
 

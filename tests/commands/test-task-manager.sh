@@ -69,18 +69,19 @@ assert_absent "$TASK" 'gh pr create --draft' 'delegated task does not introduce 
 assert_contains "$TASK" 'payload の絶対パス（`Command root`）から直接読む' 'delegated task reads command/helper files from payload paths'
 assert_contains "$TASK" 'ファイルシステム探索はしない' 'delegated task does not search the filesystem for command/helper files'
 
-# Workers read files once, with a tool whose output is not cut off (issue #649).
-assert_contains "$TASK_MANAGER" 'completely with the dedicated file-reading tool, not shell cat/sed/head' 'the payload sets the reading tool before task.md is read'
+# Both workers must be able to open the rule itself (#790).
+for scope in 'these sections of <Command root>/task.md' '<Command root>/task.md completely'; do
+  assert_contains "$TASK_MANAGER" "Read $scope using a dedicated tool or non-overlapping read-only shell chunks within the output limit. Report a denied or failed tool call without switching to the shell." "$scope task.md allows bounded reads and forbids bypass"
+done
+assert_absent "$TASK_MANAGER" 'Only if your environment provides no such tool' 'shell reads do not require a missing tool'
 assert_contains "$TASK_MANAGER" 'rereading files already read in this conversation' 'the payload forbids rereading files'
-assert_contains "$TASK" '専用のファイル読み取りツールを使い、シェルの `cat`・`sed`・`head` では読まない' 'task requires the dedicated file-reading tool'
-assert_contains "$TASK" '出力の上限に収まる範囲に分け、重複なく読む' 'task covers agents without a dedicated file-reading tool'
-# The fallback must be in the payload: a worker without the tool cannot open task.md to find it (issue #720).
-assert_contains "$TASK_MANAGER" 'Only if your environment provides no such tool (for example Codex CLI), use read-only shell commands (cat/sed/head included) without asking for permission' 'the payload allows shell reads only when the tool is absent'
-assert_contains "$TASK_MANAGER" 'in non-overlapping chunks that fit the output limit' 'the payload bounds the shell reads'
-assert_contains "$TASK_MANAGER" 'A denied or failed call to a dedicated tool is not a missing tool: do not switch to the shell; report it' 'the payload does not treat a denial as a missing tool'
-assert_contains "$TASK_MANAGER" 'These rules (task.md "ファイルの読み方") apply to every spec, playbook, principle and doc' 'the payload applies the fallback to all required reading'
-assert_contains "$TASK" '専用ツールがない環境だけは、許可を求めずにシェルの読み取り専用コマンドを使い' 'task allows shell reads only when the tool is absent'
-assert_contains "$TASK" '専用ツールがガードや権限で止められた場合や失敗した場合は、「専用ツールがない」に当たらない。シェルに切り替えず報告する' 'task does not treat a denial as a missing tool'
+assert_contains "$TASK" '出力が切れない範囲で、読み取り専用のシェルコマンドも使える' 'bounded shell reads are allowed'
+assert_contains "$TASK" '専用ツールがなくても許可を求める必要はない' 'no tool requires no extra permission'
+assert_contains "$TASK" '専用ツールを使うか、出力上限に収まる範囲に分けて重複なく読む' 'large reads are bounded'
+assert_contains "$TASK" '合計の出力量' 'combined reads count toward the limit'
+assert_contains "$TASK" 'シェルに切り替えず報告する' 'a failed read cannot be bypassed'
+assert_contains "$WORK" '出力が切れて再取得が必要になった場合だけ' 'only truncation requiring a retry counts'
+assert_contains "$WORK" 'ミスにも再発にも数えない' 'successful shell reads are harmless'
 
 # Workers edit repository files with dedicated tools, not shell scripts (issue #691).
 assert_contains "$TASK" '## ファイルの書き方（正本）' 'task owns the file-writing rule'
