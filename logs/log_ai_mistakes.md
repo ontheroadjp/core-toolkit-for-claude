@@ -1665,7 +1665,7 @@ date: 2027-01-02
 agent: container task-worker
 workflow: task
 step: task Phase 1 Step 2
-issue_pr: #767
+issue_pr: #767 / PR #828
 category: wrong_assumption
 detected_by: self
 what_happened: プラン確定のために再開された worker が、前回の実行で定義した補助関数を使って追加調査をしようとし、ツール呼び出し1件が実行前に失敗した。過去の同じ失敗: 2027-01-02-043557053、2027-01-02-045101656。
@@ -1673,4 +1673,19 @@ root_cause: 不明
 impact: ツール呼び出しの失敗が1回。シェルへの切り替えや再読はなく、リポジトリの変更もない。
 preventable_by: unknown
 improvement: 対策は issue で決める。過去の記録は 2027-01-02-043557053「worker が再開後に未定義の変数で規約を読もうとした」、2027-01-02-045101656「worker が再開後に未定義のツール用関数を呼び出した」
+status: open
+
+### 2027-01-02-142121565 親が作業ブランチ版の worker を、その worktree 自身に対して起動しガードに止められた
+date: 2027-01-02
+agent: parent (Claude)
+workflow: task-manager
+step: 実機確認（レビュー前）
+issue_pr: #767 / PR #828
+category: wrong_assumption
+detected_by: hook
+what_happened: レビュー前の実機確認で、worktree の components/scripts/container-worker.sh を、同じ worktree を作業対象にして起動した。自己書き換え防止ガードが start 2件を拒否し、resume も session ID がなく失敗した。
+root_cause: 実行中の toolkit と作業対象が同じ場所だと起動できないことを、手順を用意するときに確かめなかった。
+impact: 実機確認を1回やり直した。リポジトリの変更はない。
+preventable_by: none
+improvement: 作業ブランチ版の worker を試すときは、同じコミットを別の場所に書き出し、worktree を作業対象にする。
 status: open
