@@ -321,7 +321,7 @@ Phase 2 の指定・現在の issue 番号・`SESSION_TMP_DIR` を渡し、追�
 
 「コンテナ worker の契約」の形式で handoff を返して終了する。Phase 2 で `task-phase2: auto stash` を作成した場合は、stash 名と復元方法（`git stash pop`）も含める。
 
-以降は親が、承認の範囲内ならユーザー確認なしに即座に `/git-pr` を実行し、PR の作成直後に `pending-log.sh link "#<N> / PR #<P>"` で PR 作成前の記録を発生元の PR に紐付ける。手順の正本は `commands/task-manager.md` の「container handoff 後」である。
+以降は親が、承認の範囲内ならユーザー確認なしに即座に `/git-pr` を実行し、結果を `commands/task-manager.md` の「container handoff 後」に従って扱う。
 
 ---
 

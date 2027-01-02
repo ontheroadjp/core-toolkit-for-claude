@@ -1568,7 +1568,7 @@ root_cause: 仕様に従わなかった
 impact: 親による PR 本文の修正。公開した PR とレビューへの影響はない
 preventable_by: unknown
 improvement: 不明
-status: open
+status: addressed(#832)
 
 ### 2027-01-02-110228164 環境変数の名前を調べるために一覧表示するコマンドを実行し、hook に止められた
 date: 2027-01-02
@@ -1598,7 +1598,7 @@ root_cause: 仕様の欠落
 impact: #746 が完了条件の確認前に閉じた。直後の確認で全項目の達成を確かめたため、再 open はしていない。
 preventable_by: skill_change
 improvement: commands/git-pr.md の PR 作成後に、closingIssuesReferences が対象の issue だけであることを確認し、違えば本文を直す手順を加える。
-status: open
+status: addressed(#832)
 
 ### 2027-01-02-043557053 worker が再開後に未定義の変数で規約を読もうとした
 date: 2027-01-02

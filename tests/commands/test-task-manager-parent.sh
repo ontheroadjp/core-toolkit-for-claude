@@ -174,8 +174,8 @@ check 'work.md still stops when parents are mixed with other issues' contains "$
 check 'the standalone path does not load the file' not contains "$TASK_MANAGER" task-manager-parent
 check 'pending sub-issues are not implemented' contains "$CMD" '`pending` ラベル（完全一致）のある open な sub-issue は「対象外」とし'
 check 'a selection that leaves sub-issues out waits for approval' contains "$CMD" '承認されるまで Phase 1 へ進まない'
-check 'the log entries of a sub-issue are checked before it is taken in' contains "$CMD" '`check` が 0 以外なら取り込まず'
-check 'the delivery checks the parent and every sub-issue' contains "$CMD" '`#<P>` と取り込んだ子すべての番号を渡し'
+check 'child checks gate intake' contains "$CMD" 'child で実行する。成功時だけ「取り込み」'
+check 'combined delivery uses parent mode' contains "$CMD" '`/git-pr` を parent で実行'
 check 'sub-issues that were left out stay open' contains "$CMD" '対象外の sub-issue と、配送していない子は close しない'
 check 'each sub-issue has its own approval and worker' contains "$CMD" 'プランの承認は子ごとに行い、worker も子ごとに新しく `start` する'
 check 'a failure creates no PR' contains "$CMD" 'push も PR 作成もせず、次の子も始めない'

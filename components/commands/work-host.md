@@ -61,7 +61,7 @@ AI のミスと、想定外の停止・失敗による停止を記録する。�
 
 1. 気付いた時点で、`<TOOLKIT>/templates/log_ai_mistakes.md` または `log_workflow_stops.md` のエントリ形式どおりに `<SESSION_TMP_DIR>` へ書き、`bash <TOOLKIT>/scripts/pending-log.sh add <mistakes|stops> <pre-pr|post-pr> <ファイル>` で保存する。`issue_pr` は、PR 作成前は `#<N>`、作成後は `#<N> / PR #<P>` とする。
 2. 作業ブランチの作成直後、PR 本文の準備時、Phase 3 の修正コミットの前に `pending-log.sh absorb "<issue_pr>"` を実行し、変更があればログだけを別に commit する。
-3. PR の作成直後に `pending-log.sh link "#<N> / PR #<P>"` を実行する。
+3. 配送結果の unlinked を確認する。
 4. `absorb` が `other-work` と出力した記録は、別作業のログの自動合流であることと各 `issue_pr` を、PR 本文の `Changed Files` と `Notes for Reviewers` の両方に書く。
 5. ログのためだけの push はしない。個人情報・秘密情報・ユーザー固有の絶対パスは書かない。
 6. 記録の失敗は作業の判定を変えない。記録済みとは報告せず、理由と事実を最終報告に書く。
@@ -251,7 +251,7 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
     - `docs-sync-handoff.md`: `## Handoff Notes for /docs-sync` の下に、`Design intent / background`・`Side effects not visible in git diff`・`Potential misreads by docs-sync`・`Specific docs sections to update` の4項目を書く。
 4. `<TOOLKIT>/commands/docs-sync.md` を読み、Phase 2 の指定・現在の issue 番号・`SESSION_TMP_DIR` を渡して実行する。G-0 は `<TOOLKIT>/scripts/check-docs-sync-inputs.sh` を使う。停止・失敗した場合は、PR を作らずに停止する。
 5. `<TOOLKIT>/commands/git-pr.md` を読み、`/work-host` の呼び出し契約に従って実行する。Ready PR を作成し、完全な PR URL を記録する。`pending-log.sh check` が終了コード 1 を返した場合は、2 の更新と commit を1回だけやり直してから再実行する。再び残った場合と、終了コード 2 の場合は停止する。
-6. `pending-log.sh link "#<N> / PR #<P>"` を実行する。
+6. 配送結果の unlinked を確認する。
 
 ## Phase 3: 独立レビュー・修正・merge
 

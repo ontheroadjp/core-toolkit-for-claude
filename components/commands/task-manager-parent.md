@@ -65,7 +65,7 @@ open な sub-issue を持つ親 issue を、子ごとに実装し、1つの PR �
 
 - **プランの質問**: 承認後に進む範囲を「親ブランチへの取り込みまで」とする。最後の子では「取り込みの後、全体の PR の merge まで」とする。
 - **実装履歴**: 親の経路では記録しない（`begin`・`finish` を実行しない）。1つの merge が複数の issue を含み、比較の対象にならないためである。
-- **handoff の後**: 「container handoff 後」の手順1の照合と、子のブランチでの `pending-log.sh check <承認済み repository> "#<C>"` だけを行い、push と PR 作成の代わりに「取り込み」へ進む。`check` が 0 以外なら取り込まず、同手順2の扱いに従う。取り込んだ後では、子の worker に直させられないためである。子の PR タイトル・本文は「配送」で使うため保持する。
+- **handoff の後**: 「container handoff 後」の手順2を child で実行する。成功時だけ「取り込み」へ進む。子の PR タイトル・本文は「配送」で使うため保持する。
 - **ログ**: `absorb` が前の子の記録を `held … claimed by the branch feat/<C>-…` と出力するのは正常である。記録は前の子のコミットに入っている。
 
 ## 取り込み
@@ -106,13 +106,13 @@ git switch --quiet --detach "$parent"
 
 ## 配送（1回だけ）
 
-1. `git switch "parent/<P>-<slug>"` を実行し、作業ツリーが clean で、`origin/main` にないコミットが取り込んだ子の数と同じことを確認する。
+1. `git switch "parent/<P>-<slug>"` を実行する。
 2. `${SESSION_TMP_DIR}/pr-title.txt` に `<type>(#<P>): <英語の説明>` を書く。`pr-body.md` は、子の handoff の `pr_body` を `templates/pr.md` の形にまとめて書く。
    - 取り込んだ子ごとに `Closes #<C>` を1行ずつ書く。`#<P>` には close キーワードを付けない。付けると、完了条件の確認より先に GitHub が close するためである。
    - 逸脱・未達、Playbook と原則、`Plan Second Opinion`、変更ファイル、検証結果、別作業のログの明記、docs sync の結果は、どの子のものも落とさない。子によって違う内容には子の番号を付ける。
    - 集計される節の固定形式は変えない。同じ Playbook・原則は1行にまとめ、子の番号は理由の中に書く。
    - 対象外の sub-issue と、配送しない子があれば、その番号と理由を書く。
-3. 「container handoff 後」の手順2（`/git-pr` の実行）と手順3を行う。head の照合には親ブランチの先端を使い、`link` には `#<P> / PR #<PR>` を渡す。`/git-pr` の `pending-log.sh check` には `#<P>` と取り込んだ子すべての番号を渡し、0 以外なら worker を再開せずに停止して報告する。
+3. `/git-pr` を parent で実行する。失敗時は worker を再開せず停止して報告する。成功時は「container handoff 後」の手順3へ進む。
 4. `commands/task-manager.md` の Phase 3 を行う。`commands/review-merge.md` には、`issue: #<P>`、取り込んだ子すべての承認済みプラン（完了条件・範囲・方法・ユーザー決定事項を、子の番号つきで）、次の `reviewer_agent` を渡す。
    - `--agent` が明示されていれば、その agent
    - なければ、子の計画で使った agent のうち、どの子も実装していないもの。いなければ、最後の子に記録した `reviewer_agent`

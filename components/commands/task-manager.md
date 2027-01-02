@@ -94,11 +94,11 @@ plan を作るときは、`skills/second-opinion/SKILL.md`（`commands/` と同�
 
 **container handoff 後（親が行う）**
 
-1. 現在の branch・HEAD が handoff と一致し、`Base SHA` を祖先に含み、ローカル `main` が動いておらず、作業ツリーが clean であることを確認する。一致しなければ push せず停止する。
+1. worker 起動前に記録したローカル main の SHA と handoff を配送に使う。validation と逸脱を確認する。
 2. 本文の `Plan Second Opinion` が渡した記録と同じことを確認し、違えば渡した記録に直す。`log_entries` に別作業の記録があれば、本文の `Changed Files` と `Notes for Reviewers` に明記されていることも確認する（共有契約 9）。handoff の PR タイトル・本文を `${SESSION_TMP_DIR}/pr-title.txt`・`pr-body.md` に Write し、`commands/git-pr.md` を `/task` から呼ばれた場合の契約で実行する。
    - `pending-log.sh check` が終了コード 1 を返した場合は、まだ何も push していない。出力の `open` の記録を渡して同じ worker を `resume --approved` で1回だけ再開し、共有契約 10 の更新・commit と PR 本文の修正をさせ、新しい handoff で 1 からやり直す。再び残った場合と、終了コード 2 の場合は、停止して報告する。
-3. push 後の remote head が handoff の `head_sha` と一致することを確認し、`pending-log.sh link "#<N> / PR #<P>"` を実行して、Phase 3 へ進む。`unlinked` と出力された記録のうち、ID を指定して補完してよいのは、親自身がこの issue のために `add` で保存したものと、worker が自分で保存した ID として `log_entries` に書いたものだけである。`this-work` の分類や issue 番号の一致を根拠にしない（共有契約 5）。
-4. Phase 3 の修正は、次の「修正 worker」に行わせる。修正 worker は関連テストと commit まで行い、親が 1 の確認と `check-delivery-snapshot.sh` の `OK` を得てから同じ PR ブランチへ push する。承認済みの remote・完全な送信先 ref・タグとサブモジュールの扱いは、`/git-pr` Step 5 と同様に明示する。`OK` 以外なら push せず停止して報告する。
+3. 成功時は unlinked を共有契約 5 に従って扱い、Phase 3 へ進む。ID の補完には親と worker が保存時に受け取った ID だけを使い、`this-work` の分類や issue 番号の一致を根拠にしない。
+4. Phase 3 の修正は次の「修正 worker」に行わせる。親が `git-pr.md` の配送コマンドだけを fix で実行する。
 
 **修正 worker（Phase 3 の `fix` と修正可能な `ci_failed`）**
 
@@ -252,7 +252,7 @@ worker が中断を勧めている場合は、`commands/task.md` Step 2 の「�
 
 ### PR handoff（ユーザー承認ゲートなし）
 
-「container handoff 後」の手順で Ready PR を作成したら、remote head と handoff の整合（head SHA、PR 番号、validation）を確認し、ユーザー承認を待たずに Phase 3 のレビューへ進む。Ready PR の人間レビューゲートは独立したレビュアーによるレビューに置き換えられている（plan gate は維持）。`#k` の Ready PR の diff は `#k` の変更だけを含む（`#(k-1)` は既に `origin/main` にある）。
+「container handoff 後」で Ready PR の URL を受け取ったら、ユーザー承認を待たずに Phase 3 のレビューへ進む。Ready PR の人間レビューゲートは独立したレビュアーによるレビューに置き換えられている（plan gate は維持）。`#k` の Ready PR の diff は `#k` の変更だけを含む（`#(k-1)` は既に `origin/main` にある）。
 
 worker の handoff に Phase 2 の `task-phase2: auto stash`（stash 名と復元方法）の報告がある場合は保持し、`/work` への最終報告にそのまま含める。補完・推測・stash 操作は行わない。
 

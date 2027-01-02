@@ -109,7 +109,7 @@ assert_contains "$TASK" '追加変更の有無などをユーザーに確認せ�
 assert_contains "$TASK" '<type>(#<issue番号>): <英語 description>' 'task uses issue-scoped Conventional Commit PR titles'
 assert_contains "$TASK" 'primary implementation commit と同じ type' 'task aligns the PR type with the primary implementation commit'
 assert_contains "$TASK" 'commit が 1 件か複数かにかかわらず' 'task keeps the PR title format independent of commit count'
-assert_contains "$GIT_PR" 'gh pr create --title "<title>"' 'git-pr remains responsible for PR creation'
+assert_contains "$GIT_PR" 'python3 -IB .toolkit/scripts/deliver-pr.py' 'git-pr delegates delivery'
 
 assert_contains "$WORK" '単一 issue と複数 issue の両方に対する唯一の実装エントリポイント' 'work is the unified implementation entry point'
 assert_contains "$WORK" 'この Phase が完了するまで、project-wide investigation、checkout、stash' 'work preflight precedes investigation and mutation'
@@ -169,7 +169,6 @@ assert_contains "$TASK" 'ワークスペース統括レベルの委譲' 'out-of-
 assert_not_contains "$TASK" 'Phase 2・Phase 3 でも同じ契約に従う' 'task no longer applies the deviation rule to Phase 2/3'
 assert_not_contains "$TASK" '- 親 chain（`commands/close-issue.md` の事前承認）' 'Step 2 plan no longer lists the parent chain'
 WORK_CMD="$REPO_DIR/components/commands/work.md"
-assert_contains "$GIT_PR" 'check-delivery-snapshot.sh' 'git-pr compares the delivery snapshot before remote writes'
 assert_not_contains "$GIT_PR" '対象 issue のプラン承認を待つ' 'git-pr no longer waits for plan re-approval on a delivery change'
 assert_contains "$TASK" '`check-delivery-snapshot.sh` が `OK` 以外を返した場合' 'task stops and reports when the delivery snapshot check fails'
 assert_not_contains "$TASK" '承認済みの「GitHub・push の確認結果」全体' 'task no longer hands over an approved confirmation result'
@@ -243,8 +242,7 @@ done
 assert_contains "$WORK" 'その issue の実装者が、対策と同じ PR で `status` を `addressed(#<N>)` にする' 'work names who updates the status and when'
 assert_contains "$WORK" '更新の前に、両方のログを契約 4 の方法で検索し直す' 'the implementer searches again before the update'
 assert_contains "$TASK" 'pending-log.sh address "#<N>" <ID>...' 'task updates the status in Phase 2'
-assert_contains "$GIT_PR" 'pending-log.sh check <承認済み repository> "#<N>"' 'git-pr checks the entries before the push'
-assert_contains "$GIT_PR" '終了コード 0 以外なら push も PR 作成もせず' 'an open entry stops the PR'
+assert_contains "$GIT_PR" 'pending-log check' 'git-pr returns pending failures'
 assert_contains "$TASK_MANAGER" '同じ worker を `resume --approved` で1回だけ再開し' 'the worker completes a forgotten update once'
 assert_contains "$REPO_DIR/components/commands/review-merge.md" '`status` を `addressed(#<N>)` にする変更も同じである' 'the reviewer accepts the status update'
 
@@ -260,7 +258,6 @@ assert_contains "$WORK" '記録処理自体の失敗は、新しいミスや停�
 assert_contains "$WORK" '`absorb` の分類や issue 番号の一致を根拠に補完しない' 'only the work that saved an entry links it by ID'
 assert_contains "$TASK" '#### 修正時のログ' 'task owns the log steps of a fix'
 assert_contains "$TASK" '修正と同じ push に含める' 'task puts log entries into the fix push'
-assert_contains "$TASK" 'PR の作成直後に `pending-log.sh link' 'the parent links entries to the PR once it exists'
 assert_contains "$TASK_MANAGER" 'その回の事象のログを修正コミットの push に必ず含める' 'task-manager asks the worker for log entries in the fix'
 # A fresh fix worker knows only its payload and the branch (issue #768).
 assert_contains "$TASK" '#### 修正の手順' 'task defines the steps of the fix worker'
@@ -422,7 +419,6 @@ assert_contains "$DOCS_SYNC" '## Handoff Notes for /docs-sync' 'docs-sync uses c
 assert_not_contains "$DOCS_SYNC" '「/docs-sync への引き継ぎ事項」' 'docs-sync removes mismatched Japanese handoff heading'
 assert_contains "$DOCS_SYNC" '呼び出し元（`/task`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'docs-sync reuses caller SESSION_TMP_DIR'
 assert_contains "$DOCS_SYNC" '既に読み込み済みの `docs/.ai/repo.profile.json`' 'docs-sync reuses already-loaded repo.profile.json'
-assert_contains "$GIT_PR" 'Step 5（`git push`）の直前に `bash .toolkit/scripts/check-delivery-snapshot.sh`' 'git-pr runs delivery snapshot check once before contiguous push and PR create'
 assert_contains "$GIT_PR" '呼び出し元（`/task`・`/concept-maker`）から `SESSION_TMP_DIR` を引き継いでいる場合はそのまま再利用' 'git-pr reuses caller SESSION_TMP_DIR'
 assert_contains "$GIT_PR" '内部引き継ぎファイルは公開 PR 本文に含めない' 'git-pr keeps internal handoff notes out of public PR bodies'
 assert_contains "$REVIEW_MERGE" 'Step 1.2 で取得済みの `gh pr view` JSON 出力（`pr-view.json`' 'review-merge reuses Step 1.2 gh pr view output for AGY'
