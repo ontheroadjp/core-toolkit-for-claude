@@ -24,6 +24,10 @@ agent は facts、assessment、options、risks、proposal を提示できるが�
 
 Agentic Fallback を利用する場合も、mandatory gate、work contract、approval boundary を迂回しない。
 
+既にある規則のうち、入力だけで結果が決まるものは、違反の実績がなくても、原則として仕組みで強制する。規則そのものの追加は6に従う。
+
+根拠: `components/principles/encode-lessons-in-structure.md:3-5`（#837）
+
 ## 5. Effectful Operation を保守的に扱う
 
 read-only investigation と state-changing operation を明確に区別する。effectful operation は対象、前提、影響、recoverability を確認して実行する。
