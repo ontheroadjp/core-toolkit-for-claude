@@ -423,7 +423,9 @@ assert_contains "$REVIEW_MERGE" '親 chain の解決は重複走査しない' 'r
 assert_contains "$CLOSE_ISSUE" 'close-issue-plan.sh <N> [<親番号列>|none]' 'close-issue passes resolved chain'
 assert_contains "$TRIAGE" 'docs/design_decisions.md' 'triage uses decisions'
 assert_not_contains "$SHARED_AGENTS" 'Stop hook が削除' 'shared AGENTS.md no longer falsely claims Stop hook deletes /tmp'
-assert_contains "$SHARED_AGENTS" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared AGENTS.md /tmp cleanup matches cleanup-session.sh'
+assert_contains "$SHARED_AGENTS" 'ワークフロー完了時に `scripts/cleanup-session-tmp.py` が削除する' 'shared AGENTS.md documents workflow-end /tmp cleanup (#843)'
+assert_contains "$SHARED_AGENTS" 'Stop hook は完了時に state 領域のみ削除する' 'shared AGENTS.md keeps Stop hook scoped to state cleanup'
+assert_contains "$SHARED_AGENTS" 'scratchpad ディレクトリ全体は削除しない' 'shared AGENTS.md adds the bounded scratchpad cleanup rule (#843)'
 
 # Issue #649: files already read are reused across phases, and reviewers skip the Phase 1 playbooks.
 assert_contains "$TASK" '同じ会話で読んだ内容は、フェーズが変わっても再利用し、読み直さない' 'task reuses files across phases'
@@ -569,6 +571,9 @@ assert_contains "$WORK_MULTI_AUTO" 'worktree もブランチも、clean かど�
 assert_contains "$WORK_MULTI_AUTO" '次のどちらかで merge 済みと確認できた場合だけ、`git branch -d' 'work-multi-auto proves the merge before deleting a branch'
 assert_contains "$WORK_MULTI_AUTO" '`git worktree remove --force`、`git branch -D`、リモートブランチの削除、PR の close、stash の操作は行わない' 'work-multi-auto forbids forced cleanup'
 assert_contains "$WORK_MULTI_AUTO" 'cleanup-worktree.py unstarted' 'auto cleanup uses the pre-start guard'
+assert_contains "$WORK_MULTI_AUTO" '委譲先でのセッション一時ディレクトリの削除（`cleanup-session-tmp.py complete`）は最終バッチが終わるまで延期' 'work-multi-auto defers session tmp cleanup until the final step (#843)'
+assert_contains "$WORK_MULTI_AUTO" 'python3 -IB .toolkit/scripts/cleanup-session-tmp.py complete' 'work-multi-auto runs session tmp cleanup when all selected issues finish (#843)'
+assert_contains "$WORK_MULTI_AUTO" 'python3 -IB .toolkit/scripts/cleanup-session-tmp.py failed' 'work-multi-auto keeps and reports session tmp dir on incomplete runs (#843)'
 assert_contains "$WORK" 'open issue の選定は `/triage-issues`、選ばれた issue の引き渡しは `/work-multi-auto` が担う' 'work points to the owners of issue selection and handover'
 check '/work-multi-auto has a skill' [ -f "$REPO_DIR/components/skills/work-multi-auto/SKILL.md" ]
 for retired in commands/work-backlog.md skills/work-backlog; do

@@ -311,10 +311,11 @@ blocking 指摘を1件ずつ、一次証拠に基づいて分類する。
     対象 head の `ci-gate` の成功が必須である。ローカルの検証で代替しない。
 2. `local_main=unsynced` なら「merge 済み・ローカル main 未同期」と報告し、`git checkout main && git pull --ff-only origin main` を案内する。`branch_cleanup=kept` なら、理由と、ブランチが残ったことを報告する。強制削除はしない。
 3. `gh api repos/:owner/:repo/issues/<N>/parent` を親がなくなるまでたどり、親の番号を解決する。`<TOOLKIT>/commands/close-issue.md` を読み、`<N>` と解決した番号（なければ `none`）を渡して実行する。close の失敗や親の保留は、merge の結果を変えない。
+4. `<TOOLKIT>` と `<SESSION_TMP_DIR>` を参照する作業がすべて終わった最後に、リポジトリルートから `python3 -IB "<TOOLKIT>/scripts/cleanup-session-tmp.py" complete` を実行し、読み取り専用の固定コピー `<TOOLKIT>` を含めて `<SESSION_TMP_DIR>` を削除する。削除が警告で失敗しても、merge・close の結果は変えず、警告と残存パスを最終報告へ記載する。完了時は、各エージェント自身の scratchpad に今回の作業で作成した大容量成果物（リポジトリコピーや導入済み依存など、自分が作成したものと確認できる範囲）も削除する（scratchpad ディレクトリ全体は削除しない）。
 
 ## 異常時の停止
 
-Phase 2 以降の失敗、配送先の不一致、リポジトリ外の操作が必要になった場合は、再承認で進めようとせず、処理を止めて事実を報告する。例外は「固定した資産が壊れている場合」だけである。ブランチ・PR・コミットは残し、同じ issue の作業ブランチで `/work-host #<N>` を再実行すれば続けられることを伝える。
+Phase 2 以降の失敗、配送先の不一致、リポジトリ外の操作が必要になった場合は、再承認で進めようとせず、処理を止めて事実を報告する。例外は「固定した資産が壊れている場合」だけである。ブランチ・PR・コミット・`<SESSION_TMP_DIR>` は残し、固定済みなら `python3 -IB "<TOOLKIT>/scripts/cleanup-session-tmp.py" failed`（中断時は `interrupted`）を実行して（固定前なら解決済みの `<SESSION_TMP_DIR>` をそのまま使い）保持パスと理由を報告する。同じ issue の作業ブランチで `/work-host #<N>` を再実行すれば続けられることを伝える。
 
 ## 最終報告
 
@@ -324,4 +325,5 @@ Phase 2 以降の失敗、配送先の不一致、リポジトリ外の操作が
 - issue と PR の URL、固定した toolkit のコミット（差し替えた場合は、その承認と理由）
 - レビューの回数、各回の判定、non-blocking 指摘
 - merge commit、ローカル `main`・ブランチ・close の結果。未 merge なら理由と次の手
+- セッション一時ディレクトリの片付け結果（保持パス・理由、または削除失敗時の警告と残存パス）
 - ミス・停止の記録（保存に失敗したものは事実と理由。なければ `none`）

@@ -41,6 +41,7 @@ workflow_tests() {
     tests/scripts/test-container-worker.sh \
     tests/scripts/test-link-worktree-untracked.sh \
     tests/scripts/test-cleanup-worktree.sh \
+    tests/scripts/test-cleanup-session-tmp.sh \
     tests/scripts/test-filter-generated-paths.sh \
     tests/scripts/test-read-spec.sh \
     tests/scripts/test-merge-pr.sh \
