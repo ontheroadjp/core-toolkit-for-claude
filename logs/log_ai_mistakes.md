@@ -1584,3 +1584,18 @@ impact: コマンドの再実行が1回発生した。値の漏洩や作業停�
 preventable_by: doc
 improvement: 2026-12-28-01「環境変数を一覧表示するコマンドを調査中に実行しようとした」と同じ失敗の再発。対策は issue で決める。
 status: open
+
+### 2027-01-02-114953547 PR 本文の説明文が closing keyword と解釈され、完了条件の確認前に別の issue が自動で閉じた
+date: 2027-01-02
+agent: 親
+workflow: task-manager
+step: container handoff 後の PR 作成（/git-pr Step 6）
+issue_pr: #822 / PR #823
+category: misreport
+detected_by: self
+what_happened: worker が書いた PR 本文の Notes for Reviewers に「The parent will verify and close #746 after merge」とあった。親は同じ段落を補正したが、この表現に気付かずに PR を作成した。GitHub が closing keyword と解釈し、PR #823 の merge の1秒後に #746 を閉じた。親が完了条件を確認したのは、その後だった。
+root_cause: 仕様の欠落
+impact: #746 が完了条件の確認前に閉じた。直後の確認で全項目の達成を確かめたため、再 open はしていない。
+preventable_by: skill_change
+improvement: commands/git-pr.md の PR 作成後に、closingIssuesReferences が対象の issue だけであることを確認し、違えば本文を直す手順を加える。
+status: open
