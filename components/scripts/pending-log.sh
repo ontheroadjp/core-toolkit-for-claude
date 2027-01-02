@@ -16,7 +16,16 @@
 #       Bring entries into logs/ of the current work branch. <issue_pr> names the current work: "#N"
 #       before its PR exists, "#N / PR #P" afterwards. With a PR number no further entries of other
 #       work are taken, because the PR body already lists the ones it contains.
+#   pending-log.sh address <#N> <entry-id>...
+#       Set the status of entries in logs/ of the current work branch from "open" to "addressed(#N)".
+#       Any other status is kept: it shows that an earlier fix did not hold. Nothing is changed if one
+#       ID is unknown.
+#   pending-log.sh check <[host/]owner/repo> <#N>...
+#       Before the PR is created: read the section "Log Entries to Address" of each issue from GitHub,
+#       and fail while an entry it lists is still open in the last commit. An issue without the
+#       section passes.
 #
+# An <entry-id> that both logs have needs its kind in front: mistakes-<id> or stops-<id>.
 # <issue_pr> is "#N", "PR #P" or "#N / PR #P"; an entry can also have "none".
 #
 # Output, tab-separated. <heading> is "<id> <summary>", as in the log:
@@ -27,7 +36,9 @@
 #       absorb prints every pending entry that this branch contains, also when it is run again.
 #       An entry without a PR number is this-work only if the current work is known to have saved it.
 #   held <heading> <reason>
-# Exit codes: 0 ok, 2 refused or failed (message on stderr).
+#   addressed|unchanged <heading> <status>
+#   open <heading> <#N of the issue that lists it>
+# Exit codes: 0 ok, 1 check found open entries, 2 refused or failed (message on stderr).
 #
 # A held entry whose heading or issue_pr differs from the log stays pending until both agree: correct
 # the log, complete the pending entry with link, or delete the pending file if the log is right.
@@ -46,7 +57,10 @@ readonly ENTRIES_HEADING='## エントリ'
 readonly PLACEHOLDER='（まだありません'
 readonly ORIGIN_PREFIX='<!-- origin: '
 readonly ISSUE_PR_PATTERN='^(#[1-9][0-9]*|PR #[1-9][0-9]*|#[1-9][0-9]* / PR #[1-9][0-9]*)$'
-readonly USAGE='usage: pending-log.sh add <mistakes|stops> <pre-pr|post-pr> <entry-file> | link <issue_pr> [<entry-id>...] | absorb <issue_pr>'
+readonly ISSUE_PATTERN='^#[1-9][0-9]*$'
+readonly REPOSITORY_PATTERN='^([^/[:space:]]+/)?[^/[:space:]]+/[^/[:space:]]+$'
+readonly ENTRY_ID_PATTERN='^((mistakes|stops)-)?[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]+$'
+readonly USAGE='usage: pending-log.sh add <mistakes|stops> <pre-pr|post-pr> <entry-file> | link <issue_pr> [<entry-id>...] | absorb <issue_pr> | address <#N> <entry-id>... | check <[host/]owner/repo> <#N>...'
 
 die() {
     printf 'pending-log.sh: %s\n' "$*" >&2
@@ -379,10 +393,10 @@ write_entry() { # <entry> <log>
     replace_log "$2" <"$TMP/log"
 }
 
-update_issue_pr() { # <log> <id> <issue_pr>
-    ISSUE_PR=$3 awk -v id="$2" '
+update_value() { # <log> <id> <key> <value>
+    VALUE=$4 awk -v id="$2" -v key="$3:" '
         $1 == "###" { inside = ($2 == id) }
-        inside && /^issue_pr:/ { $0 = "issue_pr: " ENVIRON["ISSUE_PR"] }
+        inside && index($0, key) == 1 { $0 = key " " ENVIRON["VALUE"] }
         { print }' "$1" >"$TMP/log"
     replace_log "$1" <"$TMP/log"
 }
@@ -433,7 +447,7 @@ bring_in() { # <entry> <issue_pr of the current work>
         if [ "$heading" != "$title" ]; then
             difference="logs/$(basename "$log") has the heading \"$heading\""
         elif completes "$current" "$pending"; then
-            update_issue_pr "$log" "$id" "$pending"
+            update_value "$log" "$id" issue_pr "$pending"
             current=$pending
         elif [ "$current" != "$pending" ]; then
             difference="logs/$(basename "$log") has the issue_pr $current, the pending entry has $pending"
@@ -475,6 +489,120 @@ absorb() {
     find "$STORE/claimed" -mindepth 1 -type d -empty -exec rmdir {} + 2>/dev/null || true # tidiness only
 }
 
+# --- address and check ---
+
+# Prints the name of the log in <directory> that has the entry. An entry that another branch has taken
+# is not there yet, and only the merge of that branch brings it, so the message names the branch.
+find_log() { # <directory> <entry-id>
+    local id=$2 kinds='mistakes stops' kind found="" file place=""
+    [[ "$id" =~ $ENTRY_ID_PATTERN ]] || die "not an entry ID: $id"
+    case "$id" in mistakes-*|stops-*) kinds=${id%%-*} id=${id#*-} ;; esac
+    for kind in $kinds; do
+        log_record "$1/$(log_name "$kind")" "$id" >/dev/null || continue
+        [ -z "$found" ] || die "both logs have the ID $id; write mistakes-$id or stops-$id"
+        found="$(log_name "$kind")"
+    done
+    if [ -z "$found" ]; then
+        while IFS= read -r file; do
+            [ "$(entry_id "$file")" = "$id" ] || continue
+            case "$file" in
+                "$STORE/claimed/"*) place="; it is pending, claimed by the branch $(decode_branch "$(basename "$(dirname "$file")")")" ;;
+                *) place='; it is pending, run absorb first' ;;
+            esac
+        done < <(all_entries)
+        die "no entry with the ID $2 in the logs of $BRANCH$place"
+    fi
+    printf '%s' "$found"
+}
+
+bare_id() { case "$1" in mistakes-*|stops-*) printf '%s' "${1#*-}" ;; *) printf '%s' "$1" ;; esac; }
+
+log_heading() { local record; record="$(log_record "$1" "$2")"; printf '%s' "${record%%$'\n'*}"; }
+
+log_status() { # <log> <id>
+    awk -v id="$2" -v start="$ENTRIES_HEADING" '
+        $0 == start { body = 1 }
+        body && $1 == "###" { inside = ($2 == id) }
+        inside && /^status:/ { sub(/^status:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }' "$1"
+}
+
+address() {
+    local issue=$1 entry name id log problem status i logs=()
+    shift
+    require_work_branch address
+    # Every ID is checked before the first change.
+    for entry in "$@"; do
+        name="$(find_log "$REPO_ROOT/logs" "$entry")"
+        problem="$(log_problem "$name")"
+        [ -z "$problem" ] || die "$problem"
+        logs+=("$REPO_ROOT/logs/$name")
+    done
+    i=0
+    for entry in "$@"; do
+        log="${logs[$i]}"
+        i=$((i + 1))
+        id="$(bare_id "$entry")"
+        status="$(log_status "$log" "$id")"
+        if [ "$status" = open ]; then
+            update_value "$log" "$id" status "addressed($issue)"
+            printf 'addressed\t%s\taddressed(%s)\n' "$(log_heading "$log" "$id")" "$issue"
+        else
+            printf 'unchanged\t%s\t%s\n' "$(log_heading "$log" "$id")" "$status"
+        fi
+    done
+}
+
+# Prints the first word of every list item in the section, one per line; fails if the section has no
+# item. Code blocks are skipped, because an issue about this workflow can show the section as an example.
+listed_entries() { # <issue body>
+    awk '
+        { sub(/\r$/, "") }
+        match($0, /^[[:space:]]*(```+|~~~+)/) {
+            marker = substr($0, 1, RLENGTH); sub(/^[[:space:]]*/, "", marker)
+            if (fence == "") { fence = marker; next }
+            # Only a marker of the same kind that is at least as long, without text after it, closes it.
+            if (index(marker, fence) == 1 && substr($0, RLENGTH + 1) ~ /^[[:space:]]*$/) { fence = ""; next }
+        }
+        fence != "" { next }
+        /^#+[[:space:]]/ {
+            inside = (tolower($0) ~ /^#+[[:space:]]+log entries to address([[:space:]]+\(optional\))?[[:space:]]*$/)
+            if (inside) found = 1
+            next
+        }
+        inside && /^[[:space:]]*[-*+][[:space:]]/ { gsub(/`/, "", $2); print $2; items++ }
+        END { if (found && !items) exit 1 }' "$1"
+}
+
+# The commit is checked, not the working tree, because the PR contains only commits. The script reads
+# the issue itself: a list copied by the caller could miss an entry, which is the failure to prevent.
+check_issues() {
+    local repository=$1 issue entry name log id kind open=no
+    shift
+    require_work_branch check
+    mkdir "$TMP/head"
+    for kind in mistakes stops; do
+        name="$(log_name "$kind")"
+        git -C "$REPO_ROOT" show "HEAD:logs/$name" >"$TMP/head/$name" 2>/dev/null || rm -f "$TMP/head/$name"
+    done
+    for issue in "$@"; do
+        gh issue view "${issue#\#}" --repo "$repository" --json body --jq .body >"$TMP/body" \
+            || die "cannot read the issue $issue of $repository"
+        listed_entries "$TMP/body" >"$TMP/listed" \
+            || die "the section \"Log Entries to Address\" of $issue lists no entry"
+        while IFS= read -r entry; do
+            [ "$entry" != none ] || continue
+            name="$(find_log "$TMP/head" "$entry")"
+            log="$TMP/head/$name"
+            id="$(bare_id "$entry")"
+            if [ "$(log_status "$log" "$id")" = open ]; then
+                printf 'open\t%s\t%s\n' "$(log_heading "$log" "$id")" "$issue"
+                open=yes
+            fi
+        done <"$TMP/listed"
+    done
+    [ "$open" = no ] || exit 1
+}
+
 REPO_ROOT="" BRANCH="" STORE="" TMP="" OWN=""
 subcommand="${1:-}"
 [ $# -eq 0 ] || shift
@@ -483,7 +611,20 @@ case "$subcommand:$#" in
         resolve_repository
         add "$@"
         ;;
-    link:0|absorb:0) die "$USAGE" ;;
+    link:0|absorb:0|address:[01]|check:[01]) die "$USAGE" ;;
+    address:*)
+        [[ "$1" =~ $ISSUE_PATTERN ]] || die 'address needs the issue that fixes the entries: "#N"'
+        resolve_repository
+        address "$@"
+        ;;
+    check:*)
+        [[ "$1" =~ $REPOSITORY_PATTERN ]] || die 'check needs the repository of the issues: "owner/repo"'
+        for issue in "${@:2}"; do
+            [[ "$issue" =~ $ISSUE_PATTERN ]] || die 'check needs issue numbers: "#N"'
+        done
+        resolve_repository
+        check_issues "$@"
+        ;;
     link:*|absorb:1)
         [[ "$1" =~ $ISSUE_PR_PATTERN ]] || die 'the current work must be "#N", "PR #P" or "#N / PR #P"'
         resolve_repository

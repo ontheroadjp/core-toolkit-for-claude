@@ -455,6 +455,129 @@ run absorb '#1'
 check 'an existing log keeps its permissions' [ -n "$(find "$MISTAKES" -perm 664)" ]
 check 'no temporary file is left' [ "$(find logs -type f | wc -l | tr -d ' ')" = 1 ]
 
+printf '==> address\n'
+# new_log_repo: a work branch whose logs have the entries of the following variables.
+FIRST=2026-12-29-000000001 SECOND=2026-12-29-000000002 BOTH=2026-12-29-01
+numbered() { sed "1s/^### /### $1 /" "$(mistake "$2" '#1')"; printf '\n'; }
+new_log_repo() {
+    new_repo
+    mkdir logs
+    {
+        cat "$REPO_DIR/components/templates/log_ai_mistakes.md"
+        printf '\n'
+        numbered "$FIRST" first
+        numbered "$SECOND" second
+        numbered "$BOTH" 'old mistake'
+    } >"$MISTAKES"
+    {
+        cat "$REPO_DIR/components/templates/log_workflow_stops.md"
+        printf '\n### %s old stop\nstatus: open\n' "$BOTH"
+    } >"$STOPS"
+    commit_logs
+    git push -q origin main
+    branch feat/5
+}
+changed_lines() { git diff -U0 | grep -E '^[-+][^-+]' | tr '\n' ,; }
+new_log_repo
+run address '#5' "$FIRST" 2026-12-29-999999999
+check 'an unknown ID is refused' refused
+check 'a refused address changes nothing' [ -z "$(git status --porcelain)" ]
+run address '#5' "$BOTH"
+check 'an ID that both logs have is refused without its kind' refused
+run address '#5' "$FIRST"
+check 'address reports the new status' row $'^addressed\t'"$FIRST"$' first\taddressed\\(#5\\)$'
+check 'address changes only the status line' [ "$(changed_lines)" = '-status: open,+status: addressed(#5),' ]
+check 'address changes the named entry' \
+    [ "$(awk -v id="$FIRST" '$1 == "###" { on = ($2 == id) } on && /^status:/' "$MISTAKES")" = 'status: addressed(#5)' ]
+run address '#6' "$FIRST"
+check 'an addressed entry keeps its issue' \
+    [ "$CODE $OUT $(changed_lines)" = $'0 unchanged\t'"$FIRST"$' first\taddressed(#5) -status: open,+status: addressed(#5),' ]
+git checkout -q -- logs
+run address '#5' "stops-$BOTH"
+check 'the kind selects the log' [ "$(git diff --name-only) $(changed_lines)" = "$STOPS -status: open,+status: addressed(#5)," ]
+git checkout -q -- logs
+git switch -q main
+run address '#5' "$FIRST"
+check 'address is refused on main' refused
+git switch -q feat/5
+for arguments in "address 5 $FIRST" 'address #5' 'address #5 first'; do
+    # shellcheck disable=SC2086 # the words are separate arguments
+    run $arguments
+    check "address is refused: $arguments" refused
+done
+
+printf '==> check\n'
+# A fake gh: issue bodies are files; a missing file is a failed request.
+mkdir "$TMP_DIR/bin" "$TMP_DIR/bodies"
+cat >"$TMP_DIR/bin/gh" <<GH
+#!/usr/bin/env bash
+[ "\$1 \$2 \$4 \$5 \$6 \$7 \$8 \$9" = 'issue view --repo owner/repo --json body --jq .body' ] || exit 1
+cat "$TMP_DIR/bodies/\$3"
+GH
+chmod +x "$TMP_DIR/bin/gh"
+body() { cat >"$TMP_DIR/bodies/$1"; }
+run_check() { PATH="$TMP_DIR/bin:$PATH" run check owner/repo "$@"; }
+body 5 <<BODY
+## Overview
+See $BOTH.
+
+## Log Entries to Address
+- \`$FIRST\`
+- \`$SECOND\`
+
+## Done Criteria
+- other text
+BODY
+run_check '#5'
+check 'open entries stop with their own exit code' [ "$CODE" -eq 1 ]
+check 'every open entry is listed with its issue' \
+    [ "$OUT" = $'open\t'"$FIRST"$' first\t#5\nopen\t'"$SECOND"$' second\t#5' ]
+run address '#5' "$FIRST"
+commit_logs
+run address '#5' "$SECOND"
+run_check '#5'
+check 'an update without a commit does not count' [ "$CODE $OUT" = $'1 open\t'"$SECOND"$' second\t#5' ]
+commit_logs
+run_check '#5'
+check 'the check passes once all are updated' [ "$CODE $OUT" = '0 ' ]
+
+printf '## Overview\nFixes %s\n\n- an item\n' "$BOTH" | body 6
+run_check '#6'
+check 'an issue without the section passes' [ "$CODE $OUT" = '0 ' ]
+# shellcheck disable=SC2016 # literal Markdown
+printf '````text\n```\n## Log Entries to Address\n- `%s`\n````\n' "$BOTH" | body 7
+run_check '#7'
+check 'the section in a code block is an example' [ "$CODE $OUT" = '0 ' ]
+# shellcheck disable=SC2016 # literal Markdown
+printf '```\ncode\n```\r\n### Log entries to address (optional)\r\n- `stops-%s`\r\n' "$BOTH" | body 8
+run_check '#6' '#8'
+check 'every named issue is checked, also with CRLF and another heading level' [ "$CODE $OUT" = $'1 open\t'"$BOTH"$' old stop\t#8' ]
+printf '## Log Entries to Address\n- none\n' | body 9
+run_check '#9'
+check 'a section that says none passes' [ "$CODE $OUT" = '0 ' ]
+while IFS='|' read -r text description; do
+    printf '## Log Entries to Address\n%b\n\n## Scope\n- x\n' "$text" | body 10
+    run_check '#10'
+    check "the check fails for $description" refused
+done <<'CASES'
+|a section without an entry
+- [entry ID]|a placeholder
+- `2026-12-29-999999999`|an unknown ID
+- `2026-12-29-01`|an ID that both logs have
+CASES
+run_check '#404'
+check 'an issue that cannot be read stops the check' refused
+
+run add mistakes pre-pr "$(mistake elsewhere '#1')"
+elsewhere="$(saved_id)"
+git switch -q -c feat/other
+run absorb '#1'
+git stash -q -u && git switch -q feat/5
+printf '## Log Entries to Address\n- %s\n' "$elsewhere" | body 11
+run_check '#11'
+check 'an entry of another branch stops the check and names the branch' refused
+check 'the message names the branch' has 'claimed by the branch feat/other'
+
 printf '==> a read-only git directory\n'
 new_repo
 chmod a-w .git
