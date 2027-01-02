@@ -138,6 +138,11 @@ fi
 
 PR_TEMPLATE="$REPO_DIR/components/templates/pr.md"
 SHARED_AGENTS="$REPO_DIR/components/AGENTS.md"
+for instructions in "$SHARED_AGENTS" "$REPO_DIR/AGENTS.md"; do
+  assert_contains "$instructions" "awk 'BEGIN { for (name in ENVIRON) print name }'" 'agents can discover names without values'
+  assert_contains "$instructions" "awk 'BEGIN { print (\"NAME\" in ENVIRON) }'" 'agents can check presence without values'
+  assert_contains "$instructions" '後段で絞り込む場合も' 'filtering does not make an environment dump safe'
+done
 assert_contains "$TASK" '停止して再承認を得る' 'task requires stop and re-approval on deviation from the approved plan'
 assert_contains "$TASK" 'ユーザー決定事項' 'task records interactive user decisions in the plan'
 assert_contains "$TASK" '「達成 / 未達 / 代替」に分類' 'task checks each Done Criteria item with evidence before PR creation'

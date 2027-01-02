@@ -2383,6 +2383,7 @@ env_safe_commands=(
     $'cat > "$TMPDIR/x" <<\'EOF\'\nenv\nprintenv\nEOF'
     $'case "$1" in\n    env) echo a ;;\n    set) echo b ;;\nesac'
     "awk 'BEGIN { for (name in ENVIRON) print name }'"
+    "awk 'BEGIN { print (\"NAME\" in ENVIRON) }'"
     'bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir'
     'CLAUDE_CODE_KIT_SESSION_ID=agy-1 bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir'
 )
@@ -2392,7 +2393,17 @@ for command in "${env_safe_commands[@]}"; do
 done
 
 # Targeted lookups keep their auto-approval; wrappers that would run a bare dump do not get one.
+(
+    unset NAME
+    [ "$(awk 'BEGIN { print ("NAME" in ENVIRON) }')" = 0 ]
+    [ "$(NAME='' awk 'BEGIN { print ("NAME" in ENVIRON) }')" = 1 ]
+    [ "$(NAME=canary821 awk 'BEGIN { print ("NAME" in ENVIRON) }')" = 1 ]
+    names=$(NAME=canary821 awk 'BEGIN { for (name in ENVIRON) print name }')
+    grep -Fxq NAME <<< "$names"
+    [[ "$names" != *canary821* ]]
+)
 run_parallel_group "approve" \
+    "awk 'BEGIN { print (\"NAME\" in ENVIRON) }'" \
     'printenv HOME' \
     'printenv CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID CLAUDE_CODE_KIT_SESSION_ID' \
     "awk 'BEGIN { for (name in ENVIRON) print name }'"
