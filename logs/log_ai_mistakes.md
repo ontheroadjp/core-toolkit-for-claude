@@ -1464,3 +1464,33 @@ impact: 修正 worker の起動1回と CI の再実行。merge 前に見つか�
 preventable_by: unknown
 improvement: 親がホストで Docker を使える場合に、追加した Docker 統合テストを PR 作成前に実行できるかを検討する
 status: open
+
+### 2027-01-02-085011101 親が #790 の作業開始時に work-multi.md と work.md をシェルの cat で読んだ
+date: 2027-01-02
+agent: 親
+workflow: work-multi / work
+step: work-multi の開始（Step 0 の前）
+issue_pr: #790
+category: tool_misuse
+detected_by: self
+what_happened: /work-multi の開始直後、work-multi.md と work.md の全文を、専用の読み取りツールではなくシェルの cat で読んだ。この時点で、読み方の規則を書いた仕様はまだ読んでいなかった。また、親の実行環境（Claude Code の auto mode）の既定の案内には、ファイルを cat・head・sed -n で読んでよいと書かれていた。issue #790 の本文を読んで気付き、task-manager.md 以降は専用ツールで読んだ。過去の同じ失敗: 2027-01-01-140549222、2027-01-01-154127706、2027-01-01-202544898、2027-01-02-005942513。
+root_cause: 仕様に従わなかった
+impact: なし。出力は切れず、読み直しもなかった
+preventable_by: hook
+improvement: 対策は既存の open issue #790 で決める。過去の記録は 2027-01-01-140549222「親が仕様と原則をシェルの cat・sed・head で読んだ」、2027-01-01-154127706「親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ」、2027-01-01-202544898「親が仕様・スキル・原則の索引をシェルの cat・sed で読み、最終報告にも書かなかった」、2027-01-02-005942513「親が仕様・スキル・原則の索引をまたシェルの cat・sed で読んだ」
+status: open
+
+### 2027-01-02-085308911 worker が task.md をシェルで一括取得し、出力の上限を超えて一部が欠落した
+date: 2027-01-02
+agent: コンテナ worker（codex）
+workflow: task
+step: task Phase 1 Step 1 の前（task.md の初回読み取り）
+issue_pr: #790
+category: tool_misuse
+detected_by: self
+what_happened: 専用の読み取りツールがない環境のため、許可されたシェルの読み取りコマンドで task.md を読んだ。出力の上限に収まる範囲に分けずに一括で取得したため、途中の約973トークンが欠落した。欠落した範囲を読み足して全文を確認した。
+root_cause: 仕様に従わなかった
+impact: 欠落した範囲の読み直し1回。リポジトリとプランへの影響はない
+preventable_by: unknown
+improvement: 専用ツールがない環境で仕様を分割して読むときの範囲の目安が必要かを、再発した場合に検討する
+status: open
