@@ -6,7 +6,7 @@ AI エージェント（親・サブエージェント・レビュアー）が�
 
 ## 運用ルール
 
-- 末尾に追記するだけにする。既存エントリは編集も削除もしない。例外は、改善後の `status` の更新と、スクリプトによる `issue_pr` への番号の補完だけである。
+- 末尾に追記するだけにする。既存エントリは編集も削除もしない。例外は、スクリプトによる2つの更新だけである。失敗を直す issue の実装者が、対策と同じ PR で行う `status` の更新と、`issue_pr` への番号の補完である。
 - エントリは、発生した PR とは別の後続 PR に自動で合流することがある。発生元の作業は、差分の PR ではなく各エントリの `issue_pr:` で識別する。
 - ファイルを増やさない。このファイル 1 つに追記し続ける。
 - 観測した事実だけを書く。憶測は書かない。原因が分からない場合は `root_cause: 不明` とする。
@@ -728,7 +728,7 @@ root_cause: 仕様の曖昧さ
 impact: worker 起動が 1 回失敗し、コマンドの再実行と原因確認が発生した（リポジトリ・コンテナへの副作用なし）。
 preventable_by: doc
 improvement: components/commands/task-manager.md の「コンテナ worker」節で、/work-multi 使用時は linked worktree へ cd せず元リポジトリ（work-dir.txt を作成したディレクトリ）から container-worker.sh を実行する旨を明記する。
-status: open
+status: addressed(#759)
 
 ### 2026-12-30-020105303 新しいテストのダミーの Git 著者をメールアドレスの形で書き、pre-commit に拒否された
 date: 2026-12-30
@@ -803,7 +803,7 @@ root_cause: 仕様に従わなかった
 impact: 手順の順序違い。docs の再作業はなし。
 preventable_by: skill_change
 improvement: docs-sync.md の Phase 1 Step 2 で、/task から呼ばれたのに docs-sync-handoff.md がない場合は、先に作成するよう促す。
-status: open
+status: addressed(#780)
 
 ### 2026-12-10-172320157 init-docs の push が承認範囲外の設定を引き継いだ
 date: 2026-12-10
@@ -848,7 +848,7 @@ root_cause: 仕様の曖昧さ
 impact: コマンドの再実行1回
 preventable_by: doc
 improvement: components/commands/task-manager.md の「起動と再開」で、/work-multi 使用時は work-dir.txt を解決できるよう元リポジトリ（ORIGINAL_WORKDIR）の CWD から container-worker.sh を実行する旨を明記する。
-status: open
+status: addressed(#759)
 
 ### 2026-12-30-184537272 調査中に env を含むコマンドを実行して PreToolUse:Bash フックにブロックされた
 date: 2026-12-30
@@ -878,7 +878,7 @@ root_cause: 仕様の曖昧さ
 impact: container-worker.sh resume --approved の初回呼び出しが失敗し、コマンドを1回やり直した。
 preventable_by: doc
 improvement: task-manager.md の「対象リポジトリで container-worker.sh ... を実行する」の記述に、/work-multi 時は元リポジトリ（CWD）から実行し work-dir.txt で対象 worktree を解決する旨を明記する。
-status: open
+status: addressed(#759)
 
 ### 2026-12-30-141639755 テスト用の偽トークンの代入が pre-commit の秘密情報チェックに一致し、コミットが1回拒否された
 date: 2026-12-30
@@ -953,7 +953,7 @@ root_cause: 仕様に従わなかった
 impact: コマンド 1 回の再実行
 preventable_by: doc
 improvement: commands/task-manager.md の plan 承認後手順に、/work-multi 時は worktree に cd せず元リポジトリで verify-session-approved.sh と container-worker.sh を実行する旨を明記する。
-status: open
+status: addressed(#759)
 
 ### 2026-12-30-233517292 承認前の調査で現行 task.md Step 1 が禁じる TMPDIR 書き込みと uv パッケージ取得を行った
 date: 2026-12-30
@@ -983,7 +983,7 @@ root_cause: 仕様に従わなかった
 impact: docs 同期の成果物への実害なし（手順順序の逸脱のみ）。
 preventable_by: doc
 improvement: task.md Phase 2 Step 1 の先頭で Step 2 実行前に handoff ファイルを必ず書く順序チェックを強調する。
-status: open
+status: addressed(#780)
 
 ### 2026-12-30-000245209 レビュープロンプトで review-merge.md 観点 2 を誤って厳格に要約し不要な再レビューを発生させた
 date: 2026-12-30
@@ -1013,7 +1013,7 @@ root_cause: 仕様の曖昧さ
 impact: コンテナ起動前の1コマンド再実行のみ（リポジトリや GitHub への副作用なし）
 preventable_by: doc
 improvement: commands/task-manager.md の「起動と再開」で、/work-multi（work-dir.txt 使用時）は worktree へ cd せず元リポジトリで container-worker.sh を実行する旨を明記する。
-status: open
+status: addressed(#759)
 
 ### 2026-12-31-004246490 worktree へ cd してから verify-session-approved.sh を実行し approved-scope.txt の参照に失敗した
 date: 2026-12-31
@@ -1028,7 +1028,7 @@ root_cause: 仕様に従わなかった
 impact: 軽微（コマンド再実行 1 回）
 preventable_by: doc
 improvement: commands/task-manager.md の plan 承認後手順と commands/work-multi.md で、work-dir.txt を使う親スクリプト（verify-session-approved.sh・container-worker.sh 等）は元リポジトリ（ORIGINAL_WORKDIR）から実行する旨を明記する。
-status: open
+status: addressed(#759)
 
 ### 2026-12-31-154347399 編集した gh label create のコマンド例に未対応の --name が残り、構文を確認しないまま PR に含めた
 date: 2026-12-31
@@ -1058,7 +1058,7 @@ root_cause: 仕様の曖昧さ
 impact: worker 再開コマンドの 1 回目の起動が失敗し、CWD を元リポジトリに戻してやり直した。
 preventable_by: doc
 improvement: commands/task-manager.md の「対象リポジトリで container-worker.sh を実行する」に、/work-multi 時は work-dir.txt と delivery-snapshot を解決するため元リポジトリ（ORIGINAL_WORKDIR）の CWD から実行する旨を明記する。
-status: open
+status: addressed(#759)
 
 ### 2026-12-31-171217133 通常 checkout で追加の git を呼ばないという承認済みの方法に反して git rev-parse を重複実行していた
 date: 2026-12-31
@@ -1118,7 +1118,7 @@ root_cause: 仕様に従わなかった
 impact: 手戻りなし
 preventable_by: unknown
 improvement: components/commands/task.md Phase 2 Step 2 の冒頭に、3ファイルがそろっていることの確認を加える
-status: open
+status: addressed(#780)
 
 ### 2026-12-31-125847232 ベンチマーク受入検査が修正済みの5課題を誤判定
 date: 2026-12-31
@@ -1283,7 +1283,7 @@ root_cause: 仕様に従わなかった
 impact: なし（PR 文面は /docs-sync の後に作成した。docs の内容への影響は確認されていない）
 preventable_by: unknown
 improvement: なし
-status: open
+status: addressed(#780)
 
 ### 2027-01-01-154127706 親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ
 date: 2027-01-01
@@ -1313,7 +1313,7 @@ root_cause: 不明
 impact: 手戻りなし。PR 本文の Docs Sync Result に事実を記載した
 preventable_by: skill_change
 improvement: 同じ前後が2回起きたため、同じ会話で実装した worker にも docs-sync-handoff.md が必要かを見直す。必要なら、docs-sync.md の開始時にファイルの有無を確認する手順を加える
-status: open
+status: addressed(#780)
 
 ### 2027-01-01-193931604 新しいスクリプトを配布対象に加える install.sh の変更が、プランから漏れた
 date: 2027-01-01
@@ -1470,7 +1470,7 @@ date: 2027-01-02
 agent: 親
 workflow: work-multi / work
 step: work-multi の開始（Step 0 の前）
-issue_pr: #790
+issue_pr: #790 / PR #813
 category: tool_misuse
 detected_by: self
 what_happened: /work-multi の開始直後、work-multi.md と work.md の全文を、専用の読み取りツールではなくシェルの cat で読んだ。この時点で、読み方の規則を書いた仕様はまだ読んでいなかった。また、親の実行環境（Claude Code の auto mode）の既定の案内には、ファイルを cat・head・sed -n で読んでよいと書かれていた。issue #790 の本文を読んで気付き、task-manager.md 以降は専用ツールで読んだ。過去の同じ失敗: 2027-01-01-140549222、2027-01-01-154127706、2027-01-01-202544898、2027-01-02-005942513。
@@ -1485,7 +1485,7 @@ date: 2027-01-02
 agent: コンテナ worker（codex）
 workflow: task
 step: task Phase 1 Step 1 の前（task.md の初回読み取り）
-issue_pr: #790
+issue_pr: #790 / PR #813
 category: tool_misuse
 detected_by: self
 what_happened: 専用の読み取りツールがない環境のため、許可されたシェルの読み取りコマンドで task.md を読んだ。出力の上限に収まる範囲に分けずに一括で取得したため、途中の約973トークンが欠落した。欠落した範囲を読み足して全文を確認した。
@@ -1493,4 +1493,19 @@ root_cause: 仕様に従わなかった
 impact: 欠落した範囲の読み直し1回。リポジトリとプランへの影響はない
 preventable_by: unknown
 improvement: 専用ツールがない環境で仕様を分割して読むときの範囲の目安が必要かを、再発した場合に検討する
+status: open
+
+### 2027-01-02-091100440 worker の承認つき再開の前に implementation-history.py begin をまた実行しなかった
+date: 2027-01-02
+agent: 親
+workflow: task-manager
+step: plan 承認後（worker の resume --approved の直前）
+issue_pr: #790 / PR #813
+category: other
+detected_by: self
+what_happened: task-manager.md 冒頭の「実装履歴」は、採用 worker の初回 resume --approved の直前に implementation-history.py begin を実行すると定めている。親はこの節を読んでいたが、「plan 承認後」の手順1〜4だけを行い、begin を実行せずに worker を再開した。merge 後に finish を実行しようとして気付いた。過去の同じ失敗: 2027-01-01-214454405。
+root_cause: 仕様に従わなかった
+impact: この実装の履歴が記録されず、後日の比較ができない。配送には影響なし
+preventable_by: skill_change
+improvement: 対策は issue で決める。過去の記録は 2027-01-01-214454405「worker の承認つき再開の前に implementation-history.py begin を実行しなかった」
 status: open

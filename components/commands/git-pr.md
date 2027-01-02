@@ -10,6 +10,7 @@ PR 作成を担うスラッシュコマンド。`commands/*.md` から `/git-pr`
 
 - main ブランチ以外にいること
 - `git log main..HEAD --oneline` の出力が 1 件以上あること（push するコミットが存在すること）
+- `/task`・`/work-host` から呼ばれた場合は、push の前に `bash .toolkit/scripts/pending-log.sh check <承認済み repository> "#<N>"`（`/work-host` は固定した資産）を実行し、issue が対策済みとすべき記録に `open` が残っていないことを確認する。親 issue の配送では、親と取り込んだ子の番号をすべて渡す。終了コード 0 以外なら push も PR 作成もせず、終了コードと出力を呼び出し元へ返す（1: `open` の記録が残っている、2: 確認できない）。standalone と `/concept-maker` は対象の issue を持たないため行わない。
 - `/task` から呼ばれた場合は、Step 5（`git push`）の直前に `bash .toolkit/scripts/check-delivery-snapshot.sh`を 1 回実行し、連続する Step 5（push）〜Step 6（`gh pr create`）の配送先スナップショットを現在値と機械的に比較する（Step 5 と Step 6 の間に他操作や中断を挟まない。中断・他操作が入った場合のみ Step 6 直前に再実行する）。`OK` 以外（不一致・スナップショットなし・scope 不一致。出力はキー名のみ）は書き込み前に停止し、再承認を求めず呼び出し元へ報告する（`commands/task.md` の「Phase 2 以降・リポジトリ外操作の異常時」節）。standalone と `/concept-maker` から呼ばれた場合は検証の対象となるスナップショットがないため、この比較は行わない。
 
 ### `/work-host` から呼ばれた場合

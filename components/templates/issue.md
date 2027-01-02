@@ -19,6 +19,10 @@
 - Expected: [what should happen]
 - Actual: [what happens instead]
 
+## Log Entries to Address (optional)
+<!-- Only for an issue that fixes failures recorded in logs/. Keep the heading and the list format: a script reads them and stops the PR while an entry is open. If both logs have the ID, write mistakes-<ID> or stops-<ID> -->
+- `[entry ID]`
+
 ## Scope (initial estimate)
 [What will be changed, before investigation]
 - In (optional): [what is included]
