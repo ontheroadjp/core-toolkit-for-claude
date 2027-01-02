@@ -78,7 +78,8 @@ workflow や skill 内の `commands/<name>.md`・`templates/<name>.md`・`playbo
 **ファイルを編集・追加・削除する際は、必ず `/work` を実行すること。** 直接編集は禁止。ユーザーが `/work-host` を明示した場合は、その手順で編集する。
 
 ### 一時ファイルの作成
-一時ファイルは原則 `/tmp/claude-code-kit/$SESSION_ID/` 配下のみに作成する（`/tmp` 直下は禁止、削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する）。永続成果物は作業計画で明示したリポジトリ内パスに置く。
+一時ファイルは原則 `/tmp/claude-code-kit/$SESSION_ID/` 配下のみに作成する（`/tmp` 直下は禁止）。対象セッション・リポジトリの一時ディレクトリは、ワークフロー完了時に `scripts/cleanup-session-tmp.py` が削除する（失敗・中断時や worktree 残存時は再開・調査のため保持し、OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する）。永続成果物は作業計画で明示したリポジトリ内パスに置く。
+各エージェント自身の scratchpad に作成した大容量の成果物（リポジトリのコピーや導入済み依存など）は、今回の作業で自分が作成したものと確認できる範囲に限り、作業完了時に削除する（scratchpad ディレクトリ全体は削除しない）。
 
 ### 安全性が実行時変数に依存する危険操作（resolve-then-embed）
 `rm` 等の危険操作の対象パスが shell 変数に依存する場合、変数参照のまま実行せず2段階に分ける（`hooks/auto-approve-readonly.sh` の静的判定のため）:

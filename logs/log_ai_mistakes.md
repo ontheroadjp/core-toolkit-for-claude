@@ -1749,3 +1749,48 @@ impact: 再作業
 preventable_by: skill_change
 improvement: 2026-12-30-020105303 新しいテストのダミーの Git 著者をメールアドレスの形で書き、pre-commit に拒否された、の再発。対策は issue で決める。
 status: open
+
+### 2027-01-02-201917839 親がレビュアーに渡した承認済みプランの要約で、worktree の削除条件を省いた
+date: 2027-01-02
+agent: 親（claude）
+workflow: task-manager
+step: Phase 3 の1回目のレビュー（review-merge Step 2 のレビュープロンプト作成）
+issue_pr: #830 / PR #840
+category: other
+detected_by: reviewer
+what_happened: #836 の承認済みプランには、着手前に止まった場合の worktree の削除条件（HEAD に既存ブランチまたは origin/main から到達できないコミットがないこと）が書かれていた。親がレビュアー向けに6件のプランを要約した際、この条件を書かなかった。1回目のレビュアーは、この条件の実装が承認済みプランと一致しないとして blocking の指摘を2件出した。条件を示した2回目のレビューで、どちらも解消した。
+root_cause: 不明
+impact: blocking の指摘3件のうち2件への反証が必要になった。コードの変更はない。
+preventable_by: skill_change
+improvement: task-manager.md の review-merge への入力で、approved_plan は要約ではなく、承認済みプランの完了条件・範囲・方法の記述をそのまま渡すと定める（Playbook・原則の節は除く）。
+status: open
+
+### 2027-01-02-125534805 components/AGENTS.md の編集に対してルート AGENTS.md が承認範囲から漏れた
+date: 2027-01-02
+agent: コンテナ worker（codex）
+workflow: task
+step: task Phase 1 Step 2（プラン案策定）
+issue_pr: #843 / PR #844
+category: wrong_assumption
+detected_by: self
+what_happened: components/AGENTS.md を編集対象に含めた承認済みプランに、配布ブロックを保持するルート AGENTS.md が含まれていなかった。tests/commands/test-work-host.sh はルート AGENTS.md の管理ブロックと components/AGENTS.md の完全一致を検査するため、承認範囲のままでは関連テストと CI が失敗する。引き継いだ agy worker が実装開始前の確認で検知し、Step 3.0 に従って停止した（停止記録「承認範囲にルート AGENTS.md が不足していたため Phase 1 Step 3.0 で再承認待ち停止」を参照）。
+root_cause: 文脈不足
+impact: Phase 1 Step 3.0 で実装を一時停止し、ルート AGENTS.md を承認範囲へ追加する再承認が必要になった。コードの手戻りはない。
+preventable_by: skill_change
+improvement: components/AGENTS.md を変更対象とするプラン作成時に、管理ブロックの一致を検査するテスト（tests/commands/test-work-host.sh）とルート AGENTS.md の同期要否を確認する。
+status: open
+
+### 2027-01-02-224945075 work.md の文言を検査する test-task-manager.sh を関連テストから漏らし、CI で初めて失敗が分かった
+date: 2027-01-02
+agent: agy worker（プランの関連テスト一覧は codex worker が作成し、親が確認した）
+workflow: task
+step: task Phase 1 Step 2（検証方法の関連テストの選択）
+issue_pr: #843 / PR #844
+category: wrong_assumption
+detected_by: ci
+what_happened: work.md を変更するプランの関連テストに tests/commands/test-task-manager.sh を含めなかった。このテストは work.md の最終報告の文言「残存 worktree、manual recovery を報告する」を検査する。文言の間に一時ディレクトリの片付け結果を挟んだため、CI の workflow-tests が失敗した。ローカルで実行した関連テスト7件は、このテストを含まず成功していた。
+root_cause: 文脈不足
+impact: PR 作成後に修正コミットと CI の再実行が必要になった。
+preventable_by: unknown
+improvement: 変更するファイルを検査するテストを、ファイル名で tests/ を検索して洗い出し、プランの関連テスト一覧に入れる。2026-12-12-02 は CI の一式をローカルで流さなかった件で、現在の規則では全検証を CI に任せるため、再発とは数えない。
+status: open

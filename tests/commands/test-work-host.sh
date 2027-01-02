@@ -109,7 +109,7 @@ check 'the pin reports the merged commit' [ "$(value commit <<<"$first")" = "$ba
 check 'the pin finds the toolkit, not the target repository' [ "$(value toolkit_root <<<"$first")" = "$TOOLKIT" ]
 has "$COMMAND" '<TOOLKIT>/scripts/check-docs-sync-inputs.sh' 'Phase 2 uses the pinned input check'
 has "$COMMAND" 'Phase 3 の修正と明示' 'fix reruns identify Phase 3'
-for asset in scripts/merge-pr.sh scripts/check-delivery-snapshot.sh scripts/check-docs-sync-inputs.sh commands/work-host.md; do
+for asset in scripts/merge-pr.sh scripts/check-delivery-snapshot.sh scripts/check-docs-sync-inputs.sh scripts/cleanup-session-tmp.py commands/work-host.md; do
   check "the pinned $asset is the merged version" cmp -s "$pinned/$asset" "$REPO_DIR/components/$asset"
 done
 printf 'new\n' >"$TARGET/untracked.txt"
@@ -138,6 +138,8 @@ printf 'copy\n' >"$TARGET/.toolkit/commands/work-host.md"
 check 'a copied file does not name a toolkit' stops 'not a link into the toolkit'
 
 has "$COMMAND" '<TOOLKIT>/scripts/review-pr.py' 'reviews use pinned assets'
+has "$COMMAND" 'python3 -IB "<TOOLKIT>/scripts/cleanup-session-tmp.py" complete' 'completed runs delete the session tmp dir via the pinned script (#843)'
+has "$COMMAND" 'python3 -IB "<TOOLKIT>/scripts/cleanup-session-tmp.py" failed' 'stopped runs keep and report the session tmp dir (#843)'
 
 # --- Safeguards that only the text can hold. ---
 has "$COMMAND" 'AI が自分の判断で選んだり、他のコマンドの失敗時に自動で切り替えたりしない' 'only the user starts the recovery route'

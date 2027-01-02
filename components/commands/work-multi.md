@@ -78,7 +78,7 @@ bash .toolkit/scripts/link-worktree-untracked.sh link-toolkit
 bash .toolkit/scripts/link-worktree-untracked.sh check-toolkit
 ```
 
-0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない。表示された不足資産・原因・対処をユーザーへ報告して終了する。既存のファイルやディレクトリを、削除・移動・上書きして回避しない。worktree は残し、そのパスと、`ORIGINAL_WORKDIR` で 同じセッションから `python3 -IB .toolkit/scripts/cleanup-worktree.py unstarted "<worktree の絶対パス>"` を実行できること、失敗時は理由を確認することを伝える。
+0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない。表示された不足資産・原因・対処をユーザーへ報告して終了する。既存のファイルやディレクトリを、削除・移動・上書きして回避しない。worktree とセッション一時ディレクトリは残し、`ORIGINAL_WORKDIR` から `python3 -IB .toolkit/scripts/cleanup-session-tmp.py failed` で一時ディレクトリのパスを報告したうえで、worktree のパスと、同じセッションから `python3 -IB .toolkit/scripts/cleanup-worktree.py unstarted "<worktree の絶対パス>"` を実行できること、失敗時は理由を確認することを伝える。
 
 作業中に untracked/ignored path が必要になった場合に限り、agent は次を実行する（例: `site/node_modules`）:
 
@@ -115,4 +115,4 @@ bash .toolkit/scripts/link-worktree-untracked.sh venv ".venv"
 
 ## 完了時の扱い
 
-片付けと残存パスの報告は `/work` Phase 3 に従う。
+worktree とセッション一時ディレクトリ（`ORIGINAL_WORKDIR` から worktree 削除後に実行する `cleanup-session-tmp.py`）の片付け、および残存パスの報告は `/work` Phase 3 に従う（`/work-multi-auto` から委譲された場合は、一時ディレクトリの削除を `/work-multi-auto` Step 5 へ延期する）。

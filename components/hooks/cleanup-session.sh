@@ -28,9 +28,10 @@ SESSION_ID="$(session_id_resolve "$payload")"
 
 # Session state is per repository (sessions/<sid>/<repo-key>/), so a stop
 # removes the whole <sid> state tree. SESSION_TMP_DIR is NOT deleted on Stop because Stop
-# fires between chained skills (/task -> /docs-sync -> /git-pr) that hand off files there;
-# it is left to OS /tmp policy (#169). Symlinks are never followed: a symlinked <sid> entry
-# is unlinked, not recursed into.
+# fires between chained skills (/task -> /docs-sync -> /git-pr) that hand off files there
+# (#169); completed workflow runs delete it via scripts/cleanup-session-tmp.py, while failed
+# or interrupted runs leave it for investigation and OS /tmp policy (#843). Symlinks are never
+# followed: a symlinked <sid> entry is unlinked, not recursed into.
 remove_session_tree() {
     local root="$1" dir="$2"
     [ -n "$SESSION_ID" ] || return 0
