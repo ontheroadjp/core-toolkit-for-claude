@@ -82,6 +82,11 @@ issues '50|subs=2;body=- [ ] #51' '51|parent=50' '52|parent=50;label=pending' '5
 expect 'native parent retains both open children for triage' '.runnable | map([.number,.children])' '[[50,[51,52]],[51,[]]]'
 expect 'excluding the only ready child also holds dependents' "$LISTS" \
     '{"runnable":[],"waiting":[],"held":[53],"excluded":[50,51,52]}' --exclude 51
+issues '54|subs=2' '55|parent=54' '56|parent=54'
+expect 'ready sibling keeps parent visible with excluded non-pending child' \
+    '[(.runnable | map([.number,.children])), (.excluded | map([.number,.reason]))]' \
+    '[[[54,[55,56]],[55,[]]],[[56,"requested"]]]' --exclude 56
+
 issues '60|subs=1' '61|parent=60;label=pending' '62|subs=1' '63|parent=62;by=61'
 expect 'pending and held children cannot make a parent ready' "$LISTS" \
     '{"runnable":[],"waiting":[],"held":[63],"excluded":[60,61,62]}'

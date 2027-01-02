@@ -64,6 +64,7 @@
 
 各バッチの直前に `START_DIR` で `list-backlog.sh` を、`excluded_numbers` を `--exclude` に付けて再実行する。triage の親子の集約を再適用し、所属・対象の子・分離条件が変わった候補は保留する。親は子の外部 blocker も解消済みであることを確認する。次の issue は渡さずに保留し、最後に報告する。
 
+- 親の委譲直前には、再分類で変化がなくても、最新の native sub-issue とラベルから open で `pending` のない全子の番号集合を、提示した対象の子の番号集合と照合する。親経路には `--exclude` が引き継がれないため、見直し・除外した子も全子に含める。不一致または確認不能なら親を渡さず保留し、該当する子の番号と理由を報告する。
 - `runnable` でも、`blockers` がすべてこのバッチの前の位置に入った `waiting` でもない issue。これで `commands/work.md` の「blockedBy の判定」を満たす。
 - `updatedAt` が確認時から変わり、内容が提示した概要と大きく異なる issue。
 
