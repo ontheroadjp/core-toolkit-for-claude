@@ -69,7 +69,7 @@ The principles are listed below by the kind of decision they guide.
 | `attack-the-premise` | After two failed fixes based on the same premise, question the premise before trying a third. |
 | `test-behavior-not-implementation` | Test what users can observe, not internal details. |
 | `prove-it-works` | Before calling work done, check the real result directly. |
-| `encode-lessons-in-structure` | Prevent repeated mistakes with types, lint, or tests instead of more written reminders. |
+| `encode-lessons-in-structure` | Remove the cause first. Enforce remaining rules automatically when inputs alone determine the result, even before a violation occurs. When judgment is needed, automate only fact gathering. |
 
 ## Tests and CI
 

@@ -69,7 +69,7 @@
 | `attack-the-premise` | 同じ前提の修正が2回失敗したら、3回目の前に前提を疑う。 |
 | `test-behavior-not-implementation` | 内部の実装ではなく、利用者から見える振る舞いをテストする。 |
 | `prove-it-works` | 完了を宣言する前に、実際の成果物で動作を確かめる。 |
-| `encode-lessons-in-structure` | 繰り返すミスは、注意書きを増やさず、型・lint・テストなどの仕組みで防ぐ。 |
+| `encode-lessons-in-structure` | まず原因をなくす。残る規則で入力だけで結果が決まるものは違反を待たず仕組みで強制し、判断が必要なら事実の収集だけを機械化する。 |
 
 ## テストと CI
 
