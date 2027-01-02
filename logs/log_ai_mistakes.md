@@ -1515,7 +1515,7 @@ date: 2027-01-02
 agent: task-worker
 workflow: task
 step: task Phase 1 Step 1
-issue_pr: #814
+issue_pr: #814 / PR #817
 category: tool_misuse
 detected_by: self
 what_happened: SKILL.md と task.md をまとめて読み、出力上限を超えたためプランの仕様を再取得した。
@@ -1523,4 +1523,19 @@ root_cause: 仕様に従わなかった
 impact: 欠けた範囲の再取得
 preventable_by: skill_change
 improvement: 対策は issue で決める。過去の記録は 2027-01-01-154127706「親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ」
+status: open
+
+### 2027-01-02-101351114 親が task-manager.md と review-merge.md を一括で読み、出力が切れて読み直した
+date: 2027-01-02
+agent: 親
+workflow: work-multi / task-manager / review-merge
+step: work-multi Step 0 と、task-manager Phase 3 の開始前
+issue_pr: #814 / PR #817
+category: tool_misuse
+detected_by: self
+what_happened: task-manager.md（42.2KB）と review-merge.md（48KB）を、大きさを確かめずにシェルの cat で一括して読んだ。どちらも出力の上限を超え、先頭の約2KBだけが返ったため、範囲を分けて読み直した。過去の同じ失敗: 2027-01-01-154127706、2027-01-01-202544898、2027-01-02-005942513。worker による同種の失敗: 2027-01-02-085308911、2027-01-02-011131484。
+root_cause: 仕様に従わなかった
+impact: 2ファイルの読み直し。実装と成果物への影響はない
+preventable_by: unknown
+improvement: 対策は issue で決める。過去の記録は 2027-01-01-154127706「親が仕様・スキル・原則の索引を再びシェルの cat・sed で読んだ」、2027-01-01-202544898「親が仕様・スキル・原則の索引をシェルの cat・sed で読み、最終報告にも書かなかった」、2027-01-02-085308911「worker が task.md をシェルで一括取得し、出力の上限を超えて一部が欠落した」
 status: open
