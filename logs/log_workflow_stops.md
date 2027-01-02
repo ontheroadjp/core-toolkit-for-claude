@@ -306,3 +306,31 @@ avoidance_idea: 親の manifest にある自己作成リンクを worker から�
 user_action: none
 resumed: no
 status: open
+
+### 2027-01-02-125547797 承認範囲にルート AGENTS.md が不足していたため Phase 1 Step 3.0 で再承認待ち停止
+date: 2027-01-02
+workflow: task
+stopped_at: task Phase 1 Step 3.0
+issue_pr: #843
+stop_type: other
+stop_reason: components/AGENTS.md の更新に対してルート AGENTS.md が承認済みプランの変更対象に含まれておらず、tests/commands/test-work-host.sh の管理ブロック一致検査を満たせないため、commands/task.md Phase 1 Step 3.0（承認済みプランの範囲変更時は実装を止めて再承認を得る）に従い停止した。原因のミス記録: 2027-01-02-125534805 components/AGENTS.md の編集に対してルート AGENTS.md が承認範囲から漏れた。
+was_necessary: yes
+could_avoid_by: skill_change
+avoidance_idea: プラン策定時に components/AGENTS.md を編集する場合は、ルート AGENTS.md の管理ブロック同期と tests/commands/test-work-host.sh の一致検査を確認して承認対象に含める。
+user_action: 再承認待ち
+resumed: no
+status: open
+
+### 2027-01-02-213851789 承認後の実装開始直後に Codex 利用枠の上限で停止
+date: 2027-01-02
+workflow: task-manager
+stopped_at: task-manager Phase 1 の実装 worker（resume-approved 後、テスト作成中）
+issue_pr: #843
+stop_type: environment_error
+stop_reason: Codex が利用上限を報告し、worker_status が failed で終了した。task-manager.md の「失敗と中断」に従い、自動の再実行も他の agent への切り替えもせず停止した。
+was_necessary: yes
+could_avoid_by: unknown
+avoidance_idea: 起動前に残りの利用枠を確認できれば、枠の回復後に始めるかを先に選べる。
+user_action: 未定（停止を報告した時点）
+resumed: no
+status: open

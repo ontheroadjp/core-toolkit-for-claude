@@ -1764,3 +1764,18 @@ impact: blocking の指摘3件のうち2件への反証が必要になった。�
 preventable_by: skill_change
 improvement: task-manager.md の review-merge への入力で、approved_plan は要約ではなく、承認済みプランの完了条件・範囲・方法の記述をそのまま渡すと定める（Playbook・原則の節は除く）。
 status: open
+
+### 2027-01-02-125534805 components/AGENTS.md の編集に対してルート AGENTS.md が承認範囲から漏れた
+date: 2027-01-02
+agent: コンテナ worker（codex）
+workflow: task
+step: task Phase 1 Step 2（プラン案策定）
+issue_pr: #843
+category: wrong_assumption
+detected_by: self
+what_happened: components/AGENTS.md を編集対象に含めた承認済みプランに、配布ブロックを保持するルート AGENTS.md が含まれていなかった。tests/commands/test-work-host.sh はルート AGENTS.md の管理ブロックと components/AGENTS.md の完全一致を検査するため、承認範囲のままでは関連テストと CI が失敗する。引き継いだ agy worker が実装開始前の確認で検知し、Step 3.0 に従って停止した（停止記録「承認範囲にルート AGENTS.md が不足していたため Phase 1 Step 3.0 で再承認待ち停止」を参照）。
+root_cause: 文脈不足
+impact: Phase 1 Step 3.0 で実装を一時停止し、ルート AGENTS.md を承認範囲へ追加する再承認が必要になった。コードの手戻りはない。
+preventable_by: skill_change
+improvement: components/AGENTS.md を変更対象とするプラン作成時に、管理ブロックの一致を検査するテスト（tests/commands/test-work-host.sh）とルート AGENTS.md の同期要否を確認する。
+status: open
