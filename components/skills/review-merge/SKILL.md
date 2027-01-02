@@ -14,6 +14,8 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Required Behavior
 
+From the first read, request one bounded range per call, including with dedicated tools. For shell reads run `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/review-merge.md 0 1600` (adjust bytes below the tool limit). Replace 0 with each trailing NEXT offset until END. Never combine pages or bypass a failed or denied dedicated read.
+
 1. Read `commands/review-merge.md` completely.
 2. Execute that workflow exactly as written as a single-shot review-or-merge operation.
 3. Never edit source code, commit, push, or run a fix retry loop in any mode (including standalone); on `changes_requested` or `ci_failed`, report findings/failure and exit unmerged (or return the structured output to the caller).

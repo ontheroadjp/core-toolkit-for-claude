@@ -14,6 +14,8 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Required Behavior
 
+From the first read, request one bounded range per call, including with dedicated tools. For shell reads run `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/task-manager.md 0 1600` (adjust bytes below the tool limit). Replace 0 with each trailing NEXT offset until END. Never combine pages or bypass a failed or denied dedicated read.
+
 1. Read `commands/task-manager.md` completely.
 2. Execute it only with the complete accepted-issue handoff from `/work`: one to three issues, or one job without an issue number.
 3. Use one implementing container worker per accepted issue, launched serially one at a time — the next worker starts only after the previous issue's PR is squash-merged. Workers stop after their commits and return a container handoff; the task-manager (as parent) pushes, creates the PR, and runs the review and merge. Workers branch in the shared working tree; create no per-issue worktree.

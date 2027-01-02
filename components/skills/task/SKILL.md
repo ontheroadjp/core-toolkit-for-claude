@@ -14,6 +14,8 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Required Behavior
 
+From the first read, request one bounded range per call, including with dedicated tools. For shell reads run `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/task.md 0 1600` (adjust bytes below the tool limit). Replace 0 with each trailing NEXT offset until END. Never combine pages or bypass a failed or denied dedicated read.
+
 1. Read `commands/task.md`.
 2. Execute that workflow exactly as written.
 3. Investigate the project yourself, return the issue-specific plan for approval, and continue as the same worker after approval.
