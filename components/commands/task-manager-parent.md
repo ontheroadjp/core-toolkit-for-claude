@@ -12,31 +12,13 @@ open な sub-issue を持つ親 issue を、子ごとに実装し、1つの PR �
 
 ## 受付（`/work` Phase 0 の続き）
 
-書き込みの前に、読み取りだけで行う。1つでも停止条件に当たれば、理由と「全体の状況」（手順4）を報告して全体を終了する。この場合、承認は求めない。
+check-work.py の summary で全体の状況（総数、closed・open・作業対象・対象外の件数、children の番号とタイトルを実装順に、excluded の番号・タイトル・理由）を示す。子のメタデータと order をそのまま引き継ぐ。停止時は承認を求めない。
 
-1. `#<P>` の open な native sub-issue ごとに、`commands/work.md` P-2 と同じ項目を取得する。closed の sub-issue は件数だけを数える。
-   - `pending` ラベル（完全一致）のある open な sub-issue は「対象外」とし、実装も、手順2の判定もしない。`pending` は実装するか未定の提案を表すためである。
-2. 次の場合は停止する。
-   - 子が1件もない（open な sub-issue がすべて対象外）
-   - 子に `agenda` ラベルがある（`/mtg #<C>` を案内する）
-   - 子が open な sub-issue を持つ
-   - 子に open な blocker があり、それが今回の子に含まれない（blocker が対象外の sub-issue なら、`pending` であることも報告する）
-   - 子の `blockedBy` が循環している
-   - `#<P>` または子の番号について、競合する branch・worktree・open PR がある（P-2 と同じ規則。`parent/<P>-` で始まるブランチも含む）
-3. 子の順番を決める。blocker を先にし、制約がなければ GitHub の sub-issue の順とする。件数の上限はない。
-4. 「全体の状況」をユーザーに示す。sub-issue の総数と、closed・open・作業対象（子）・対象外の件数、作業対象の番号とタイトル（実装順）、対象外の番号・タイトル・理由を含める。
-
-   ```text
-   #746 の sub-issue: 全7件（closed 5 / open 2 → 作業対象 1・対象外 1）
-   作業対象（実装順）: 1. #763 Slim playbook/principle contract tests …
-   対象外: #751 Require read-only GitHub token … （pending）
-   ```
-
-5. 対象外が1件でもあれば、この作業対象で進めてよいかを1つの質問で尋ね、`commands/work.md` の「Slack 通知に渡す状態」に従って返答を待つ。承認されるまで Phase 1 へ進まない。
+1. 対象外が1件でもあれば、この作業対象で進めてよいかを1つの質問で尋ね、`commands/work.md` の「Slack 通知に渡す状態」に従って返答を待つ。承認されるまで Phase 1 へ進まない。
    - 断られたら、何も変更せずに全体を終了する。
    - 作業対象を変えたい場合は、`pending` ラベルを付け外しして再実行するよう案内し、終了する。
    - この承認は作業対象の選定だけを決める。子ごとのプラン承認は省略しない。
-6. 対象外がなければ質問せずに、あれば承認を得てから、`commands/work.md` の Phase 1 へ進む。closed の sub-issue は、質問する理由にしない。子が1件だけでも、この経路を使う。
+2. 対象外がなければ質問せずに、あれば承認を得てから、呼び出し元へ戻る。closed の sub-issue は、質問する理由にしない。子が1件だけでも、この経路を使う。
 
 ## 親ブランチ
 

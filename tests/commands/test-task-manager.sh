@@ -49,18 +49,12 @@ fi
 # /work is the atomic, unified entry point.
 assert_contains "$WORK" '/work #123 #456 #789' 'work documents multi-issue input'
 assert_contains "$WORK" 'Phase 0: atomic read-only preflight' 'work owns atomic preflight'
-assert_contains "$WORK" '^#[1-9][0-9]*$' 'work validates every issue token'
-assert_contains "$WORK" 'invocation 全体を終了' 'one invalid issue stops the complete invocation'
-assert_contains "$WORK" '全 issue が implementation-ready' 'all issues must pass before mutation'
+assert_contains "$WORK" 'check-work.py' 'work invokes the common preflight'
+assert_contains "$WORK" '全 reasons' 'work reports every stop reason'
 assert_contains "$WORK" '`/work` は project-wide な調査を行わない' 'the parent leaves the project investigation to the worker'
 assert_contains "$TASK" 'project-wide な調査: `docs/.ai/repo.profile.json` を Read し' 'the worker investigates the project itself'
 assert_contains "$WORK" '1〜3件の accepted issue を、入力順、' 'issue input of any size routes to task-manager'
-assert_contains "$WORK" '#### blockedBy の判定' 'work defines the blockedBy judgement'
-assert_contains "$WORK" '入力に含まれ、blocked issue より前の位置にある' 'work allows blockers ordered earlier within the batch'
-assert_contains "$WORK" '順序の矛盾' 'work stops on blocker order contradictions'
-assert_contains "$WORK" '循環' 'work stops on dependency cycles'
-assert_contains "$WORK" 'blocker が open で入力に含まれない: 停止する' 'work stops on open blockers outside the batch'
-assert_absent "$WORK" '- open `blockedBy`' 'work no longer stops on any open blockedBy'
+assert_contains "$WORK" '競合判断のため candidates' 'agent assesses possible conflicts'
 assert_contains "$TASK_MANAGER" '全 blocker が `CLOSED` であることを' 'task-manager re-checks blockers before launching a worker'
 assert_contains "$WORK" 'stash restoration' 'work owns final stash restoration state'
 
@@ -373,8 +367,6 @@ WORK_MULTI="$REPO_DIR/components/commands/work-multi.md"
 WORK_MULTI_AUTO="$REPO_DIR/components/commands/work-multi-auto.md"
 SECOND_OPINION="$REPO_DIR/components/skills/second-opinion/SKILL.md"
 assert_contains "$WORK" 'worker とレビュアーは、必ずコンテナで動かす' 'work always uses containers'
-assert_contains "$WORK" 'それ以外の option は、廃止した `--no-container` を含めて、issue の取得や worktree の作成より前に、理由を報告して invocation 全体を終了する。無視して続行しない' 'work rejects the removed option before any work'
-assert_contains "$WORK_MULTI" '受け付けない option（廃止した `--no-container` を含む）や不正な `--agent` があれば、worktree も一時ファイルも作らず' 'work-multi rejects the removed option before it creates anything'
 assert_contains "$WORK_MULTI_AUTO" '（廃止した `--no-container` を含む）は、Step 1 のトリアージより前に、理由を報告して終了する' 'work-multi-auto rejects the removed option before the triage'
 assert_contains "$WORK_MULTI_AUTO" '`--no-worktree`: 委譲先を `/work-multi` から `/work` に変える' 'work-multi-auto keeps --no-worktree'
 assert_contains "$WORK_MULTI_AUTO" '`--agent <claude|codex|agy>`: 値は検証せず、そのまま委譲先へ渡す' 'work-multi-auto still forwards --agent'
@@ -389,8 +381,7 @@ assert_order() { # <file> <first> <second> <description>
     failures=$((failures + 1))
   fi
 }
-assert_order "$WORK" '廃止した `--no-container`' '### P-1:' 'the rejection precedes the repository checks'
-assert_order "$WORK_MULTI" '廃止した `--no-container`' 'git worktree add --detach' 'the rejection precedes the worktree creation'
+assert_order "$WORK_MULTI" 'check-work.py' 'git worktree add --detach' 'preflight precedes worktree creation'
 assert_order "$WORK_MULTI_AUTO" '廃止した `--no-container`' '## Step 1: 候補の提示' 'the rejection precedes the candidates'
 # Everything below the entry points is reachable only after the rejection, so it must not know the option at all.
 for f in "$TASK" "$TASK_MANAGER" "$TASK_SKILL" "$TASK_MANAGER_SKILL" "$SECOND_OPINION"; do
@@ -453,9 +444,6 @@ assert_contains "$TASK" 'issue・label・PR の書き込みと push は親が行
 assert_contains "$TASK_MANAGER_SKILL" 'Always run workers in containers' 'task-manager skill requires containers'
 
 # Worker agent selection, independent of the parent agent (issue #658).
-assert_contains "$WORK" 'option は `--agent <claude|codex|agy>` だけ' 'work accepts exactly one option'
-assert_contains "$WORK" '省略時は `worker_agent: claude`' 'work defaults the worker to Claude Code'
-assert_contains "$WORK" '値がない、`claude`・`codex`・`agy` 以外、重複は、理由を報告して invocation 全体を終了する' 'work rejects invalid --agent input'
 assert_contains "$TASK_MANAGER" 'worker_agent: claude | codex | agy' 'task-manager receives worker_agent'
 assert_contains "$TASK_MANAGER" '`.toolkit/commands` の絶対パス' 'all agents use the shared command root'
 assert_contains "$TASK_MANAGER" 'container-worker.sh start --agent <worker_agent> <prompt-file>' 'task-manager starts the selected agent'
@@ -469,7 +457,7 @@ for consumer in "$TASK" "$TASK_MANAGER"; do
 done
 
 # Container work without an issue number (issues #624, #628).
-assert_contains "$WORK" 'issue token がない場合は、P-0 で確認した作業内容を `work_request` として1件だけ委譲する' 'work accepts container runs without an issue number'
+assert_contains "$WORK" 'issue token がない場合は、Phase 0 で確認した作業内容を `work_request` として1件だけ委譲する' 'work accepts container runs without an issue number'
 assert_contains "$TASK_MANAGER" 'work_request: <issue 番号のない1件の作業内容>' 'task-manager accepts one job without an issue number'
 assert_contains "$TASK_MANAGER" 'プランの承認が作成の承認を兼ねる' 'one plan approval covers the issue creation'
 assert_contains "$TASK_MANAGER" '作成できなければ worker を再開せず停止して報告する' 'a failed issue creation never resumes the worker'
@@ -569,7 +557,6 @@ assert_contains "$SECOND_OPINION" 'Not run: --agent <worker_agent> was explicitl
 assert_contains "$SECOND_OPINION" 'assigns `worker_agent` as `reviewer_agent` in a fresh read-only review container and conversation' 'second-opinion documents fresh read-only review with the explicit agent'
 assert_contains "$TASK_MANAGER" '`worker_agent_explicit: true`（`--agent` が明示指定された場合）は比較を常に省略し、`worker_agent` だけを `start` して `Plan Second Opinion` に `Not run: --agent <worker_agent> was explicitly specified` を記録し、`reviewer_agent` にも `worker_agent` を設定する' 'task-manager skips second-opinion and assigns worker_agent as reviewer_agent when --agent is explicit'
 assert_contains "$TASK_MANAGER" 'レビューは毎回、新しい読み取り専用コンテナと新しい会話で始まる（プラン作成・実装・前回レビューの会話を `resume` しない）' 'task-manager requires a fresh read-only review container and conversation'
-assert_contains "$WORK" '`true` の場合、`/task-manager` は `second-opinion` を省略し、プラン作成・実装・PR レビュー（新しい読み取り専用コンテナと新しい会話）をすべて指定された `worker_agent` で行う' 'work documents that explicit --agent handles planning, implementation, and PR review'
 assert_contains "$REVIEW_MERGE" '`--agent` 明示時は指定された agent、未指定時は `skills/second-opinion/SKILL.md` で実装を担当しなかった候補または既定の `agy`' 'review-merge documents explicit --agent reviewer selection'
 assert_contains "$REVIEW_MERGE_SKILL" 'never resume a planning, implementation, or earlier review conversation' 'review-merge skill forbids resuming implementation conversations'
 assert_contains "$REPO_DIR/components/skills/task-manager/SKILL.md" 'When `--agent` was explicitly specified (`worker_agent_explicit: true`), skip `second-opinion` and use `worker_agent` for planning, implementation, and PR review' 'task-manager skill documents explicit --agent behavior'
