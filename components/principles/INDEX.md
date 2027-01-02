@@ -52,7 +52,9 @@ Playbook は、`task.md` の基本 ToDo に手順を差し込むモジュール�
 | [`type-system-discipline.md`](type-system-discipline.md) | 型や関数のシグネチャを決める |
 | [`redesign-from-first-principles.md`](redesign-from-first-principles.md) | 既存の設計に新しい要件を組み込む |
 | [`exhaust-the-design-space.md`](exhaust-the-design-space.md) | コードベースに前例のない設計や UI を決める |
+| [`experience-first.md`](experience-first.md) | 利用者が触れる画面・CLI・出力などの振る舞いや、どの機能を含めるかを決める |
 | [`make-operations-idempotent.md`](make-operations-idempotent.md) | 再実行、中断、再試行がありうる操作を作る |
+| [`separate-before-serializing-shared-state.md`](separate-before-serializing-shared-state.md) | 複数のプロセス、または稼働中のサービスと検証処理が、同じファイル・出力ディレクトリ・ブランチ・状態に書き込む可能性がある |
 | [`least-privilege-and-separation.md`](least-privilege-and-separation.md) | ワーカー、サブエージェント、CLI、バッチ、API 連携など、副作用や認証情報を扱う境界を設計する |
 
 ### 変更の進め方
