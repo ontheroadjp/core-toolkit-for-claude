@@ -39,7 +39,7 @@ from lib.container_logs import OK, ReadResult, WorkerLogs, export_worker_logs, r
 
 # Embedded per output row so the append-only summary stays parseable across future schema changes.
 # 2: added `source`; rows without it are from the host (issue #690).
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 AGENT_CLAUDE = "claude"
 AGENT_CODEX = "codex"
 SOURCE_HOST = "host"
@@ -70,6 +70,7 @@ class Turn:
     output: int
     reads: list[str] | None  # None = not supported by this agent
     tool_calls: int
+    context: int | None = None
 
 
 @dataclass
@@ -80,6 +81,25 @@ class Session:
     bad_lines: int = 0
     unreadable: bool = False
     source: str = SOURCE_HOST
+    boundaries: set[datetime] = field(default_factory=set)
+
+
+def context_size(usage: dict[str, object], *keys: str) -> int | None:
+    total = 0
+    for key in keys:
+        value = usage.get(key)
+        if type(value) is not int or value < 0:
+            return None
+        total += value
+    return total
+
+
+def record_boundary(session: Session, data: dict[str, object]) -> None:
+    ts = parse_ts(data.get("timestamp"))
+    if ts is None:
+        session.bad_lines += 1
+    else:
+        session.boundaries.add(ts)
 
 
 def week_label(week: WeekKey) -> str:
@@ -174,6 +194,8 @@ def read_claude_turns(session: Session, rows: Iterable[dict[str, object]]) -> No
     by_message: dict[str, Turn] = {}
     seen_tool_ids: set[str] = set()
     for data in rows:
+        if data.get("type") == "system" and data.get("subtype") == "compact_boundary":
+            record_boundary(session, data)
         if data.get("type") != "assistant":
             continue
         message = data.get("message")
@@ -193,6 +215,7 @@ def read_claude_turns(session: Session, rows: Iterable[dict[str, object]]) -> No
                 model=model if isinstance(model, str) else "",
                 cwd=cwd if isinstance(cwd, str) else "",
                 input=as_int(usage.get("input_tokens")),
+                context=context_size(usage, "input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"),
                 cache_read=as_int(usage.get("cache_read_input_tokens")),
                 cache_write=as_int(usage.get("cache_creation_input_tokens")),
                 output=as_int(usage.get("output_tokens")),
@@ -226,6 +249,8 @@ def read_codex_turns(session: Session, rows: Iterable[dict[str, object]]) -> Non
     model = ""
     last_total = -1
     for data in rows:
+        if data.get("type") == "compacted":
+            record_boundary(session, data)
         payload = data.get("payload")
         if not isinstance(payload, dict):
             continue
@@ -268,6 +293,7 @@ def read_codex_turns(session: Session, rows: Iterable[dict[str, object]]) -> Non
                     model=model,
                     cwd=cwd,
                     input=max(as_int(last.get("input_tokens")) - cached, 0),
+                    context=context_size(last, "input_tokens"),
                     cache_read=cached,
                     cache_write=as_int(last.get("cache_write_input_tokens")),
                     output=as_int(last.get("output_tokens")),
@@ -343,6 +369,7 @@ def merge_sessions(sessions: Iterable[Session]) -> list[Session]:
         first.turns.extend(turn for turn in session.turns if turn_identity(turn) not in known)
         first.turns.sort(key=lambda t: t.ts)
         first.bad_lines += session.bad_lines
+        first.boundaries.update(session.boundaries)
         first.unreadable = first.unreadable and session.unreadable
     return list(merged.values())
 
@@ -377,6 +404,8 @@ def load_sessions(args: argparse.Namespace) -> tuple[list[Session], dict[str, ob
 @dataclass
 class Group:
     sessions: set[str] = field(default_factory=set)
+    peaks: dict[str, int] = field(default_factory=dict)
+    compactions: dict[str, int] = field(default_factory=dict)
     turns: int = 0
     input: int = 0
     cache_read: int = 0
@@ -424,6 +453,7 @@ def collect(sessions: Iterable[Session]) -> Collected:
             continue
         # per (week, session) read state: seen paths, tool-call counter, first-read step
         read_state: dict[WeekKey, tuple[set[str], list[int]]] = {}
+        timeline: list[tuple[datetime, GroupKey]] = []
         for turn in session.turns:
             if turn.model in INVALID_MODELS or not turn.cwd:
                 continue
@@ -431,6 +461,11 @@ def collect(sessions: Iterable[Session]) -> Collected:
             key = (week, session.source, session.agent, turn.model, repo_name(turn.cwd))
             group = result.groups.setdefault(key, Group())
             group.sessions.add(session.session_id)
+            if turn.context is not None:
+                group.peaks[session.session_id] = max(group.peaks.get(session.session_id, 0), turn.context)
+            if not session.bad_lines:
+                group.compactions.setdefault(session.session_id, 0)
+                timeline.append((turn.ts, key))
             group.turns += 1
             group.input += turn.input
             group.cache_read += turn.cache_read
@@ -454,6 +489,11 @@ def collect(sessions: Iterable[Session]) -> Collected:
             other_calls = turn.tool_calls - len(turn.reads)
             if other_calls > 0 and counter[1] < 0:
                 counter[0] += other_calls
+        # Boundaries have no model. Attribute once to the preceding call in the same week.
+        for ts in session.boundaries:
+            previous = max((item for item in timeline if item[0] <= ts and item[1][0] == week_of(ts)), default=None)
+            if previous:
+                result.groups[previous[1]].compactions[session.session_id] += 1
     return result
 
 
@@ -471,6 +511,12 @@ def build_row(key: GroupKey, group: Group, generated_at: str) -> dict[str, objec
         "model": model,
         "repo": repo,
         "sessions": len(group.sessions),
+        "peak_context_sessions": len(group.peaks),
+        "peak_context_tokens_median": statistics.median(group.peaks.values()) if group.peaks else None,
+        "peak_context_tokens_max": max(group.peaks.values(), default=None),
+        "compaction_observed_sessions": len(group.compactions),
+        "compactions": sum(group.compactions.values()) if group.compactions else None,
+        "compacted_sessions": sum(n > 0 for n in group.compactions.values()) if group.compactions else None,
         "turns": group.turns,
         "input_tokens": group.input,
         "cache_read_tokens": group.cache_read,

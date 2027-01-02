@@ -583,6 +583,21 @@ cleanup() {
 # It is kept outside sessions/, which the Stop hook deletes, because the analysis spans sessions.
 RUN_STATUS="" # empty until the worker has ended
 RUN_STARTED_AT=""
+metric_start=""
+metric_end=""
+
+worker_metrics() {
+    local reader="$TOOLKIT_ROOT/components/scripts/worker-metrics.py"
+    [[ -n "$metric_start" && -n "$metric_end" && "$SESSION_ID" =~ $UUID_PATTERN ]] || return 1
+    if [[ "$AGENT" == codex && "$subcommand" == review ]]; then
+        timeout -k 1 5 python3 -IB "$reader" review "$WORK_DIR/out" "$metric_start" "$metric_end"
+    else
+        # Only numeric results leave the volume. Never export the transcript (#767).
+        timeout -k 1 5 docker run --rm -i --network none --read-only --cap-drop ALL \
+            --mount "type=volume,src=$AGENT_VOLUME,dst=/logs,readonly" \
+            "$(image_name)" python3 -IB - "$AGENT" /logs "$metric_start" "$metric_end" "$SESSION_ID" <"$reader"
+    fi
+}
 WORKER_EXIT_CODE=""
 CONTAINER_STATE=""
 
@@ -611,18 +626,28 @@ record_run() {
     { IFS= read -r repo; IFS= read -r branch; } <<<"$(run_location 2>/dev/null)"
     session="$(session_id_resolve "")"
     case "$session" in process-*) session="" ;; esac # changes with every call
-    line="$(jq -cn --argjson schema "$RUN_LOG_SCHEMA" --arg ts "$RUN_STARTED_AT" --argjson duration "$SECONDS" \
+    local duration=$SECONDS metrics
+    metrics="$(worker_metrics)" || metrics=""
+    line="$(jq -cn --argjson schema "$RUN_LOG_SCHEMA" --arg ts "$RUN_STARTED_AT" --argjson duration "$duration" \
+        --arg id "$SESSION_ID" --arg uuid "$UUID_PATTERN" --arg raw "$metrics" \
         --arg repo "$repo" --arg branch "$branch" --arg subcommand "$subcommand" --arg agent "$AGENT" \
         --arg access "$access" --arg status "${status:-environment_error}" --arg reason "$reason" \
         --arg exit_code "$exit_code" --arg worker_exit_code "$WORKER_EXIT_CODE" \
         --arg container "$CONTAINER_STATE" --argjson built "$IMAGE_BUILT" --arg session "$session" '
         def optional: if . == "" then null else . end;
         def code: if . == "" then null else tonumber end;
+        (($raw | fromjson? | objects) // {}) as $m |
+        def metric: if type == "number" and . >= 0 and . == floor then . else null end;
         {schema: $schema, ts: $ts, duration_sec: $duration, repo: ($repo | optional), branch: ($branch | optional),
          subcommand: $subcommand, worker_agent: (if $agent | IN("claude", "codex", "agy") then $agent else null end),
          approved: ($access == "writable"), status: $status, error_reason: ($reason | optional),
          exit_code: ($exit_code | code), worker_exit_code: ($worker_exit_code | code),
-         container_state: ($container | optional), image_built: $built, parent_session: ($session | optional)}')" \
+         container_state: ($container | optional), image_built: $built, parent_session: ($session | optional),
+         worker_session_id: (if $id | test($uuid) then $id else null end),
+         turns: ($m.turns | metric), input_tokens: ($m.input_tokens | metric),
+         cache_read_tokens: ($m.cache_read_tokens | metric), cache_write_tokens: ($m.cache_write_tokens | metric),
+         output_tokens: ($m.output_tokens | metric), peak_context_tokens: ($m.peak_context_tokens | metric),
+         compacted: (if ($m.compacted | type) == "boolean" then $m.compacted else null end)}')" \
         || return 1
     log="${CLAUDE_CODE_KIT_WORKER_LOG:-${CLAUDE_CODE_KIT_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/claude-code-kit}/container-worker/runs.jsonl}"
     # One short append per run, so that parallel runs cannot mix their lines.
@@ -747,6 +772,7 @@ run_worker() {
         "${history[@]}" before || echo 'History unavailable; replay disabled' >&2
     fi
     started_at=$SECONDS
+    metric_start="$(date -u +%Y-%m-%dT%H:%M:%S.%6NZ)" || metric_start=""
     # Run in the background: bash handles a trap during `wait`, but not during a foreground command.
     # Docker takes the value of GH_TOKEN from its own environment, so that `ps` does not show it.
     GH_TOKEN="$WORKER_GH_TOKEN" docker run --rm -i --init --cidfile "$WORK_DIR/cid" --name "$CONTAINER_NAME" \
@@ -771,6 +797,7 @@ run_worker() {
         kill -0 "$DOCKER_PID" 2>/dev/null || break
     done
     elapsed=$((SECONDS - started_at))
+    metric_end="$(date -u +%Y-%m-%dT%H:%M:%S.%6NZ)" || metric_end=""
     if [[ ${#history[@]} -gt 0 ]]; then
         "${history[@]}" after --seconds "$elapsed" || echo 'History incomplete; replay disabled' >&2
     fi

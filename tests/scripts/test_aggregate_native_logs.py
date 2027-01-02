@@ -109,6 +109,27 @@ def read_rows(path: Path) -> list[dict[str, object]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
+def test_weekly_session_peaks_and_compaction(tmp_path: Path) -> None:
+    root = tmp_path / "claude" / "proj"
+    write_jsonl(root / "a.jsonl", [claude_line("a", W49), claude_line("b", W49),
+        dict(type="system", subtype="compact_boundary", timestamp=W49),
+        dict(type="user", isCompactSummary=True, timestamp=W49)])
+    write_jsonl(root / "b.jsonl", [claude_line("c", W49, usage=(10, 0, 0, 2))])
+    path = tmp_path / "codex" / "rollout-test.jsonl"
+    codex_session(path, W49)
+    with path.open("a") as stream:
+        print(json.dumps(dict(type="compacted", timestamp=W49)), file=stream)
+    agg.run(make_args(tmp_path), NOW)
+    rows = {r["agent"]: r for r in read_rows(tmp_path / "out" / "summary.jsonl")}
+    assert rows["claude"]["peak_context_tokens_median"] == 70
+    assert rows["claude"]["peak_context_tokens_max"] == 130
+    assert rows["codex"]["peak_context_tokens_max"] == 150
+    for row in rows.values():
+        assert row["schema"] == 3
+        assert row["compactions"] == row["compacted_sessions"] == 1
+        assert row["compaction_observed_sessions"] == row["peak_context_sessions"] == row["sessions"]
+
+
 def test_claude_dedupes_message_ids_and_aggregates_tokens(tmp_path: Path) -> None:
     write_jsonl(
         tmp_path / "claude" / "proj" / "s1.jsonl",

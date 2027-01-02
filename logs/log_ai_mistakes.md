@@ -1650,7 +1650,7 @@ date: 2027-01-02
 agent: task-worker
 workflow: task
 step: task Phase 1 Step 2
-issue_pr: #821
+issue_pr: #821 / PR #826
 category: wrong_assumption
 detected_by: self
 what_happened: 承認前の関数を再利用しようとしてコマンド実行前に TypeError が発生した。
@@ -1658,4 +1658,19 @@ root_cause: 不明
 impact: 関数を定義し直し1回再実行した。
 preventable_by: skill_change
 improvement: 2027-01-02-043557053 worker が再開後に未定義の変数で規約を読もうとした の再発。対策は issue で決める。
+status: open
+
+### 2027-01-02-140754030 worker が再開後に前回の実行で定義した補助関数を呼び出した
+date: 2027-01-02
+agent: container task-worker
+workflow: task
+step: task Phase 1 Step 2
+issue_pr: #767
+category: wrong_assumption
+detected_by: self
+what_happened: プラン確定のために再開された worker が、前回の実行で定義した補助関数を使って追加調査をしようとし、ツール呼び出し1件が実行前に失敗した。過去の同じ失敗: 2027-01-02-043557053、2027-01-02-045101656。
+root_cause: 不明
+impact: ツール呼び出しの失敗が1回。シェルへの切り替えや再読はなく、リポジトリの変更もない。
+preventable_by: unknown
+improvement: 対策は issue で決める。過去の記録は 2027-01-02-043557053「worker が再開後に未定義の変数で規約を読もうとした」、2027-01-02-045101656「worker が再開後に未定義のツール用関数を呼び出した」
 status: open

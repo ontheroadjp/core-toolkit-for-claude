@@ -278,6 +278,8 @@ DOCKERFILE
   check 'a finished container is gone' no_container
   logged 'a success' "start $AGENT false ok null 0 removed false"
   session_id=$(sed -n 's/^session_id: //p' "$OUT")
+  check 'logged worker session matches the CLI' [ "$(newest_log '.worker_session_id')" = "$session_id" ]
+  check 'missing transcript does not invent a peak' [ "$(newest_log '.peak_context_tokens')" = null ]
 
   run resume --approved "$session_id" <<<'true'
   check '--approved without an approval record is refused' [ "$code" -eq 2 ]
@@ -291,8 +293,17 @@ DOCKERFILE
   run resume "$session_id" < <(
     readonly_repository_probes
     printf 'cat /opt/worker/%s/marker\n' "$config_dir"
+    if [ "$AGENT" = claude ]; then
+      printf 'mkdir -p ~/.claude/projects/test\n'
+      # shellcheck disable=SC2016 # date runs inside the worker and jq supplies $ts.
+      printf 'jq -cn --arg ts "$(date -u +%%Y-%%m-%%dT%%H:%%M:%%S.%%6NZ)" %q >~/.claude/projects/test/%s.jsonl\n' \
+        '{type:"assistant",timestamp:$ts,message:{id:"m",usage:{input_tokens:3,cache_read_input_tokens:4,cache_creation_input_tokens:1,output_tokens:2}}}' "$session_id"
+    fi
   )
   check 'resume without --approved succeeds' [ "$code" -eq 0 ]
+  if [ "$AGENT" = claude ]; then
+    check 'resume reads the matching volume transcript' [ "$(newest_log '.peak_context_tokens')" = 8 ]
+  fi
   check_readonly_repository 'resume without --approved'
   check 'resume reports the same session id' line "session_id: $session_id"
   check 'the login volume survives the container' line kept
