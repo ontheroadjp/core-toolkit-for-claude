@@ -12,6 +12,7 @@
 #              blocked-by-held | unlisted-blocker | blockers-truncated
 #   excluded   label:<name> | management:sub-issues | management:task-list | requested
 #
+#   children lists local open child numbers (including excluded ones) for presentation after classification.
 # Exit: 0 printed / 2 usage, gh failure, unexpected answer, or more issues than one listing holds
 set -euo pipefail
 
@@ -51,16 +52,20 @@ def checked:
               and (.labels | type) == "array" and (.subIssues.totalCount | type) == "number"
               and (.blockedBy.totalCount | type) == "number" and (.blockedBy.nodes | type) == "array";
               "unexpected issue fields")
+      | require(has("parent") and (.parent == null or
+                ((.parent.number | type) == "number" and (.parent.url | type) == "string"));
+                "unexpected parent fields")
       | require(all(.blockedBy.nodes[]; (.url | type) == "string" and (.state | IN("OPEN", "CLOSED")));
                 "unexpected blockedBy fields"));
 
 def exclusion:
   ([.labels[].name | select(IN($labels[]))] | first) as $label
   | if $label then "label:\($label)"
-    elif .subIssues.totalCount > 0 then "management:sub-issues"
+    elif .number | IN($requested[]) then "requested"
+    elif .subIssues.totalCount > 0 then
+      if .children == [] then "management:sub-issues" else null end
     elif (.body // "") | test("(^|\n)[ \t]*[-*+] \\[ \\][ \t]+([\\w.-]+/[\\w.-]+)?(#|https?://[^ \t\r\n]+/issues/)[0-9]+")
       then "management:task-list"
-    elif .number | IN($requested[]) then "requested"
     else null end;
 
 # Every URL that can be reached from $start through $graph; $start itself only when it is on a cycle.
@@ -72,26 +77,35 @@ def reachable($graph; $start):
       | if .seen[$url] then . else .seen[$url] = true | .todo += ($graph[$url] // []) end)
   | .seen;
 
-def summary: {number, title, url, labels: [.labels[].name], author: .author.login, parent: .parent.number, updatedAt};
+def summary: {number, title, url, labels: [.labels[].name], author: .author.login,
+              parent: .parent.number, children: [.children[].number], updatedAt};
 
 checked
 | sort_by(.number)
+# Reverse the complete open listing, not the potentially truncated subIssues.nodes (#812).
+| (map(select(.parent)) | group_by(.parent.url) | map({key: .[0].parent.url, value: .}) | from_entries) as $children
+| map(.children = ($children[.url] // [])
+      | require((.children | length) <= .subIssues.totalCount; "inconsistent child count"))
 | map(. + {excluded: exclusion,
            truncated: (.blockedBy.totalCount > (.blockedBy.nodes | length)),
            open: [.blockedBy.nodes[] | select(.state == "OPEN") | .url]})
+| map(select(.excluded | not)) as $eligible
+# Grow the set of issues that can be finished; whatever never enters it is held.
+| ({ok: {}, grown: true}
+   | until(.grown | not;
+       .ok as $ok
+       | [$eligible[] | select(($ok[.url] | not) and (.truncated | not) and all(.open[]; $ok[.])
+                              and (.children == [] or any(.children[]; $ok[.url]))) | .url] as $new
+       | .ok += ($new | map({key: ., value: true}) | from_entries)
+       | .grown = ($new != []))
+   | .ok) as $ok
+| map(if (.excluded | not) and .children != [] and (any(.children[]; $ok[.url]) | not)
+      then .excluded = "management:sub-issues" else . end)
 | INDEX(.url) as $by_url
 | map(select(.excluded | not)) as $candidates
 | ($candidates | INDEX(.url)) as $candidate
 | ($candidates | map({key: .url, value: [.open[] | select($candidate[.])]}) | from_entries) as $graph
 | ($candidates | map({key: .url, value: reachable($graph; .url)}) | from_entries) as $behind
-# Grow the set of issues that can be finished; whatever never enters it is held.
-| ({ok: {}, grown: true}
-   | until(.grown | not;
-       .ok as $ok
-       | [$candidates[] | select(($ok[.url] | not) and (.truncated | not) and all(.open[]; $ok[.])) | .url] as $new
-       | .ok += ($new | map({key: ., value: true}) | from_entries)
-       | .grown = ($new != []))
-   | .ok) as $ok
 | def on_cycle($url): $behind[$url][$url] // false;
   def unblocks: .url as $url | [$candidates[] | select($ok[.url] and $behind[.url][$url]) | .number];
   def obstacle($own; $blocker):
