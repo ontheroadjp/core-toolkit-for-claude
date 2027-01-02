@@ -99,14 +99,12 @@
 
 対象は、この実行で作られた worktree と作業ブランチだけとする。名前が似ているだけのものには触れない。既にないものは飛ばす。
 
-1. **worktree**（`--no-worktree` では行わない）: `START_DIR` で `worktree-status.sh` を実行する。差分がなく、どのブランチにも `origin/main` にも含まれない commit が worktree の HEAD になければ、次の順に実行する。
-   1. `link-worktree-untracked.sh unlink`
-   2. `git worktree remove "<worktree の絶対パス>"`
+1. **worktree**（`--no-worktree` では行わない）: `START_DIR` で `python3 -IB .toolkit/scripts/cleanup-worktree.py unstarted "<worktree の絶対パス>"` を実行する。
 2. **merge 済みのローカルブランチ**: 次のどちらかで merge 済みと確認できた場合だけ、`git branch -d -- "<branch>"` を実行する。`git branch -d` は、push 済みなら未 merge のブランチも削除するため、成功することを merge 済みの証拠にしない。
    - ブランチの先端が `origin/main` に含まれる
    - PR が `MERGED` で、PR の head SHA がブランチの先端と一致する
 
-条件を満たさない、または削除を拒否されたものは残し、Step 5 で報告する。`unlink` の後に worktree の削除が失敗したら、`link-worktree-untracked.sh link-toolkit` でリンクを戻す。片付けの失敗は、バッチの結果を変えない。
+残したもののパスと理由を Step 5 で報告する。片付けの失敗は、バッチの結果を変えない。
 
 ### エラーで止まったバッチ
 

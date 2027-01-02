@@ -25,9 +25,17 @@ assert_absent() {
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-# Extract the reference decision script from the command spec.
-awk '/^```bash close-issue-plan$/{f=1;next} /^```$/{f=0} f' "$CMD" > "$TMP/plan.sh"
-if [ -s "$TMP/plan.sh" ]; then pass 'decision script extracted from command spec'; else fail 'decision script extracted from command spec'; fi
+plan="$REPO_DIR/components/scripts/close-issue-plan.sh"
+criteria() { python3 -IB "$REPO_DIR/components/scripts/parent-done-criteria.py"; }
+items=$'- [ ] first\n- second\n  detail'
+if [[ $(printf '## Done Criteria\n%s\n## Notes\n- ignored\n' "$items" | criteria) == "$items" ]]; then
+  pass 'criteria only'
+else
+  fail 'criteria only'
+fi
+for body in missing '## Done Criteria' $'## Done Criteria\nunknown' $'## Done Criteria\n- a\n## Done Criteria\n- b'; do
+  if criteria <<< "$body" 2>/dev/null; then fail 'invalid criteria'; else pass 'hold parent'; fi
+done
 
 # Mock gh: serves fixtures from $FIXTURES for `gh api repos/:owner/:repo/issues/<N>[/parent|/sub_issues]`.
 mkdir -p "$TMP/bin"
@@ -54,7 +62,7 @@ run_plan() { # sets OUT and RC
   local issue_arg=$1
   shift
   set +e
-  OUT=$(PATH="$TMP/bin:$PATH" bash "$TMP/plan.sh" "$issue_arg" "$@" 2>/dev/null)
+  OUT=$(PATH="$TMP/bin:$PATH" bash "$plan" "$issue_arg" "$@" 2>/dev/null)
   RC=$?
   set -e
 }

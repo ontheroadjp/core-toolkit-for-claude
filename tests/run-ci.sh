@@ -40,6 +40,8 @@ workflow_tests() {
     tests/commands/test-playbooks-principles.sh \
     tests/scripts/test-container-worker.sh \
     tests/scripts/test-link-worktree-untracked.sh \
+    tests/scripts/test-cleanup-worktree.sh \
+    tests/scripts/test-filter-generated-paths.sh \
     tests/scripts/test-read-spec.sh \
     tests/scripts/test-merge-pr.sh \
     tests/scripts/test-deliver-pr.sh \

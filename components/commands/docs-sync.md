@@ -43,32 +43,7 @@ git diff main...HEAD を事実とする。以下は docs-sync タスクリスト
 
 #### Step 3. 関係ファイルの絞り込みとピンポイント diff 取得
 - 既に読み込み済みの `docs/.ai/repo.profile.json`（`/work` からの引き継ぎや、container worker を含む `/task` の同じ会話での既読）がある場合はそれを再利用して `generated_paths` を確認し、再読込しない（未読込の場合のみ Read する）。未設定または空配列なら Step 1 の全件一覧を使い、以下の Python 処理は実行しない。宣言が空でない配列の場合だけ、次の照合処理を実行する。空でない文字列の配列以外の値は設定の誤りとして報告し、同期を停止する。
-- 照合処理はリポジトリルートで実行し、一致するパスを除いた一覧を NUL 区切りで返す。glob は大文字・小文字を区別してリポジトリルート相対パス全体に照合し、`*` は `/` にも一致する。
-
-    ```bash
-    python3 - <<'PY'
-    import json
-    import os
-    import subprocess
-    import sys
-    from fnmatch import fnmatchcase
-    from pathlib import Path
-
-    profile = json.loads(Path("docs/.ai/repo.profile.json").read_text(encoding="utf-8"))
-    patterns = profile.get("generated_paths", [])
-    if not isinstance(patterns, list) or any(
-        not isinstance(pattern, str) or not pattern for pattern in patterns
-    ):
-        sys.exit("generated_paths must be an array of non-empty glob strings")
-
-    changed_paths = subprocess.check_output(
-        ["git", "diff", "main...HEAD", "--name-only", "-z"]
-    )
-    for path in changed_paths.split(b"\0")[:-1]:
-        if not any(fnmatchcase(os.fsdecode(path), pattern) for pattern in patterns):
-            sys.stdout.buffer.write(path + b"\0")
-    PY
-    ```
+- リポジトリルートで `python3 -IB .toolkit/scripts/filter-generated-paths.py <Step 1 の比較基準>` を実行し、NUL 区切りの出力を使う。失敗時は理由を報告して停止する。
 
 - Step 1 のファイル一覧と Step 2 の引き継ぎ事項をもとに、docs および README.md の更新に関係するファイルを絞り込む
 - 以下は除外する（差分を取得しない）:

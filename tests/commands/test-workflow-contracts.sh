@@ -420,7 +420,7 @@ assert_contains "$GIT_PR" '呼び出し元（`/task`・`/concept-maker`）から
 assert_contains "$GIT_PR" '内部引き継ぎファイルは公開 PR 本文に含めない' 'git-pr keeps internal handoff notes out of public PR bodies'
 assert_contains "$REVIEW_MERGE" 'Step 1.2 を再利用' 'review uses verified PR view'
 assert_contains "$REVIEW_MERGE" '親 chain の解決は重複走査しない' 'review-merge avoids triple-walking parent chain'
-assert_contains "$CLOSE_ISSUE" 'parent_chain=${2:-}' 'close-issue-plan accepts pre-resolved parent chain argument'
+assert_contains "$CLOSE_ISSUE" 'close-issue-plan.sh <N> [<親番号列>|none]' 'close-issue passes resolved chain'
 assert_contains "$TRIAGE" 'docs/design_decisions.md' 'triage uses decisions'
 assert_not_contains "$SHARED_AGENTS" 'Stop hook が削除' 'shared AGENTS.md no longer falsely claims Stop hook deletes /tmp'
 assert_contains "$SHARED_AGENTS" '削除は OS の `/tmp` ポリシーに委ねる。Stop hook は完了時に state 領域のみ削除する' 'shared AGENTS.md /tmp cleanup matches cleanup-session.sh'
@@ -568,9 +568,7 @@ assert_contains "$WORK_MULTI_AUTO" '完了も除外も1件もなければ止め�
 assert_contains "$WORK_MULTI_AUTO" 'worktree もブランチも、clean かどうかにかかわらず何も削除しない' 'work-multi-auto deletes nothing after an error'
 assert_contains "$WORK_MULTI_AUTO" '次のどちらかで merge 済みと確認できた場合だけ、`git branch -d' 'work-multi-auto proves the merge before deleting a branch'
 assert_contains "$WORK_MULTI_AUTO" '`git worktree remove --force`、`git branch -D`、リモートブランチの削除、PR の close、stash の操作は行わない' 'work-multi-auto forbids forced cleanup'
-unlink_line=$(grep -nF '1. `link-worktree-untracked.sh unlink`' "$WORK_MULTI_AUTO" | cut -d: -f1)
-remove_line=$(grep -nF '2. `git worktree remove "' "$WORK_MULTI_AUTO" | cut -d: -f1)
-check 'work-multi-auto unlinks before it removes the worktree' [ "${unlink_line:-0}" -lt "${remove_line:-0}" ]
+assert_contains "$WORK_MULTI_AUTO" 'cleanup-worktree.py unstarted' 'auto cleanup uses the pre-start guard'
 assert_contains "$WORK" 'open issue の選定は `/triage-issues`、選ばれた issue の引き渡しは `/work-multi-auto` が担う' 'work points to the owners of issue selection and handover'
 check '/work-multi-auto has a skill' [ -f "$REPO_DIR/components/skills/work-multi-auto/SKILL.md" ]
 for retired in commands/work-backlog.md skills/work-backlog; do

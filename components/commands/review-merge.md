@@ -166,7 +166,7 @@ CI の判定・待機・squash merge・ローカル `main` 同期は、下記「
 5. merge 成功後、対象 `issue` 番号がある場合のみ `commands/close-issue.md` を issue 番号で実行する（`/work` 経由ではなく直接呼ぶ）。親 chain の解決は重複走査しない:
    - `standalone`: Step 1.8 で解決・宣言済みの親 chain をそのまま再利用し、`/parent` を再走査しない。
    - `task-manager`: 呼び出し元から `parent_issue: none` を受け取っている場合は親 chain を `none` として `/parent` を走査しない。`parent_issue` が指定済みならその親から、未指定なら `<N>` から 1 回だけ `gh api repos/:owner/:repo/issues/.../parent` で祖先を解決する（read のみ）。
-   解決した番号（なければ `none`）を `close-issue-plan` の第 2 引数として渡し、その番号だけを `close-issue` に渡して close する（確認は挟まない）。`close-issue` の失敗・未 close・親の保留は merge 結果に影響せず、`close_issue_result` に事実のまま含める。merge していない場合は呼ばない。
+   解決した番号（なければ `none`）を `close-issue-plan.sh` の第 2 引数として渡し、その番号だけを `close-issue` に渡して close する（確認は挟まない）。`close-issue` の失敗・未 close・親の保留は merge 結果に影響せず、`close_issue_result` に事実のまま含める。merge していない場合は呼ばない。
 6. `status: merged` と構造化出力を返す（`standalone` では最終報告を出力する）。
 
 ## 共通の merge 手順
