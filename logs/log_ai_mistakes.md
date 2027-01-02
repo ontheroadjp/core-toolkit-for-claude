@@ -548,7 +548,7 @@ root_cause: 仕様に従わなかった
 impact: 値は出力されていない。調査コマンドを1回やり直した。
 preventable_by: none
 improvement: 環境変数を確認するときは、必要な名前を指定した `printenv <NAME>` を使う。一覧を出力してから絞り込まない。
-status: open
+status: addressed(#821)
 
 ### 2026-12-29-01 wip コミットの squash を飛ばして commit し、追跡対象外の symlink を履歴に入れた
 date: 2026-12-29
@@ -863,7 +863,7 @@ root_cause: 仕様に従わなかった
 impact: コマンドの再実行が1回発生した。値の漏洩や作業停止はなし。
 preventable_by: doc
 improvement: 特定の環境変数の有無確認には env ではなく printenv <変数名> を使う規約を worker 向けの調査手順でも徹底する。
-status: open
+status: addressed(#821)
 
 ### 2026-12-30-184911062 worktree に cd してから container-worker.sh resume --approved を実行し delivery-snapshot 未検出で拒否された
 date: 2026-12-30
@@ -1583,7 +1583,7 @@ root_cause: 仕様に従わなかった
 impact: コマンドの再実行が1回発生した。値の漏洩や作業停止はなし。
 preventable_by: doc
 improvement: 2026-12-28-01「環境変数を一覧表示するコマンドを調査中に実行しようとした」と同じ失敗の再発。対策は issue で決める。
-status: open
+status: addressed(#821)
 
 ### 2027-01-02-114953547 PR 本文の説明文が closing keyword と解釈され、完了条件の確認前に別の issue が自動で閉じた
 date: 2027-01-02
