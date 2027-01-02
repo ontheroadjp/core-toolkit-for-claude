@@ -12,6 +12,9 @@ export XDG_CONFIG_HOME="$TMP_DIR/xdg"
 export GIT_CONFIG_GLOBAL=/dev/null
 export GIT_CONFIG_NOSYSTEM=1
 mkdir -p "$XDG_CONFIG_HOME"
+# The GitHub token of the developer must not be read or replaced.
+export CLAUDE_CODE_KIT_STATE_HOME="$TMP_DIR/kit-state"
+unset CLAUDE_CODE_KIT_GH_READONLY_TOKEN
 mkdir -p "$TEST_HOME/.claude/commands"
 git init -q "$PROJECT_ROOT"
 
@@ -571,6 +574,75 @@ for results in '["skipped"]' '["success","failure"]' '["success","cancelled"]' '
     exit 1
   fi
 done
+
+# --- Read-only GitHub token (issue #751). The question needs a terminal, so a pseudo terminal answers it. ---
+mkdir "$TMP_DIR/gh-bin"
+cat >"$TMP_DIR/gh-bin/gh" <<'FAKE'
+#!/usr/bin/env bash
+case "$GH_TOKEN" in
+  *rejected*) echo 'gh: Bad credentials (HTTP 401)' >&2; exit 1 ;;
+  *offline*) echo 'connection refused' >&2; exit 1 ;;
+esac
+FAKE
+chmod +x "$TMP_DIR/gh-bin/gh"
+TOKEN_FILE="$CLAUDE_CODE_KIT_STATE_HOME/gh-readonly-token"
+token_fail() { printf 'FAIL: %s\n' "$1" >&2; cat "$TMP_DIR/terminal.log" >&2; exit 1; }
+# in_terminal <answer> <command>...: the answer is typed only when the question appears.
+in_terminal() {
+  (cd "$PROJECT_ROOT" && HOME="$TEST_HOME" PATH="$TMP_DIR/gh-bin:$PATH" \
+    python3 -I - "$@" >"$TMP_DIR/terminal.log" <<'PY'
+import os, pty, sys
+answer, command = sys.argv[1], sys.argv[2:]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(command[0], command)
+output, asked = b"", False
+while True:
+    try:
+        data = os.read(fd, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    output += data
+    if not asked and b"Token: " in output:
+        asked = True
+        os.write(fd, answer.encode() + b"\n")
+sys.stdout.buffer.write(output)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
+PY
+  )
+}
+asked() { grep -qF 'Token: ' "$TMP_DIR/terminal.log"; }
+install_in_terminal() { in_terminal "$1" bash "$TOOLKIT_ROOT/install.sh" || token_fail 'install.sh failed in a terminal'; }
+
+[ ! -e "$TOKEN_FILE" ] || token_fail 'an install without a terminal saved something'
+install_in_terminal ghp_classic
+asked || token_fail 'an install in a terminal did not ask for a token'
+[ ! -e "$TOKEN_FILE" ] || token_fail 'a classic token was saved'
+install_in_terminal github_pat_rejected
+[ ! -e "$TOKEN_FILE" ] || token_fail 'a token that GitHub rejects was saved'
+install_in_terminal ''
+install_in_terminal github_pat_unasked
+! asked || token_fail 'install.sh asked again after the question was skipped'
+[ ! -s "$TOKEN_FILE" ] || token_fail 'a skipped question saved a token'
+
+rm "$TOKEN_FILE"
+install_in_terminal github_pat_first
+[ "$(cat "$TOKEN_FILE")" = github_pat_first ] || token_fail 'the token was not saved'
+[ "$(stat -c %a "$TOKEN_FILE")" = 600 ] || token_fail 'others can read the token'
+! grep -qF github_pat_first "$TMP_DIR/terminal.log" || token_fail 'the token was shown'
+install_in_terminal github_pat_unasked
+! asked || token_fail 'install.sh asked although a token is set'
+grep -qF 'GitHub token: already set' "$TMP_DIR/terminal.log" || token_fail 'install.sh did not report the saved token'
+[ "$(cat "$TOKEN_FILE")" = github_pat_first ] || token_fail 'install.sh changed the saved token'
+
+set_token() { in_terminal "$1" .toolkit/scripts/gh-readonly-token.sh set; }
+set_token '' || token_fail 'set failed without an answer'
+if set_token github_pat_rejected; then token_fail 'set accepted a token that GitHub rejects'; fi
+[ "$(cat "$TOKEN_FILE")" = github_pat_first ] || token_fail 'a skipped or rejected update changed the saved token'
+set_token github_pat_offline || token_fail 'set failed without a connection'
+[ "$(cat "$TOKEN_FILE")" = github_pat_offline ] || token_fail 'set did not replace the token'
 
 # Preserve existing workflows. A missing dependency or a second PR
 # workflow must never be silently covered by an empty gate.

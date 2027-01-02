@@ -307,6 +307,8 @@ if [[ ! -L .toolkit ]]; then
 fi
 install_claude
 install_codex
+# Optional: without the token the workers use the host's gh login, so a failure never stops the install.
+bash "$TOOLKIT_ROOT/components/scripts/gh-readonly-token.sh" offer || true
 # Run last so the instruction report is the final output before the completion line.
 migrate_claude_md_to_agents_md
 ensure_agent_instructions AGENTS.md

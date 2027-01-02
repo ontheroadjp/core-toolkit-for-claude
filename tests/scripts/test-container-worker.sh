@@ -112,10 +112,17 @@ FAKE
 printf '#!/bin/sh\necho "2.3.4 (Claude Code)"\n' >"$TMP_DIR/bin/claude"
 printf '#!/bin/sh\necho "codex-cli 5.6.7"\n' >"$TMP_DIR/bin/codex"
 printf '#!/bin/sh\necho "8.9.10"\n' >"$TMP_DIR/bin/agy"
-# The host's gh, logged in only if FAKE_GH_TOKEN is set, so that no real token is ever used.
+# The host's gh, logged in only if FAKE_GH_TOKEN is set, so that no real token is ever used. A read-only
+# token can read the target repository unless its name says otherwise.
 cat >"$TMP_DIR/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$FAKE_STATE/gh-calls"
+if [ "$1" = api ]; then
+  case "$GH_TOKEN" in
+    expired-token) echo 'gh: Bad credentials (HTTP 401)' >&2; exit 1 ;;
+    *) exit 0 ;;
+  esac
+fi
 [ "$*" = 'auth token --hostname github.com' ] || exit 2
 [ -n "${FAKE_GH_TOKEN+set}" ] || { echo 'no oauth token found' >&2; exit 1; }
 printf '%s\n' "$FAKE_GH_TOKEN"
@@ -716,7 +723,7 @@ got_token() { grep -xFA1 -- --env "$FAKE_STATE/args" | grep -qxF GH_TOKEN && [ "
 got_no_token() { [ -e "$FAKE_STATE/args" ] && lacks GH_TOKEN "$FAKE_STATE/args"; }
 # Docker would log the output of the worker before the token is replaced in it.
 docker_log_off() { grep -xFA1 -- --log-driver "$FAKE_STATE/args" | grep -qxF none; }
-gh_not_called() { [ ! -e "$FAKE_STATE/gh-calls" ]; }
+gh_not_called() { [ ! -e "$FAKE_STATE/gh-calls" ] || lacks 'auth token' "$FAKE_STATE/gh-calls"; }
 approve
 for agent in claude codex agy; do
   for arguments in start 'start --approved' "resume $thread" "resume --approved $thread"; do
@@ -748,6 +755,41 @@ check 'a missing gh login is not reported as an error' lacks 'no oauth token fou
 FAKE_GH_TOKEN='' run ok start "$TMP_DIR/prompt"
 check 'start succeeds with an empty host token' [ "$code" -eq 0 ]
 check 'an empty host token is not passed on' got_no_token
+
+# The token that install.sh saved once for the host (issue #751). Nothing but HOME and PATH is set, so the
+# result cannot depend on which agent is the parent.
+SAVED_HOME="$TMP_DIR/saved-home"
+saved_token="$SAVED_HOME/.local/state/claude-code-kit/gh-readonly-token"
+mkdir -p "$(dirname "$saved_token")"
+# start_saved <agent> [<variable>=<value>...]
+start_saved() {
+  local agent=$1
+  shift
+  new_state
+  code=0
+  env -i HOME="$SAVED_HOME" PATH="$PATH" FAKE_STATE="$FAKE_STATE" "$@" \
+    bash "$SCRIPT" start --agent "$agent" "$TMP_DIR/prompt" >"$OUT" 2>&1 || code=$?
+}
+for agent in claude codex agy; do
+  printf 'saved-token' >"$saved_token"
+  start_saved "$agent" FAKE_GH_TOKEN=host-token CLAUDE_CODE_KIT_GH_READONLY_TOKEN=readonly-token
+  check "$agent: the saved token comes before the variable and the host login" got_token saved-token
+  check "$agent: a token that works causes no warning" lacks warning: "$OUT"
+  printf 'expired-token' >"$saved_token"
+  start_saved "$agent" FAKE_GH_TOKEN=host-token
+  check "$agent: an expired saved token is replaced by the host login" got_token host-token
+  check "$agent: the warning gives the reason" has 'Bad credentials (HTTP 401)' "$OUT"
+  check "$agent: the warning gives the update command" has 'gh-readonly-token.sh set' "$OUT"
+  check "$agent: the warning does not show the token" lacks expired-token "$OUT"
+done
+rm "$saved_token"
+start_saved claude FAKE_GH_TOKEN=host-token CLAUDE_CODE_KIT_GH_READONLY_TOKEN=expired-token
+check 'an expired token from the variable is replaced in the same way' got_token host-token
+: >"$saved_token"
+start_saved claude FAKE_GH_TOKEN=host-token
+check 'after a skipped question the host login is used' got_token host-token
+check 'a skipped question causes no warning' lacks warning: "$OUT"
+
 # Every command of the PATH except gh; ln keeps the first of two commands with the same name.
 mkdir "$TMP_DIR/bin-without-gh"
 IFS=: read -ra path_dirs <<<"$PATH"

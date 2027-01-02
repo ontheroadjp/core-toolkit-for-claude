@@ -22,8 +22,10 @@
 # Logins use a subscription; API keys from the host environment are never passed on.
 #
 # start and resume pass one GitHub token to the container as GH_TOKEN, for read-only investigation with
-# gh: CLAUDE_CODE_KIT_GH_READONLY_TOKEN if set, otherwise the token of the host's gh login. Without
-# either the worker runs without GitHub access. A review never gets a token (issue #748).
+# gh: the read-only token saved by gh-readonly-token.sh, else CLAUDE_CODE_KIT_GH_READONLY_TOKEN. If
+# there is none, or it cannot read the target repository (with a warning on stderr), the token of the
+# host's gh login is used. Without any the worker runs without GitHub access. A review never gets a
+# token (issues #748, #751).
 #
 # The repository is read-only unless --approved is given. --approved is refused (exit 2) when this
 # session has no verified approval for the current scope (issue #619).
@@ -54,6 +56,7 @@ readonly CONFIG_VOLUME=claude-code-kit-worker-config
 readonly UUID_PATTERN='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 readonly DEFAULT_TIMEOUT_SECONDS=7200
 readonly DEFAULT_REVIEW_TIMEOUT_SECONDS=1800
+readonly TOKEN_CHECK_TIMEOUT_SECONDS=10
 readonly TIMEOUT_EXIT_CODE=124
 readonly KILLED_EXIT_CODE=137
 readonly DOCKER_ERROR_EXIT_CODE=125 # `docker run` could not start the container
@@ -527,10 +530,28 @@ collect_mounts() {
 # The GitHub token of this run; empty means that the worker gets none.
 WORKER_GH_TOKEN=""
 resolve_gh_token() {
-    WORKER_GH_TOKEN="${CLAUDE_CODE_KIT_GH_READONLY_TOKEN:-}"
-    [ -z "$WORKER_GH_TOKEN" ] || return 0
+    local readonly_token error=""
+    readonly_token="$(bash "$TOOLKIT_ROOT/components/scripts/gh-readonly-token.sh" print 2>/dev/null)" || readonly_token=""
+    # One request for the target repository finds an expired token as well as one that does not cover it.
+    if [ -n "$readonly_token" ] && error="$(cd "$REPO_ROOT" && GH_TOKEN="$readonly_token" \
+        timeout "$TOKEN_CHECK_TIMEOUT_SECONDS" gh api --method GET 'repos/{owner}/{repo}/issues?per_page=1' --silent 2>&1 </dev/null)"; then
+        WORKER_GH_TOKEN=$readonly_token
+        return 0
+    fi
     # GitHub access is optional: without gh or a login the worker reports the records as unchecked.
     WORKER_GH_TOKEN="$(gh auth token --hostname github.com 2>/dev/null </dev/null)" || WORKER_GH_TOKEN=""
+    [ -n "$readonly_token" ] || return 0
+    # The user prefers a worker with write permission to one that cannot read GitHub (issue #751).
+    printf 'container-worker.sh: warning: the read-only GitHub token cannot read this repository (%s); ' \
+        "$(head -n 1 <<<"${error:-no answer from GitHub}")" >&2
+    if [ -n "$WORKER_GH_TOKEN" ]; then
+        printf "the worker uses the host's gh login with all of its permissions. " >&2
+    else
+        # The check may have failed only on the host, so the token is still worth a try.
+        WORKER_GH_TOKEN=$readonly_token
+        printf 'the host has no gh login either, so the worker may be unable to read GitHub. ' >&2
+    fi
+    printf 'To replace the token, run in a terminal: .toolkit/scripts/gh-readonly-token.sh set\n' >&2
 }
 
 # A worker can print its own environment, and the caller keeps what this script prints.
