@@ -1599,3 +1599,18 @@ impact: #746 が完了条件の確認前に閉じた。直後の確認で全項�
 preventable_by: skill_change
 improvement: commands/git-pr.md の PR 作成後に、closingIssuesReferences が対象の issue だけであることを確認し、違えば本文を直す手順を加える。
 status: open
+
+### 2027-01-02-043557053 worker が再開後に未定義の変数で規約を読もうとした
+date: 2027-01-02
+agent: container task-worker
+workflow: task
+step: Phase 1 Step 3
+issue_pr: #818
+category: wrong_assumption
+detected_by: self
+what_happened: 承認前に保存したパスを再開後も参照できると考え、undefined/coding-general.md 等の取得に失敗した。
+root_cause: 不明
+impact: payload の絶対パスで取得し直した。
+preventable_by: none
+improvement: 再開後は payload の Command root を直接使う。
+status: open
