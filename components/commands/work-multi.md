@@ -54,7 +54,7 @@ git worktree add --detach "<parent>/<repo>-worktree-<N>" origin/main
 - `ORIGINAL_WORKDIR` 自体が linked worktree である、または元のリポジトリが bare である
 - コンテナ worker の中（`SESSION_ID` が `container-worker`）
 
-0.4 の `check-toolkit` が報告した衝突への対応と `git worktree remove` は、必ず `ORIGINAL_WORKDIR` で行う。前者では worktree 側に toolkit のスクリプトがなく、後者では実行場所そのものが消えるためである。
+0.4 の衝突対応と cleanup は `ORIGINAL_WORKDIR` で行う。
 
 ### 0.4 lazy linker の初期化とインストール済み toolkit ディレクトリのリンク
 
@@ -66,7 +66,7 @@ git worktree add --detach "<parent>/<repo>-worktree-<N>" origin/main
 bash .toolkit/scripts/link-worktree-untracked.sh prepare "<0.1 で得た ORIGINAL_WORKDIR の絶対パス>"
 ```
 
-2. **インストール済み toolkit ディレクトリ（`.toolkit` / `.claude` / `.codex`）のリンク**: 続いて `link-toolkit` を実行し、`ORIGINAL_WORKDIR` に存在する `.toolkit` / `.claude` / `.codex` を worktree へシンボリックリンクして `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に記録する（`worktree-status.sh` が自己作成リンクを自動除外し、`/work` Phase 3 の `unlink` で `git worktree remove` 前に安全に外せるようにするため。worktree 側に既存の tracked ディレクトリがある場合は上書きせずスキップする）:
+2. **インストール済み toolkit ディレクトリ（`.toolkit` / `.claude` / `.codex`）のリンク**: 続いて `link-toolkit` を実行し、`ORIGINAL_WORKDIR` に存在する `.toolkit` / `.claude` / `.codex` を worktree へシンボリックリンクして `${SESSION_TMP_DIR}/worktree-untracked-symlinks.txt` に記録する（worktree 側に既存の tracked ディレクトリがある場合は上書きせずスキップする）:
 
 ```bash
 bash .toolkit/scripts/link-worktree-untracked.sh link-toolkit
@@ -78,7 +78,7 @@ bash .toolkit/scripts/link-worktree-untracked.sh link-toolkit
 bash .toolkit/scripts/link-worktree-untracked.sh check-toolkit
 ```
 
-0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない。表示された不足資産・原因・対処をユーザーへ報告して終了する。既存のファイルやディレクトリを、削除・移動・上書きして回避しない。worktree は残し、そのパスと、`ORIGINAL_WORKDIR` で `link-worktree-untracked.sh unlink`、`git worktree remove "<worktree>"` の順に実行すれば片付くことも報告する。
+0 以外で終了した場合は、Step 1 へ進まず、worker を起動しない。表示された不足資産・原因・対処をユーザーへ報告して終了する。既存のファイルやディレクトリを、削除・移動・上書きして回避しない。worktree は残し、そのパスと、`ORIGINAL_WORKDIR` で 同じセッションから `python3 -IB .toolkit/scripts/cleanup-worktree.py unstarted "<worktree の絶対パス>"` を実行できること、失敗時は理由を確認することを伝える。
 
 作業中に untracked/ignored path が必要になった場合に限り、agent は次を実行する（例: `site/node_modules`）:
 
@@ -115,4 +115,4 @@ bash .toolkit/scripts/link-worktree-untracked.sh venv ".venv"
 
 ## 完了時の扱い
 
-`/work` の Phase 3 最終 cleanup が、全作業が merge 済みかつクリーンな owned worktree を通常の `git worktree remove`（`--force` なし）で自動削除する。作業ブランチは、それより前の merge 時に `merge-pr.sh` がローカル・リモートとも削除する。未完了・未 merge または dirty な worktree は削除せず残し、その worktree のパスをユーザーへ報告する。
+片付けと残存パスの報告は `/work` Phase 3 に従う。

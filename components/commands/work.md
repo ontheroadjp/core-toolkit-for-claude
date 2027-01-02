@@ -154,7 +154,7 @@ plan approval 前は、session temp 以外の Edit・Write を行わない。
 
 委譲先が完了または停止して制御を返した後、`/work` が最終 workspace ownership を回収する。
 
-1. `/work-multi` 等でこのセッションが作成した owned worktree（`${SESSION_TMP_DIR}/work-dir.txt` の対象 worktree を含む）があり、全作業が merge 済みかつ `worktree-status.sh` で clean な場合は、先に `.toolkit/scripts/link-worktree-untracked.sh unlink`で manifest に記録された自己作成シンボリックリンク（`.claude`・`.codex` 等）を外してから、通常の `git worktree remove <worktree>`（`--force` なし）で自動削除する。未完了・未 merge または dirty な worktree は削除せず残し、そのパスを最終報告へ記載する。force removal は行わない。
+1. このセッションで作成した worktree は全作業の merge 完了時だけ `ORIGINAL_WORKDIR` から `python3 -IB .toolkit/scripts/cleanup-worktree.py merged "<worktree の絶対パス>"` を実行する。未完了なら残し、失敗時は出力のパスと理由を報告する。
 2. Phase 1 で stash した場合だけ `git stash pop` する。conflict 時は停止し、手動解決を依頼する。
 3. 最初に承認済みプランからの逸脱・未達項目（なければ `none`）を報告する。続けて `/task-manager` が返した変更ファイル・テスト結果・レビューと merge・close の結果・worker の stash・ログ追記（共有契約 8）と、included workspace changes、stash restoration、issue/PR state、残存 worktree、manual recovery を報告する。`branch_cleanup=kept` の PR があれば、残ったブランチ・理由・手動手順（委譲先が返す merge 結果に含まれる）も必ず報告する。
 4. `/task-manager` の途中停止や一部 merge を rollback しない。

@@ -33,12 +33,11 @@ same() { [ "$1" = "$2" ] || { printf 'got: %s\n' "$1"; return 1; }; }
 has() { grep -qF -- "$1" <<<"$OUT"; }
 contains() { rg -q --fixed-strings -- "$2" "$1"; }
 
-awk '/^```bash take-sub-issue$/ { on = 1; next } /^```$/ { on = 0 } on' "$CMD" >"$TMP_DIR/take.sh"
-check 'the take-in block is extracted from the command' test -s "$TMP_DIR/take.sh"
+take_script="$REPO_DIR/components/scripts/take-sub-issue.sh"
 
 PARENT=parent/10-group
 CODE=0
-take() { CODE=0; OUT="$(bash "$TMP_DIR/take.sh" "$PARENT" "$@" 2>&1)" || CODE=$?; }
+take() { CODE=0; OUT="$(bash "$take_script" "$PARENT" "$@" 2>&1)" || CODE=$?; }
 commit_file() { printf '%s\n' "$2" >"$1"; git add "$1"; git commit -q -m "$3"; }
 series() { git log --reverse --format=%s "origin/main..$1" | paste -sd'|' -; }
 linear() { [ -z "$(git rev-list --merges "origin/main..$1")" ]; }

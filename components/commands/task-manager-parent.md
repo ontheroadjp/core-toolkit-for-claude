@@ -52,22 +52,10 @@ check-work.py の summary で全体の状況（総数、closed・open・作業�
 
 ## 取り込み
 
-子のブランチを、親ブランチにちょうど1コミットで取り込む。次のブロックを `${SESSION_TMP_DIR}/take-sub-issue.sh` に Write し、対象の作業ディレクトリで実行する。
+対象の作業ディレクトリで次を実行する。
 
 ```bash
-cd "<対象の作業ディレクトリ>" && bash "<SESSION_TMP_DIR>/take-sub-issue.sh" "parent/<P>-<slug>" "feat/<C>-<slug>" "<子の PR タイトル>"
-```
-
-```bash take-sub-issue
-set -euo pipefail
-parent=$1 child=$2 title=$3
-git switch --quiet "$parent"
-# Each step is skipped when it is already done, so a rerun continues an interrupted one.
-git diff --cached --quiet "$child" || git merge --quiet --squash "$child"
-git diff --quiet "$child" # before the commit: the result must be exactly the content of the child
-git diff --cached --quiet HEAD || git commit --quiet -m "$title"
-[ "$(git log -1 --format=%s)" = "$title" ]
-git switch --quiet --detach "$parent"
+cd "<対象の作業ディレクトリ>" && bash ".toolkit/scripts/take-sub-issue.sh" "parent/<P>-<slug>" "feat/<C>-<slug>" "<子の PR タイトル>"
 ```
 
 - 成功したら次の子へ進む。最後の子なら「配送」へ進む。
