@@ -1575,7 +1575,7 @@ date: 2027-01-02
 agent: 親
 workflow: work
 step: /work 開始前の issue 特定と現状確認
-issue_pr: #751
+issue_pr: #751 / PR #820
 category: tool_misuse
 detected_by: hook
 what_happened: トークン関連の環境変数の有無を調べるため、環境変数の一覧を出力して名前だけに絞るコマンドを、他の read-only コマンドとまとめて実行しようとした。hook が実行前に止め、値は出力されなかった。その部分を除いて再実行した。
