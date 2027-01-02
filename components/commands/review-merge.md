@@ -224,7 +224,7 @@ done
 ### レビュー観点
 
 1. issue の完了条件を満たしているか
-2. 承認済みプランと一致しているか: 範囲を超えた変更がないこと、および承認済みの方法・ユーザー決定事項が置換されておらず、完了条件・プラン項目に未達や代替がないこと。PR 本文の `Deviations from the approved plan` が実際の diff と整合していること。未申告の逸脱は blocking。`logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md` への記録の追加と `issue_pr` の番号の補完は、常設規則による自動の処理なので、範囲を超えた変更として扱わない。ただし、`issue_pr` が別の作業を指す記録が差分にあれば、別作業の pending ログの自動合流であることと対象の `issue_pr` が、PR 本文の `Changed Files` と `Notes for Reviewers` の両方に書かれていることを確認する。書かれていなければ未申告の変更として blocking とする
+2. 承認済みプランと一致しているか: 範囲を超えた変更がないこと、および承認済みの方法・ユーザー決定事項が置換されておらず、完了条件・プラン項目に未達や代替がないこと。PR 本文の `Deviations from the approved plan` が実際の diff と整合していること。未申告の逸脱は blocking。`logs/log_ai_mistakes.md`・`logs/log_workflow_stops.md` への記録の追加と `issue_pr` の番号の補完は、常設規則による自動の処理なので、範囲を超えた変更として扱わない。issue の `Log Entries to Address` にある記録と、実装者が検索で加えた同じ失敗の記録の `status` を `addressed(#<N>)` にする変更も同じである。検索で加えた記録は、操作と失敗内容が issue の失敗と同じかを確認し、違えば blocking とする。ただし、`issue_pr` が別の作業を指す記録が差分にあれば、別作業の pending ログの自動合流であることと対象の `issue_pr` が、PR 本文の `Changed Files` と `Notes for Reviewers` の両方に書かれていることを確認する。書かれていなければ未申告の変更として blocking とする
 3. テスト・検証が十分か
 4. 設計判断の記録漏れ、コードの説明の重複、README・profile・L0 候補の必要な更新漏れ、L0 直接編集を確認する。記録対象がなければ文書差分を要求しない。
 5. `coding-*` 規約と repo の設計原則に沿っているか（command / skill が実行環境固有のツール名を使わず、能力と状況で記述されていることを含む）。該当する原則にも沿っているか:

@@ -291,6 +291,7 @@ Phase 2 以降の固定動作（親 chain の close、GitHub・push の確認、
 worker 自身の `SESSION_TMP_DIR` を使う（未解決なら、`bash .toolkit/hooks/lib/session-paths.sh session-tmp-dir` で解決し、resolve-then-embed で `mkdir -p "<取得した絶対パス>"` を実行する）。
 
 - 最初に `pending-log.sh absorb "#<N>"` を実行し、変更があればログだけを commit する。出力に `other-work` があれば、共有契約 9 に従い、別作業の pending ログの自動合流であることと各記録の `issue_pr` を、PR 本文の `Changed Files` の `logs/...` の行と `Notes for Reviewers` の両方に書く
+- issue の本文に `Log Entries to Address` があれば、続けて `commands/work.md` の共有契約 10 に従い、同じ失敗の記録を検索し直してから `pending-log.sh address "#<N>" <ID>...` で更新し、ログだけを commit する。更新した記録の ID と、検索で加えた記録を対象とした理由を、PR 本文の `Changed Files` の `logs/...` の行に書く。欄がなければ何もしない
 - `${TEMPLATES_DIR}/pr.md` をもとに公開用 PR 本文を作成する（内部用 `/docs-sync` 引き継ぎセクションは含めない）。冒頭の `Deviations from the approved plan` には、承認済みプランからの逸脱・未達・代替を事実のみで書く（再承認を得たものも、その旨とともに記載する）。なければ `none`
 - `Playbook and principles` には、使ったすべての Playbook とそれぞれの1行の理由、判断を変えた原則だけを、テンプレートの固定形式のまま書く（`principles/INDEX.md` のルール4）。内部プランから写し、実装中に加えた Playbook と原則も含める。集計スクリプトが読むため、見出しや行の形を変えない
 - `Plan Second Opinion` には、親から渡された記録をそのまま写す。自分で補ったり、評価を書き換えたりしない。渡されていない場合は `Not run: <理由>` の1行だけにする

@@ -234,6 +234,15 @@ for log_doc in "$LOG_MISTAKES_TEMPLATE" "$LOG_STOPS_TEMPLATE" "$REPO_DIR/logs/lo
   assert_contains "$log_doc" '各エントリの `issue_pr:` で識別する' "$log_doc explains entries of other work"
 done
 
+# A fix updates the status of the entries it fixes in its own PR (issue #815).
+assert_contains "$WORK" 'その issue の実装者が、対策と同じ PR で `status` を `addressed(#<N>)` にする' 'work names who updates the status and when'
+assert_contains "$WORK" '更新の前に、両方のログを契約 4 の方法で検索し直す' 'the implementer searches again before the update'
+assert_contains "$TASK" 'pending-log.sh address "#<N>" <ID>...' 'task updates the status in Phase 2'
+assert_contains "$GIT_PR" 'pending-log.sh check <承認済み repository> "#<N>"' 'git-pr checks the entries before the push'
+assert_contains "$GIT_PR" '終了コード 0 以外なら push も PR 作成もせず' 'an open entry stops the PR'
+assert_contains "$TASK_MANAGER" '同じ worker を `resume --approved` で1回だけ再開し' 'the worker completes a forgotten update once'
+assert_contains "$REPO_DIR/components/commands/review-merge.md" '`status` を `addressed(#<N>)` にする変更も同じである' 'the reviewer accepts the status update'
+
 # Every entry is saved at once and reaches main without its own PR or CI run (issue #732).
 assert_contains "$WORK" '`approve` 済みでこれから merge する reviewed head だけである' 'only an approved head is frozen for log entries'
 assert_contains "$WORK" 'その回の事象のログを修正の push に必ず含める' 'fix pushes carry the log entries'

@@ -178,6 +178,10 @@ has "$COMMAND" 'プランの承認をこの承認とみなさない' 'replacing 
 has "$COMMAND" '除いた2つの節に個人情報・秘密情報がないかを、親が確認する' 'the parent checks the hidden sections'
 has "$COMMAND" '結果を使わずに停止し、差分を報告する' 'a review that changed the working tree is discarded'
 
+has "$COMMAND" '同じ失敗の記録を対象に加える' 'the logs are searched again before the status update'
+has "$COMMAND" 'pending-log.sh address "#<N>" <ID>...' 'the status is updated in the PR of the fix'
+has "$GIT_PR" '`/task`・`/work-host` から呼ばれた場合は、push の前に' 'git-pr checks the log entries for /work-host too'
+
 # --- git-pr: the new caller gets the delivery checks. ---
 contract=$(awk '/^### `\/work-host` から呼ばれた場合$/ { inside = 1; next } /^## / { inside = 0 } inside' "$GIT_PR")
 for item in 'SESSION_TMP_DIR' 'check-delivery-snapshot.sh' '--no-follow-tags --recurse-submodules=no' 'HEAD:refs/heads/<作業ブランチ>' '`--repo`・`--base`・`--head`'; do

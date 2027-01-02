@@ -65,6 +65,7 @@ issue の形態は **AI が決定する**。ユーザーに選択肢を提示し
 - 本文の各セクション（Overview / Background / Scope (initial estimate) / Done Criteria）を埋める
 - 上記4項目で埋められない箇所は推測せず、ユーザーに確認する
 - テンプレートで `(optional)` と示した項目（Current Behavior / Reproduction / Decisions / Open Questions、Scope の In / Out、Done Criteria の確認方法）は任意とする。該当がなければ省略し、それを埋めるためだけの質問はしない
+- `logs/` に記録済みのミスや停止を直す issue では、`Log Entries to Address` に対象の記録 ID を列挙する。`/git-pr` がこの欄を読み、記録が `open` の間は PR を作らない。それ以外の issue では欄ごと省略する
 - AI がコードを読んで確認した事実は、根拠（`path:symbol`）と調べた時点の base commit を付けて `Current Behavior` に書いてよい。確認していないことは書かない
 
 #### 親子issue化（Step 3 で [3] に決定した場合）
@@ -115,7 +116,7 @@ gh label create "<name>" --repo <承認済み repository> --description "<descri
 | 調べきれない | 何も書かずに報告する |
 
 - **共通の書き方**: 各回の記録 ID・見出し・事実・影響だけを英語で書く（見出しは原文のまま）。解決策、推測した原因、個人情報・秘密情報・ユーザー固有の絶対パスは書かない。
-- **新しい issue**: Overview に繰り返している失敗、Background に発生記録と確認した既存 issue、Scope に対象の失敗と、方法は `/work` のプランで決めることを書く。Done Criteria は「同じ状況で同じ失敗が起きない」ことを確かめられる結果で書き、手段を書かない。
+- **新しい issue**: Overview に繰り返している失敗、Background に発生記録と確認した既存 issue、Scope に対象の失敗と、方法は `/work` のプランで決めることを書く。`Log Entries to Address` には、Background に書いた発生記録の ID をすべて、雛形の形式で列挙する。Done Criteria は「同じ状況で同じ失敗が起きない」ことを確かめられる結果で書き、手段を書かない。
 - 既存 issue の本文・コメント・ラベル・状態・関係は変えない。書き込みに失敗しても再試行せず、報告する。
 
 ### Step 5: issue 作成

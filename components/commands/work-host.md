@@ -242,13 +242,15 @@ printf 'toolkit_root=%s\ncommit=%s\ntoolkit=%s\n' "$toolkit_root" "$commit" "$pi
 始める前に、`main` 以外にいること、`origin/main..HEAD` に1件以上のコミットがあること、作業ツリーが clean であることを確認する。満たさなければ停止する。
 
 1. `bash <TOOLKIT>/scripts/verify-session-approved.sh release` を実行する。失敗したら停止する。
-2. `pending-log.sh absorb "#<N>"` を実行する。
+2. `pending-log.sh absorb "#<N>"` を実行する。issue の本文に `Log Entries to Address` があれば、続けて次を行う。
+    - `logs/` の両方のログを検索し直し、issue を書いた後に加わった同じ失敗の記録を対象に加える。見出しの類似だけで決めず、操作と失敗内容を照合する。
+    - `bash <TOOLKIT>/scripts/pending-log.sh address "#<N>" <ID>...` で `status` を更新し、ログだけを commit する。更新した ID と、検索で加えた理由を、PR 本文の `Changed Files` に書く。
 3. `<TOOLKIT>/templates/pr.md` をもとに、英語で次を `<SESSION_TMP_DIR>` に書く。
     - `pr-title.txt`: `<type>(#<N>): <description>`。type は主要な実装コミットに合わせる。
     - `pr-body.md`: `Closes #<N>` で始める。`Deviations from the approved plan` には、逸脱・未達・代替を事実だけで書く（なければ `none`）。`Playbook and principles` は固定形式のまま、使ったすべての Playbook とその理由、判断を変えた原則だけを書く。`Plan Second Opinion` は `Not run: /work-host does not compare plans` の1行にする。
     - `docs-sync-handoff.md`: `## Handoff Notes for /docs-sync` の下に、`Design intent / background`・`Side effects not visible in git diff`・`Potential misreads by docs-sync`・`Specific docs sections to update` の4項目を書く。
 4. `<TOOLKIT>/commands/docs-sync.md` を読み、Phase 2 の指定・現在の issue 番号・`SESSION_TMP_DIR` を渡して実行する。G-0 は `<TOOLKIT>/scripts/check-docs-sync-inputs.sh` を使う。停止・失敗した場合は、PR を作らずに停止する。
-5. `<TOOLKIT>/commands/git-pr.md` を読み、`/work-host` の呼び出し契約に従って実行する。Ready PR を作成し、完全な PR URL を記録する。
+5. `<TOOLKIT>/commands/git-pr.md` を読み、`/work-host` の呼び出し契約に従って実行する。Ready PR を作成し、完全な PR URL を記録する。`pending-log.sh check` が終了コード 1 を返した場合は、2 の更新と commit を1回だけやり直してから再実行する。再び残った場合と、終了コード 2 の場合は停止する。
 6. `pending-log.sh link "#<N> / PR #<P>"` を実行する。
 
 ## Phase 3: 独立レビュー・修正・merge
