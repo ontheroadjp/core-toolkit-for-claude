@@ -14,7 +14,7 @@ When reading a toolkit `commands/<name>.md` referenced by this skill or its dele
 
 ## Required Behavior
 
-1. Read `commands/work-multi.md`.
+1. Read `commands/work-multi.md` separately from `commands/work.md` to keep each output within the tool limit.
 2. Execute that workflow exactly as written.
 3. Do not reinterpret, simplify, or merge it with other workflows unless `commands/work-multi.md` explicitly instructs you to do so.
 4. If any instruction conflicts with your assumptions, follow `commands/work-multi.md`.

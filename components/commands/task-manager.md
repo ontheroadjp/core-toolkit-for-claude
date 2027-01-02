@@ -44,7 +44,7 @@ work_request: <issue 番号のない1件の作業内容>   # accepted_issues の
 - delivery（レビュー・修正・merge・ローカル main 取り込み）は `/task-manager` 自身が親エージェントとして入力順に実行する。単発のレビュー・判定検証・CI/merge 前検証・squash merge・ローカル `main` 同期・`close-issue` 呼び出しの正本は `commands/review-merge.md` であり、ここでは複製しない。`/task-manager` は最大3回のリトライループと修正 worker の起動を所有する。worker は container handoff を返すだけで、push・PR 作成・レビュー・merge は行わない。
 - 親も `principles/INDEX.md`（`commands/` と同じ階層）を Read し、作業に該当する原則だけを選んで全文 Read し、委譲とプランの比較・統合の判断に使う。選び方と読み方は `INDEX.md` に従う。
 - parent workspace と stash の cleanup owner は常に `/work`。
-- 親としてのファイルの読み書きは `commands/work.md` の「親のファイルの読み書き（共有契約）」に従う。仕様は `commands/task.md` の「ファイルの読み方（正本）」に従って読む。一時ファイルは専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'EOF'`）を使わない（本文中のコマンド例を、破壊的コマンドのガードが誤検知するため）。
+- 親としてのファイルの読み書きは `commands/work.md` の「親のファイルの読み書き（共有契約）」に従う。読み取りは `commands/task.md` の「ファイルの読み方（正本）」を参照。一時ファイルは専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'EOF'`）を使わない（本文中のコマンド例を、破壊的コマンドのガードが誤検知するため）。
 - ミス・想定外の停止のログ追記は `commands/work.md` の「ミス・停止ログへの自動追記（共有契約）」に従う。worker は、自分の作業ブランチで保存と取り込みを行う。`/task-manager` は、自分が検知した事象、worker が `log_entries` で返した未保存の事象、`/review-merge` が返した `log_events` を、その時点で pending に保存する。ログのためだけに worker を再開したり push したりしない（共有契約 7）。
 
 ## コンテナ worker
@@ -118,7 +118,7 @@ Findings: <今回 fix に分類した blocking 指摘、または失敗した ch
 Pending log IDs: <親がこの作業のために保存した記録の ID | none>
 
 Required:
-1. Read these sections of <Command root>/task.md with the dedicated file-reading tool (find the headings first): "コンテナ worker の契約", "テスト実行の規則", "ファイルの読み方", "ファイルの書き方", "コミットの規則", "ソースコード修正時の注意点" and "Phase 3: レビュー指摘・CI 失敗の修正". Only if your environment provides no such tool, use read-only shell commands. A denied or failed call is not a missing tool: report it.
+1. Read these sections of <Command root>/task.md using a dedicated tool or non-overlapping read-only shell chunks within the output limit. Report a denied or failed tool call without switching to the shell. Find the headings first and follow "ファイルの読み方": "コンテナ worker の契約", "テスト実行の規則", "ファイルの読み方", "ファイルの書き方", "コミットの規則", "ソースコード修正時の注意点" and "Phase 3: レビュー指摘・CI 失敗の修正".
 2. Follow the Phase 3 section as the fix worker and return the container handoff, or `hold` with the reason.
 
 Forbidden:
@@ -171,7 +171,7 @@ Project-wide context: none (investigate by yourself)
 Command root: <absolute path to .toolkit/commands in the target repository>
 
 Required:
-1. Read <Command root>/task.md completely with the dedicated file-reading tool, not shell cat/sed/head. Only if your environment provides no such tool (for example Codex CLI), use read-only shell commands (cat/sed/head included) without asking for permission, in non-overlapping chunks that fit the output limit. A denied or failed call to a dedicated tool is not a missing tool: do not switch to the shell; report it. These rules (task.md "ファイルの読み方") apply to every spec, playbook, principle and doc. The coding-*.md siblings of task.md are in the same directory.
+1. Read <Command root>/task.md completely using a dedicated tool or non-overlapping read-only shell chunks within the output limit. Report a denied or failed tool call without switching to the shell. Follow task.md "ファイルの読み方" for subsequent reads. The coding-*.md siblings of task.md are in the same directory.
 2. Execute that workflow as the container worker without re-running /work gates.
 3. Return the full internal plan and its user-facing summary before editing.
 4. After the plan is approved, create the work branch from the current shared working tree HEAD (latest origin/main = Base SHA), then implement, editing repository files with the dedicated file-writing/editing tools when available (task.md "ファイルの書き方").

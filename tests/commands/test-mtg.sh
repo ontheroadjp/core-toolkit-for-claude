@@ -62,9 +62,9 @@ assert_contains "$MTG" '一次資料で確認した事実と、未確認の一�
 assert_contains "$MTG" '未確認のまま推奨を断定しない' 'mtg does not assert unverified recommendations'
 assert_contains "$MTG" '最初の提案や見解を示す前に、`docs/L0_concept/` と `principles/INDEX.md` を読む' 'mtg reads L0 and the principles index before proposing'
 # Issue #661 (MTG-02): truncated shell output must not become the basis of the discussion.
-assert_contains "$MTG" '専用のファイル読み取りツール' 'mtg reads files with the dedicated tool'
+assert_contains "$MTG" 'ファイルの読み方（正本）' 'mtg shares the reading rule'
 assert_contains "$MTG" '1つのシェルコマンドに連結しない' 'mtg does not concatenate large outputs'
-assert_contains "$SKILL" 'dedicated file-reading tool' 'the skill requires the dedicated tool before the command file is read'
+assert_contains "$SKILL" 'within the output limit' 'initial reading is bounded'
 assert_contains "$SKILL" 'Do not concatenate' 'the skill forbids concatenated reads'
 # Issue #661 (MTG-03): the meeting starts only with a known issue and time, and the minutes stay factual.
 assert_contains "$MTG" 'gh issue list --label agenda --state open' 'mtg looks up agenda candidates when no number is given'
