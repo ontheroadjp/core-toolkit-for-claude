@@ -69,7 +69,7 @@
 | `attack-the-premise` | 基于同一前提的修复失败两次后，在第三次尝试之前先质疑前提。 |
 | `test-behavior-not-implementation` | 测试使用者可观察到的行为，而不是内部实现细节。 |
 | `prove-it-works` | 在宣布完成之前，用实际成果直接确认其有效。 |
-| `encode-lessons-in-structure` | 用类型、lint、测试等机制防止重复的错误，而不是增加书面提醒。 |
+| `encode-lessons-in-structure` | 先消除根因。对仍需保留的规则，如果仅凭输入就能确定结果，无需等到违规发生就应自动强制执行。如果需要判断，则只自动收集事实。 |
 
 ## 测试与 CI
 

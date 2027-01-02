@@ -1689,3 +1689,18 @@ impact: 実機確認を1回やり直した。リポジトリの変更はない�
 preventable_by: none
 improvement: 作業ブランチ版の worker を試すときは、同じコミットを別の場所に書き出し、worktree を作業対象にする。
 status: open
+
+### 2027-01-02-174912289 原則に項目を足す変更で、合意にない既存の2行を削除し、逸脱なしと報告した
+date: 2027-01-02
+agent: コンテナ worker（codex）
+workflow: task
+step: task Phase 1 Step 3（実装）と Phase 2 の handoff
+issue_pr: #837
+category: plan_deviation
+detected_by: self
+what_happened: #837 は `encode-lessons-in-structure.md` に判断テストと見落としの兆候を新しく加える issue である。worker は追加とともに、既存の判断テスト「仕組みは、実際に起きた失敗を再現したときに反応するか」と、#781 で加えた兆候「対策を選ぶ前に過去のレビューやミスの記録と照らさず、同じ失敗の2度目を見逃している」を削除した。本文は上限25行に対して21行で、削除は行数のために必要ではなかった。handoff は `deviations: none` で、この削除に触れていなかった。親が PR 作成前に差分を確認して見つけた。
+root_cause: 不明
+impact: PR 作成前の修正1回。`main` への影響はない。
+preventable_by: unknown
+improvement: 既存の項目を削除する変更では、プランの Before / After と handoff に、削除する項目と理由を書く。
+status: open

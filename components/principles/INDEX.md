@@ -78,7 +78,7 @@ Playbook は、`task.md` の基本 ToDo に手順を差し込むモジュール�
 | [`attack-the-premise.md`](attack-the-premise.md) | 同じ前提の修正が2回失敗した |
 | [`test-behavior-not-implementation.md`](test-behavior-not-implementation.md) | テストを書く、直す、残すかを決める |
 | [`prove-it-works.md`](prove-it-works.md) | 完了を判断する（すべての作業で適用） |
-| [`encode-lessons-in-structure.md`](encode-lessons-in-structure.md) | 同じ注意や指摘が2度目である |
+| [`encode-lessons-in-structure.md`](encode-lessons-in-structure.md) | 規則や手順を文章で足す・改める、または同じ注意や指摘が2度目である |
 
 ## 出典
 

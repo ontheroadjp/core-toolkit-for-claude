@@ -1,0 +1,1 @@
+- components/principles/encode-lessons-in-structure.md:3-5 — policy.md 第4節への候補（採択文は #837 参照）。既にある規則のうち、入力だけで結果が決まるものは、違反の実績がなくても仕組みで強制する。規則そのものの追加は6に従う。 (issue #837)
