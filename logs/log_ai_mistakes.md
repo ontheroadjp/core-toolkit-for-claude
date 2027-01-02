@@ -1614,3 +1614,18 @@ impact: payload の絶対パスで取得し直した。
 preventable_by: none
 improvement: 再開後は payload の Command root を直接使う。
 status: open
+
+### 2027-01-02-043811656 出力超過時のプレビューサイズを出力上限と取り違えた
+date: 2027-01-02
+agent: container task-worker
+workflow: task
+step: Phase 1 Step 3
+issue_pr: #818
+category: wrong_assumption
+detected_by: reviewer
+what_happened: 切断後の約2KBのプレビューを上限と解釈し、取得例を1600バイトにした。push 前の親の確認で判明した。
+root_cause: 不明
+impact: 例どおりに review-merge.md を読むと31回の呼び出しが必要になった。
+preventable_by: none
+improvement: read-spec.py の予算は実際の取得結果と呼び出し回数で検証する。
+status: addressed(#818)
