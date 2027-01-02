@@ -1470,7 +1470,7 @@ date: 2027-01-02
 agent: 親
 workflow: work-multi / work
 step: work-multi の開始（Step 0 の前）
-issue_pr: #790
+issue_pr: #790 / PR #813
 category: tool_misuse
 detected_by: self
 what_happened: /work-multi の開始直後、work-multi.md と work.md の全文を、専用の読み取りツールではなくシェルの cat で読んだ。この時点で、読み方の規則を書いた仕様はまだ読んでいなかった。また、親の実行環境（Claude Code の auto mode）の既定の案内には、ファイルを cat・head・sed -n で読んでよいと書かれていた。issue #790 の本文を読んで気付き、task-manager.md 以降は専用ツールで読んだ。過去の同じ失敗: 2027-01-01-140549222、2027-01-01-154127706、2027-01-01-202544898、2027-01-02-005942513。
@@ -1485,7 +1485,7 @@ date: 2027-01-02
 agent: コンテナ worker（codex）
 workflow: task
 step: task Phase 1 Step 1 の前（task.md の初回読み取り）
-issue_pr: #790
+issue_pr: #790 / PR #813
 category: tool_misuse
 detected_by: self
 what_happened: 専用の読み取りツールがない環境のため、許可されたシェルの読み取りコマンドで task.md を読んだ。出力の上限に収まる範囲に分けずに一括で取得したため、途中の約973トークンが欠落した。欠落した範囲を読み足して全文を確認した。
@@ -1493,4 +1493,19 @@ root_cause: 仕様に従わなかった
 impact: 欠落した範囲の読み直し1回。リポジトリとプランへの影響はない
 preventable_by: unknown
 improvement: 専用ツールがない環境で仕様を分割して読むときの範囲の目安が必要かを、再発した場合に検討する
+status: open
+
+### 2027-01-02-091100440 worker の承認つき再開の前に implementation-history.py begin をまた実行しなかった
+date: 2027-01-02
+agent: 親
+workflow: task-manager
+step: plan 承認後（worker の resume --approved の直前）
+issue_pr: #790 / PR #813
+category: other
+detected_by: self
+what_happened: task-manager.md 冒頭の「実装履歴」は、採用 worker の初回 resume --approved の直前に implementation-history.py begin を実行すると定めている。親はこの節を読んでいたが、「plan 承認後」の手順1〜4だけを行い、begin を実行せずに worker を再開した。merge 後に finish を実行しようとして気付いた。過去の同じ失敗: 2027-01-01-214454405。
+root_cause: 仕様に従わなかった
+impact: この実装の履歴が記録されず、後日の比較ができない。配送には影響なし
+preventable_by: skill_change
+improvement: 対策は issue で決める。過去の記録は 2027-01-01-214454405「worker の承認つき再開の前に implementation-history.py begin を実行しなかった」
 status: open
