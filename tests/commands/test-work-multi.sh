@@ -87,6 +87,7 @@ assert_absent "$WORK_MULTI" '### G-2' 'work-multi does not duplicate work.md gat
 # --- skills/work-multi/SKILL.md mirrors skills/work/SKILL.md's pattern ---
 assert_absent "$WORK_MULTI_SKILL" 'EnterWorktree' 'work-multi skill does not mention EnterWorktree'
 assert_contains "$WORK_MULTI_SKILL" 'commands/work-multi.md' 'the skill points to commands/work-multi.md as source of truth'
+assert_contains "$WORK_MULTI_SKILL" 'read-spec.py' 'first specification read is bounded'
 assert_contains "$WORK_MULTI_SKILL" 'separately from `commands/work.md`' 'initial reads do not combine both specifications'
 assert_contains "$WORK_MULTI_SKILL" 'Do not edit `commands/work-multi.md` from this skill.' 'the skill preserves the scope guard against editing the command'
 assert_contains "$WORK_SKILL" 'Do not edit `commands/work.md` from this skill.' 'the work skill has the equivalent scope guard (pattern reference)'

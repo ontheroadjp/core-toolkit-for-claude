@@ -37,6 +37,7 @@
     "test:check-docs-sync-inputs": "bash tests/scripts/test-check-docs-sync-inputs.sh",
     "test:container-worker": "bash tests/scripts/test-container-worker.sh",
     "test:container-worker-docker": "bash tests/run-ci.sh docker-integration",
+    "test:read-spec": "bash tests/scripts/test-read-spec.sh",
     "test:merge-pr": "bash tests/scripts/test-merge-pr.sh",
     "test:list-backlog": "bash tests/scripts/test-list-backlog.sh",
     "test:require-pr-for-main": "bash tests/scripts/test-require-pr-for-main.sh",

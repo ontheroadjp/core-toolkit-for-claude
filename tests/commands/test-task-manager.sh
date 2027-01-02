@@ -88,7 +88,10 @@ assert_absent "$TASK_MANAGER" 'Only if your environment provides no such tool' '
 assert_contains "$TASK_MANAGER" 'rereading files already read in this conversation' 'the payload forbids rereading files'
 assert_contains "$TASK" '出力が切れない範囲で、読み取り専用のシェルコマンドも使える' 'bounded shell reads are allowed'
 assert_contains "$TASK" '専用ツールがなくても許可を求める必要はない' 'no tool requires no extra permission'
-assert_contains "$TASK" '専用ツールを使うか、出力上限に収まる範囲に分けて重複なく読む' 'large reads are bounded'
+for entry in "$TASK" "$TASK_MANAGER" "$WORK" "$WORK_SKILL" "$TASK_SKILL" "$TASK_MANAGER_SKILL" "$REVIEW_MERGE_SKILL"; do
+  assert_contains "$entry" 'read-spec.py' 'bounded reader is available before large reads'
+done
+assert_contains "$TASK_MANAGER" '<Command root>/../scripts/read-spec.py' 'worker receives the installed reader path'
 assert_contains "$TASK" '合計の出力量' 'combined reads count toward the limit'
 assert_contains "$TASK" 'シェルに切り替えず報告する' 'a failed read cannot be bypassed'
 assert_contains "$WORK" '出力が切れて再取得が必要になった場合だけ' 'only truncation requiring a retry counts'

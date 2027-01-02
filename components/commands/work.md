@@ -69,6 +69,7 @@
 親として動く `/work` と `/task-manager` が従う。
 
 - **読む**: `commands/task.md` の「ファイルの読み方（正本）」に、親も従う。同じセッションで先に別の作業を行った場合も、読んだ仕様を再利用する。
+  全文が必要な仕様は専用ツールでも範囲を区切る。例えば委譲時にシェルで読むなら `python3 -IB .toolkit/scripts/read-spec.py .toolkit/commands/task-manager.md 0 16000` の開始位置を NEXT の値に替え、END まで1回1区間ずつ読む。出力予算は環境に合わせる。
 - **`task.md` を読む範囲**: 親は `task.md` を全文で読み直さない。全文を読んで実行するのは worker であり、親は見出しを検索して、必要な節の未読の範囲だけを読む。読む節は `commands/task-manager.md` の「コンテナ worker」節で定める。
 - **一時ファイルを書く**: `worker-prompt.md`・`approved-scope.txt`・`pr-title.txt`・`pr-body.md` など、ワークフローの一時ファイルは専用のファイル書き込みツールで書き、Bash の heredoc（`cat > ... <<'EOF'`）を使わない。本文中のコマンド例を、破壊的コマンドのガードが誤検知して止めるためである。止められても、ガードを緩めたり本文を言い換えて回避したりせず、専用ツールで書く。
 
