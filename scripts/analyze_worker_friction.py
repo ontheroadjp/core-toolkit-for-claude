@@ -38,6 +38,7 @@ AGENT_AGY = "agy"
 
 # The format that container-worker.sh writes.
 RUN_LOG_SCHEMA = 1
+METRICS = ("turns", "input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "peak_context_tokens")
 RUN_LOG_VARIABLE = "CLAUDE_CODE_KIT_WORKER_LOG"
 SUBCOMMANDS = ("start", "resume", "review")
 WORKER_AGENTS = (AGENT_CLAUDE, AGENT_CODEX, AGENT_AGY)
@@ -72,6 +73,10 @@ class Run:
     outcome: str
     reason: str | None
     parent_session: str | None
+    branch: str | None
+    worker_session_id: str | None
+    metrics: dict[str, int | None]
+    compacted: bool | None
 
     @property
     def failed(self) -> bool:
@@ -107,6 +112,7 @@ def parse_run(data: dict[str, object]) -> Run | None:
         or reason not in (None, *REASONS)
     ):
         return None
+    compacted = data.get("compacted")
     return Run(
         started_at,
         duration,
@@ -116,6 +122,10 @@ def parse_run(data: dict[str, object]) -> Run | None:
         str(outcome),
         optional_text("error_reason"),
         optional_text("parent_session"),
+        optional_text("branch"),
+        optional_text("worker_session_id"),
+        {k: v if type(v := data.get(k)) is int and v >= 0 else None for k in METRICS},
+        compacted if isinstance(compacted, bool) else None,
     )
 
 
@@ -296,6 +306,36 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def usage_report(runs: list[Run]) -> dict[str, object]:
+    ordered = sorted(runs, key=lambda r: r.started_at)
+    rows = [dict(timestamp=format_time(r.started_at), repo=r.repo, branch=r.branch,
+                 worker_agent=r.worker_agent, worker_session_id=r.worker_session_id,
+                 subcommand=r.subcommand, compacted=r.compacted, **r.metrics) for r in ordered]
+
+    def grouped(*keys: str) -> list[dict[str, object]]:
+        groups: dict[tuple[object, ...], list[Run]] = {}
+        for row, item in zip(rows, ordered):
+            key = tuple(row[k] for k in keys)
+            if key[-1] is not None:
+                groups.setdefault(key, []).append(item)
+        result = []
+        for key, items in groups.items():
+            summary: dict[str, object] = dict(zip(keys, key))
+            observed = [r.compacted for r in items if r.compacted is not None]
+            summary.update(runs=len(items), compacted_runs=sum(observed) if observed else None,
+                           compaction_observed_runs=len(observed),
+                           peak_progression=[r.metrics["peak_context_tokens"] for r in items])
+            for name in METRICS:
+                values = [v for r in items if (v := r.metrics[name]) is not None]
+                summary[name + "_observed_runs"] = len(values)
+                summary[name] = (max(values) if name == "peak_context_tokens" else sum(values)) if values else None
+            result.append(summary)
+        return result
+
+    return dict(runs=rows, by_session=grouped("repo", "worker_agent", "worker_session_id"),
+                by_branch=grouped("repo", "branch"), by_subcommand=grouped("subcommand"))
+
+
 def run(args: argparse.Namespace) -> dict[str, object]:
     log = read_run_log(args.worker_log)
     selected = [run for run in log.runs if args.since is None or utc_day(run.started_at) >= args.since]
@@ -314,6 +354,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             "bad_lines": log.bad_lines,
             "invalid_records": log.invalid_records,
         },
+        "usage": usage_report(selected),
         "worker_runs": {
             "total": summarize(selected),
             "by_worker_agent": summarize_by(selected, lambda run: run.worker_agent),

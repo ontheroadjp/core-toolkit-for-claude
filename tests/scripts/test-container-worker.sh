@@ -56,6 +56,12 @@ case "$1 ${2:-}" in
     touch "$FAKE_STATE/built"
     ;;
   'run '*)
+    if [[ " $* " == *' --network none '* ]]; then
+      if [ "${FAKE_METRICS:-}" = timeout ]; then exec sleep 10; fi
+      [[ "$*" == *'dst=/logs,readonly'* ]] || exit 1
+      printf '%s\n' "${FAKE_METRICS:-}"
+      exit 0
+    fi
     printf '%s\n' "$@" >"$FAKE_STATE/args"
     printf '%s' "${GH_TOKEN:-}" >"$FAKE_STATE/client-gh-token"
     # Only login runs without a cidfile.
@@ -909,12 +915,15 @@ run_logged() { rm -f "$RUN_LOG"; run "$@"; }
 run_logged ok start "$TMP_DIR/prompt"
 logged 'a success' 'start claude false ok null 0 0 removed false'
 check 'log: the keys are fixed' [ "$(jq -r 'keys_unsorted | join(" ")' "$RUN_LOG")" = \
-  'schema ts duration_sec repo branch subcommand worker_agent approved status error_reason exit_code worker_exit_code container_state image_built parent_session' ]
+  'schema ts duration_sec repo branch subcommand worker_agent approved status error_reason exit_code worker_exit_code container_state image_built parent_session worker_session_id turns input_tokens cache_read_tokens cache_write_tokens output_tokens peak_context_tokens compacted' ]
+check 'log: UUID without usage' jq -e '.worker_session_id and .turns == null and .compacted == null' "$RUN_LOG"
 check 'log: the context of the run' [ "$(jq -r '[.schema, .repo, .branch, .parent_session] | join(" ")' "$RUN_LOG")" = '1 target main worker-test' ]
 check 'log: the time is recent and in UTC' \
   [ "$(jq '(now - (.ts | fromdateiso8601) | . >= 0 and . < 60) and .duration_sec < 60' "$RUN_LOG")" = true ]
 approve
-run_logged ok resume --approved "$session_id" "$TMP_DIR/prompt"
+FAKE_METRICS='{"turns":2,"compacted":false,"output_tokens":"secret"}' run_logged ok resume --approved "$session_id" "$TMP_DIR/prompt"
+# shellcheck disable=SC2016 # $id belongs to jq.
+check 'log: metrics are filtered' jq -e --arg id "$session_id" '.worker_session_id == $id and .turns == 2 and .compacted == false and .output_tokens == null' "$RUN_LOG"
 logged 'an approved resume' 'resume claude true ok null 0 0 removed false'
 run_logged ok start --approved "$TMP_DIR/prompt"
 logged 'an approved start' 'start claude true ok null 0 0 removed false'
@@ -934,6 +943,14 @@ logged 'an unverified removal' 'start claude false ok null 0 0 unknown false'
 events "$agy_init" "$agy_result"
 run_logged events review "$REVIEW" "$TMP_DIR/prompt"
 logged 'a review' 'review agy false ok null 0 0 removed false'
+check 'log: agy review id' [ "$(jq -r .worker_session_id "$RUN_LOG")" = "$thread" ]
+events "$started" "$turn" "$answer" '{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":7,"cache_write_input_tokens":0,"output_tokens":8}}'
+run_logged events review --agent codex "$REVIEW" "$TMP_DIR/prompt"
+check 'log: ephemeral review totals only' jq -e '.input_tokens == 3 and .turns == null and .peak_context_tokens == null and .compacted == null' "$RUN_LOG"
+FAKE_METRICS=timeout run_logged ok start "$TMP_DIR/prompt"
+logged 'metrics timeout keeps success' 'start claude false ok null 0 0 removed false'
+check 'metrics timeout keeps answer and cleanup' has PLAN "$OUT"
+check 'metrics timeout leaves no container' no_container
 run_logged ok review --agent claude "$REVIEW" "$TMP_DIR/prompt"
 logged 'the agent of a review' 'review claude false ok null 0 0 removed false'
 FAKE_IMAGE=missing run_logged ok start "$TMP_DIR/prompt"

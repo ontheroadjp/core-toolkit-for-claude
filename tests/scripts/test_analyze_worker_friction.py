@@ -97,6 +97,21 @@ def nonzero(counts: dict[str, int]) -> dict[str, int]:
     return {name: count for name, count in counts.items() if count}
 
 
+def test_usage_across_branches(tmp_path: Path) -> None:
+    usage = report(tmp_path, [
+        record(worker_session_id="one", input_tokens=2, peak_context_tokens=20, compacted=False),
+        record(worker_session_id="one", subcommand="resume", branch="feat", input_tokens=4,
+               peak_context_tokens=45, compacted=True),
+        record(subcommand="review", input_tokens=True),
+    ])["usage"]
+    session, = usage["by_session"]
+    assert session["peak_progression"] == [20, 45]
+    assert session["input_tokens"] == 6 and session["compacted_runs"] == 1
+    assert [b["input_tokens"] for b in usage["by_branch"]] == [2, 4]
+    assert usage["by_subcommand"][-1]["input_tokens"] is None
+    assert usage["runs"][-1]["compacted"] is None
+
+
 def test_outcomes_reasons_and_durations_are_grouped(tmp_path: Path) -> None:
     data = report(
         tmp_path,
